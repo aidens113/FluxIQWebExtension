@@ -23,7 +23,7 @@ export function webLlmHandleFreeViewLines(text: string): { title: string | undef
   const body = blank < 0 ? [] : text.slice(blank + 2).split("\n");
   const base = header.map((line) => /^URL .*\(~ = (\S+)\)$/u.exec(line)?.[1]).find((found) => found !== undefined);
   const lines = body.flatMap((line) => {
-    const element = /^t[1-9][0-9]*(?: (.*))?$/u.exec(line);
+    const element = /^[ \t]*t[1-9][0-9]*(?: (.*))?$/u.exec(line);
     return element ? [handleFree(element[1] ?? "", base)] : [];
   });
   const quoted = header.map((line) => /^PAGE ("(?:[^"\\]|\\.)*")$/u.exec(line)?.[1]).find((found) => found !== undefined);

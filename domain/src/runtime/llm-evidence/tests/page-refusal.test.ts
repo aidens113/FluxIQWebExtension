@@ -92,20 +92,23 @@ test("a press behind a modal is refused blocked_by_dialog with the page, whose d
   const refused = await runtime.executeTool({ ...BASE, callId: "call.press.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-click", parameters: { target: { handle: search } }, consequences: [] } });
   assert.equal(refused.resultCode, "web.action.rejected.blocked_by_dialog");
   assert.equal(refused.effectApplied, false);
-  const refusal = refused.evidence as { schemaVersion: string; ok: boolean; code: string; page: { schemaVersion: string; page: string } };
+  const refusal = refused.evidence as { schemaVersion: string; ok: boolean; code: string; pageView: { source: string }; page: { schemaVersion: string; viewSource: string; pageView?: unknown } };
   assert.deepEqual([refusal.schemaVersion, refusal.ok, refusal.code], ["web-llm-tool-result.v1", false, "blocked_by_dialog"]);
   // The dialog's own control is on the page where the page put it -- last,
   // after forty-five others -- because the page is the whole page (t200), and
   // it is read as the compact view (t223).
-  assert.equal(refusal.page.schemaVersion, "web-llm-page.v4");
+  assert.equal(refusal.page.schemaVersion, "web-llm-page.v5");
+  assert.notEqual(refusal.pageView.source, ((inspected.evidence as JsonObject).pageView as JsonObject).source, "the refusal's captured view replaces the earlier current view");
+  assert.equal(refusal.page.pageView, undefined, "nested metadata does not duplicate view text");
+  assert.equal(refusal.page.viewSource, refusal.pageView.source, "historical metadata retains source correlation");
   const lines = shownPageLines(refusal);
   assert.equal(lines.length, 46);
   assert.equal(lines[45]!.words, "Not now");
-  assert.match(shownPageText(refusal.page), /^DIALOG /mu);
+  assert.match(shownPageText(refusal), /^DIALOG /mu);
   assert.equal(JSON.stringify(refused).includes("ember789"), false);
   assert.equal(JSON.stringify(refused).includes("Download"), false);
 
-  const dismissed = await runtime.executeTool({ ...BASE, callId: "call.press.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-click", parameters: { target: { handle: handleFor(refusal.page, "Not now") } }, consequences: [] } });
+  const dismissed = await runtime.executeTool({ ...BASE, callId: "call.press.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-click", parameters: { target: { handle: handleFor(refusal, "Not now") } }, consequences: [] } });
   assert.equal(dismissed.resultCode, "web.action.succeeded");
   const pressed = await runtime.executeTool({ ...BASE, callId: "call.press.3", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-click", parameters: { target: { handle: handleFor(dismissed.evidence, "Search people") } }, consequences: [] } });
   assert.notEqual(pressed.resultCode, "web.action.rejected.blocked_by_dialog");
@@ -203,7 +206,7 @@ test("a page that cannot be captured is refused rather than thrown", async () =>
   const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
   state.captureFails = true;
   const unreadable = await runtime.executeTool({ ...BASE, callId: "call.unreadable", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
-  assert.deepEqual(unreadable.evidence, { schemaVersion: "web-llm-tool-result.v1", ok: false, code: "page_unreadable" });
+  assert.deepEqual(unreadable.evidence, { schemaVersion: "web-llm-tool-result.v1", ok: false, code: "page_unreadable", pageView: null, judgeState: null, viewStatus: "unavailable" });
   assert.equal(JSON.stringify(unreadable).includes("ember789"), false);
 });
 

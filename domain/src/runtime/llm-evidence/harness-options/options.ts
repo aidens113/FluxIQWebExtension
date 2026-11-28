@@ -2,22 +2,15 @@
 //
 // Decision L14 says exploration is a Core capability and an imported domain
 // **extends** the Core set rather than replacing it. This is that extension:
-// six declarations in Core's own option shape, scoped to this domain, pinned
+// declarations in Core's own option shape, scoped to this domain, pinned
 // to the stages where exploring is what the loop is meant to be doing, and
 // handed to the registry as a bundle. Core does not learn what a page is; it
-// learns that this domain offers five actions, what each one costs in side
+// learns which actions this domain offers, what each one costs in side
 // effects, and when it may be offered.
 //
-// The last is structure detection, the same look at a list that creation has
-// (`web.detect_repeating_structure`), under its own id. It cannot share the
-// authoring id: Core folds the runtime's plain tools and these options into
-// one bundle, and a second declaration of one id would replace the authoring
-// tool with this stage-pinned one and take detection away from creation.
-//
-// **There is no look to ask for (t1042).** The user's rule is "no more look
-// command": the page reaches the model as Core's page channel delivers it --
-// whole the first time the exploration meets a page, then only what changed --
-// on every result, and `core.full_page` gives it whole. The opening look a
+// Model-visible look and detection options are retired. The latest whole
+// domain-rendered view reaches each decision through Core's current-view tail.
+// The opening capture a
 // recovery needs before its first decision is Core's own first call, and it
 // rides the navigate option as a build's rides `core.run_node`: an input the
 // model is never offered (no `url`), which captures the page where it stands
@@ -56,8 +49,6 @@ import { WEB_AUTOMATION_DOMAIN_ID } from "../../../constants";
 import { WEB_LLM_TARGET_HANDLE_PATTERN } from "../stable-handles";
 import { webRecoveryHarnessImplementations, WEB_RECOVERY_WAIT_BOUNDS, type WebRecoveryHarnessContext } from "./execute";
 import {
-  WEB_RECOVERY_DESCRIBE_OPTION_ID,
-  WEB_RECOVERY_DETECT_OPTION_ID,
   WEB_RECOVERY_ENTER_FIELD_OPTION_ID,
   WEB_RECOVERY_NAVIGATE_OPTION_ID,
   WEB_RECOVERY_PRESS_OPTION_ID,
@@ -129,27 +120,6 @@ export function webAutomationRecoveryHarnessOptions(): AutomationStudioHarnessOp
       initialObservation: { input: {} },
       availability: DOMAIN_SCOPE,
       safety: { sideEffect: "mutate" },
-      stages: [...EXPLORATION_STAGES]
-    },
-    {
-      toolId: WEB_RECOVERY_DETECT_OPTION_ID,
-      description: "Detect the repeating list or table the failing workflow reads: around an element observed during this exploration when given its opaque target handle, else the page's largest list. Returns an opaque extraction handle naming it, each field's key, label, kind and coverage, the item count, and how the list continues. Returns no values. Observes only.",
-      // The authoring detection's input, bound for bound.
-      inputSchema: { type: "object", properties: { target: { type: "string", pattern: TARGET_HANDLE_PATTERN } }, additionalProperties: false },
-      // No repeat policy, as authoring has none: Core refuses an identical
-      // repeat on its own, and a second target is a different request.
-      effect: "observe",
-      availability: DOMAIN_SCOPE,
-      safety: { sideEffect: "observe" },
-      stages: [...EXPLORATION_STAGES]
-    },
-    {
-      toolId: WEB_RECOVERY_DESCRIBE_OPTION_ID,
-      description: "Everything the last page this exploration showed holds about one element, named by its handle copied exactly: its line, every attribute whole, its box and where that is, and every other field (role, label, value, options, the list item or table cell it sits in, what covers it). Use it when a line is not enough to tell alike elements apart or to see why a control behaves as it does.",
-      inputSchema: { type: "object", required: ["target"], properties: { target: { type: "string", pattern: TARGET_HANDLE_PATTERN } }, additionalProperties: false },
-      effect: "observe",
-      availability: DOMAIN_SCOPE,
-      safety: { sideEffect: "observe" },
       stages: [...EXPLORATION_STAGES]
     }
   ];

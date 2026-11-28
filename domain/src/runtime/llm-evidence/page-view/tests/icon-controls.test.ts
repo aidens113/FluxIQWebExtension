@@ -51,17 +51,18 @@ function viewBody(page: string): string[] {
   return page.slice(page.indexOf("\n\n") + 2).split("\n");
 }
 
-test("an unlabelled pressable span holding an svg, after a card's title link, gets a clickable icon line", () => {
+test("an unlabelled pressable span keeps its clickable line without exposing class or SVG payloads", () => {
   const evidence = sanitizeWebLlmSnapshotWithBindings(snapshot).evidence;
   const page = webLlmPageViewText(publishedWebLlmPage(evidence).pageView);
   const icon = evidence.elements.find((element) => element.tag === "span")!;
   assert.deepEqual(viewBody(page), [
-    "[main]",
-    "- 2/7",
-    "t6 h2 link \"Rotary Pump R2\" ~/item?id=r2",
-    `${icon.target} clickable icon class="k3x fav"`,
-    "t10 \"Brookhaven Supply\""
+    "t3 clickable",
+    "  t5 h2 \"Rotary Pump R2\"",
+    "    t6 link \"Rotary Pump R2\" http://127.0.0.1:58800/item?id=r2",
+    `  ${icon.target} clickable`,
+    "  t10 div \"Brookhaven Supply\""
   ]);
+  assert.doesNotMatch(page, /class=|viewBox|M12 21/u);
   const fact = webLlmLineFacts(evidence).find((line) => line.handle === icon.target);
   assert.deepEqual(fact, { handle: icon.target, kind: "clickable", tokens: ["icon", "class=\"k3x fav\""] });
 });

@@ -5,4 +5,4 @@
 // holds.
 
 /** The schema of a page as a model is shown it (t223, keyed since t1036). */
-export const WEB_LLM_PAGE_SCHEMA_VERSION = "web-llm-page.v4" as const;
+export const WEB_LLM_PAGE_SCHEMA_VERSION = "web-llm-page.v5" as const;
