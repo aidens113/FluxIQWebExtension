@@ -263,6 +263,8 @@ export type WebLlmTargetPackets = {
   resolve(scope: WebLlmTargetScope, handle: string, location: string | undefined, reach?: WebLlmTargetReach, after?: readonly WebLlmPlanStepMove[]): WebLlmTargetResolution;
   /** A bare handle for an act on the page at `page`: that page's, `stale` when only another page holds it (header, t486). */
   resolveOn(scope: WebLlmTargetScope, handle: string, page: string): WebLlmTargetResolution;
+  /** Private passive state accounting; never grants a model authority to name an undisplayed handle. */
+  resolveObservedOn(scope: WebLlmTargetScope, handle: string, page: string): WebLlmTargetResolution;
   /** Correlate a host-held absolute target only against this Flow's actual retained targets. */
   absoluteIntent(scope: WebLlmTargetScope, parameters: JsonObject, location: string | undefined, reach?: WebLlmTargetReach): ReturnType<typeof webPlanAbsoluteControlIntent> & { parameters?: JsonObject };
 };
@@ -310,7 +312,7 @@ type ActedTarget = PageTarget & { effect: JsonObject | undefined };
 const intentSources = new WeakMap<object, Pick<PageTarget, "intentSource" | "intentConflict" | "sourceIntentConflict" | "crossPageIntentConflict" | "observedElement"> & { exact: boolean }>();
 const capturedTargets = new WeakMap<WebLlmSnapshotBinding, PageTargets>();
 
-export function createWebLlmTargetPackets(): WebLlmTargetPackets {
+export function createWebLlmTargetPackets(options: { publication?: "explicit" } = {}): WebLlmTargetPackets {
   const flows = new Map<string, FlowPages>();
   /** The Flow's pages, made the newest Flow remembered. */
   const flowOf = (scope: WebLlmTargetScope): FlowPages => {
@@ -346,7 +348,7 @@ export function createWebLlmTargetPackets(): WebLlmTargetPackets {
       flow.selfChanging.captured(binding);
       flow.stateWords.captured(binding, targets);
       flow.steps.captured(binding.evidence.location, dialogsOf(binding), flow.history.record(binding.evidence.location, targets), targets, false);
-      printedBy(flow, binding);
+      if (options.publication !== "explicit") printedBy(flow, binding);
       webPlanMarkRenumbered(flow, binding, targets);
       keep(flow, binding.evidence.location, acrossViews(flow.pages.get(binding.evidence.location), targets));
       flow.partial.delete(binding.evidence.location);
@@ -359,7 +361,7 @@ export function createWebLlmTargetPackets(): WebLlmTargetPackets {
       flow.selfChanging.captured(binding);
       flow.stateWords.captured(binding, seen);
       flow.steps.captured(location, dialogsOf(binding), flow.history.record(location, seen), seen, partial);
-      printedBy(flow, binding);
+      if (options.publication !== "explicit") printedBy(flow, binding);
       // A look that described every control says which have gone, as a shown
       // packet does; one the browser's capture cut short (`captureTruncated`)
       // cannot, so it only adds. Since t200 nothing else cuts a look.
@@ -417,6 +419,7 @@ export function createWebLlmTargetPackets(): WebLlmTargetPackets {
       const flow = flows.get(scopeKey(scope));
       if (!flow) return { ok: false, code: "unknown" };
       const current = resolveCurrent(flow, handle, location);
+      if (options.publication === "explicit" && current.ok && !flow.printed.has(handle)) return { ok: false, code: "not_shown" };
       if (reach !== "view_history") return stateWorded(flow, checkedIntent(pressedBefore(flow, handle, current), true));
       const standing = after === undefined ? current : inStandingView(flow, handle, location, after, current);
       const reached = resolveFromHistory(flow, handle, location, standing);
@@ -424,6 +427,14 @@ export function createWebLlmTargetPackets(): WebLlmTargetPackets {
       return reached.ok && !flow.printed.has(handle) ? { ok: false, code: "not_shown" } : stateWorded(flow, checkedIntent(actedAs(flow, handle, pressedBefore(flow, handle, reached))));
     },
     resolveOn(scope, written, page) {
+      const handle = canonicalWebLlmTargetHandle(written) ?? written;
+      const flow = flows.get(scopeKey(scope));
+      if (!flow) return { ok: false, code: "unknown" };
+      const found = resolveOnPage(flow, handle, page);
+      if (options.publication === "explicit" && found.ok && !flow.printed.has(handle)) return { ok: false, code: "not_shown" };
+      return stateWorded(flow, checkedIntent(pressedBefore(flow, handle, found), true));
+    },
+    resolveObservedOn(scope, written, page) {
       const handle = canonicalWebLlmTargetHandle(written) ?? written;
       const flow = flows.get(scopeKey(scope));
       if (!flow) return { ok: false, code: "unknown" };

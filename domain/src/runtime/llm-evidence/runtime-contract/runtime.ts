@@ -1,4 +1,6 @@
 import type {
+  AutomationStudioLlmActionContinuation,
+  AutomationStudioLlmPageChannelDeclaration,
   AutomationStudioActionPermissionCheck,
   AutomationStudioJudgeEvidenceProjector,
   AutomationStudioExplorationRefusal,
@@ -23,24 +25,12 @@ import type { WebLlmStateDigestRequest } from "./state-digest-request";
 export type WebAutomationLlmEvidenceRuntime = {
   /** Whose options these are. Core scopes the harness-option registry by it, so the slot cannot be bound anonymously. */
   domainId: string;
+  /** @deprecated Internal legacy capture hook only; Core maps member to observedStateKeys and offers no capture tool. */
+  pageChannel?: AutomationStudioLlmPageChannelDeclaration;
   /** Passive result evidence; never adds hidden elements to actionable bindings. */
   observeResult?(input: Pick<WebLlmEvidenceToolRequest, "projectId" | "flowId" | "callId" | "signal"> & {
     permission: AutomationStudioActionPermissionCheck;
   }): Promise<JsonObject | undefined>;
-  /**
-   * The result member that carries a page's keyed view (`pageView`, `../page-view/keyed-view.ts`), which Core's page
-   * channel delivers whole once per page key in a window and then as the lines that changed (t1036, D1, P-b);
-   * `budgetChars` overrides Core's page budget per delivery (P-c); `fullPage` is Core's `core.full_page` hook, the
-   * whole page with hidden elements and attributes as extra lines (D5, `../full-page/`), `undefined` when no page can
-   * be read now. Shaped as Core's binding declares it, so the runtime is handed to Core as it is.
-   */
-  pageChannel?: {
-    member: string;
-    budgetChars?: number;
-    fullPage?(input: Pick<WebLlmEvidenceToolRequest, "projectId" | "flowId" | "callId" | "signal"> & {
-      permission: AutomationStudioActionPermissionCheck;
-    }): Promise<JsonObject | undefined>;
-  };
   /** The handle each way out a trial's run pressed is named by in this Flow (t470, `./way-out-handles/`). */
   clearedControlHandles?(input: WebLlmClearedControlHandlesInput): Promise<Record<string, string>>;
   /** Where the page stands against where a build began (t462, `./start-state/`): passive, the same capture as `observeResult`. */
@@ -133,6 +123,8 @@ export type WebAutomationLlmEvidenceRuntime = {
    * for a moment no call brackets.
    */
   stateDigestsOnCalls?: true;
+  /** Private capture authority for continuing an ordered action list. */
+  validateActionContinuation?: AutomationStudioLlmActionContinuation | undefined;
   /** The page at a failure, as the model reads every page (`web-llm-page.v3`); the structured packet is retained for the target check. */
   captureSanitizedFailureEvidence(input: WebLlmFailureEvidenceRequest): Promise<WebLlmPublishedPage>;
   validateTargetOverrideEvidence(evidence: JsonObject, target: AutomationStudioRuntimeTargetOverrideTarget, failedAction: AutomationStudioRuntimeTargetOverrideFailedAction): AutomationStudioRuntimeTargetOverrideEvidenceValidation;

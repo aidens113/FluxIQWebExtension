@@ -1,20 +1,19 @@
+import { automationStudioEvidenceBuildScope } from "fluxiq/automation";
 // What each runtime harness option actually does to the page.
 //
-// Six actions: describe prints one element in full, as the authoring tool does
-// (`../page-find/`); detect observes the repeating structure a scrape reads,
-// exactly as the authoring detection does (`../structure/`); wait observes
-// again after a bounded pause; press presses one observed control, through the
+// Four actions: wait observes again after a bounded pause; press presses one
+// observed control, through the
 // same `../press.ts` the authoring tool uses; navigate moves, but only where
 // Core's scope policy says it may. Form entry and option selection share one
 // inferred field-entry action with authoring. There is no look (t1042): a
 // navigate with no address -- Core's opening call, which the model is never
 // offered -- captures the page where it stands, and every result carries the
-// page through Core's page channel.
+// current view through Core's declared observed-state channel.
 //
 // **Every capture is numbered by the run's stable handles (t1042)**, as every
 // authoring capture is (`../stable-handles.ts`): an element keeps its handle
-// across this exploration's captures and pages, the same handle `core.full_page`
-// prints for it, so the channel sends only the lines that changed, and a handle
+// across this exploration's captures and pages, the same handle the current view
+// prints for it, and a handle
 // the page now still gives to an element binds to it there
 // (`../structure/held-now.ts`). Until t1042 each capture numbered its own
 // elements, so every press renumbered the page.
@@ -32,7 +31,7 @@
 // handles -- Core writes it `explored.N:tM` and strips the qualifier before
 // asking -- finds the structured packet and the selector hint behind exactly
 // that control. What the model is handed is the compact view of the packet
-// (`web-llm-page.v3`, `../page-view/`), and the retention is keyed by it.
+// (`web-llm-page.v5`, `../page-view/`), and the retention is keyed by it.
 //
 // A robot check met by any option -- a look of one, a press or an entry that
 // raises one, a navigation that lands on one -- comes back marked
@@ -46,7 +45,7 @@
 
 import type { AutomationStudioExplorationScopePolicy, AutomationStudioHarnessOptionExecution, AutomationStudioHarnessOptionImplementation } from "fluxiq/automation";
 import { automationStudioExplorationScopeAllows } from "fluxiq/automation";
-import type { JsonObject } from "fluxiq/core";
+import type { JsonObject, JsonValue } from "fluxiq/core";
 import { enterWebField } from "../enter-field";
 import {
   actAndCapture,
@@ -59,21 +58,18 @@ import {
   type WebLlmEvidenceToolExecution,
   type WebLlmEvidenceToolRequest
 } from "../capture";
-import { webLlmDescribeElement } from "../page-find";
 import { publishedWebLlmPage } from "../page-view";
 import { present } from "../present";
 import { evidenceLocation, safeEvidenceUrl } from "../location";
 import { canonicalWebLlmTargetHandle } from "../handle-spelling";
 import { currentElementForReturnedTarget, pressControl } from "../press";
 import type { WebLlmSnapshotBinding } from "../sanitize";
-import { detectRepeatingStructure, type WebLlmExtractionHandles } from "../structure";
+import type { WebLlmExtractionHandles } from "../structure";
 import { recoverable, RecoverableToolRejection, rejectionDetail, toolRejection } from "../tool-rejection";
 import { boundedIdentifier } from "../untrusted-json";
 import { webLlmToolRejectionResultCode, WEB_LLM_ACTION_RESULT_CODE, WEB_LLM_INSPECT_RESULT_CODE } from "../vocabulary";
 import { webAutomationExplorationScope } from "./exploration-terms";
 import {
-  WEB_RECOVERY_DESCRIBE_OPTION_ID,
-  WEB_RECOVERY_DETECT_OPTION_ID,
   WEB_RECOVERY_ENTER_FIELD_OPTION_ID,
   WEB_RECOVERY_NAVIGATE_OPTION_ID,
   WEB_RECOVERY_PRESS_OPTION_ID,
@@ -105,10 +101,14 @@ export type WebRecoveryHarnessContext = {
   /**
    * The run's stable handles (`../stable-handles.ts`), shared with authoring:
    * every capture an option takes is numbered by them (header). Required: a
-   * bundle that numbered its own captures would print handles `core.full_page`
+   * bundle that numbered its own captures would print handles the current view
    * does not, and renumber the page on every press.
    */
   restamp: (scope: { projectId: string; flowId: string }, binding: WebLlmSnapshotBinding) => WebLlmSnapshotBinding;
+  /** Optional for direct legacy/internal callers; the bound runtime supplies capture-scoped publication. */
+  projectEvidence?: (scope: { projectId: string; flowId: string }, sessionId: string, evidence: JsonValue, binding?: WebLlmSnapshotBinding) => JsonValue;
+  /** The bound runtime checks that a model target was actually published, including expanded records. */
+  authorizeTarget?: (scope: { projectId: string; flowId: string }, target: string, location: string) => boolean;
   /** Injectable so a test does not spend real seconds proving a bounded wait. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 };
@@ -130,11 +130,27 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
   // shown one, no handle can have been, whatever the current page numbers.
   const shownPacket = (input: Handled): WebLlmSnapshotBinding => returned.get(input.scopeKey)
     ?? recoverable("target_unobserved", rejectionDetail({ reason: "nothing_observed_yet", target: undefined, instead: undefined, missing: undefined, requestId: undefined }));
+  const observedTarget = (input: Handled, target: string): WebLlmSnapshotBinding => {
+    const observed = shownPacket(input);
+    if (context.authorizeTarget && !context.authorizeTarget(input.request, target, observed.evidence.location)) {
+      recoverable("target_unobserved", rejectionDetail({ reason: "handle_not_in_packet", target, instead: undefined, missing: undefined, requestId: undefined }));
+    }
+    return observed;
+  };
+  const publication = (handled: Handled, answer: WebLlmEvidenceToolExecution) => {
+    const binding = returned.get(handled.scopeKey);
+    if (context.projectEvidence) {
+      answer.evidence = context.projectEvidence(handled.request, handled.sessionId, answer.evidence, binding);
+      const evidence = answer.evidence;
+      if (binding && typeof evidence === "object" && evidence !== null && !Array.isArray(evidence) && evidence.pageView !== undefined && evidence.pageView !== null) context.retainSelectors(binding, evidence);
+    }
+    return answer;
+  };
   const run = (handler: (input: Handled) => Promise<WebLlmEvidenceToolExecution>): AutomationStudioHarnessOptionImplementation =>
     async (execution) => {
       const handled = prepare(context, execution);
       try {
-        return await handler(handled);
+        return publication(handled, await handler(handled));
       } catch (error) {
         if (error instanceof RecoverableToolRejection) {
           // A refusal the page caused carries the page, shown like any packet
@@ -161,7 +177,7 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
           // Core puts it to the person and shows the model nothing of it
           // (`AS/runtime/recovery/runtime-exploration.ts`). A recovery option
           // writes no draft, so none stands once the person has cleared it.
-          return error.personNeeded ? withPersonNeeded(refused, undefined) : refused;
+          return publication(handled, error.personNeeded ? withPersonNeeded(refused, undefined) : refused);
         }
         throw error;
       }
@@ -171,7 +187,7 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
     [WEB_RECOVERY_PRESS_OPTION_ID]: run(async (input) => {
       exactKeys(input.request.value, ["target", "consequences"]);
       const target = handleIn(input.request.value);
-      const observed = shownPacket(input);
+      const observed = observedTarget(input, target);
       const current = await capture(context, input);
       const element = currentElementForReturnedTarget(observed, current, target);
       const pressed = await pressControl({
@@ -193,7 +209,7 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
     [WEB_RECOVERY_ENTER_FIELD_OPTION_ID]: run(async (input) => {
       exactKeys(input.request.value, ["target", "value"]);
       const target = handleIn(input.request.value);
-      const observed = shownPacket(input);
+      const observed = observedTarget(input, target);
       const current = await capture(context, input);
       const element = currentElementForReturnedTarget(observed, current, target);
       const entered = await enterWebField({
@@ -207,29 +223,6 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
       });
       const snapshot = shown(input, entered.page);
       return toolExecution(pageOf(snapshot), true, WEB_LLM_ACTION_RESULT_CODE, false, undefined, undefined, undefined, entered.actionability);
-    }),
-    // The authoring detection, bound through this exploration's packets -- or
-    // the page now, where it still gives the handle to an element (`restamp`,
-    // `../structure/detect.ts`) -- and keeping its handle in the runtime's store.
-    // It returns a structure packet, not a page, so nothing is shown or
-    // retained: no target check reads one.
-    [WEB_RECOVERY_DETECT_OPTION_ID]: run(async (input) => await detectRepeatingStructure({
-      gateway: context.gateway,
-      sessionId: input.sessionId,
-      request: input.request,
-      returned: Object.prototype.hasOwnProperty.call(input.request.value, "target") ? shownPacket(input) : undefined,
-      handles: context.extractionHandles,
-      restamp: (page) => numbered(context, input, page)
-    })),
-    // One element of the last packet this exploration showed: a handle means
-    // something only against a packet the model was shown, and nothing moves.
-    [WEB_RECOVERY_DESCRIBE_OPTION_ID]: run(async (input) => {
-      exactKeys(input.request.value, ["target"]);
-      const target = handleIn(input.request.value);
-      const observed = shownPacket(input);
-      const described = webLlmDescribeElement(observed.evidence, target);
-      context.retainSelectors(observed, described as unknown as JsonObject);
-      return toolExecution(described as unknown as JsonObject, false, WEB_LLM_INSPECT_RESULT_CODE);
     }),
     [WEB_RECOVERY_WAIT_OPTION_ID]: run(async (input) => {
       const waitMs = boundedWait(input.request.value);
@@ -246,7 +239,11 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
       // Core's opening look, and the look after a person's Continue: no address,
       // which the schema requires of every call the model makes (`./options.ts`).
       // The page where it stands, and nothing moved.
-      if (Object.keys(input.request.value).length === 0) return toolExecution(pageOf(shown(input, await capture(context, input))), false, WEB_LLM_INSPECT_RESULT_CODE);
+      if (Object.keys(input.request.value).length === 0) {
+        const scope = automationStudioEvidenceBuildScope();
+        if (scope && scope.opening === undefined && scope.move !== "core") return toolExecution({ ok: false, code: "web.look.retired", message: "Use the current view. A navigation requires a destination." }, false, "web.look.retired");
+        return toolExecution(pageOf(shown(input, await capture(context, input))), false, WEB_LLM_INSPECT_RESULT_CODE);
+      }
       exactKeys(input.request.value, ["url"]);
       const current = await capture(context, input);
       const destination = requestedUrl(input.request.value.url);
@@ -303,7 +300,7 @@ function numbered(context: WebRecoveryHarnessContext, input: Handled, binding: W
 }
 
 /**
- * The page an option hands the model: the compact view (`web-llm-page.v3`),
+ * The page an option hands the model: the lean view (`web-llm-page.v5`),
  * never the structured packet, which stays here for the next press to bind its
  * target through (t223).
  */
@@ -320,11 +317,6 @@ function boundedWait(value: JsonObject): number {
   const requested = value.maxWaitMs;
   if (typeof requested !== "number" || !Number.isFinite(requested)) recoverable("invalid_input", why("not_a_number"));
   return Math.min(Math.max(Math.trunc(requested), WEB_RECOVERY_WAIT_BOUNDS.minMs), WEB_RECOVERY_WAIT_BOUNDS.maxMs);
-}
-
-function targetHandle(value: JsonObject): string {
-  exactKeys(value, ["target"]);
-  return handleIn(value);
 }
 
 /**

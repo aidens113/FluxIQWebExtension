@@ -1,40 +1,12 @@
-// The web-only evidence this domain binds into Core's domain-neutral LLM
-// harness, and the post-failure capture the runtime diagnosis path calls.
-//
-// **There used to be five tools here, and they were the wrong five.** Inspect,
-// navigate, press, enter-field and detect were verbs invented for exploring,
-// while the Flow a build wrote was made of the registry's own output nodes. Two
-// vocabularies for one job, so what a build proved while exploring was never
-// what shipped, and a node could enter a Flow having never once run. The user's
-// instruction on 2026-09-22 was to delete the split: the exploratory output is
-// to be the same nodes with the same parameters, so a Flow can be assembled
-// from steps that provably worked.
-//
-// So this domain now declares `runsNodes`, and Core offers the library itself
-// as one option (`AS/runtime/llm/node-tools/`): the call names a node of the
-// registry and carries that node's own parameters, and `./node-run/` resolves
-// the handles through the same resolver the finished Flow's parameters go
-// through and dispatches the same gateway command the finished Flow dispatches.
-// Four of the five verbs are gone -- a press is `web.dom.click`, an entry is
-// `web.dom.type` or `web.dom.select`, a move is `web.browser.navigate`, a look
-// is `web.dom.capture_snapshot`.
-//
-// **Detection stays**, and it is the one thing here that is not a node. An
-// extraction node cannot be written without the opaque handle it issues, and
-// finding a list is an observation about the page rather than a step of any
-// Flow (`structure/`).
-//
-// Everything returned is a sanitized packet; everything refused returns a code
-// and one closed reason for it, and nothing of the page beyond what a packet
-// already shows (`./tool-rejection.ts`). Nothing is refused on FluxIQ's own
-// judgement of what a control looks like: the model declares what its own call
-// would lastingly do and Core's gate answers from the person's instruction and
-// permission (`./permission.ts`).
+// The web domain binds automatic current-view delivery and library actions into Core.
+// Model tools cannot inspect, describe or capture. Only retained list previews
+// can be expanded; complete private evidence still resolves actions and replay.
 
 import type { FluxIQ } from "fluxiq";
 import type { WebAutomationLlmEvidenceRuntime } from "./runtime-contract";
-import { AUTOMATION_STUDIO_ACTION_CONSEQUENCES } from "fluxiq/automation";
+import { AUTOMATION_STUDIO_ACTION_CONSEQUENCES, automationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
+import { estimateAutomationStudioLlmTokensFromUtf8Bytes } from "fluxiq/runtime/models";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
 import { isEligibleWebSession, leasedWebSessionId } from "../web-sessions";
 import { WEB_AUTOMATION_STRUCTURE_DETECTION_CAPABILITY_ID } from "../capabilities";
@@ -67,11 +39,11 @@ import { createWebNodeArrivals, createWebNodeHeldLiterals, createWebNodeOwnLayer
 import {
   createWebLlmTargetPackets,
   resolveWebPlanNodeParameters,
-  webLlmPacketTargets,
+  webLlmPrintedTargetHandles,
   WEB_LLM_ROW_CONTEXT_KEYS
 } from "./plan-resolution";
-import { runWebDescribeElement } from "./page-find";
 import { publishedWebLlmPage, webLlmPageRetentionKey, webLlmResultRetentionKey } from "./page-view";
+import { createWebLlmRetainedViews } from "./page-view/retained";
 import { present } from "./present";
 import { webLlmFullPage } from "./full-page";
 import { observeWebLlmResult } from "./result-observation";
@@ -137,7 +109,8 @@ export function createWebAutomationLlmEvidenceRuntime(
   clearedWayOuts: WebAutomationClearedWayOuts = createWebAutomationClearedWayOuts(),
   // Core's durable build state, where each build's memories are written through
   // (`./node-run/build-state/`, t728). None: they live in this process alone.
-  buildState: WebNodeBuildStateSource = () => undefined
+  buildState: WebNodeBuildStateSource = () => undefined,
+  viewOptions: { tokenAllowance?: number; estimateTokens?: (text: string) => { estimatedTokens: number; method: string } } = {}
 ): WebAutomationLlmEvidenceRuntime {
   // Every command a build sends goes out through this gateway, so a click or a
   // navigation the model runs carries the same room to wait out a robot check
@@ -154,9 +127,13 @@ export function createWebAutomationLlmEvidenceRuntime(
   const observationNode = webObservationNodeId();
   const arrivalNode = webRunnableNodeIds().find((id) => webRunnableNode(id)?.actionType === WEB_NAVIGATION_ACTION);
   const returnedEvidence = new Map<string, WebLlmSnapshotBinding>();
+  const retainedViews = createWebLlmRetainedViews({
+    tokenAllowance: viewOptions.tokenAllowance ?? 20_000,
+    estimateTokens: viewOptions.estimateTokens ?? ((text) => ({ estimatedTokens: estimateAutomationStudioLlmTokensFromUtf8Bytes(new TextEncoder().encode(text).length), method: "core:utf8-bytes/3 (estimate)" }))
+  });
   const extractionHandles = createWebLlmExtractionHandles();
   // Every capture and act it records also feeds what the run sees a page change by itself (`./node-run/press-effect/self-change/`, t1043).
-  const targetPackets = webPressSelfChangeWatch(createWebLlmTargetPackets());
+  const targetPackets = webPressSelfChangeWatch(createWebLlmTargetPackets({ publication: "explicit" }));
   // A handle keeps naming the control it named across recaptures of one page
   // (see ./stable-handles.ts). Every authoring capture goes through it, including
   // the ones the model is not shown, so a press's before-and-after comparison
@@ -184,7 +161,7 @@ export function createWebAutomationLlmEvidenceRuntime(
   const choices = createWebNodeStandingChoices(persistence);
   // What finds a control this look showed chosen again, as the look just remembered resolves it (t1030).
   const chosenAt = (input: WebLlmEvidenceToolRequest, snapshot: WebLlmSnapshotBinding) => (handle: string) =>
-    webStandingChoiceAt(targetPackets.resolveOn({ projectId: input.projectId, flowId: input.flowId }, handle, snapshot.evidence.location));
+    webStandingChoiceAt(targetPackets.resolveObservedOn({ projectId: input.projectId, flowId: input.flowId }, handle, snapshot.evidence.location));
   const stable = (request: WebLlmEvidenceToolRequest, binding: WebLlmSnapshotBinding): WebLlmSnapshotBinding =>
     stableHandles.restamp({ projectId: request.projectId, flowId: request.flowId }, binding);
   // Every packet an authoring tool shows the model: kept for the next repair
@@ -242,9 +219,7 @@ export function createWebAutomationLlmEvidenceRuntime(
     judgeEvidenceVersion: 1,
     // The page and a read's rows, each replaced only by a newer one of its kind (`./observed-state/`).
     observedStateKeys: WEB_LLM_VIEW_KEYS,
-    // The page itself rides Core's page channel (t1036, D1-D7): whole the first time a window meets its page key, then
-    // only the lines that changed, and `core.full_page` for the whole page with hidden elements and attributes
-    // (`./full-page/`), captured, restamped and kept as every authoring capture is.
+    // Deprecated internal host compatibility. Core never offers or invokes this callback as a model tool.
     pageChannel: {
       member: "pageView",
       fullPage: webLlmFullPage({
@@ -257,6 +232,7 @@ export function createWebAutomationLlmEvidenceRuntime(
         }
       })
     },
+    // Core carries this domain's newest whole view through observedStateKeys.
     // A live read's kept rows, so a repair's rerun of a blamed read is compared
     // with the rows Core's check named, not only a replay's (R3-3, live run `run-mux6naez-6c20f26e`).
     readRowsKey: "read.extracted",
@@ -273,80 +249,35 @@ export function createWebAutomationLlmEvidenceRuntime(
     // is per-exploration, so threading one needs the coordinator, not this
     // line. Their captures are numbered by the run's stable handles, as every authoring capture is, so a recovery's
     // pages and `core.full_page` print the same handle for an element (t1042).
-    harnessOptions: webAutomationRecoveryHarnessOptionBundle({ gateway, scopePolicy: { kind: "same_scope" }, retainSelectors: retain, extractionHandles, restamp: (scope, binding) => stableHandles.restamp(scope, binding) }),
+    harnessOptions: webAutomationRecoveryHarnessOptionBundle({
+      gateway,
+      scopePolicy: { kind: "same_scope" },
+      retainSelectors: retain,
+      extractionHandles,
+      restamp: (scope, binding) => {
+        const numbered = stableHandles.restamp(scope, binding);
+        targetPackets.rememberLook(scope, numbered);
+        return numbered;
+      },
+      authorizeTarget: (scope, target, location) => targetPackets.resolveOn(scope, target, location).ok,
+      projectEvidence: (scope, sessionId, evidence, binding) => {
+        const projected = retainedViews.project({ projectId: scope.projectId, flowId: scope.flowId, sessionId }, evidence, binding);
+        targetPackets.printed(scope, projected);
+        return projected;
+      }
+    }),
     // How Core reads a refusal without learning any of this domain's result
     // codes.
     classifyRefusal: webAutomationExplorationRefusalClassifier,
     // The chat's words for each call: the control a handle names, and what is typed or looked for.
     describeCall: (input) => webLlmCallWords(input, (scope, handle) => targetPackets.resolve(scope, handle, undefined)),
-    // Detection alone. Everything else a build does is a node of the library,
-    // which Core offers because Core is what enumerates the registry; this
-    // domain says it can run one (`runsNodes`) and runs whichever the call
-    // names (`./node-run/`).
-    //
-    // **The description below is held to 2,000 characters by Core**, and a
-    // longer one is refused outright rather than cut
-    // (`harness_option.description_invalid`, `harness-options/option.ts`). The
-    // read-list redesign (S4) took the `paginate` sentences out: a read reads one
-    // page and a `paginate` is refused `paginate_retired`, so `pagination` only
-    // says how the list continues, and every page is Next page on the same
-    // handle with a repeat. The paired bound is Core's 700 characters for a node
-    // parameter description, which `extract-list/catalog-text.ts` sits at.
-    //
-    // **A condition may name a column the plan does not keep, and the text says
-    // so** (t194 w36). Live run `run-muq4oaof-464f5bce` kept `plus` and `ad` in
-    // `fields` only to write `plus present` and `ad absent`; the stored answer
-    // had six columns where four were asked, and the judge paired no row though
-    // every asked value was right. The resolver had always taken a detected key
-    // the plan does not keep (`plan-resolution/extraction/conditions.ts`); the
-    // model was never told.
-    //
-    // **Rows a repeat presses are narrowed by the read's where (t378).** Lane
-    // D's build (`run-mv0fuual-f9e6f089`) took "narrow excess later" as leave
-    // to filter at the end of the run, which never changes the rows a repeat
-    // visits, and confirmed all eight requests where four were asked. The
-    // clause fitted inside the 2,000 the paging sentences returned.
-    //
-    // **What a condition may say is Core's one text (t478).** Lane D round 11
-    // (`run-mv5yaapw-6d20d23d`) wrote a listing's `where` while its looks were
-    // withdrawn, and wrote a digit pattern for "five or more". The rules now ride
-    // on the submission's flow format (`core.submit_candidate`, `core.submit_subflow`),
-    // which no withdrawal touches.
-    //
-    // **This points at those rules and never repeats them (R791).** It said them
-    // whole until t790 gave them the date bound: at 1,334 characters they took
-    // this description to 2,641, Core refused it as the registry was built, and
-    // every build ended `pre_provider_validation_failed` before its first turn.
-    // The detection is offered only where a submission is (a recovery explores
-    // with its own options, `recovery/annotation/exploration.ts`), so the rules
-    // are always beside it; the keys named here are what makes the model look,
-    // and the date bound is named because a read runs before any submission.
-    //
-    // **Rows already read are filtered without the page (t970).** The user, 2026-11-19:
-    // a build "spends a lot of time trying to properly filter out the right data by
-    // interacting with the page". Run `run-mwojyaub-a76ac16e` spent $5 and never
-    // dropped a promoted row its read had collected; `run-mwodpw10-3d5748ab` re-read
-    // five pages for each change to one condition. "Narrow the page first" sent
-    // every filter to the page, so the page is narrowed first only where that cuts
-    // reading a lot, and otherwise the rows read are filtered with Core's
-    // `core.set_result_processing`; a mark it filters by is kept in `fields` and
-    // left out of the answer by that processing's `columns`. Rows a press repeats
-    // over are still narrowed by the read's where (t378). The description stays
-    // under the 1,800 characters asserted beside it.
-    tools: [
-      {
-        toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID,
-        description: "Detect a repeating list or table around target handle, else the page's largest list. Returns extraction handle, field keys/labels/kinds/coverage, item count, pagination and paginationBound. Observes only, never a step of the Flow. Run the extraction node with extractList: {handle, fields?: {yourKey: \"fieldKey\" | \"fieldKey@attr\"}, where?: [{field: \"fieldKey\", is: \"absent\"}], minItems?: 0}. The read reads the page shown. pagination says how the list continues: every page is Next page on the same handle (nextPage: {list: handle}) after the read, with repeat on the read through it. Narrow on the page only where it cuts reading a lot; else filter rows read with core.set_result_processing where offered. minItems: 0 allows no rows. where is optional: leave it out and every item is a row, the right first attempt when unsure; narrow excess later. But rows a later step acts on, a press repeated over the read, are narrowed here by where: a condition saved with the answer never changes which rows a repeat visits. Every condition must hold and names a detected column, never guessed item text. It may name a column fields does not keep: keep only the columns asked for and a mark core.set_result_processing filters by. What a condition may say is the where rules in the submission's flow format: is present or absent, a bound on a number (atLeast, atMost, lessThan, greaterThan, equals) or on a date written as text with \"as\": \"date\" (or relative: \"7 days ago\", today), within: \"<n> days\" (or minutes, hours, weeks) up to now, or a text test. A quantity or a date is always compared with a bound, never a pattern. If conditions reject every item, the node returns what it read and says so in its report. Lists mix ads with results: coverage below 1 often marks ads, excluded with is: \"absent\".",
-        inputSchema: { type: "object", properties: { target: { type: "string", pattern: TARGET_HANDLE_PATTERN } }, additionalProperties: false },
-        effect: "observe",
-      },
-      {
-        toolId: WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID,
-        description: "Everything the page holds about one element, named by the handle printed on a page line (tN, copied exactly): its line, every attribute whole (id, class, name, test id, aria-*, ...), its box and where that is, and every other field the capture keeps (role, label, value, options, the list item or table cell it sits in, what covers it, ...). Use it when a line is not enough to tell two alike elements apart or to see why a control behaves as it does. Hidden elements the full page lists can be described too. Observes only, and is never a step of the Flow.",
-        inputSchema: { type: "object", properties: { target: { type: "string", pattern: TARGET_HANDLE_PATTERN } }, required: ["target"], additionalProperties: false },
-        effect: "observe",
-      },
-    ],
+    // Preview expansion reads retained data only; legacy extraction detects its own list internally.
+    tools: [{
+      toolId: "web.show_more",
+      description: "Show the next token-sized range of captured records from one shortened LIST. Use the data already shown first. Copy source, list and the next start cursor exactly from the current view. The new range replaces the previous one; any captured record is reachable by its zero-based start index. Reads retained data only, never recaptures the browser and never becomes a Flow step. Counts refer to captured records, not the site's total.",
+      inputSchema: { type: "object", properties: { source: { type: "string" }, list: { type: "string", pattern: TARGET_HANDLE_PATTERN }, start: { type: "integer", minimum: 0 } }, required: ["source", "list", "start"], additionalProperties: false },
+      effect: "observe"
+    }],
     // One free look before the first paid decision, so the model's first
     // question is asked with the page already in front of it. The argument is
     // this domain's, not the model's, which is what makes it safe to take.
@@ -361,11 +292,12 @@ export function createWebAutomationLlmEvidenceRuntime(
     runsNodes: present<NonNullable<WebAutomationLlmEvidenceRuntime["runsNodes"]>>({
       initial: observationNode ? { node: observationNode, parameters: {}, consequences: [] } : undefined,
       arrival: arrivalNode ? { node: arrivalNode, parameter: "url" } : undefined,
-      runnable: webRunnableNodeIds()
+      runnable: webRunnableNodeIds().filter((id) => webRunnableNode(id)?.actionType !== "web.dom.capture_snapshot")
     }),
     // Every call below reports the states it saw from its own captures
     // (`./capture.ts`, `withCallStates`), which is what makes this true.
     stateDigestsOnCalls: true,
+    validateActionContinuation: (input) => retainedViews.validate({ projectId: input.projectId, flowId: input.flowId, sessionId: selectSession(gateway.eligibleSessionIds()) }, input),
     async executeTool(input) {
       assertActive(input.signal);
       boundedIdentifier(input.projectId, "projectId");
@@ -373,7 +305,7 @@ export function createWebAutomationLlmEvidenceRuntime(
       boundedIdentifier(input.callId, "callId");
       const sessionId = selectSession(gateway.eligibleSessionIds());
       // The build Core frames this call with, and whether the call opens a round of it (`./node-run/build-state/`, t728).
-      const { build, opening } = webNodeBuildOf(input);
+      const { build, opening, coreMove } = webNodeBuildOf(input);
       // A new exploration's model has been told nothing yet, so no answer it
       // gets repeats one an earlier exploration's model got (`./repeated-refusal.ts`).
       // Every round opens with Core's opening call, fresh or continuing, scoped or not.
@@ -392,6 +324,12 @@ export function createWebAutomationLlmEvidenceRuntime(
       // (`./plan-resolution/target-packets.ts` `printed`, t378 W13). A refusal
       // hands back the handle the call named, which that does not print.
       const answered = (answer: WebLlmEvidenceToolExecution): WebLlmEvidenceToolExecution => {
+        const binding = returnedEvidence.get(evidenceScope(input, sessionId));
+        answer.evidence = retainedViews.project({ projectId: input.projectId, flowId: input.flowId, sessionId }, answer.evidence, binding);
+        const evidence = answer.evidence;
+        if (binding && typeof evidence === "object" && evidence !== null && !Array.isArray(evidence) && evidence.pageView !== null && evidence.pageView !== undefined) {
+          retain(binding, answer.evidence as JsonObject);
+        }
         targetPackets.printed({ projectId: input.projectId, flowId: input.flowId }, answer.evidence, answer.resultReason === undefined ? undefined : input.value);
         return repeatedRefusals.answered(webNodeBuildSlot(build), input.toolId, answer);
       };
@@ -400,6 +338,19 @@ export function createWebAutomationLlmEvidenceRuntime(
       // node run reports its own states (`./node-run/run.ts`).
       let observed: WebLlmSnapshotBinding | undefined;
       try {
+        const scope = automationStudioEvidenceBuildScope();
+        const internal = scope === undefined || opening !== undefined || coreMove;
+        const node = input.toolId === WEB_LLM_RUN_NODE_TOOL_ID ? webRunnableNode(input.value.node) : undefined;
+        if (!internal && (input.toolId === WEB_LLM_DETECT_STRUCTURE_TOOL_ID || input.toolId === WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID || input.toolId === "core.full_page" || node?.actionType === "web.dom.capture_snapshot")) {
+          return answered(toolExecution({ ok: false, code: "web.look.retired", message: "Use the current view. Only a shortened LIST can be expanded with web.show_more." }, false, "web.look.retired"));
+        }
+        if (input.toolId === "web.show_more") {
+          const scope = { projectId: input.projectId, flowId: input.flowId, sessionId };
+          const evidence = retainedViews.expand(scope, input.value);
+          const binding = retainedViews.binding(scope);
+          if (evidence.ok === true && binding) retain(binding, evidence);
+          return answered(toolExecution(evidence, false, evidence.ok === true ? "web.show_more.shown" : String(evidence.code)));
+        }
         if (input.toolId === WEB_LLM_RUN_NODE_TOOL_ID) {
           return answered(await runWebOutputNode({
             gateway,
@@ -431,15 +382,6 @@ export function createWebAutomationLlmEvidenceRuntime(
           });
           // It only observes, so the state it found is the state it left.
           return answered(withCallStates(detected, observed, observed));
-        }
-        if (input.toolId === WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID) {
-          return answered(await runWebDescribeElement({
-            gateway,
-            sessionId,
-            request: input,
-            restamp: (binding) => retain(stable(input, binding)),
-            looked: (binding) => looked(input, binding)
-          }));
         }
         throw new Error("web evidence tool is not registered");
       } catch (error) {
@@ -551,7 +493,9 @@ export function createWebAutomationLlmEvidenceRuntime(
         failedAction: { repairParameters: webFailureRepairParameters({ definitionId: input.failedAction.definitionId }) },
       }));
       binding.evidence.repairCandidates = projectWebRepairCandidates(binding.evidence.elements, { definitionId: input.failedAction.definitionId });
-      return publishedWebLlmPage(retainFailure(binding).evidence);
+      const publication = retainedViews.publish({ projectId: input.projectId, flowId: input.flowId, sessionId }, binding);
+      retainFailure(binding, publication as unknown as JsonObject);
+      return publication;
     },
     validateTargetOverrideEvidence(evidence, target, failedAction) {
       // A structured packet, as this domain handed them out before t223: its
@@ -565,7 +509,10 @@ export function createWebAutomationLlmEvidenceRuntime(
       // whatever handles its text prints.
       const retained = retainedFor(evidence);
       if (retained === undefined) return { status: "absent", reason: "evidence_unrecognized" };
-      return validateWebRuntimeTargetOverrideEvidence(retained.evidence, target, failedAction, retained.selectors, retained.drawings);
+      const checked = validateWebRuntimeTargetOverrideEvidence(retained.evidence, target, failedAction, retained.selectors, retained.drawings);
+      const printed = webLlmPrintedTargetHandles(evidence, new Set(retained.evidence.elements.map((element) => element.target)), "line_start");
+      if (checked.status === "resolved" && Object.values(target.handles ?? {}).some((handle) => !printed.has(canonicalWebLlmTargetHandle(handle) ?? handle))) return { status: "absent", reason: "handle_not_issued" };
+      return checked;
     },
     resolveExtractionHandle(input) {
       return extractionHandles.resolve({ projectId: input.projectId, flowId: input.flowId }, input.handle);
@@ -577,7 +524,11 @@ export function createWebAutomationLlmEvidenceRuntime(
       // gives its handles no meaning, and the step is refused, never saved raw.
       const retained = retainedFor(input.handleEvidence);
       if (retained === undefined) return Promise.resolve({ status: "refused", issueCodes: ["web.handle.unknown"] });
-      return resolveWebPlanNodeParameters(input, { targets: webLlmPacketTargets({ projectId: input.projectId, flowId: input.flowId }, retained), extractions: extractionHandles });
+      const scope = { projectId: input.projectId, flowId: input.flowId };
+      const targets = createWebLlmTargetPackets({ publication: "explicit" });
+      targets.remember(scope, retained);
+      targets.printed(scope, input.handleEvidence);
+      return resolveWebPlanNodeParameters(input, { targets, extractions: extractionHandles });
     },
   };
 }

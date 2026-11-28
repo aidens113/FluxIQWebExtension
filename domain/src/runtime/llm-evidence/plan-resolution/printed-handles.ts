@@ -18,7 +18,7 @@
 
 import { canonicalWebLlmTargetHandle } from "../handle-spelling";
 
-const AT_LINE_START = /^(?:t|target\.)[1-9][0-9]{0,5}(?![\p{L}\p{N}_.])/gmu;
+const AT_LINE_START = /^[ \t]*((?:t|target\.)[1-9][0-9]{0,5})(?![\p{L}\p{N}_.])/gmu;
 const ANYWHERE = /(?<![\p{L}\p{N}_.])(?:t|target\.)[1-9][0-9]{0,5}(?![\p{L}\p{N}_])/gu;
 /** How deep a structured result is walked for its strings. */
 const MAX_DEPTH = 8;
@@ -31,7 +31,7 @@ export function webLlmPrintedTargetHandles(value: unknown, held: { has(handle: s
     if (depth > MAX_DEPTH) return;
     if (typeof entry === "string") {
       for (const match of entry.matchAll(pattern)) {
-        const handle = canonicalWebLlmTargetHandle(match[0]);
+        const handle = canonicalWebLlmTargetHandle(where === "line_start" ? match[1] : match[0]);
         if (handle !== undefined && held.has(handle)) printed.add(handle);
       }
       return;
@@ -42,6 +42,20 @@ export function webLlmPrintedTargetHandles(value: unknown, held: { has(handle: s
     }
     if (entry !== null && typeof entry === "object") for (const item of Object.values(entry)) walk(item, depth + 1);
   };
-  walk(value, 0);
+  walk(where === "line_start" ? publishedHandleLines(value) : value, 0);
   return printed;
+}
+
+/** Published views authorize their element lines, never handle-shaped strings in unrelated read rows. */
+function publishedHandleLines(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  const result = value as Record<string, unknown>;
+  if (Object.hasOwn(result, "pageView")) {
+    const view = result.pageView;
+    return typeof view === "object" && view !== null && Array.isArray((view as { lines?: unknown }).lines)
+      ? (view as { lines: Array<{ text?: unknown }> }).lines.map((line) => line.text)
+      : [];
+  }
+  if (typeof result.page === "object" && result.page !== null && !Array.isArray(result.page)) return publishedHandleLines(result.page);
+  return value;
 }

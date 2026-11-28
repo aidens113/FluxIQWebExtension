@@ -76,13 +76,15 @@ const SIDEBAR: Raw[] = (() => {
 
 test("a fieldset's legend gets its own line, before its options, and each option ends with its group", () => {
   assert.deepEqual(pageOf(SIDEBAR).split("\n"), [
-    "[complementary]",
     "t2 h2 \"Refine results\"",
-    "t4 \"Format\"",
-    "t6 checkbox \"Audiobook (12)\" unchecked group=\"Format\"",
-    "t8 checkbox \"Hardcover (4)\" checked group=\"Format\"",
-    "t10 \"Language\"",
-    "t12 checkbox \"English (9)\" unchecked group=\"Language\""
+    "t4 legend \"Format\"",
+    "t5 label \"Audiobook (12)\"",
+    "  t6 checkbox \"Audiobook (12)\" unchecked group=\"Format\"",
+    "t7 label \"Hardcover (4)\"",
+    "  t8 checkbox \"Hardcover (4)\" checked group=\"Format\"",
+    "t10 legend \"Language\"",
+    "t11 label \"English (9)\"",
+    "  t12 checkbox \"English (9)\" unchecked group=\"Language\""
   ]);
 });
 
@@ -95,9 +97,9 @@ test("a table's caption gets its own line", () => {
   ];
   const lines = pageOf(table).split("\n");
   assert.deepEqual(lines.filter((line) => !line.startsWith("[") && !line.startsWith("-")), [
-    "t2 \"Opening hours\"",
-    "t3 \"Monday\" @c1",
-    "t4 \"9:00-17:00\" @c2"
+    "t2 caption \"Opening hours\"",
+    "t3 td \"Monday\" @c1",
+    "t4 td \"9:00-17:00\" @c2"
   ]);
 });
 
@@ -108,10 +110,11 @@ test("a heading drawn by role, and a label naming no control beside it, keep the
     /* 2 */ raw("a", "#sort-relevance", 2, { accessibleName: "Relevance", visibleText: "Relevance", href: `${ORIGIN}/catalogue/search?q=river&sort=relevance` }, { landmark: "main" })
   ];
   const lines = pageOf(elements).split("\n");
-  assert.deepEqual(lines.slice(1, 3), ["t1 \"42 results\"", "t2 \"Sort by\""]);
+  assert.deepEqual(lines.slice(0, 2), ["t1 heading \"42 results\"", "t2 label \"Sort by\""]);
 });
 
-test("a label repeating the control beside it still folds into the control's line", () => {
+test("the label's text and the nested control both retain their lines", () => {
   const page = pageOf(SIDEBAR);
-  assert.equal(page.split("\"Audiobook (12)\"").length - 1, 1, "the option's words once, on its checkbox");
+  assert.equal(page.split("\"Audiobook (12)\"").length - 1, 2);
+  assert.match(page, /^  t6 checkbox "Audiobook \(12\)"/mu);
 });

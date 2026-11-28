@@ -121,6 +121,8 @@ function registeredWith(fails: Fails): { registry: AutomationStudioHarnessOption
     retainSelectors: () => undefined,
     extractionHandles: createWebLlmExtractionHandles(),
     restamp: (scope, binding) => stable.restamp(scope, binding),
+    projectEvidence: undefined,
+    authorizeTarget: undefined,
     sleep: async () => {}
   })));
   return { registry, commands };

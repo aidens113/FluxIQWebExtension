@@ -21,8 +21,9 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 - **Handoff verification:** t1099 and t1101 are merged into both dev branches. Lead independently verified t1101's 510 SQL and 899 parallel tests, then post-sync focused checks/typecheck; Core merge contract gate passed 70 tests. t1099 live visual acceptance remains outstanding (the isolated real-page gallery was unpaired and hidden). Old fixture Lab acceptance is not substituted for the latest real-site requirement.
 - **Full-data implementation preparation:** t1106 is a paired worktree. Its worker is tracing pre-storage filtering, capture limits, JSON validation and dataset retention before freezing the raw capture/receipt contract. Preserve complete originals separately from the derived answer, including legacy Flow reads; inaccessible content is explicit, never labelled complete.
 - **Boundary checks integrated:** t1105 is merged and pushed in both repositories. Three new AST rules fingerprint existing wording/address/punctuation debt; no old baseline entries grew. The new checks caught 24 further wording fingerprints in t1099, corrected with neutral defaults while preserving domain status text. Lead independently verified 24 rule/baseline tests, 47 Core and 24 UI tests, mirror equality and both structure audits; package typecheck and merge contract gate passed. Existing contamination still needs migration.
-- **Capture foundation underway:** t1106 now implements neutral immutable record-framed chunk storage, explicit integrity/completeness receipts, trusted writer ownership and authorized project-level readback. Lead independently reran all 21 SQL/schema tests successfully, including 100,002 records and large/deep values. Portable incremental digest support and final package checks are in progress. This is not wired into browser reads yet. Legacy processing must consume complete originals too: old default truncation is not an intentional user limit. Browser hierarchy capture, command-bound transport and legacy adapters remain required.
+- **Capture foundation verified, integration pending:** t1106 implements neutral immutable record-framed chunk storage, explicit integrity/completeness receipts, trusted writer ownership and authorized project-level readback. Lead independently passed 21 SQL/schema tests (including 100,002 records and large/deep values), six portable digest tests, the browser bundle proof and Core structure audit. Final package checks and public-import checks passed. The foundation is checkpointed on its paired task branches; browser hierarchy capture is next. This is not wired into browser reads yet. Legacy processing must consume complete originals too: old default truncation is not an intentional user limit. Command-bound transport and legacy adapters remain required.
 - **Show-more refinement (lead implementation decision):** expanding an arbitrarily large retained list in one response defeats the preview allowance. Show-more must expose another token-bounded range with explicit source/list cursor, shown range/count and next cursor, while retaining the complete capture and outside-list controls. No total record cap or recapture is introduced; prior permission for unlimited explicit expansion is superseded. This is presentation behavior, not a user-requested data limit.
+- **Current-view unit independently verified:** t1103 passed the lead's 227 domain tests and 68 Core tests, affected package typechecks, both structure audits and mirror/model-text checks. It implements token-triggered previews, retained ranges, current-view delivery, look-tool admission removal and published-handle authorization. Ready for paired integration after output refresh; live browser acceptance remains pending. These checks prove preview isolation, not removal of legacy capture/computation limits.
 
 - **The user's direction (2026-11-28), recorded in AGENTS.md:**
   1. "we need to feed the entire page to the model, no exceptions ... just remove dead characters ('<','/>',etc)" and "we tried saving tokens by reducing data, but actually just made things 10x more complicated for no reason. That ends today."
@@ -34,11 +35,7 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
   7. The same day: "you should push back if any specific suggestions seem like they would add too much time or be more complicated in some way, just tell me what they are." Pushback is under Risks And Pushback.
 - **Why.** The user's three manual runs on eldorado.gg (logs in `test-runs/manual-panel/`) failed in how the model is fed. A full page of 180,000 characters arrived in 10 parts, with hidden menus first. Handles went stale between views. Repeat calls were refused, and look calls were spent on asking for what was already there.
 - **Done:** initial audit, page-size investigation and phase 1b measurement tooling. Product implementation is in progress and has not been accepted. The original rules are in AGENTS.md (`0d8911be1`).
-- **Running:**
-  - t1099 (live statuses) is integrating;
-  - t1101 (answer-first endings tests) is working.
-
-  Neither depends on this plan. t1099's status words fall under phase 6's text rule.
+- **Running:** t1103 (current model view), t1104 (ordered action batches), and t1106 (complete source capture). t1099 and t1101 are integrated in both repositories; their earlier running entries below are historical.
 - **Phase 1 measured (2026-11-28, `reports/phase-1-page-size.md`, real Chromium, 8 real pages, chars/3.5 tokens):**
   - V1 (everything) is 79k-570k tokens per page: eldorado 113k, BBC 110k, Remote OK 261k, discuss.python.org 176k, IKEA 444k, Nike 570k.
   - V2 (no script or style bodies) cuts 15-59%. V3 (also no SVG path data or base64) cuts a further 12% on eldorado and 53% on discourse. V4 (long classes) adds little.
@@ -293,6 +290,18 @@ Their key metric is total tokens per correctly completed workflow, including ret
 - **Phase 7:** real-site runs reviewed by the lead, with the runs, costs and model inputs recorded here.
 
 ## Work Ledger
+
+### 2026-11-28 - Current-view delivery independently verified
+- Changed: domain lean view and token-triggered retained list ranges; look tools removed from offer/admission; unseen/stale handles refused; latest whole view projected through neutral Core current-view semantics.
+- Validation: lead reran exact owner commands recorded in `reports/t1103-current-view.md`: `node scripts/test-domain.mjs` with its owner fragments -> 227 passed; Core `pnpm.cmd exec vitest run` with its owner paths -> 68 passed in 7 files.
+- Validation: domain source/test `tsc` -> exit 0; `pnpm.cmd --filter fluxiq check` -> exit 0; both `node scripts/structure-audit.mjs` -> passed; mirror -> 88 files match; model-text -> ok. Baselines regenerated only to ratchet removed violations.
+- Limits: no real-site Flow acceptance, exact tokenizer measurement or full-data capture integration claimed. Continue t1104 batching and t1106 complete capture before integrated real-site testing.
+
+### 2026-11-28 - Capture foundation independently verified
+- Changed: t1106 adds immutable streamed source captures, trusted write scope, authorized project readback and portable incremental integrity checks. Browser producers and runtime integration remain pending.
+- Validation: `pnpm.cmd --filter fluxiq exec vitest run src/framework/persistence/automation/project/dataset-captures/tests src/framework/persistence/automation/project/tests/schema.test.ts` -> lead observed 21 passed, including 100,002 records and values beyond former size/depth limits.
+- Validation: `pnpm.cmd --filter @fluxiq/contracts exec vitest run src/dataset-captures/tests/digest.test.ts` -> lead observed 6 passed; `pnpm.cmd exec esbuild packages/contracts/src/records.ts --bundle --platform=browser --format=esm --outfile="$env:TEMP/t1106-lead-records-browser.mjs"` -> exit 0, 125.5 KiB; `node scripts/structure-audit.mjs` -> passed, 588 warnings / 1757 baselined.
+- Follow-up: stream complete browser hierarchies into authenticated command-bound storage, bind execution receipts and complete-data processing, then prove exploration/runtime/replay without truncation. No full sweep, paid calls or browser acceptance claimed.
 
 ### 2026-11-28 - Domain boundary guards integrated
 - Changed: three AST guards and exact downstream mirror; initial intake of 801 wording, 16 address and 6 punctuation fingerprints; corrected 24 newly detected status wording findings without raising the baseline.

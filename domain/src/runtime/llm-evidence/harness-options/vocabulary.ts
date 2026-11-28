@@ -17,9 +17,7 @@ export const WEB_RECOVERY_HARNESS_OPTION_IDS = [
   "web.recovery.press",
   "web.recovery.enter_field",
   "web.recovery.wait_for_change",
-  "web.recovery.navigate_in_scope",
-  "web.recovery.detect_repeating_structure",
-  "web.recovery.describe_element"
+  "web.recovery.navigate_in_scope"
 ] as const;
 
 export type WebRecoveryHarnessOptionId = (typeof WEB_RECOVERY_HARNESS_OPTION_IDS)[number];
@@ -31,6 +29,6 @@ export const WEB_RECOVERY_PRESS_OPTION_ID = WEB_RECOVERY_HARNESS_OPTION_IDS[0];
 export const WEB_RECOVERY_ENTER_FIELD_OPTION_ID = WEB_RECOVERY_HARNESS_OPTION_IDS[1];
 export const WEB_RECOVERY_WAIT_OPTION_ID = WEB_RECOVERY_HARNESS_OPTION_IDS[2];
 export const WEB_RECOVERY_NAVIGATE_OPTION_ID = WEB_RECOVERY_HARNESS_OPTION_IDS[3];
-export const WEB_RECOVERY_DETECT_OPTION_ID = WEB_RECOVERY_HARNESS_OPTION_IDS[4];
+export const WEB_RECOVERY_DETECT_OPTION_ID = "web.recovery.detect_repeating_structure";
 /** One element in full, named by a handle this exploration was shown (t223). */
-export const WEB_RECOVERY_DESCRIBE_OPTION_ID = WEB_RECOVERY_HARNESS_OPTION_IDS[5];
+export const WEB_RECOVERY_DESCRIBE_OPTION_ID = "web.recovery.describe_element";
