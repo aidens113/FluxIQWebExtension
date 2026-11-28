@@ -6,6 +6,7 @@ import type { TestContext } from "node:test";
 import type { ActionabilityRejectionCode, InPlaceEffect, PressSignal, RateLimitNotice, RobotCheckSighting } from "../../../action-runtime";
 import type { BrowserActionCommand } from "../../../types";
 import { clickAction } from "../../click";
+import type { ActionProgressPort } from "../../../../shared/action-progress";
 import { dependencies } from "./dependencies";
 import { fakePage, installMouseEvent, type PageBehaviour } from "./page";
 import { fakeCheckWatch, fakeIgnoredWatch, fakeNoticeWatch, fakeWatch } from "./watches";
@@ -34,6 +35,7 @@ export async function click(
   const deps = dependencies(page.element, watch.make, notices, checks, ignored, pressing.pressableAgain ?? true, pressing.againAs, undefined, replaced);
   // A command of its own, as each command Core sends is: the verb counts its extra press against the object
   // (`action-runtime/ignored-press/command-presses.ts`), and the shared CLICK would carry one row's into the next.
+  if (pressing.progress) deps.progress = pressing.progress;
   const command = action === CLICK ? { ...CLICK } : action;
   const result = await clickAction(command, deps, startedAt);
   return { result, command, events: page.events, watch: watch.record, notices: notices.record, checks: checks.record, ignored: ignored.record, unchangedAsked: ignored.unchangedAsked };
@@ -57,6 +59,8 @@ export type PressOptions = {
   settledUnchanged?: boolean | "announced";
   /** The same, for the press made once more when it is looked at (t896); it was not unless a row says so. */
   secondSettledUnchanged?: boolean | "announced";
+  /** Where the verb tells its waits (t1099); none unless a row watches them. */
+  progress?: ActionProgressPort;
 };
 
 /** The events of one press, from the hover to the click, with the watches a first press on a button starts. */

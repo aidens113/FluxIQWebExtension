@@ -33,6 +33,7 @@ import type { RecordingEvidenceReporter } from "../recording-evidence";
 import type { RecordingStartRefusal } from "../recording-start/index";
 import { RuntimeStatusTracker } from "../runtime-status";
 import { ServerCommandChannel, type ServerCommandChannelDeps } from "../server-command-channel";
+import { ACTION_PROGRESS_MESSAGE, type ActionProgressPort } from "../../../shared/action-progress";
 
 function harness(savedSettings: Partial<FluxIQSettings> = {}, extra: Partial<ServerCommandChannelDeps> = {}) {
   const calls: string[] = [];
@@ -596,4 +597,51 @@ test("a traced fact check's answer carries the references; an untraced one is se
 
 test("the channel adds no browser-local humanness to a command: it reaches the router as Core sent it", () => {
   assert.equal(typeof (harness({}).channel as unknown as { withSavedHumanness?: unknown }).withSavedHumanness, "undefined");
+});
+
+// `client.action_progress` (t1099): a running command's told waits go out on the
+// live socket as Core's contract, before its result and never after it; a page's
+// progress for it is forwarded the same way; and while the socket is not
+// connected nothing is sent or queued, since a wait told after the socket is back
+// is long over. The router is not run: the entry is opened as `execute_action` opens it.
+
+type ProgressListener = (message: unknown, sender: { id?: string }) => unknown;
+type ProgressEntries = { progress: { begin(commandId: string): ActionProgressPort } };
+
+function progressHarness(t: TestContext, state: string) {
+  const listeners = new Set<ProgressListener>();
+  const global = globalThis as { chrome?: unknown };
+  const before = global.chrome;
+  t.after(() => { global.chrome = before; });
+  global.chrome = { runtime: { id: "own-extension", onMessage: { addListener: (listener: ProgressListener) => void listeners.add(listener), removeListener: (listener: ProgressListener) => void listeners.delete(listener) } } };
+  const h = harness({}, { gateway: { noteMessageReceived: () => undefined, state: () => state } as unknown as GatewaySession });
+  const page = (message: unknown): void => {
+    for (const listener of [...listeners]) listener(message, { id: "own-extension" });
+  };
+  return { ...h, page, entries: h.channel as unknown as ProgressEntries };
+}
+
+test("a running command's waits go out on the socket before its result, and nothing after it", async (t) => {
+  const h = progressHarness(t, "connected");
+  const port = h.entries.progress.begin("c-told");
+  port.wait("site_pace", "loads_spaced", 3_000)();
+  h.page({ type: ACTION_PROGRESS_MESSAGE, commandId: "c-told", kind: "retrying", reason: "target_missing", seconds: 1 });
+  const endLate = port.wait("page_loading", "navigation", 2_000);
+  h.runtimeStatus.startAction({ commandId: "c-told", actionType: "web.dom.click" });
+  await (h.channel as unknown as ResultReply).sendActionResult({ commandId: "c-told", actionType: "web.dom.click", status: "succeeded", validation: { status: "none", reason: "not-yet-validated" }, startedAt: 100, finishedAt: 150 }, 3, 0);
+  endLate();
+  h.page({ type: ACTION_PROGRESS_MESSAGE, commandId: "c-told", kind: "acting" });
+  port.wait("humanness", undefined, 5_000);
+  const kinds = h.sent.map((message) => message.type === "client.action_progress" ? (message.payload as { kind: string }).kind : message.type);
+  assert.deepEqual(kinds.slice(0, 5), ["site_pace", "acting", "retrying", "page_loading", "client.action_result"]);
+  assert.deepEqual(kinds.slice(5).filter((kind) => !kind.startsWith("client.")), [], "nothing is told after the result");
+  assert.deepEqual(h.sent[0]?.payload, { commandId: "c-told", kind: "site_pace", reason: "loads_spaced", seconds: 3 });
+});
+
+test("while the socket is not connected nothing is sent or queued for a wait", (t) => {
+  const h = progressHarness(t, "reconnecting");
+  const port = h.entries.progress.begin("c-offline");
+  port.wait("page_loading", "loading", 4_000)();
+  h.page({ type: ACTION_PROGRESS_MESSAGE, commandId: "c-offline", kind: "acting" });
+  assert.deepEqual(h.sent, []);
 });

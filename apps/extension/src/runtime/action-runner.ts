@@ -38,6 +38,7 @@ import { navigationAddress, navigationTargetTab, verifyNavigationLanding } from 
 import { unsupportedAutomationPageReason } from "./unsupported-page";
 import { ownPageRefusedResult } from "./own-page";
 import { parsedUrl } from "../shared/parsed-url";
+import { reportedWait, type ActionProgressPort } from "../shared/action-progress";
 
 export type BrowserActionRunRequest = {
   action: BrowserActionCommand;
@@ -73,6 +74,11 @@ export type BrowserActionRunRequest = {
    * tab open yet it runs where an unleased command would. A named tab still wins.
    */
   leased?: boolean;
+  /**
+   * Where the command's waits are told (t1099, `client.action_progress`): the
+   * page loading, a new tab settling, the site's pace. Absent, they run untold.
+   */
+  progress?: ActionProgressPort | undefined;
 };
 
 export type BrowserActionRunResult = {
@@ -100,7 +106,7 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
   if (action.actionType === "web.browser.tab") {
     // Opening, closing or switching tabs is no read: no kept look stands past it.
     keptLooks.forget(undefined);
-    const result = await runBrowserTabAction(action, { attachTabForRecording: request.attachTabForRecording, verifyLanding: (tabId, url, startedAt) => verifyNavigationLanding(action, startedAt, tabId, url, { opened: true, reloaded: false }, { frames: allTabFrames, send: sendToTab }, request.pace) });
+    const result = await runBrowserTabAction(action, { attachTabForRecording: request.attachTabForRecording, progress: request.progress, verifyLanding: (tabId, url, startedAt) => verifyNavigationLanding(action, startedAt, tabId, url, { opened: true, reloaded: false }, { frames: allTabFrames, send: sendToTab }, request.pace) });
     const selected = currentAutomationTabId();
     const operation = tabRequestForAction(action);
     const attachedForLanding = operation?.operation === "open" && operation.url !== undefined;
@@ -127,7 +133,7 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
   }
   const isNavigation = action.actionType === "web.browser.navigate" && Boolean(action.url);
   // Booked and waited out before the tab is driven, since driving it is the load.
-  const navigationPace = isNavigation && action.url && request.pace ? await paceNavigation(request.pace, action.url) : undefined;
+  const navigationPace = isNavigation && action.url && request.pace ? await paceNavigation(request.pace, action.url, undefined, request.progress) : undefined;
   // The resolution drives the tab when the action is a navigation, and reports
   // what that drive did: the only evidence there is that the navigation was
   // any work at all.
@@ -171,7 +177,7 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
   }
 
   // Ready at once while the last look's document stands and nothing has navigated the tab since (task speed S3).
-  if (!await readyFromSnapshot(tabId)) await waitForTabReady(tabId);
+  if (!await readyFromSnapshot(tabId)) await reportedWait(request.progress, "page_loading", "loading", () => waitForTabReady(tabId));
   await request.attachTabForRecording(tabId);
   const addressed = frameId !== undefined || frameUrlPathForAction(action) !== undefined;
   // A whole-tab look a build or a Flow takes (`checkWaitMs`, `domain/src/actions/check-wait.ts`)
@@ -190,7 +196,7 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
     const delivery = trackActionDelivery(sendToTab);
     let inFrame: BrowserActionRunResult;
     try {
-      inFrame = await runActionInFrame(action, startedAt, tabId, frameId, request.pace, delivery, request.noteDispatch);
+      inFrame = await runActionInFrame(action, startedAt, tabId, frameId, request.pace, delivery, request.noteDispatch, request.progress);
     } catch (error) {
       // The document the command reached refused it as FluxIQ's own page
       // (`content/own-document/`): nothing was done there, and it is said as the refusal it is.
@@ -263,7 +269,8 @@ async function tabRequestFor(
   request: BrowserActionRunRequest,
   isNavigation: boolean
 ): Promise<Parameters<typeof resolveAutomationTab>[0]> {
-  const tabRequest: Parameters<typeof resolveAutomationTab>[0] = { active: true };
+  // A tab driven or opened for the action tells its wait to settle (t1099).
+  const tabRequest: Parameters<typeof resolveAutomationTab>[0] = { active: true, progress: request.progress };
   const namedTabId = tabIdForAction(action);
   if (isNavigation && action.url) {
     tabRequest.initialUrl = action.url;
@@ -465,7 +472,8 @@ async function runActionInFrame(
   recordedFrameId: number | undefined,
   pace: OriginPace | undefined,
   delivery: ActionDelivery,
-  noteDispatch: BrowserActionRunRequest["noteDispatch"]
+  noteDispatch: BrowserActionRunRequest["noteDispatch"],
+  progress: ActionProgressPort | undefined
 ): Promise<BrowserActionRunResult> {
   const choice = await waitForFrameChoice(
     { listFrames: () => allTabFrames(tabId), now: () => Date.now(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
@@ -490,7 +498,7 @@ async function runActionInFrame(
   // page that went by itself is not taken for the press (t968, `act-mark/`).
   const mark = pressJudgedByLanding(action, targetFrameId) ? watchActMark(tabId, targetFrameId) : undefined;
   const message = mark ? { ...executeActionMessage(action, frameId), actMark: mark.token } : executeActionMessage(action, frameId);
-  const send = () => sendAction(action, tabId, message, targetFrameId, pace, delivery);
+  const send = () => sendAction(action, tabId, message, targetFrameId, pace, delivery, progress);
   // The last moment before the page can act: the in-flight record names where it went.
   await noteDispatch?.(tabId, targetFrameId);
   const drivenBefore = currentAutomationTabId();
@@ -498,7 +506,7 @@ async function runActionInFrame(
   // navigation is judged by the state it asked for, read on the new document.
   let result: BrowserActionResult;
   try {
-    result = await sendClickCheckingLanding(action, tabId, send, LANDED_TAB_ACCESS, pace, targetFrameId, mark);
+    result = await sendClickCheckingLanding(action, tabId, send, { send: LANDED_TAB_ACCESS.send, settle: LANDED_TAB_ACCESS.settle, progress }, pace, targetFrameId, mark);
   } finally {
     mark?.stop();
   }
@@ -542,19 +550,21 @@ async function sendAction(
   message: Record<string, unknown>,
   frameId: number,
   pace: OriginPace | undefined,
-  delivery: ActionDelivery
+  delivery: ActionDelivery,
+  progress?: ActionProgressPort
 ): Promise<BrowserActionResult> {
   if (action.actionType === "web.dom.next_page") {
-    const send = () => sendNextPageAcrossDocuments(action, tabId, message, frameId, { send: delivery.send, makeReady: ensureContentScript });
+    const send = () => sendNextPageAcrossDocuments(action, tabId, message, frameId, { send: delivery.send, makeReady: ensureContentScript }, progress);
     if (pace === undefined) return await send();
-    const { value, tally } = await withPagePace(pace, tabId, frameId, send);
+    const { value, tally } = await withPagePace(pace, tabId, frameId, send, progress);
     return withPaceNote(value, tally);
   }
   try {
     return await delivery.send<BrowserActionResult>(tabId, message, frameId);
   } catch (error) {
     if (!RESENT_ACROSS_NAVIGATION.has(action.actionType) || !metNavigatingPage(error)) throw error;
-    await waitForTabReady(tabId);
+    // The page the read met navigating, settling before the read is sent again: told as the next page loading (t1099).
+    await reportedWait(progress, "page_loading", "navigation", () => waitForTabReady(tabId));
     return await delivery.send<BrowserActionResult>(tabId, message, frameId);
   }
 }

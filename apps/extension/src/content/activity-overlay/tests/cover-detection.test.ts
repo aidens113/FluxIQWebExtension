@@ -66,7 +66,7 @@ function onStubPage(hit: () => unknown, body: (hits: () => number) => void): voi
   const globals = globalThis as unknown as Record<string, unknown>;
   const saved = { document: globals["document"], window: globals["window"], getComputedStyle: globals["getComputedStyle"], CSS: globals["CSS"] };
   const savedClasses = new Map(DOM_CLASSES.map((name) => [name, Object.getOwnPropertyDescriptor(globals, name)]));
-  for (const name of DOM_CLASSES) if (!savedClasses.get(name)) globals[name] = class {};
+  for (const name of DOM_CLASSES) if (typeof globals[name] !== "function") globals[name] = class {};
   let hits = 0;
   const html = pageElement("HTML", { left: 0, top: 0, ...VIEW }, "static");
   const body_ = pageElement("BODY", { left: 0, top: 0, ...VIEW }, "static");
@@ -90,7 +90,10 @@ function onStubPage(hit: () => unknown, body: (hits: () => number) => void): voi
     globals["window"] = saved.window;
     globals["getComputedStyle"] = saved.getComputedStyle;
     globals["CSS"] = saved.CSS;
-    for (const [name, descriptor] of savedClasses) if (!descriptor) delete globals[name];
+    for (const [name, descriptor] of savedClasses) {
+      if (descriptor) Object.defineProperty(globals, name, descriptor);
+      else delete globals[name];
+    }
   }
 }
 
@@ -121,6 +124,23 @@ test("the same check does report a page banner at that point, so the silence is 
     const evidence = overlayEvidence([button as unknown as Element]);
     assert.equal(evidence?.blockedCount, 1, "the button is covered by the page's own banner");
   });
+});
+
+test("the stub page replaces an undefined DOM constructor and restores its descriptor", () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "HTMLInputElement");
+  const undefinedConstructor = { value: undefined, writable: true, enumerable: false, configurable: true };
+  Object.defineProperty(globalThis, "HTMLInputElement", undefinedConstructor);
+  try {
+    const banner = pageElement("DIV", { left: 0, top: 0, ...VIEW }, "fixed");
+    const button = pageElement("BUTTON", { left: 16, top: 327, width: 120, height: 40 }, "static");
+    onStubPage(() => banner, () => {
+      assert.equal(overlayEvidence([button as unknown as Element])?.blockedCount, 1);
+    });
+    assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, "HTMLInputElement"), undefinedConstructor);
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "HTMLInputElement", saved);
+    else Reflect.deleteProperty(globalThis, "HTMLInputElement");
+  }
 });
 
 test("the interference defence never takes the pill for a layer to clear, at any probe point", () => {

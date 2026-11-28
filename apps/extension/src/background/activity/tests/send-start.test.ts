@@ -66,6 +66,7 @@ test("a send puts the starting status on the page and in the panels at once, and
   assert.equal(h.drawn()?.headline, STARTING_HEADLINE, "on the page before Core has answered");
   assert.deepEqual([h.drawn()?.working, h.drawn()?.kind, h.drawn()?.detail], [true, "starting", null]);
   assert.equal(h.panels.at(-1)?.display?.headline, STARTING_HEADLINE, "the panels show the same status");
+  assert.deepEqual([h.drawn()?.status?.kind, h.drawn()?.status?.text], ["starting", STARTING_HEADLINE], "the live status says it is starting (t1099)");
   send.answer(started);
   assert.deepEqual(await answered, started, "the answer is handed back as it came");
   h.clock.advance(700);

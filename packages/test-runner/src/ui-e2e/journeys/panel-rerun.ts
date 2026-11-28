@@ -63,7 +63,7 @@ export async function rerunSavedFlow(session: JourneySession, flow: SavedJourney
   const manifest = await loadScenarioManifest(config.repositoryRoot, flow.scenarioId);
   let dataset: SavedFlowRerun["dataset"] = null;
   if (flow.judge.kind === "dataset") {
-    const entry = manifest.expected.extracted?.[0];
+    const entry = flow.oracle?.extracted ?? manifest.expected.extracted?.[0];
     if (!entry) throw new RunnerFailure("fixture.invalid", "The saved extraction's scenario lists no expected records", { details: { reasonCode: "extraction.oracle_missing" } });
     const judged = judgeStoredDataset(await readSingleRunDataset(control, { projectId: state.projectId, runId: execution.runId }), entry, { scenarioOrigin: new URL(scenarioUrl).origin });
     assertDatasetJudgement(judged);
@@ -71,7 +71,7 @@ export async function rerunSavedFlow(session: JourneySession, flow: SavedJourney
       throw new RunnerFailure("runtime.behavior", "The rerun stored a different answer than the saved run", { details: { reasonCode: "restart.dataset_changed", flow: flow.label, savedRecords: flow.judge.records, rerunRecords: judged.observedRecords } });
     }
     dataset = { records: judged.observedRecords, sha256Equal: true, expectedRecords: judged.expectedRecords, matchedRecords: judged.matchedRecords };
-  } else if (!await finalStateHolds(manifest.expected.finalState ?? [], scenarioPage)) {
+  } else if (!await finalStateHolds(flow.oracle?.finalState ?? manifest.expected.finalState ?? [], scenarioPage)) {
     throw new RunnerFailure("runtime.behavior", "The rerun did not reach the scenario's final-state oracle", { details: { reasonCode: "restart.oracle_not_reached", flow: flow.label } });
   }
   unchanged(await readSavedFlowIdentity(control, flow), "restart.flow_changed_by_rerun");

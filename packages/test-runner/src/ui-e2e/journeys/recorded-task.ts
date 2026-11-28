@@ -19,6 +19,7 @@
 // The demonstrated values are the ones each scenario's oracle names, so a
 // recorded Flow reaches that oracle on the baseline page.
 import type { Page } from "@playwright/test";
+import type { ExpectedFact } from "@fluxiq-web-extension/test-contracts";
 import type { BrowserEvidenceRecorder } from "../../browser-evidence.js";
 import { RunnerFailure } from "../../failure.js";
 import {
@@ -26,6 +27,7 @@ import {
   provisionDemoFlow, recordingIds, waitForNewRecording,
 } from "../../demo-workspace/index.js";
 import { selectOptionByKeyboard } from "../../trusted-input/index.js";
+import { declineNotificationsPrompt, setStoreMode, STORE_SEARCH_PATH, STORE_START_PATH } from "./everything-store-page.js";
 import { connectExtensionForProject } from "./extension-project.js";
 import { JOURNEY_RECORDING_FINALIZE_TIMEOUT_MS, journeyFlowConfiguration, type JourneyProjectKey, type JourneySession } from "./session.js";
 
@@ -37,6 +39,10 @@ export type RecordedTask = Readonly<{
   scenarioPath: string;
   /** The actions a recording of the task must generate; a navigation or scroll the recorder observed may come with them. */
   requiredOutputs: readonly string[];
+  /** The facts that hold once the task is done and do not hold on the page it starts from; the scenario manifest's final-state oracle when absent. */
+  oracle?: readonly ExpectedFact[];
+  /** How many actions beyond `requiredOutputs` a recording may add (a navigation, a scroll, a prompt answered); 3 when absent. */
+  extraActions?: number;
   /** Performs the task on the baseline page and waits until the page shows it done. */
   demonstrate(page: Page, evidence: BrowserEvidenceRecorder): Promise<void>;
   /** Arms the fixture's drift through its own page control and waits for the page to show it. */
@@ -54,19 +60,31 @@ async function waitForText(page: Page, testId: string, text: string, reasonCode:
 export const RECORDED_TASKS: Readonly<Record<RecordedTaskId, RecordedTask>> = {
   "missing-target": {
     id: "missing-target",
-    scenarioId: "llm-target-drift",
-    scenarioPath: "/scenarios/llm-target-drift/",
-    requiredOutputs: ["web.dom.click"],
+    scenarioId: "everything-store",
+    scenarioPath: STORE_START_PATH,
+    requiredOutputs: ["web.dom.type", "web.dom.click"],
+    // The search is submitted: the store answers a first search at its results address (a browser check passes onto the
+    // results there), and a page that never searched is still at its start page.
+    oracle: [{ id: "search-submitted", subject: "document", predicate: "path", value: STORE_SEARCH_PATH }],
+    // The notifications prompt is answered inside the recording, since a Flow run on a fresh page meets it again.
+    extraActions: 4,
     async demonstrate(page, evidence) {
-      await evidence.step("scenario", "task-activate-target", "Activate the target", () => page.getByTestId("diagnosis-target").click());
-      await waitForText(page, "result", "Completed: 1", "task.demonstration_failed");
+      await declineNotificationsPrompt(page, evidence, "task-decline-notifications");
+      await evidence.step("scenario", "task-type-search", "Type the search words", () => page.locator('form[role="search"] input[name="k"]').fill("tidewell kettle"));
+      await evidence.step("scenario", "task-activate-target", "Press the header's search button", () => page.getByTestId("nav-search-submit").click());
+      await page.waitForURL(/\/everything-store\/s\?/u, { timeout: 10_000 }).catch(() => {
+        throw new RunnerFailure("runtime.behavior", "The scenario page did not reach the state the step waits for", { details: { reasonCode: "task.demonstration_failed" } });
+      });
     },
+    // The store's `redesigned-header` rendering takes the search button's test id away and renames it, so nothing is left for the recorded press to resolve.
     async armDrift(page, evidence) {
-      await evidence.step("scenario", "task-arm-drift", "Remove the recorded target", () => page.getByTestId("introduce-missing-target").click());
-      await waitForText(page, "drift-mode", "Mode: missing", "task.drift_not_armed");
+      await setStoreMode(page, evidence, "redesigned-header", "task-arm-drift", "Redesign the header: the recorded search button loses its test id");
+      await page.locator('[data-testid="nav-search-submit"]').waitFor({ state: "detached", timeout: 10_000 }).catch(() => {
+        throw new RunnerFailure("runtime.behavior", "The scenario page did not reach the state the step waits for", { details: { reasonCode: "task.drift_not_armed" } });
+      });
     },
     async resetDrift(page, evidence) {
-      await evidence.step("scenario", "task-reset-drift", "Restore the recorded target", () => page.getByTestId("restore-target").click());
+      await setStoreMode(page, evidence, "baseline", "task-reset-drift", "Restore the original header");
     },
   },
   "redesigned-field": {
@@ -130,7 +148,8 @@ export function assertRecordedTaskFlow(task: RecordedTask, document: Record<stri
   const nodes = Array.isArray(document.nodes) ? document.nodes as Array<Record<string, any>> : [];
   const outputs = nodes.map(node => String(node.parameterValues?.outputId ?? ""));
   const allowed = new Set([...task.requiredOutputs, "web.browser.navigate", "web.dom.scroll"]);
-  const valid = nodes.length >= task.requiredOutputs.length && nodes.length <= task.requiredOutputs.length + 3
+  const extra = task.extraActions ?? 3;
+  const valid = nodes.length >= task.requiredOutputs.length && nodes.length <= task.requiredOutputs.length + extra
     && task.requiredOutputs.every(output => outputs.includes(output))
     && outputs.every(output => allowed.has(output))
     && nodes.every(node => node.definitionId === "builtin.policy.action"
@@ -139,7 +158,7 @@ export function assertRecordedTaskFlow(task: RecordedTask, document: Record<stri
 }
 
 function recordedTaskProfile(task: RecordedTask): DemoFlowProfile {
-  const counts = Array.from({ length: 4 }, (_unused, extra) => task.requiredOutputs.length + extra);
+  const counts = Array.from({ length: (task.extraActions ?? 3) + 1 }, (_unused, extra) => task.requiredOutputs.length + extra);
   return {
     // Named for this journey alone; see `journeyFlowConfiguration` in `session.ts`.
     subflowName: "Recorded task steps",

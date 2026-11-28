@@ -6,8 +6,10 @@
 // the journeys' topology is chosen.
 export * from "./dataset-judgement.js";
 export * from "./dataset-panel.js";
+export * from "./everything-store-page.js";
 export * from "./extension-project.js";
 export * from "./extension-shots.js";
+export * from "./extraction-task.js";
 export * from "./extraction.js";
 export * from "./failure-log.js";
 export * from "./failure-presentation.js";
@@ -21,4 +23,5 @@ export * from "./restart-reuse.js";
 export * from "./saved-flow.js";
 export * from "./screenshots.js";
 export * from "./session.js";
+export * from "./status-shots.js";
 export * from "./timeline.js";

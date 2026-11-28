@@ -6,6 +6,7 @@
 import type { BrowserActionCommand, BrowserActionResult } from "../shared/protocol";
 import { PAGE_MOVE_MARK_MESSAGE, readPageMoveMark, type PageMoveMark } from "../shared/extraction-continuation";
 import { tabIsOpen, waitForTabReady } from "./automation-tab";
+import { reportedWait, type ActionProgressPort } from "../shared/action-progress";
 
 type FrameMessaging = {
   send<TResponse>(tabId: number, message: unknown, frameId: number): Promise<TResponse>;
@@ -22,7 +23,8 @@ export async function sendNextPageAcrossDocuments(
   tabId: number,
   message: Record<string, unknown>,
   frameId: number,
-  frames: FrameMessaging
+  frames: FrameMessaging,
+  progress?: ActionProgressPort
 ): Promise<BrowserActionResult> {
   const token = crypto.randomUUID();
   const startedAt = Date.now();
@@ -53,7 +55,8 @@ export async function sendNextPageAcrossDocuments(
       } catch (error) {
         stalled = progressed ? 0 : stalled + 1;
         if (frameId !== TOP_FRAME_ID || stalled > STALLED_DOCUMENTS_ALLOWED || !await tabIsOpen(tabId)) throw error;
-        await waitForTabReady(tabId);
+        // The document the press loaded, still settling: told as the next page loading (t1099).
+        await reportedWait(progress, "page_loading", "navigation", () => waitForTabReady(tabId));
         await frames.makeReady(tabId, frameId);
       }
     }

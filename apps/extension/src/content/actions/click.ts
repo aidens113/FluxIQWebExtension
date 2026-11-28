@@ -199,6 +199,7 @@ import { pageWorkBudgetRemainingMs } from "../action-runtime/recovery";
 import { aimPress, commandHumanness, misclickBefore, recordHumanness } from "../action-runtime/humanness";
 import { toggleReadingOf } from "./toggle-reading";
 import type { ContentActionDependencies } from "./types";
+import { reportedWait } from "../../shared/action-progress";
 
 /** Where a press made once more is aimed above humanness 0, given the target as it then stands and the gate's answer for it (header). */
 type AimAgain = (target: Element, now: Extract<ActionabilityReport, { actionable: true }>) => ClickPoint;
@@ -448,7 +449,8 @@ async function pressInPlace(
   // After a first press that came to nothing, this one is looked at the same way: a second change that came and
   // went is no more an answer than the first was.
   const target = liveTarget(element, action, deps);
-  const second = await press(target, aimAgain ? aimAgain(target, now) : report.point, action, deps, startedAt, settled);
+  // Told as a retry for a press the page ignored, once its watch has run long enough to notice (t1099).
+  const second = await reportedWait(deps.progress, "retrying", "ignored_press", () => press(target, aimAgain ? aimAgain(target, now) : report.point, action, deps, startedAt, settled));
   if (second.refused) return refusal(action, deps, startedAt, second.refused, evidence());
   if (second.sighting && second.sighting.outcome !== "cleared") return deps.needsPerson(action, startedAt, second.sighting, evidence());
   if (settled) return afterSettled(second, first.noticeOnly, element, report, action, deps, startedAt, evidence, measure);

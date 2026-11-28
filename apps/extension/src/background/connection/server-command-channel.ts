@@ -9,6 +9,7 @@
 
 import type { ClientGatewayCommandReconciliation, ClientGatewayHostLeaseLedger } from "@fluxiq/client-gateway-websocket";
 import type { ClientGatewayTraceResultMetadata } from "fluxiq/client-gateway";
+import type { ClientGatewayActionProgress } from "@fluxiq/contracts/client-gateway";
 import {
   createWebAutomationRecordingEvent,
   gatewayActionResultFromBrowserResult,
@@ -44,6 +45,7 @@ import { captureMergedTabSnapshot, prepareMergedTabSnapshot, type DomSnapshotPay
 import type { EventSequence } from "./event-sequence";
 import type { GatewayMessageSender, GatewaySession } from "./gateway-session";
 import { sessionHostLeaseLedger } from "./host-lease/index";
+import { CommandProgressBook } from "./action-progress/index";
 import { frameDocumentId, inFlightRecordArea, webCommandReconciliation } from "./in-flight/index";
 import type { RecordingEvidenceReporter } from "./recording-evidence";
 import { classifyRecordingStartRefusal } from "./recording-start/index";
@@ -122,6 +124,8 @@ export class ServerCommandChannel {
   private readonly hostLeases: ClientGatewayHostLeaseLedger;
   /** The commands Core asked to trace, noted off the raw message before the command runs. */
   private readonly traced = new TracedCommands();
+  /** The running commands whose waits are told to Core, until each one's result is sent (t1099, `action-progress/`). */
+  private readonly progress = new CommandProgressBook({ send: (progress) => this.sendProgress(progress) });
 
   constructor(private readonly deps: ServerCommandChannelDeps) {
     this.reconciliation = deps.reconciliation ?? ownReconciliation(deps);
@@ -318,6 +322,8 @@ export class ServerCommandChannel {
         { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined },
         tabId === undefined ? undefined : { tabId }
       ).catch((error: unknown) => this.inFlightRecordFailed(error));
+      // What the command waits on is told to Core while it runs, and never after its result (t1099).
+      const progress = this.progress.begin(commandId);
       try {
         this.applyStart(this.deps.runtimeStatus.startAction(payload.action));
         await this.deps.captureActionBoundary("before", payload.action);
@@ -327,10 +333,25 @@ export class ServerCommandChannel {
         await this.deps.page.refresh();
         // A leased command that names no tab runs on the automation tab, the
         // resource its lease grants, never on whichever tab is in front.
-        await this.runtimeRouter().executeAction(payload.action, { leased: payload.lease !== undefined });
+        await this.runtimeRouter().executeAction(payload.action, { leased: payload.lease !== undefined, progress });
       } finally {
+        this.progress.end(commandId);
         this.reconciliation.release(commandId);
       }
+    }
+  }
+
+  /**
+   * One `client.action_progress`, on the live socket only: a wait told after the
+   * socket is back is long over, so nothing is queued for it, and a send that
+   * fails is the wait untold, never the command's failure.
+   */
+  private sendProgress(progress: ClientGatewayActionProgress): void {
+    try {
+      if (this.deps.gateway.state() !== "connected") return;
+      void this.deps.send("client.action_progress", progress).catch(/* best-effort: an untold wait costs the command nothing */ () => undefined);
+    } catch {
+      /* best-effort: an untold wait costs the command nothing */
     }
   }
 
@@ -404,6 +425,8 @@ export class ServerCommandChannel {
   }
 
   private async sendActionResult(result: BrowserActionResult, tabId?: number, frameId?: number): Promise<void> {
+    // The result ends every wait it had, so nothing more is told for it (t1099).
+    this.progress.end(result.commandId);
     this.finishStatus({
       ...result,
       ...(tabId !== undefined ? { tabId } : {}),
