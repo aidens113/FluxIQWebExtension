@@ -11,8 +11,21 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
+- **Current integration:** t1108 kernels are merged and pushed in both repositories (Core dad1d0588, downstream1143204f9). t1106 integrates latest dev before further tests. Capture70/domain397 and normal domain typecheck passed; the wider wrapper suite found26 outdated fixture expectations, now migrated but awaiting rerun. No fallback to uncaptured successful reads or raw model rows was introduced. Final hierarchy status label, paired outputs/types/audits and replay tests remain acceptance gates. Older pending entries below are historical checkpoints.
+
 - **Latest capture boundary review:** external group-field sources outside list items must be retained and observed alongside item roots; original source occurrence counts remain distinct from derived item counts. Saved versioned read selection, canonical receipt-only projection and sealed read/processed presentation stages are under final verification.
 - **Integration checkpoint:** t1107 is merged and pushed in both repositories (downstream4e1508376, Core5eb6908ba). All four idle test lanes contain the latest downstream dev; their shared Core sync/build completed exit0. One accidental Core full-check attempt was stopped after tooling tests; no full sweep acceptance or main promotion is claimed.
+
+- **t1108 ready to integrate:** final lead Core package check and both structure audits passed. Final contracts78, affected service18 and built public-entry1 tests passed independently; prior63 pure/service regressions remain passing. Next: merge paired kernels, synchronize t1106/test lanes, finish capture integration, then implement canonical graph execution and model edit/run/inspect/save/replay.
+
+- **Final phase5 kernel checks:** lead independently passed78 contracts tests,18 affected pipeline compatibility tests and the built public browser-import proof. Complete deeply nested data now survives validation diagnostics and event serialization. Final package/audit gates precede paired t1108 integration; canonical graph execution, edit/run/inspect tools and saved fresh replay remain the next dependent units. t1106 capture package/replay checks are finishing independently.
+
+- **UnitA verification checkpoint:** lead independently passed56 contracts tests and63 Core pure/service compatibility tests. First Core typecheck passed. Full audit found value-import cycles, an undeclared portable dependency and web-vocabulary naming; fixes use a focused errors barrel and unshipped `json_select.path`/DataJsonPath contract. The re2js browser allow-list entry waits for public-entry browser proof. Lead bumped fluxiq0.60.0/contracts0.28.0 for this unit; final checks/output refresh remain pending.
+
+- **Phase5 unitA interface frozen:** portable processing exports reuse existing expression/step behavior, preserving error identities. Strict JSON selection/expansion and pinned re2js2.10.0 regex extraction operate on complete source values. Iterative JSON validation, equality and canonicalization replace source-depth refusals without changing authored AST bounds. Public browser import and owning regressions remain acceptance gates. Both initial task branches are pushed; implementation is active.
+- **Integration checkpoint:** t1107 is merged and pushed in both repositories (downstream4e1508376, Core5eb6908ba). All four idle test lanes contain the latest downstream dev; their shared Core sync/build completed exit0. One accidental Core full-check attempt was stopped after tooling tests; no full sweep acceptance or main promotion is claimed.
+
+- **Phase5 kernels started:** paired task t1108 owns reusable pure processing kernels and generic JSON/regex operations. It reuses the existing AST and pipeline operations through a neutral lower layer; it does not implement another scheduler or claim saved data-graph acceptance. Exact interfaces are frozen with the lead before code edits. Canonical execution, model tools/inspection and fresh-source save/replay remain dependent units. Discovery report and t1108 brief are under this plan.
 
 - **Human-message unit verified:** t1107 passed the lead's 357 Core and 66 shared chat tests, plus both affected package typechecks. Existing summary carries human narration for decisions, ordered batches, repairs and both judges, without narration-only calls. Structured failures, permissions, retry states and verdicts remain authoritative. Six generated-punctuation baseline entries were removed without growth elsewhere. Paired integration is complete; browser visual acceptance remains pending.
 
@@ -321,6 +334,11 @@ Their key metric is total tokens per correctly completed workflow, including ret
 - Validation: paired Core `pnpm.cmd --filter @fluxiq/client-gateway-websocket exec vitest run src/connection/tests/live-send.test.ts src/connection/tests/connection.test.ts` -> 52 passed (lead).
 - Evidence: private chunks stay out of durable outbox; exact issued sender/document and navigation invalidation govern uploads; duplicate active grants cannot rebind. Full gateway/storage and complete-read processing acceptance remains pending; no live browser run.
 
+### 2026-11-28 - Pure data kernels independently verified
+- Changed: portable pure processing kernels, JSON path/expansion, RE2JS extraction, complete source JSON/provenance, compatible service wrappers. Lead assigned fluxiq0.60.0/contracts0.28.0.
+- Validation: lead `pnpm.cmd exec vitest run src/fluxnode/json/tests src/fluxnode/data/tests --maxWorkers 2 --minWorkers 1` ->26passed7files after final path rename/errors-barrel fix; independent type-schema directory ->30passed4files.
+- Validation: lead owning processing/pipeline matrix including existing map and sink service regressions ->63passed12files23.30s after final source changes. Exact directories: components/automation/data/{processing/tests/execute.test.ts,processing/regex/tests,processing/json/tests,pipeline/tests} and framework/automation-service/service/pipelines/{expression,steps,run,compile,map,sinks}/tests.
+- Remaining: final public component browser proof, authorized dependency allow-list entry, lead package checks/audits, paired integration. Canonical result graph runner/tools/save-replay are dependent units; kernel checks do not prove those capabilities.
 
 ### 2026-11-28 - Ordered actions independently verified
 - Changed: strict action_batch decision, existing per-action execution/settlement, backend-only admission, isolated preflight capability, trusted constructor scopes and continuation, ordinary repeat/permission behavior and explicit partial receipts.
