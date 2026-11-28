@@ -164,7 +164,7 @@ async function scrollToPosition(
   const smooth = action.options?.smooth === true;
   window.scrollTo({ left: target.x, top: target.y, behavior: smooth ? "smooth" : "instant" });
   if (smooth) await settleAt(target);
-  if (human) await dwellAfterScroll(action, startedAt, human);
+  if (human) await dwellAfterScroll(action, deps, startedAt, human);
   return deps.success(action, startedAt, "Page scrolled.", positionValidation(target, currentPosition(), from), {
     snapshot: deps.captureSnapshot()
   });
@@ -177,7 +177,7 @@ function scrollToElement(action: BrowserActionCommand, deps: ContentActionDepend
 /** `scrollToElement` with the dwell above humanness 0 between the move and the read. */
 async function scrollToElementAndDwell(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number, human: CommandHumanness): Promise<BrowserActionResult> {
   const moved = moveToElement(action, deps);
-  await dwellAfterScroll(action, startedAt, human);
+  await dwellAfterScroll(action, deps, startedAt, human);
   return targetInView(action, deps, startedAt, moved);
 }
 
@@ -247,7 +247,7 @@ async function scrollUntilStable(
       break;
     }
   }
-  if (human) await dwellAfterScroll(action, startedAt, human);
+  if (human) await dwellAfterScroll(action, deps, startedAt, human);
 
   return deps.success(
     action,
@@ -284,10 +284,18 @@ async function waitForGrowth(previousHeight: number): Promise<number | undefined
   return undefined;
 }
 
-/** The dwell after a scroll above humanness 0: drawn from the command's generator, fitted within its time (header). */
-function dwellAfterScroll(action: BrowserActionCommand, startedAt: number, human: CommandHumanness): Promise<void> {
+/**
+ * The dwell after a scroll above humanness 0: drawn from the command's generator, fitted within its time (header),
+ * and told as the command's humanness pause when it is long enough to notice (t1099).
+ */
+async function dwellAfterScroll(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number, human: CommandHumanness): Promise<void> {
   const [dwellMs = 0] = fitWithinCommand([scrollDwellMs(human)], action, startedAt);
-  return pauseFor(dwellMs);
+  const end = deps.progress?.humanness(dwellMs);
+  try {
+    await pauseFor(dwellMs);
+  } finally {
+    end?.();
+  }
 }
 
 /** Waits for a smooth scroll to arrive, giving up so the validation reports where it stopped instead of hanging. */

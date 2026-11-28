@@ -145,6 +145,7 @@ import type { ActMarkWatch } from "./act-mark";
 import { noteRateLimitedLanding, type RateLimitedLanding } from "./rate-limited-landing";
 import { readRequestedState, type RequestedStateReading } from "./requested-state";
 import { servedStatus, type ServedStatus } from "./served-status";
+import { reportedWait, type ActionProgressPort } from "../shared/action-progress";
 
 /** The id the browser always gives a tab's main frame. */
 const TOP_FRAME_ID = 0;
@@ -210,7 +211,7 @@ type NavigationWatch = {
    * The top frame's commit, or undefined when none started within `startWindowMs`
    * (the grace, unless the page said none began) or the navigation ended without one.
    */
-  landing(startWindowMs?: number): Promise<Commit | undefined>;
+  landing(startWindowMs?: number, progress?: ActionProgressPort): Promise<Commit | undefined>;
   stop(): void;
 };
 
@@ -393,7 +394,7 @@ async function driveOpenedTab(
   // FluxIQ's own tab, so a dry run's reset closes it rather than pressing the
   // link again from it and leaving one more behind (`fluxiq-opened-tabs.ts`).
   fluxiqOpenedTabs.note(tabs.openedTabId, tabs.sourceTabId);
-  await waitForTabReady(tabs.openedTabId);
+  await reportedWait(access.progress, "page_loading", "new_tab", () => waitForTabReady(tabs.openedTabId));
   const landed = await readTabUrl(tabs.openedTabId);
   const path = landedPath(landed ?? "");
   const first = await readCommittedLanding(tabs.openedTabId, access.send);
@@ -454,7 +455,7 @@ async function judgeLanding(
   noun: ActNoun,
   startWindowMs: number = NAVIGATION_START_GRACE_MS
 ): Promise<LandingVerdict | undefined> {
-  const commit = await watch.landing(startWindowMs);
+  const commit = await watch.landing(startWindowMs, access.progress);
   if (commit === undefined) return undefined;
   const first = await readCommittedLanding(tabId, access.send);
   const settled = await settleLandedReading(first, tabId, access, checkWaitBudgetMs(action, watch.startedAt));
@@ -550,10 +551,11 @@ function watchTopFrameNavigation(tabId: number): NavigationWatch {
   return {
     startedAt,
     started: () => started,
-    async landing(startWindowMs = NAVIGATION_START_GRACE_MS) {
+    async landing(startWindowMs = NAVIGATION_START_GRACE_MS, progress?: ActionProgressPort) {
       await until(() => started, startWindowMs);
       if (!started) return undefined;
-      await until(() => commit !== undefined || inFlight === 0, NAVIGATION_END_TIMEOUT_MS);
+      // A navigation the act started, on its way to commit: told as the next page loading (t1099).
+      await reportedWait(progress, "page_loading", "navigation", () => until(() => commit !== undefined || inFlight === 0, NAVIGATION_END_TIMEOUT_MS));
       return commit;
     },
     stop() {

@@ -1,5 +1,6 @@
 import { webAutomationFactCheckResultPayload, type WebAutomationFactCheckCommand } from "@fluxiq-web-extension/domain/client";
 import type { BrowserActionCommand, BrowserActionResult, ClientGatewayActionResult } from "../shared/protocol";
+import type { ActionProgressPort } from "../shared/action-progress";
 import { SESSION_PAGE_LOAD_PACE } from "../background/page-pace";
 import { OwnPageRefusal, ownPageRefusalFor } from "../background/tab-gate";
 import { ownPageRefusedResult } from "./own-page";
@@ -40,9 +41,10 @@ export class ExtensionRuntimeCommandRouter {
   /**
    * `leased`: the command came under a host lease (automation-project-agents
    * plan), so one that names no tab runs on the automation tab the lease
-   * grants rather than the tab in front (`action-runner.ts`).
+   * grants rather than the tab in front (`action-runner.ts`). `progress`: where
+   * the command's waits are told while it runs (t1099).
    */
-  async executeAction(action: BrowserActionCommand, options: { leased?: boolean } = {}): Promise<void> {
+  async executeAction(action: BrowserActionCommand, options: { leased?: boolean; progress?: ActionProgressPort } = {}): Promise<void> {
     const request: Parameters<typeof runBrowserActionCommand>[0] = {
       action,
       // Every command FluxIQ sends shares the worker's one page-load pace, so
@@ -59,6 +61,7 @@ export class ExtensionRuntimeCommandRouter {
     if (ownOrigins?.length) request.ownOrigins = ownOrigins;
     if (this.options.mergeFrameSnapshots) request.mergeFrameSnapshots = this.options.mergeFrameSnapshots;
     if (options.leased === true) request.leased = true;
+    if (options.progress !== undefined) request.progress = options.progress;
     const noteDispatch = this.options.noteDispatch;
     if (noteDispatch) request.noteDispatch = async (tabId, frameId) => await noteDispatch(action.commandId, tabId, frameId);
     try {

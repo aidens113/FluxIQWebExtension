@@ -113,7 +113,8 @@ export function dependencies(
   return new Proxy(provided as ContentActionDependencies, {
     get(target, property: string | symbol) {
       const found = (target as unknown as Record<string | symbol, unknown>)[property];
-      if (found !== undefined || typeof property === "symbol") return found;
+      // `progress` is optional (t1099): a verb with none tells nothing, and a row that watches it sets one.
+      if (found !== undefined || typeof property === "symbol" || property === "progress") return found;
       throw new Error(`the click verb reached for ${property}, which this test does not provide`);
     }
   });

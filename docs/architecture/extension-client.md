@@ -691,6 +691,7 @@ Client messages this extension sends:
 - `client.recording_event`
 - `client.snapshot`
 - `client.action_result`
+- `client.action_progress` (see [Command Progress](#command-progress))
 - `client.focus_project` (see [Project Focus](#project-focus))
 
 The gateway protocol also defines `client.recording_entry` and
@@ -719,6 +720,44 @@ Current server message groups:
 - `server.project_focused`, Core's answer to `client.focus_project`
 - `server.project_access_ended`, Core saying the person lost the session's
   project (see [Project Focus](#project-focus))
+
+### Command Progress
+
+While a `server.execute_action` command runs, the extension tells Core what it
+is waiting on with `client.action_progress { commandId, kind, reason?, seconds? }`
+(Core's contract, `packages/contracts/src/client-gateway/action/progress.ts`,
+t1099). Core words it as the live status of the unit of work that sent the
+command; an older Core ignores it. Only Core's closed words travel: a `kind`
+(`humanness`, `page_loading`, `site_pace`, `retrying`, `acting`), a `reason`
+from its closed set, and the wait's length in whole seconds when it is known.
+Never anything read off a page.
+
+| Wait | Where | Told as |
+| --- | --- | --- |
+| Page readiness before an in-page action; a navigate's page loading | `runtime/action-runner.ts`, `runtime/automation-tab.ts` | `page_loading` / `loading` |
+| A tab opened (by a navigate, a tab action, or a press) or switched to while it opens | `runtime/automation-tab.ts`, `runtime/browser-tab.ts`, `runtime/click-landing.ts` | `page_loading` / `new_tab` |
+| A press's navigation committing; a Next step's new document settling; a read re-sent across a navigation | `runtime/click-landing.ts`, `runtime/next-page-continuation.ts`, `runtime/action-runner.ts` | `page_loading` / `navigation` |
+| A control still working on a press past its window; a page that says it is busy | `content/action-runtime/rate-limit-notice.ts` | `page_loading` / `page_busy` |
+| A navigation's or a Next step's paced page load | `background/page-pace/` | `site_pace` / `loads_spaced`, or `rate_limited` while a refusal's hold lasts, with seconds |
+| A going-too-fast notice seen before its countdown could be read | `content/action-runtime/rate-limit-notice.ts` | `site_pace` / `rate_limited` |
+| The recovery loop's back-off | `content/action-runtime/recovery/attempt.ts` | `retrying` / `target_missing`, `in_the_way`, `control_disabled` or `page_changed` by the absorbed fault, with seconds |
+| A press made once more after a press the page ignored | `content/actions/click.ts` | `retrying` / `ignored_press` |
+| A typed text's gaps, a scroll's dwell | `content/actions/type.ts`, `content/actions/scroll.ts` | `humanness`, once per command, only when the plan totals 400 ms or more |
+
+The rules live in one debounce shared by the worker and the page
+(`shared/action-progress/action-progress-waits.ts`): a wait is told only once it
+has lasted 400 ms, or at once with its seconds when it is known to last that
+long; a told wait that ends while the command goes on is followed by `acting`;
+and nothing is told after the command's result, which ends every wait. The
+worker opens an entry per running command and closes it just before its
+`client.action_result` (`background/connection/action-progress/`). A page's
+waits are debounced in the page (`content/action-runtime/progress/`) and reach
+the worker as a `fluxiq.action.progress` runtime message carrying the command id
+the page was sent; the worker forwards one only from its own scripts, only for a
+command still running, and only when its kind and reason are words of the closed
+sets. Progress goes out on the live socket only: nothing is queued for a wait
+while the socket is down, and a failed send is a wait untold, never the
+command's failure.
 
 ### Project Focus
 

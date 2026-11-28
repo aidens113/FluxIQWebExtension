@@ -15,6 +15,8 @@ import type { BrowserActionCommand, BrowserActionResult } from "../../shared/pro
 import { PAGE_MOVE_MARK_MESSAGE, type PageMoveMark } from "../../shared/extraction-continuation";
 import { runBrowserActionCommand } from "../action-runner";
 import { sendNextPageAcrossDocuments } from "../next-page-continuation";
+import { sendTabMessage } from "../../background/tab-gate";
+import { recordingPort } from "../../shared/action-progress/tests/recording-port";
 
 const TAB_ID = 7;
 const CONTENT_SCRIPT_VERSION = 2;
@@ -256,4 +258,19 @@ test("the resumed landing carries the remaining deadline and a one millisecond f
   } finally {
     uninstall();
   }
+});
+
+// What a Next step tells a person while the document its press loaded settles (t1099). The port records what it was told.
+test("a reply lost to the press tells the next page loading while the new document settles", async () => {
+  const stub = installChromeStub([{ marks: [{ mark: { by: "following" } }], outcome: { lost: CHANNEL_CLOSED } }, { outcome: { reply: MOVED } }]);
+  const record = recordingPort();
+  try {
+    const result = await sendNextPageAcrossDocuments(ACTION, TAB_ID, { type: "executeAction", action: ACTION }, 0, { send: sendTabMessage, makeReady: async () => undefined }, record.port);
+    assert.equal(result.status, "succeeded");
+    assert.equal(stub.sent.length, 2);
+  } finally {
+    uninstall();
+  }
+  assert.deepEqual(record.told, [{ kind: "page_loading", reason: "navigation" }]);
+  assert.equal(record.ended.length, 1);
 });

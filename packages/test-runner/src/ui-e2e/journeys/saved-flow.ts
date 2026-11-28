@@ -2,6 +2,7 @@
 // the page it runs on, and how its answer is judged. The restart journey takes
 // these, stops and restarts Core, and requires every identity to come back
 // unchanged and every rerun to give the same answer.
+import type { ExpectedExtraction, ExpectedFact } from "@fluxiq-web-extension/test-contracts";
 import type { DemoWorkspaceState } from "../../demo-workspace/index.js";
 import type { ExistingFluxIQControlClient } from "../../existing-fluxiq-control.js";
 import { RunnerFailure } from "../../failure.js";
@@ -18,6 +19,8 @@ export type SavedJourneyFlow = Readonly<{
   scenarioPath: string;
   state: DemoWorkspaceState;
   judge: SavedFlowJudge;
+  /** What the journey that saved the Flow judged it by, where that is not the scenario manifest's own oracle. */
+  oracle?: Readonly<{ extracted?: ExpectedExtraction; finalState?: readonly ExpectedFact[] }>;
 }>;
 
 /** Every identity a saved Flow has in Core, and the content hash of its parent and generated graph. */

@@ -74,7 +74,8 @@ export class SendStart {
       working: true,
       outcome: null,
       sequence: 0,
-      kind: "starting"
+      kind: "starting",
+      status: { kind: "starting", text: STARTING_HEADLINE, sinceMs: this.clock.now() }
     };
     this.cancelTimer();
     this.override = { display };

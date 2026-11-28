@@ -10,6 +10,7 @@
 // lose to it and the page would not wait at all.
 
 import { PAGE_LOAD_PACE_MESSAGE, type PageLoadPaceAnswer } from "../../shared/protocol";
+import type { ActionProgressPort } from "../../shared/action-progress";
 import type { OriginPace } from "./origin-pace";
 import { PaceTally } from "./pace-tally";
 import { originOf } from "./page-origin";
@@ -22,9 +23,27 @@ type Sender = Pick<chrome.runtime.MessageSender, "tab" | "frameId" | "url">;
 /**
  * Runs `run` -- a read sent to `frameId` of `tabId` -- with that frame's page
  * loads paced, and answers what `run` did and what the pace did for it.
+ *
+ * With `progress`, each booking long enough to notice is told with its seconds
+ * (t1099), as `paceNavigation` tells its own, and ended when the page's wait is
+ * over: the page waits exactly what it was answered, so the worker ends it on
+ * that clock, or sooner when the read returns.
  */
-export async function withPagePace<T>(pace: OriginPace, tabId: number, frameId: number, run: () => Promise<T>): Promise<{ value: T; tally: PaceTally }> {
+export async function withPagePace<T>(pace: OriginPace, tabId: number, frameId: number, run: () => Promise<T>, progress?: ActionProgressPort): Promise<{ value: T; tally: PaceTally }> {
   const tally = new PaceTally();
+  let endTold: (() => void) | undefined;
+  let endTimer: ReturnType<typeof setTimeout> | undefined;
+  const endWait = (): void => {
+    clearTimeout(endTimer);
+    endTold?.();
+    endTold = undefined;
+  };
+  const tellWait = (waitMs: number, afterRefusal: boolean): void => {
+    endWait();
+    if (progress === undefined || waitMs <= 0) return;
+    endTold = progress.wait("site_pace", afterRefusal ? "rate_limited" : "loads_spaced", waitMs);
+    endTimer = setTimeout(endWait, waitMs);
+  };
   const listener = (received: unknown, sender: Sender, sendResponse: (response?: unknown) => void): boolean => {
     const body = received as { type?: unknown; kind?: unknown; status?: unknown } | undefined;
     if (body?.type !== PAGE_LOAD_PACE_MESSAGE) return false;
@@ -32,8 +51,10 @@ export async function withPagePace<T>(pace: OriginPace, tabId: number, frameId: 
     const origin = originOf(sender.url);
     let waitMs = 0;
     if (origin !== undefined && body.kind === "load") {
-      waitMs = pace.reserve(origin);
+      const turn = pace.reserveTurn(origin);
+      waitMs = turn.waitMs;
       tally.booked(waitMs, pace.spacingOf(origin));
+      tellWait(waitMs, turn.afterRefusal);
     } else if (origin !== undefined && body.kind === "refused" && typeof body.status === "number" && pace.noteRefusal(origin, body.status)) {
       tally.refused(pace.spacingOf(origin));
     }
@@ -46,5 +67,6 @@ export async function withPagePace<T>(pace: OriginPace, tabId: number, frameId: 
     return { value: await run(), tally };
   } finally {
     chrome.runtime.onMessage.removeListener(listener);
+    endWait();
   }
 }

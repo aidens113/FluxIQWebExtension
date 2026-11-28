@@ -71,6 +71,19 @@ export async function typeAction(action: BrowserActionCommand, deps: ContentActi
   return recordHumanness(await typeActionResult(action, deps, startedAt), commandHumanness(action), false);
 }
 
+/**
+ * Types `text` with a person's gaps, told as the command's one humanness pause when
+ * they total enough to notice (t1099): the gaps are part of typing, never one wait each.
+ */
+async function typeWithGaps(element: Element, text: string, gaps: number[], deps: ContentActionDependencies): Promise<void> {
+  const end = deps.progress?.humanness(gaps.reduce((sum, gap) => sum + gap, 0));
+  try {
+    await deps.keyboard.typeText(element, text, gaps);
+  } finally {
+    end?.();
+  }
+}
+
 async function typeActionResult(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): Promise<BrowserActionResult> {
   const { element, resolution } = deps.resolveTarget(action);
   const text = action.text ?? action.value ?? "";
@@ -92,7 +105,7 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
   }
 
   const human = commandHumanness(action);
-  if (human) await deps.keyboard.typeText(element, text, fitWithinCommand(typingGaps(text, human), action, startedAt));
+  if (human) await typeWithGaps(element, text, fitWithinCommand(typingGaps(text, human), action, startedAt), deps);
   else deps.keyboard.typeText(element, text);
   // Observe queued page handlers before proving the edit or sending its form.
   // This bounded window does not certify arbitrary future application updates.

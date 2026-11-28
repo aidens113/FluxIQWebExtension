@@ -46,6 +46,7 @@ const firstRun = {
   ids: { projectId: "p0", flowId: "f0", recordingId: "r0", runId: "run0" },
   activity: { providerCalls: 0, accountedCalls: 0, interventions: 0, adaptations: 0, changeProposals: 0 },
   runtimeDebug: { code: "runtime_debug.verified", core: { status: "succeeded", actionCount: 2, attemptCount: 2 }, runRow: { present: true, status: "succeeded", actionCount: 2 }, reopenedLog: { present: true, namesRun: true, status: "succeeded", metricStatus: "succeeded", actionCount: 2, attemptRows: 2, attemptRowsMatch: true }, durationMs: 900 },
+  statusShots: [],
   checkpoints: [{ stage: "runtime-debug-verified", elapsedMs: 70 }],
 } as FirstRunJourneyResult;
 

@@ -55,7 +55,7 @@ export function activityOverlayView(display: ActivityDisplay | null, preference:
   if (!display || preference === "hidden") return null;
   const appearance = appearanceOf(display);
   const headline = bounded(display.headline) || appearance.name;
-  const detail = isHeld(display) ? PAUSED_DETAIL : bounded(display.detail);
+  const detail = isHeld(display) ? PAUSED_DETAIL : bounded(liveLine(display));
   return {
     mode: preference === "collapsed" ? "collapsed" : "expanded",
     mark: appearance.mark,
@@ -65,6 +65,19 @@ export function activityOverlayView(display: ActivityDisplay | null, preference:
     step: display.working ? stepText(display.step) : "",
     fades: !display.working && display.outcome === "done" && display.unconfirmed !== true
   };
+}
+
+/**
+ * What the overlay says FluxIQ is doing: while it works, the live status the
+ * chat's work header shows (t1099), a wait with "…" after it ("Waiting for the
+ * page to finish loading…"), else Core's latest event. The overlay draws each
+ * display as it arrives and keeps no clock, so it has no timer; the chat has.
+ */
+function liveLine(display: ActivityDisplay): string | null {
+  const status = display.working ? display.status : null;
+  if (!status?.text) return display.detail;
+  if (status.kind === "acting" || status.kind === "starting" || /[….]$/u.test(status.text)) return status.text;
+  return `${status.text}…`;
 }
 
 function appearanceOf(display: ActivityDisplay): ActivityPhaseAppearance {

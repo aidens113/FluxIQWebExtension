@@ -31,6 +31,7 @@ import { browserActionFromGatewayCommand } from "../result-mapping";
 import { forgetAutomationTab } from "../automation-tab";
 import type { ListedFrame } from "../frame-address";
 import { CONNECTION_ERROR, FRAME_REPLY, installChromeStub, runAgainstStub, TAB_ID, type ChromeCalls } from "./runner-chrome-stub";
+import { recordingPort } from "../../shared/action-progress/tests/recording-port";
 
 test("a failure is reported against its command, finished the moment it started", (t) => {
   t.mock.method(Date, "now", () => 9_000);
@@ -692,4 +693,25 @@ test("a check page a host capture kept is still judged for a look that carries t
   assert.equal(sent.length, 1, "the host capture alone reached the page");
   assert.equal(runs[1]?.result.status, "failed");
   assert.equal(runs[1]?.result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED);
+});
+
+// What the runner tells a person while an in-page action waits (t1099): its page
+// finishing loading first, and a press's next page loading. The port records what
+// it was told; whether a wait is long enough to tell is the port's own debounce.
+const WAITING_CLICK: BrowserActionCommand = { commandId: "c-wait", actionType: "web.dom.click", tabId: TAB_ID, selector: "#go" };
+
+test("an in-page action tells its wait for the page to finish loading, and a press whose page navigates tells the next page loading", async () => {
+  for (const landing of [undefined, { status: 200, url: "https://shop.test/next" }]) {
+    installChromeStub([0], [], [], [], landing);
+    const record = recordingPort();
+    try {
+      await runBrowserActionCommand({ action: WAITING_CLICK, attachTabForRecording: async () => undefined, progress: record.port });
+    } finally {
+      forgetAutomationTab();
+      delete (globalThis as { chrome?: unknown }).chrome;
+    }
+    const expected = landing === undefined ? [{ kind: "page_loading", reason: "loading" }] : [{ kind: "page_loading", reason: "loading" }, { kind: "page_loading", reason: "navigation" }];
+    assert.deepEqual(record.told, expected);
+    assert.equal(record.ended.length, record.told.length, "every wait told was ended");
+  }
 });

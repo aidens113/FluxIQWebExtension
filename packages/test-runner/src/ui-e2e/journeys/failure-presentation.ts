@@ -72,7 +72,7 @@ export async function runFailurePresentationJourney(config: DemoWorkspaceConfigu
 export async function failurePresentationJourney(session: JourneySession, task: RecordedTask, recorded: DemoWorkspaceState & { latestRecordingId: string }, timeline = journeyTimeline()): Promise<FailurePresentationJourneyResult> {
   const { control, panelPage, scenarioPage, evidence, config } = session;
   const manifest = await loadScenarioManifest(config.repositoryRoot, task.scenarioId);
-  const oracle = manifest.expected.finalState ?? [];
+  const oracle = task.oracle ?? manifest.expected.finalState ?? [];
   if (oracle.length === 0) throw new RunnerFailure("fixture.invalid", "The task's scenario declares no final-state oracle", { details: { reasonCode: "failure.oracle_missing" } });
   const probe = playwrightScenarioFactProbe(scenarioPage);
   if (await oracleHolds(oracle, probe)) {
@@ -112,7 +112,7 @@ export async function failurePresentationJourney(session: JourneySession, task: 
     run: { actionAttempts: detail.actionAttempts.length, failedAttempts: presentation.failedAttemptRows, failureCategory: raw.failureCategory, failureCode: raw.failureCode, providerCalls: activity.providerCalls },
     presentation,
     oracleReached: false,
-    saved: { label: "failure", scenarioId: task.scenarioId, scenarioPath: task.scenarioPath, state: recorded, judge: { kind: "final_state" } },
+    saved: { label: "failure", scenarioId: task.scenarioId, scenarioPath: task.scenarioPath, state: recorded, judge: { kind: "final_state" }, ...(task.oracle ? { oracle: { finalState: task.oracle } } : {}) },
     checkpoints: timeline.checkpoints,
   };
 }

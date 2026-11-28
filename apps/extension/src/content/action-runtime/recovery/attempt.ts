@@ -46,6 +46,8 @@ import { pageWorkBudgetRemainingMs, recoveryBackoffMs, recoveryBudgetRemainingMs
 import { faultMayHideBehindLayer, faultNeedsInterference, recoverableFault, type RecoveryFault } from "./fault";
 import { refusedControl, refusedControlChanging, type RefusedControlState } from "./refused-control";
 import { PAGE_WORK_LOOK_MS, revealUnshownTarget, watchUnshownTargetWork, type PageWork } from "../reveal";
+import { reportedWait, type ActionProgressPort } from "../../../shared/action-progress";
+import { retryReasonFor } from "./retry-reason";
 
 /** One execution's answer, and the account of what reaching it cost. */
 export type RecoveredExecution = {
@@ -108,7 +110,8 @@ export async function runWithRecovery(
   intervene: RecoveryIntervention = (fault) => clearInterference(undefined, faultMayHideBehindLayer(fault) ? "walls" : "any"),
   layerOverPage: RecoveryLayerProbe = () => clearableLayerOverPage(),
   reveal: RecoveryReveal = revealUnshownTarget,
-  pageWork: RecoveryPageWork = watchUnshownTargetWork
+  pageWork: RecoveryPageWork = watchUnshownTargetWork,
+  progress?: ActionProgressPort
 ): Promise<RecoveredExecution> {
   const absorbed: RecoveryFault[] = [];
   let waitedMs = 0;
@@ -186,7 +189,8 @@ export async function runWithRecovery(
     if (scrolled) revealed += 1;
     const revealMs = scrolled ? recoveryBackoffMs(fault, absorbed.length - 1, action, startedAt, now(), true) : undefined;
     if (work !== undefined && revealMs === undefined) {
-      const waited = await waitOnPageWork(work, pause, () => pageWorkBudgetRemainingMs(action, startedAt, now()));
+      // Told as a target still missing: the page is working toward it, for as long as it shows work (t1099).
+      const waited = await reportedWait(progress, "retrying", "target_missing", () => waitOnPageWork(work, pause, () => pageWorkBudgetRemainingMs(action, startedAt, now())));
       waitedMs += waited.ms;
       // The page showed no work and the target is still absent: waiting cannot bring it. The
       // defence looked and was not enough, and its account follows the reason, as it always has
@@ -201,7 +205,8 @@ export async function runWithRecovery(
     }
     const backoffMs = revealMs ?? allowedMs;
     waitedMs += backoffMs;
-    await pause(backoffMs);
+    // A back-off long enough to notice is told, with its length, as a retry for the fault it absorbs (t1099).
+    await reportedWait(progress, "retrying", retryReasonFor(fault), () => pause(backoffMs), backoffMs);
     // A clipped pause can land exactly on the command deadline, and a real
     // scheduler can resume later than requested. In either case the last page
     // result is the honest answer; dispatching another verb would start work

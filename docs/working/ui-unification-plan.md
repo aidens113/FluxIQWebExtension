@@ -1,9 +1,9 @@
 # UI Unification Plan
 
 Status: Active
-Status detail: Phase 1 audit and decisions recorded; phase 2 fixes dispatched by the t1095 sub-supervisor.
+Status detail: t1095 UI unification integrated. t1099 live statuses independently pass narrow behavior checks; real paired-host visual acceptance remains outstanding.
 Created: 2026-11-27
-Last updated: 2026-11-27
+Last updated: 2026-11-28
 Owner: Senior supervisor agent (t1095 sub-supervisor for the audit and fixes)
 Scope: One obvious way to make and run a Flow from the extension, with the panel showing the same project and conversation; configuration and project management in the panel; the project-name click and the stuck connect request fixed.
 Paired document: none (Core changes are recorded here; Core has no separate working document for t1095)
@@ -15,10 +15,10 @@ Related: [page-diff-delivery-plan briefs/t1095](./page-diff-delivery-plan/briefs
   syncing ... IT NEEDS TO BE UNIFIED AND EASY TO UNDERSTAND. CLICKING THE PROJECT NAME IN EXTENSION SHOULDNT MINIMIZE
   OR MAXIMIZE CONVERSATIONS ... DO A FULL AUDIT AND FIX ALL THAT." Then: config, keys and project management live in
   the panel for every client; the client shows what is happening (every project, the Flow being worked on).
-- **Done:** the audit (three read-only reports under `ui-unification-plan/reports/t1095/`) and the decisions below.
-- **In progress:** phase 2, the fixes, partitioned by file in "Changes By File". Results go to
-  `ui-unification-plan/reports/t1095.md`.
-- **Not yet:** live browser check of the new path by a person; the lead commits.
+- **Done:** t1095 UI unification was integrated in both repositories; its historical audit and decisions remain below.
+- **t1099:** live statuses are implemented. Lead independently reran 239 Core status tests, 16 shared-header tests and 289 extension progress/overlay tests: all passed. Extension typecheck and contracts, fluxiq and ui-components typechecks passed after additive version bumps (0.27.0, 0.56.0 and 0.17.0 respectively).
+- **Test isolation correction:** cover-detection now replaces an own undefined DOM constructor in its stub and restores descriptors; the combined batch passes with a regression for that case. No production workaround.
+- **Not yet verified:** a real paired-host status journey, screenshots, emitter/message ordering on a real site, and panel rendering. The isolated public-page gallery could not mount the unpaired chat and produced no screenshots; it is not visual acceptance. Report: `ui-unification-plan/reports/t1099/codex-validation.md`.
 
 ## The Single Path (decision)
 
@@ -160,6 +160,97 @@ Must not touch (t1091, t1093, t1094): EXT `runtime/**`, `content/**`, `page-worl
 - Tests per defect: the chat-bar title does not toggle the drawer; a pending request whose code lapses is renewed on
   the same socket and shown in the panel without a resend; a closed dialog leaves the review bar.
 - Screenshots of the new path from a provider-free `ui:e2e` run on a realistic scenario, through the heavy slot.
+
+## Live Statuses (t1099)
+
+**What the user asked (2026-11-28):** "I have no idea as user if a delay is due to humanness, model thinking, etc.
+There should be proper easy to understand statuses. Work on that UI & UX text, etc." Brief:
+[t1099](./page-diff-delivery-plan/briefs/t1099-live-status-ux.md).
+
+### Audit: every source of delay (2026-11-27)
+
+Paths: F = Core `packages/fluxiq/src`; EXT = `apps/extension/src`. "Told" means a person can read it while it happens.
+
+| Delay | Where | Told today |
+| --- | --- | --- |
+| Next-step decision (build, attempt, supervisor, builder, loop decision) | F `runtime/automation-activity/observer.ts` wraps the evidence loop | Yes: "Deciding the next step" row at the start; no timer |
+| Result check (judge) | F `runtime/result-verification/verify.ts` | Start row "Checking the result answers the request"; its re-asks are silent |
+| Flow-less judge (answer-first completion check) | F `runtime/result-verification/flow-less/judge.ts` | No start; only the verdict note afterwards |
+| Repair diagnosis and patch | F `runtime/adaptation/recovery/annotation/annotate.ts` (two calls) | No start; a row only after each returns |
+| Proposed-Flow check (supervisor) | F `observer.ts` "Checking the proposed Flow" | Yes, a note |
+| Provider retry and backoff inside one call | F `runtime/models/retry/call.ts` | Silent (shows as the decision still thinking) |
+| Model service silent (answer-first) | F `framework/automation-service/service/answer-first/attempt/{rounds,decide}.ts`, schedule in `runtime/answer-first/keep-going/` | "Waiting for the model service" note, no timer |
+| Humanness pause before a step (Core) | F `engine/automation/step-loop/arrival.ts` via `engine/automation/pacing/human-pause.ts` | Silent; the chat still shows the previous row |
+| Humanness inside a command (typing gaps, scroll dwell, misclick pause) | EXT `content/action-runtime/humanness/*` (at most 40% of the command's time) | Silent |
+| Learned site pace (after a rate limit) | F `engine/automation/pacing/pace-keeper.ts` (up to 60 s) | Silent |
+| Page readiness | EXT `runtime/automation-tab.ts` `waitForTabReady` (up to 20 s), callers in `action-runner.ts`, `browser-tab.ts`, `click-landing.ts`, `next-page-continuation.ts` | Silent |
+| Press check | EXT `content/actions/click.ts` `press()` windows (0.5-1.5 s; 15 s with a robot check) | Only in a failed result's text |
+| Tab open, switch and navigation | EXT `runtime/browser-tab.ts`, `click-landing.ts` (up to 10 s) | Silent |
+| Site load spacing and refusals | EXT `background/page-pace/*` (2.5-8 s per load) | Only in the result's text afterwards |
+| Rate-limit notice on a press | EXT `content/action-runtime/rate-limit-notice.ts` | Only as the failure code |
+| Retry backoff in the extension | EXT `content/action-runtime/recovery/attempt.ts` (up to 5 s) | Only in the result's text afterwards |
+| Step retry in Core | F `engine/automation/step-loop/failed-attempt.ts` (4 attempts, waits up to 30 s) | A thought row before the wait ("Trying the step again", "Waiting: the site asked to slow down"); the wait itself silent |
+| Permission and person questions | F `runtime/automation-activity/ask/*` | Yes: phase `waiting_permission` and host words |
+| Flow replays and test runs | F `runtime/automation-activity/wording/tool-call.ts` | Yes: "Trying the Flow from the start: …" rows |
+
+What a person sees: the work header (`ui-components/src/chat/work-header/`) shows the headline, an elapsed clock for the
+whole unit, and one line "Step N of M · <detail>". The panel and the extension both build it from the same pacer
+(`fluxiq/ui` `ActivityPacer`) and the same widget. The gap: nothing says what a wait is for, and the clock times the
+whole build, not the wait.
+
+### The status model (decision)
+
+One live status line, updated in place, saying what FluxIQ is doing now and timing it. It replaces the header's detail
+line; the step messages in the stream are unchanged.
+
+| Kind | Sentence (product UI text) | Comes from |
+| --- | --- | --- |
+| `thinking` / `next_step` | Thinking about the next step | Core, decision start |
+| `thinking` / `result_check` | Checking the result | Core, judge start (both judges) |
+| `thinking` / `diagnosis` | Working out what went wrong | Core, repair diagnosis start |
+| `thinking` / `repair` | Working out how to fix it | Core, repair patch start |
+| `thinking` / `plan_check` | Checking the proposed Flow | Core, supervisor completion check |
+| `humanness` | Pausing like a person would (humanness setting) | Core arrival pause; client in-command pause |
+| `page_loading` | Waiting for the page to finish loading / for the new tab / for the next page | Client progress |
+| `site_pace` | Slowing down: the site asked FluxIQ to wait / spacing page loads on this site | Core pace keeper and retry; client progress |
+| `retrying` | Trying again: <reason> | Core step retry; client recovery |
+| `model_service` | Waiting for the AI service to answer | Core answer-first silence |
+| `person` | Waiting for your answer (the host's existing words) | phase `waiting_permission` |
+| `acting` | The row's own words: "Pressing “Next page”", "Reading the list: 24 rows" | any started row with no wait |
+| `starting` | Starting… | the extension's send-start |
+
+Rules:
+- **Wire (stable, written before dispatch).** `ClientGatewayActivity.status?: { kind, role?, text?, seconds? }`
+  (`contracts/src/client-gateway/activity/status.ts`). An event without `status` is not waiting. A wait is sent as a
+  status-only event (no `detail` row), so it never adds a chat message; whoever announces a wait ends it with the next
+  event, or a status-only event without `status` when nothing else follows at once.
+- **Client progress (stable).** `client.action_progress { commandId, kind, reason?, seconds? }`
+  (`contracts/src/client-gateway/action/progress.ts`), closed `reason` set, no page data. The client sends one only
+  for a wait still going after 400 ms, and `acting` when that wait ends mid-command; the result ends every wait. Core
+  emits it as a status on the unit that sent the command, in Core's words, and drops it otherwise. An older Core
+  ignores the message.
+- **Display.** `ActivityDisplay.status: { kind, text, sinceMs } | null`, made by the pacer: `text` is the whole
+  sentence in plain words, `sinceMs` the client's own clock when that status began (kept while the same kind and text
+  continue), so the timer is true even when the pacer shows it late. It follows the detail's pace (1.6 s); `person`
+  shows at once. Null once the work settles.
+- **Rendering.** The header's line reads "Step N of M · <status>… 4s" for a wait and "<status> · 4s" for an act; the
+  timer appears once the status has lasted 2 s and ticks with the header's existing second clock. The panel and the
+  extension render it through the same widget; the extension's page overlay shows the same text.
+- **Wording** lives in Core: event labels in `runtime/automation-activity/wording/`, display sentences in
+  `fluxiq/ui` `activity-status/`. Plain words, no codes, generic (never a scenario's names).
+- **Not covered here:** a provider retry inside one model call (`runtime/models/retry/call.ts`) stays inside the
+  `thinking` status, whose timer keeps counting; announcing it is left out to stay clear of t1100's provider lane.
+
+### Changes by file (t1099)
+
+| Worker | Tier | Owns |
+| --- | --- | --- |
+| core-plumbing | worker-heavy | Core `packages/fluxiq/src/client-gateway/**`, `runtime/client-gateway-transport.ts`, `runtime/service.ts`, `runtime/activity/**`, new `runtime/automation-activity/progress/**`, `packages/client-gateway-websocket/**` |
+| core-emitters | worker | Core `engine/automation/{pacing,step-loop}/**`, `runtime/automation-activity/observer.ts`, `runtime/adaptation/recovery/annotation/**`, `runtime/result-verification/**`, `framework/automation-service/service/answer-first/attempt/**` |
+| core-display | worker | Core `packages/fluxiq/src/ui/activity-status/**`, `packages/ui-components/src/chat/{work-header,chat.css,chat-widget.ts,view/index.ts}` |
+| ext-progress | worker-heavy | EXT `shared/**`, `background/connection/**`, `background/page-pace/**`, `runtime/**`, `content/action-runtime/**`, `content/actions/**`, `domain/src/client/**` |
+| e2e | worker | downstream `packages/test-runner/src/ui-e2e/**` |
+| integration (lead's sub-supervisor) | — | the contract files above, EXT `background/activity/**`, `content/activity-overlay/**` |
 
 ## Work Ledger
 

@@ -1,5 +1,5 @@
 export { paceNavigation } from "./navigation-pace";
-export { OriginPace } from "./origin-pace";
+export { OriginPace, type PaceTurn } from "./origin-pace";
 export { PAGE_LOAD_PACE_SETTINGS, type PageLoadPaceSettings } from "./pace-settings";
 export { PaceTally } from "./pace-tally";
 export { withPagePace } from "./paced-page-loads";
