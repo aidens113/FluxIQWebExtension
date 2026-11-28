@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { webAutomationActionResultPayload } from "@fluxiq-web-extension/domain/client";
-import { extractListAction } from "../extract-list";
+import { extractListAction } from "../extract";
 import type { ActionResultEvidence } from "../../action-runtime";
 import type { ListExtractionOptions, ListExtractionOutcome } from "../../extraction";
 import type { ContentActionDependencies } from "../types";

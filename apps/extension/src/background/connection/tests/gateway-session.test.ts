@@ -291,6 +291,21 @@ test("a changed Core host lease invalidates context before mapped actions, once 
   assert.equal(h.state.commands.length, 3);
 });
 
+test("a server capture grant stays beside the mapped action and never becomes model parameters", async () => {
+  const h = harness({ session: { clientId: "client-1", token: SYNTHETIC_TOKEN } });
+  const datasetCapture = { version: 1, datasetId: "capture.command", sourceKey: "capture.command", chunkBytes: 65_536, required: true };
+  await withOpenSession(h, async (socket) => {
+    await acceptSession(h, socket);
+    socket.deliver("server.execute_action", { commandId: "capture.command", actionType: "web.dom.extract", parameters: { selector: "#records" }, datasetCapture }, "capture.message");
+    await nextTurn();
+  });
+  const mapped = h.state.commands[0]?.payload;
+  assert.equal(mapped?.command, "execute_action");
+  if (mapped?.command !== "execute_action") throw new Error("mapped command missing");
+  assert.deepEqual(mapped.datasetCapture, datasetCapture);
+  assert.equal(Object.hasOwn(mapped.action.options ?? {}, "datasetCapture"), false);
+});
+
 // Core writes nothing to a socket before `server.session_ready` (the old
 // extension session sent over any open socket): a rejection answered while the
 // gateway is still checking the token waits in the queue and goes out with the

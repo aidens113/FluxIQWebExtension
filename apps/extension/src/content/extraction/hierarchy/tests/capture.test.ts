@@ -40,7 +40,9 @@ test("retains original attributes, hidden loaded content, mixed text order and s
 
 test("captures more than 1000 roots, preserving duplicate occurrences and acknowledged framing", async () => {
   const dom = hierarchyDom();
-  const roots = Array.from({ length: 1_002 }, () => { const root = dom.element("article"); dom.text("Same value", root); return dom.root(root); });
+  const roots = Array.from({ length: 1_002 }, () => { const root = dom.element("article");
+    dom.text("Same value", root);
+    return dom.root(root); });
   roots.push(roots[0]!);
   const writer = new CaptureWriter();
   writer.duplicates = true;
@@ -73,7 +75,9 @@ test("streams large Unicode and escaped scalars with deep hierarchy and exact at
   assert.deepEqual(first.attributes[0], { namespace: "http://www.w3.org/1999/xlink", name: "xlink:href", value: large });
   let node: WebAutomationHierarchyNode = first;
   let depth = 0;
-  while (node.kind === "element") { const child: number | undefined = node.children[0]; node = record.nodes.find((candidate) => candidate.id === child)!; depth += 1; }
+  while (node.kind === "element") { const child: number | undefined = node.children[0];
+    node = record.nodes.find((candidate) => candidate.id === child)!;
+    depth += 1; }
   assert.equal(depth, 97);
   assert.deepEqual(node, { id: node.id, kind: "text", value: large });
 });

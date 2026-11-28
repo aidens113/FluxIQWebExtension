@@ -39,8 +39,11 @@ import { unsupportedAutomationPageReason } from "./unsupported-page";
 import { ownPageRefusedResult } from "./own-page";
 import { parsedUrl } from "../shared/parsed-url";
 import { reportedWait, type ActionProgressPort } from "../shared/action-progress";
+import type { ContentDatasetCaptureContext } from "../shared/dataset-capture";
 
 export type BrowserActionRunRequest = {
+  /** Private writer authorization delivered beside the action to its addressed document only. */
+  datasetCapture?: ContentDatasetCaptureContext;
   action: BrowserActionCommand;
   activeTabId?: number;
   unsupportedPageReason?: string;
@@ -196,7 +199,7 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
     const delivery = trackActionDelivery(sendToTab);
     let inFrame: BrowserActionRunResult;
     try {
-      inFrame = await runActionInFrame(action, startedAt, tabId, frameId, request.pace, delivery, request.noteDispatch, request.progress);
+      inFrame = await runActionInFrame(action, startedAt, tabId, frameId, request.pace, delivery, request.noteDispatch, request.progress, request.datasetCapture);
     } catch (error) {
       // The document the command reached refused it as FluxIQ's own page
       // (`content/own-document/`): nothing was done there, and it is said as the refusal it is.
@@ -473,7 +476,8 @@ async function runActionInFrame(
   pace: OriginPace | undefined,
   delivery: ActionDelivery,
   noteDispatch: BrowserActionRunRequest["noteDispatch"],
-  progress: ActionProgressPort | undefined
+  progress: ActionProgressPort | undefined,
+  datasetCapture: ContentDatasetCaptureContext | undefined
 ): Promise<BrowserActionRunResult> {
   const choice = await waitForFrameChoice(
     { listFrames: () => allTabFrames(tabId), now: () => Date.now(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
@@ -497,7 +501,8 @@ async function runActionInFrame(
   // A press judged by its landing carries a token its page sends back just before it acts, so a reply lost to a
   // page that went by itself is not taken for the press (t968, `act-mark/`).
   const mark = pressJudgedByLanding(action, targetFrameId) ? watchActMark(tabId, targetFrameId) : undefined;
-  const message = mark ? { ...executeActionMessage(action, frameId), actMark: mark.token } : executeActionMessage(action, frameId);
+  const message: Record<string, unknown> = mark ? { ...executeActionMessage(action, frameId), actMark: mark.token } : executeActionMessage(action, frameId);
+  if (datasetCapture !== undefined) message.datasetCapture = datasetCapture;
   const send = () => sendAction(action, tabId, message, targetFrameId, pace, delivery, progress);
   // The last moment before the page can act: the in-flight record names where it went.
   await noteDispatch?.(tabId, targetFrameId);

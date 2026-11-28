@@ -43,7 +43,9 @@ test("assigned nodes are observed before an async begin and unrelated outside mu
   slot.assign(light);
   const changed = new CaptureWriter();
   const begin = changed.begin.bind(changed);
-  changed.begin = async () => { const ref = await begin(); text.setText("changed during begin"); return ref; };
+  changed.begin = async () => { const ref = await begin();
+    text.setText("changed during begin");
+    return ref; };
   const refused = await captureWebElementHierarchy(captureOptions([dom.root(slot)], changed));
   assert.equal(refused.state, "failed");
   assert.deepEqual(refused.issues, ["source.changed"]);
@@ -70,8 +72,11 @@ test("ancestor policy attribute changes across root, shadow and frame boundaries
     const dom = hierarchyDom(), inner = hierarchyDom();
     const owner = dom.element(boundary === "frame" ? "iframe" : "section");
     let root;
-    if (boundary === "frame") { owner.attachFrame(inner.document); root = inner.element("span"); inner.text("large field ".repeat(1_000), root); }
-    else { root = dom.element("span", {}, boundary === "shadow" ? owner.attachShadow() : owner); dom.text("large field ".repeat(1_000), root); }
+    if (boundary === "frame") { owner.attachFrame(inner.document);
+      root = inner.element("span");
+      inner.text("large field ".repeat(1_000), root); }
+    else { root = dom.element("span", {}, boundary === "shadow" ? owner.attachShadow() : owner);
+      dom.text("large field ".repeat(1_000), root); }
     const writer = new CaptureWriter();
     writer.onAppend = (chunk) => { if (chunk.sequence === 0) owner.setAttribute("data-sensitive", "true"); };
     const receipt = await captureWebElementHierarchy({ ...captureOptions([dom.root(root)], writer), chunkBytes: 256 });
@@ -103,7 +108,9 @@ test("safe controls are baselined before begin and a later record cannot overwri
   input.value = "initial";
   const duringBegin = new CaptureWriter();
   const begin = duringBegin.begin.bind(duringBegin);
-  duringBegin.begin = async () => { const ref = await begin(); input.value = "changed on begin"; return ref; };
+  duringBegin.begin = async () => { const ref = await begin();
+    input.value = "changed on begin";
+    return ref; };
   const first = await captureWebElementHierarchy(captureOptions([dom.root(input)], duringBegin));
   assert.equal(first.state, "failed");
   assert.deepEqual(first.issues, ["source.changed"]);

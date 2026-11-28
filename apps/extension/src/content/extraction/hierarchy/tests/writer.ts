@@ -13,17 +13,20 @@ export class CaptureWriter implements AutomationStudioDatasetCaptureWriter {
   onAppend: ((chunk: AutomationStudioDatasetCaptureChunk) => void | Promise<void>) | undefined;
   private records = 0;
   private part = 0;
-  async begin() { this.begins += 1; return { version: 1 as const, captureId: "capture.fixture", datasetId: "dataset.fixture" }; }
+  async begin() { this.begins += 1;
+    return { version: 1 as const, captureId: "capture.fixture", datasetId: "dataset.fixture" }; }
   async append(chunk: AutomationStudioDatasetCaptureChunk): Promise<{ nextSequence: number }> {
     const accept = () => {
-      if (chunk.sequence < this.chunks.length) { assert.deepEqual(chunk, this.chunks[chunk.sequence]); return; }
+      if (chunk.sequence < this.chunks.length) { assert.deepEqual(chunk, this.chunks[chunk.sequence]);
+        return; }
       assert.equal(chunk.sequence, this.chunks.length);
       assert.equal(chunk.recordIndex, this.records);
       assert.equal(chunk.partIndex, this.part);
       assert.equal(createHash("sha256").update(Buffer.from(chunk.bytesBase64, "base64")).digest("hex"), chunk.digest);
       this.chunks.push({ ...chunk });
       this.part += 1;
-      if (chunk.finalPart) { this.records += 1; this.part = 0; }
+      if (chunk.finalPart) { this.records += 1;
+        this.part = 0; }
     };
     accept();
     if (this.duplicates) accept();
@@ -48,7 +51,9 @@ export class CaptureWriter implements AutomationStudioDatasetCaptureWriter {
   recordsValue(): WebAutomationHierarchyRecord[] {
     const records: WebAutomationHierarchyRecord[] = [];
     let parts: Buffer[] = [];
-    for (const chunk of this.chunks) { parts.push(Buffer.from(chunk.bytesBase64, "base64")); if (chunk.finalPart) { records.push(JSON.parse(Buffer.concat(parts).toString("utf8")) as WebAutomationHierarchyRecord); parts = []; } }
+    for (const chunk of this.chunks) { parts.push(Buffer.from(chunk.bytesBase64, "base64"));
+      if (chunk.finalPart) { records.push(JSON.parse(Buffer.concat(parts).toString("utf8")) as WebAutomationHierarchyRecord);
+      parts = []; } }
     return records;
   }
 }

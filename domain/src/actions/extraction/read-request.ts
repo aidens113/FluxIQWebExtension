@@ -72,7 +72,6 @@ import {
   WEB_AUTOMATION_EXTRACT_FIELD_KINDS,
   WEB_AUTOMATION_EXTRACT_FIELD_MARKS,
   WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT,
-  WEB_AUTOMATION_EXTRACT_MAX_ITEMS,
   WEB_AUTOMATION_EXTRACT_MAX_PAGES,
   WEB_AUTOMATION_EXTRACT_PAGINATION_MODES,
   WEB_AUTOMATION_EXTRACT_READ_MODES,
@@ -120,7 +119,7 @@ export function webAutomationExtractListRequestWhole(value: unknown): WebAutomat
  * was written under. A condition carries its index in the `where` the author
  * wrote, so a caller can name the clause rather than the clause count.
  */
-export type WebAutomationExtractListDroppedPart = "itemElement" | "paginate" | "minItems" | `where.${number}` | "dedupe" | `sort.${number}` | "answer" | "discloseText";
+export type WebAutomationExtractListDroppedPart = "itemElement" | "paginate" | "selection" | "minItems" | `where.${number}` | "dedupe" | `sort.${number}` | "answer" | "discloseText";
 
 /**
  * A condition whose column was resolved rather than named: what was written,
@@ -151,11 +150,9 @@ export type WebAutomationExtractListRequestRead = {
  * else: `itemElement`, `paginate`, `minItems`, any one condition of `where`
  * and `answer` are dropped when they cannot be read, and named in `dropped`.
  *
- * `maxItems` is held to the domain's record bound, as `maxPages` is to its page
- * bound; one that is not a positive integer has always been dropped rather than
- * refused, and `issues.ts` names it for an author. `minItems` above the maximum
- * -- the one named, or the bound when none is -- is dropped with it, since no
- * page could satisfy it and the default of 1 always can.
+ * An explicit positive maxItems/selection limit has no infrastructure ceiling.
+ * Invalid optional parts are named in dropped; a minimum above an explicit
+ * selection limit cannot be satisfied and is dropped. Omission stays unbounded.
  */
 export function webAutomationExtractListRequestRead(value: unknown): WebAutomationExtractListRequestRead {
   const dropped: WebAutomationExtractListDroppedPart[] = [];
@@ -181,9 +178,15 @@ export function webAutomationExtractListRequestRead(value: unknown): WebAutomati
   const paginate = request.paginate === undefined ? undefined : paginationValue(request.paginate);
   if (request.paginate !== undefined && paginate === undefined) dropped.push("paginate");
   const namedMaxItems = positiveInteger(request.maxItems);
-  const maxItems = namedMaxItems === undefined ? undefined : Math.min(namedMaxItems, WEB_AUTOMATION_EXTRACT_MAX_ITEMS);
+  const maxItems = namedMaxItems;
+  const selectionValue = jsonObject(request.selection);
+  const selectionLimit = positiveInteger(selectionValue?.limit);
+  const selection = selectionValue?.version === 1 && selectionLimit !== undefined && Object.keys(selectionValue).every((key) => key === "version" || key === "limit") && (maxItems === undefined || maxItems === selectionLimit)
+    ? { version: 1 as const, limit: selectionLimit } : undefined;
+  if (request.selection !== undefined && selection === undefined) dropped.push("selection");
   const readMinItems = nonNegativeInteger(request.minItems);
-  const minItems = readMinItems !== undefined && readMinItems <= (maxItems ?? WEB_AUTOMATION_EXTRACT_MAX_ITEMS) ? readMinItems : undefined;
+  const bound = selection?.limit ?? maxItems;
+  const minItems = readMinItems !== undefined && (bound === undefined || readMinItems <= bound) ? readMinItems : undefined;
   if (request.minItems !== undefined && minItems === undefined) dropped.push("minItems");
   // A condition that cannot be read leaves on its own, and the rest of the
   // clause still runs. An empty clause, and a clause every condition left, both
@@ -224,6 +227,7 @@ export function webAutomationExtractListRequestRead(value: unknown): WebAutomati
       fields,
       ...(paginate !== undefined ? { paginate } : {}),
       ...(maxItems !== undefined ? { maxItems } : {}),
+      ...(selection !== undefined ? { selection } : {}),
       ...(minItems !== undefined ? { minItems } : {}),
       ...(conditions.length > 0 ? { where: conditions } : {}),
       ...(dedupe?.dedupe !== undefined ? { dedupe: dedupe.dedupe } : {}),

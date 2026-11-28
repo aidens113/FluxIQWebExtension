@@ -208,9 +208,9 @@ test("the handle keeps every detected column, and the read never carries the det
   // A column may be read twice when the second field says it is meant to be the
   // same value (t975 F23; `./shared-column.test.ts` has the refusal without it),
   // and the plan's bounds still apply.
-  assertRetainedResolution(await resolve(runtime, EXTRACT_LIST_NODE, { extractList: { handle: extraction, fields: { title: "product-name", name: { column: "product-name", sameAs: "title" } }, minItems: 0, maxItems: 8 }, timeoutMs: 20_000 }), {
+  assertRetainedResolution(await resolve(runtime, EXTRACT_LIST_NODE, { extractList: { handle: extraction, fields: { title: "product-name", name: { column: "product-name", sameAs: "title" } }, minItems: 0, selection: { version: 1, limit: 8 } }, timeoutMs: 20_000 }), {
     status: "resolved",
-    parameters: { extractList: { item: CARD, fields: { title: CARD_FIELDS.name, name: CARD_FIELDS.name }, minItems: 0, maxItems: 8 }, timeoutMs: 20_000 }
+    parameters: { extractList: { item: CARD, fields: { title: CARD_FIELDS.name, name: CARD_FIELDS.name }, minItems: 0, selection: { version: 1, limit: 8 } }, timeoutMs: 20_000 }
   });
 
   // The read opens each kept row's own collapsed text itself by default (t752 C2): the value written is carried, so `false` stops it.
@@ -316,7 +316,7 @@ test("a table's columns may be named by header, and a feed's by attribute", asyn
   ] as JsonValue[]) {
     assertRetainedResolution(await resolve(table, EXTRACT_LIST_NODE, { extractList: { handle: rows.extraction, fields } }), resolvedList({ item, fields: inventory }), JSON.stringify(fields));
   }
-  assertRetainedResolution(await resolve(table, EXTRACT_LIST_NODE, { extractList: { item: { handle: rows.extraction }, fields: { cheapest: "column:Price" }, maxItems: 1 } }), resolvedList({ item, fields: { cheapest: inventory.price }, maxItems: 1 }));
+  assertRetainedResolution(await resolve(table, EXTRACT_LIST_NODE, { extractList: { item: { handle: rows.extraction }, fields: { cheapest: "column:Price" }, maxItems: 1 } }), resolvedList({ item, fields: { cheapest: inventory.price }, selection: { version: 1, limit: 1 } }));
   // A table cell has no one element whose attribute could be read.
   assertRetainedResolution(await resolve(table, EXTRACT_LIST_NODE, { extractList: { handle: rows.extraction, fields: { price: "price@title" } } }), refusedAt("web.handle.malformed", "extractList.fields.0", EXTRACTION_HINT));
 
@@ -332,7 +332,7 @@ test("a table's columns may be named by header, and a feed's by attribute", asyn
         author: { kind: "text", selector: testId("feed-item-author"), required: false },
         published: { kind: "attribute", selector: testId("feed-item-time"), attribute: "datetime", required: false }
       },
-      maxItems: 40
+      selection: { version: 1, limit: 40 }
     })
   );
 });

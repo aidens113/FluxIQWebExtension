@@ -1,6 +1,6 @@
 import type { WebHierarchyCaptureOptions } from "./options";
 import { HierarchyGraph } from "./graph";
-import { hierarchyJsonTokens } from "./json-tokens";
+import { captureJsonTokens as hierarchyJsonTokens } from "../capture-stream";
 import type { HierarchyPrivacy } from "./privacy";
 import type { HierarchySnapshot } from "./snapshot";
 

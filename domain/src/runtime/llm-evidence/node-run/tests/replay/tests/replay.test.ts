@@ -1,3 +1,4 @@
+import { createCapturedRuntimeFixture } from "../../capture-fixture";
 // Running the draft again as the Flow will run it, against a stub gateway.
 //
 // The reset is a navigation to the location the step recorded; a step is the
@@ -7,10 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { automationStudioDatasetCaptureData } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
 import { webAutomationFailureRecord, type WebAutomationFailureCode } from "../../../../../failure";
 import {
-  createWebAutomationLlmEvidenceRuntime,
   WEB_LLM_RUN_NODE_TOOL_ID,
   type WebLlmEvidenceGateway
 } from "../../../..";
@@ -33,7 +34,7 @@ test("binding replay reference metadata reaches sorted extraction without becomi
   t.mock.method(Date, "now", () => Date.UTC(2026, 9, 7, 0, 1));
   for (const [reference, explicit, expected] of [[referenceNow, undefined, referenceNow], [referenceNow, 123, 123], [undefined, undefined, undefined]] as const) {
     const stubbed = stub({ payload: { extracted: [{ when: "yesterday" }] } });
-    const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+    const runtime = createCapturedRuntimeFixture(stubbed.gateway);
     const extractList: JsonObject = { item: ".event", fields: { when: ".when" }, sort: [{ field: "when", order: "asc", as: "date" }] };
     if (explicit !== undefined) extractList.now = explicit;
     const value = { replay: "step", node: EXTRACT_LIST, parameters: { extractList }, consequences: [] };
@@ -52,7 +53,7 @@ test("binding replay reference metadata reaches sorted extraction without becomi
 
 test("a step that ran records where it found the page and what it read", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   const handle = shownPageLines(looked.evidence)[0]!.target;
   const pressed = await runtime.executeTool({
@@ -66,7 +67,7 @@ test("a step that ran records where it found the page and what it read", async (
 
 test("a reset goes to the recorded location, through the navigate the Flow uses", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const reset = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.reset", toolId: WEB_LLM_RUN_NODE_TOOL_ID,
     permission: PERMITTED, value: { replay: "reset", from: { location: START } }
@@ -82,7 +83,7 @@ test("a reset goes to the recorded location, through the navigate the Flow uses"
 
 test("only the reset asks for opened tabs to be closed: a Flow's own navigate, replayed, does not", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: NAVIGATE, parameters: { url: START }, consequences: [] }
@@ -94,7 +95,7 @@ test("only the reset asks for opened tabs to be closed: a Flow's own navigate, r
 
 test("a reset with no usable location refuses, so nothing is replayed from the wrong place", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   for (const from of [{}, { location: "file:///etc/passwd" }, { location: 7 }]) {
     const reset = await runtime.executeTool({
       ...PROJECT, callId: "dryrun.1.reset", toolId: WEB_LLM_RUN_NODE_TOOL_ID,
@@ -107,7 +108,7 @@ test("a reset with no usable location refuses, so nothing is replayed from the w
 
 test("a replayed step dispatches the node's own command with the parameters the Flow keeps", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const replayed = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] }
@@ -124,7 +125,7 @@ test("a replayed step dispatches the node's own command with the parameters the 
 
 test("a step whose target is gone is unreproducible, and every other failure is a failure", async () => {
   const gone = stub({ clickFailure: { code: "web.target.not_found" } });
-  const runtimeGone = createWebAutomationLlmEvidenceRuntime(gone.gateway);
+  const runtimeGone = createCapturedRuntimeFixture(gone.gateway);
   const missing = await runtimeGone.executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] }
@@ -134,7 +135,7 @@ test("a step whose target is gone is unreproducible, and every other failure is 
   assert.equal(missing.resultCode, "core.replay.unreproducible");
 
   const broken = stub({ clickFailure: {} });
-  const runtimeBroken = createWebAutomationLlmEvidenceRuntime(broken.gateway);
+  const runtimeBroken = createCapturedRuntimeFixture(broken.gateway);
   const failed = await runtimeBroken.executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] }
@@ -145,7 +146,7 @@ test("a step whose target is gone is unreproducible, and every other failure is 
 
 test("a step that read rows and now reads none has changed, which is the defect this exists for", async () => {
   const stubbed = stub({ payload: { extracted: [] } });
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const collapsed = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.4", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [], produced: { records: 16 } }
@@ -154,7 +155,7 @@ test("a step that read rows and now reads none has changed, which is the defect 
 
   // Fewer rows, or the same rows in another order, is the page and not the step.
   const fewer = stub({ payload: { extracted: [{ a: 1 }, { a: 2 }] } });
-  const runtimeFewer = createWebAutomationLlmEvidenceRuntime(fewer.gateway);
+  const runtimeFewer = createCapturedRuntimeFixture(fewer.gateway);
   const still = await runtimeFewer.executeTool({
     ...PROJECT, callId: "dryrun.1.4", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [], produced: { records: 16 } }
@@ -164,7 +165,7 @@ test("a step that read rows and now reads none has changed, which is the defect 
 
 test("a replayed step the run does not hold permission for does not act", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const refused = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID,
     permission: async () => ({ permitted: false as const, missing: ["send_or_publish" as const], requestId: "request.one" }),
@@ -185,7 +186,7 @@ const ROW_SCOPED_ELEMENT = { tagName: "button", visibleText: "Confirm", context:
 
 test("a replayed step carrying a row presses that row's control, as the Flow's loop pass does", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const replayed = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.3", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: CARD_CONTROL, consequences: [], item: { name: "Amara Osei", mutual: "23 mutual friends" } }
@@ -198,7 +199,7 @@ test("a replayed step carrying a row presses that row's control, as the Flow's l
 test("a replayed step with no row, or a row that is not an object, runs on what the step recorded", async () => {
   for (const item of [undefined, "Amara Osei", ["Amara Osei"]]) {
     const stubbed = stub();
-    const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+    const runtime = createCapturedRuntimeFixture(stubbed.gateway);
     const value: JsonObject = { replay: "step", node: CLICK, parameters: CARD_CONTROL, consequences: [] };
     if (item !== undefined) value.item = item;
     await runtime.executeTool({ ...PROJECT, callId: "dryrun.1.3", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value });
@@ -209,7 +210,7 @@ test("a replayed step with no row, or a row that is not an object, runs on what 
 
 test("a checked step carrying a row checks that row's control", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const checked = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.3", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "verify", node: CLICK, parameters: CARD_CONTROL, consequences: ["modify_existing"], from: { location: START }, item: { name: "Amara Osei", mutual: "23 mutual friends" } }
@@ -227,13 +228,16 @@ test("a checked step carrying a row checks that row's control", async () => {
 // schema the node's dispatch derives, which keeps only the fields it reads.
 test("a replayed list read answers the rows the Flow's extract_list would produce, on outputs.records", async () => {
   const stubbed = stub({ payload: { extracted: [{ name: "Amara Osei", mutual: "23 mutual friends", stray: "x" }, { name: "Jon Park", mutual: "4 mutual friends" }] } });
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const read = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: EXTRACT_LIST, parameters: { extractList: { item: "li.request", fields: { name: ".name", mutual: ".mutual" } } }, consequences: [] }
   });
   assert.equal(read.resultCode, "core.replay.replayed");
   assert.deepEqual(read.outputs, { records: [{ name: "Amara Osei", mutual: "23 mutual friends" }, { name: "Jon Park", mutual: "4 mutual friends" }] });
+  assert.deepEqual(automationStudioDatasetCaptureData.of(read)?.records, [{ name: "Amara Osei", mutual: "23 mutual friends", stray: "x" }, { name: "Jon Park", mutual: "4 mutual friends" }]);
+  assert.equal(automationStudioDatasetCaptureData.stageOf(read), "read");
+  assert.doesNotMatch(JSON.stringify(read), /Amara Osei|Jon Park|mutual friends/u);
 });
 
 // t646: the single-value read hands what it read on through its `value` port
@@ -243,18 +247,21 @@ test("a replayed list read answers the rows the Flow's extract_list would produc
 test("a replayed single-value read answers the value it read on outputs.value, and an answer with none carries nothing", async () => {
   const read = { replay: "step", node: READ, parameters: { selector: "#status", extract: { mode: "text" } }, consequences: [] };
   const stubbed = stub({ payload: { extracted: "Order 4471" } });
-  const answered = await createWebAutomationLlmEvidenceRuntime(stubbed.gateway).executeTool({
+  const answered = await createCapturedRuntimeFixture(stubbed.gateway).executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value: read
   });
   assert.equal(answered.resultCode, "core.replay.replayed");
   assert.deepEqual(answered.outputs, { value: "Order 4471" });
+  assert.deepEqual(automationStudioDatasetCaptureData.of(answered)?.records, [{ value: "Order 4471" }]);
+  assert.doesNotMatch(JSON.stringify(answered), /Order 4471/u);
   assert.deepEqual(stubbed.commands.find((command) => command.actionType === "web.dom.extract")?.parameters.extract, { mode: "text" });
   // A value read off a sensitive control never reaches the payload (the gateway mapping drops it), so nothing is carried.
-  const withheld = await createWebAutomationLlmEvidenceRuntime(stub({ payload: { element: { selector: "#status" } } }).gateway).executeTool({
+  const withheld = await createCapturedRuntimeFixture(stub({ payload: { element: { selector: "#status" } } }).gateway).executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value: read
   });
   assert.equal(withheld.resultCode, "core.replay.replayed");
-  assert.equal(Object.hasOwn(withheld, "outputs"), false);
+  assert.equal(withheld.outputs?.value, undefined);
+  assert.deepEqual(automationStudioDatasetCaptureData.of(withheld)?.records, []);
 });
 
 // S4 of the read-list redesign (contract C3): the Flow's read answers only the
@@ -265,7 +272,7 @@ test("a replayed single-value read answers the value it read on outputs.value, a
 test("a replayed list read asks for the kept rows alone, and an exploration read written out by hand never goes out", async () => {
   const extractList = { item: "li.request", fields: { name: ".name" } };
   const replayedStub = stub({ payload: { extracted: [{ name: "Amara Osei" }] } });
-  const replayed = await createWebAutomationLlmEvidenceRuntime(replayedStub.gateway).executeTool({
+  const replayed = await createCapturedRuntimeFixture(replayedStub.gateway).executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: EXTRACT_LIST, parameters: { extractList }, consequences: [] }
   });
@@ -274,7 +281,7 @@ test("a replayed list read asks for the kept rows alone, and an exploration read
   assert.equal((replayedRead?.parameters.extractList as JsonObject | undefined)?.answer, "kept");
 
   const exploringStub = stub({ payload: { extracted: [{ name: "Amara Osei" }] } });
-  await createWebAutomationLlmEvidenceRuntime(exploringStub.gateway).executeTool({
+  await createCapturedRuntimeFixture(exploringStub.gateway).executeTool({
     ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID,
     value: { node: EXTRACT_LIST, parameters: { extractList }, consequences: [] }
   });
@@ -291,7 +298,7 @@ const NEXT_PAGE_REQUEST: JsonObject = { item: "li.result", pagination: { next: "
 
 test("a replayed Next page dispatches its resolved request", async () => {
   const stubbed = stub({ payload: { nextPage: { outcome: "moved", by: "next", page: 2 } } });
-  await createWebAutomationLlmEvidenceRuntime(stubbed.gateway).executeTool({
+  await createCapturedRuntimeFixture(stubbed.gateway).executeTool({
     ...PROJECT, callId: "dryrun.1.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: NEXT_PAGE, parameters: { nextPage: NEXT_PAGE_REQUEST }, consequences: [] }
   });
@@ -302,7 +309,7 @@ test("a replayed Next page dispatches its resolved request", async () => {
 
 test("a replayed Next page whose list ended answers core.replay.ended (S2) with route ended at the answer's top level", async () => {
   const stubbed = stub({ payload: { nextPage: { outcome: "ended", stop: "control_disabled" }, route: "ended" } });
-  const ended = await createWebAutomationLlmEvidenceRuntime(stubbed.gateway).executeTool({
+  const ended = await createCapturedRuntimeFixture(stubbed.gateway).executeTool({
     ...PROJECT, callId: "dryrun.1.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: NEXT_PAGE, parameters: { nextPage: NEXT_PAGE_REQUEST }, consequences: [] }
   });
@@ -323,7 +330,7 @@ test("a replayed Next page that moved says the page it moved to, with no route",
     [{ outcome: "moved", by: "loadMore" }, "the step ran again: moved to the next page"]
   ] as const) {
     const stubbed = stub({ payload: { nextPage } });
-    const moved = await createWebAutomationLlmEvidenceRuntime(stubbed.gateway).executeTool({
+    const moved = await createCapturedRuntimeFixture(stubbed.gateway).executeTool({
       ...PROJECT, callId: "dryrun.1.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
       value: { replay: "step", node: NEXT_PAGE, parameters: { nextPage: NEXT_PAGE_REQUEST }, consequences: [] }
     });
@@ -337,7 +344,7 @@ test("a replayed Next page that moved says the page it moved to, with no route",
 
 test("a route the page sent beside a list that moved is not carried", async () => {
   const stubbed = stub({ payload: { nextPage: { outcome: "moved", by: "next", page: 2 }, route: "ended" } });
-  const moved = await createWebAutomationLlmEvidenceRuntime(stubbed.gateway).executeTool({
+  const moved = await createCapturedRuntimeFixture(stubbed.gateway).executeTool({
     ...PROJECT, callId: "dryrun.1.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: NEXT_PAGE, parameters: { nextPage: NEXT_PAGE_REQUEST }, consequences: [] }
   });
@@ -346,7 +353,7 @@ test("a route the page sent beside a list that moved is not carried", async () =
 
 test("a replayed Next page the page could not move fails, with no route", async () => {
   const stubbed = stub({ nextPageFailure: { code: "web.validation.output_not_observed" } });
-  const failed = await createWebAutomationLlmEvidenceRuntime(stubbed.gateway).executeTool({
+  const failed = await createCapturedRuntimeFixture(stubbed.gateway).executeTool({
     ...PROJECT, callId: "dryrun.1.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: NEXT_PAGE, parameters: { nextPage: NEXT_PAGE_REQUEST }, consequences: [] }
   });
@@ -357,14 +364,14 @@ test("a replayed Next page the page could not move fails, with no route", async 
 
 test("a replayed step that is not a read, or a read that did not replay, answers no outputs", async () => {
   const stubbed = stub({ payload: { extracted: [{ name: "Amara Osei" }] } });
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const pressed = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] }
   });
   assert.equal(Object.hasOwn(pressed, "outputs"), false);
   const empty = stub({ payload: { extracted: [] } });
-  const collapsed = await createWebAutomationLlmEvidenceRuntime(empty.gateway).executeTool({
+  const collapsed = await createCapturedRuntimeFixture(empty.gateway).executeTool({
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: EXTRACT_LIST, parameters: { extractList: { item: "li.request", fields: { name: ".name" } } }, consequences: [], produced: { records: 2 } }
   });
@@ -391,7 +398,7 @@ test("what a read produced is the longest list its payload carries", () => {
 
 test("a replayed press the page refused fails, carrying the refusal and the line the page answered with", async () => {
   const stubbed = answeringStub({ code: "web.action.refused_by_page" }, "You have reached the purchase limit for this item.");
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const refused = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.15", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] }
@@ -408,7 +415,7 @@ test("a replayed press the page refused fails, carrying the refusal and the line
 
 test("a replayed press the page answered busy still fails with the busy reason, and quotes the busy line", async () => {
   const stubbed = answeringStub({ code: "web.action.rate_limited" }, "Network busy, please try again");
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const busy = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.9", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] }
@@ -421,7 +428,7 @@ test("a replayed press the page answered busy still fails with the busy reason, 
 
 test("a replayed press that ran says what it changed on the page, as an exploration press does", async () => {
   const stubbed = answeringStub(undefined, "Added to cart!");
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const replayed = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.15", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] }
@@ -500,7 +507,7 @@ function page(elements: JsonObject[] = [{ tagName: "button", selector: "#go", vi
 
 test("a replayed press whose target the page read before it does not show, on the page it acted on, is remembered without pressing", async () => {
   const stubbed = stub({ clickFailure: { code: "web.target.not_found" }, elements: [{ tagName: "span", selector: "#done", visibleText: "Collected" }] });
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const answered = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.12", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: CLICK, parameters: { selector: "#go", element: { tagName: "button", visibleText: "Get coupons" } }, consequences: [], from: { location: START } }
@@ -524,7 +531,7 @@ test("a replayed press is still sent when the page read could hold its target, o
     const options: Parameters<typeof stub>[0] = { clickFailure: { code: "web.target.not_found" }, elements: entry.elements };
     if (entry.truncated) options.truncated = true;
     const stubbed = stub(options);
-    const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+    const runtime = createCapturedRuntimeFixture(stubbed.gateway);
     await runtime.executeTool({
       ...PROJECT, callId: "dryrun.1.12", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
       value: { replay: "step", node: CLICK, parameters: entry.parameters, consequences: [], from: entry.from }

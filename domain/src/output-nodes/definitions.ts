@@ -27,6 +27,7 @@ import {
 } from "./next-page";
 import { WEB_AUTOMATION_HOVER_DESCRIPTION, WEB_AUTOMATION_HOVER_TAGS } from "./hover";
 import { WEB_AUTOMATION_FRAME_PARAMETERS } from "./frame-parameters";
+import { WEB_AUTOMATION_HIERARCHY_DESCRIPTION, WEB_AUTOMATION_HIERARCHY_RECORDS_PORT } from "./extract-hierarchy";
 
 const controlInput: AutomationNodePort = { id: "in", label: "In", valueType: "signal", role: "control" };
 const outputPorts: AutomationNodePort[] = [
@@ -72,6 +73,7 @@ const recordsPathByOutput: Partial<Record<WebAutomationActionType, string>> = {
  * shape the catalog cannot otherwise show, or an output a later step reads.
  */
 const catalogTextByOutput: Partial<Record<WebAutomationActionType, { description: string; tags: readonly string[] }>> = {
+  "web.dom.extract_hierarchy": { description: WEB_AUTOMATION_HIERARCHY_DESCRIPTION, tags: ["extract", "container", "hierarchy", "data"] },
   "web.dom.extract": { description: WEB_AUTOMATION_EXTRACT_DESCRIPTION, tags: WEB_AUTOMATION_EXTRACT_TAGS },
   "web.dom.extract_list": { description: WEB_AUTOMATION_EXTRACT_LIST_DESCRIPTION, tags: WEB_AUTOMATION_EXTRACT_LIST_TAGS },
   "web.dom.next_page": { description: WEB_AUTOMATION_NEXT_PAGE_DESCRIPTION, tags: WEB_AUTOMATION_NEXT_PAGE_TAGS },
@@ -101,6 +103,7 @@ const branchPortsByOutput: Partial<Record<WebAutomationActionType, readonly Auto
  * (`./extract/value-port.ts`, t646).
  */
 const valuePortsByOutput: Partial<Record<WebAutomationActionType, readonly AutomationNodePort[]>> = {
+  "web.dom.extract_hierarchy": [WEB_AUTOMATION_HIERARCHY_RECORDS_PORT],
   "web.dom.extract": [WEB_AUTOMATION_EXTRACT_VALUE_PORT]
 };
 
@@ -181,6 +184,7 @@ const WEB_AUTOMATION_ACTION_EFFECT: Readonly<Record<WebAutomationActionType, "ob
   "web.dom.wait_for_selector": "observe",
   "web.dom.wait_for_text": "observe",
   "web.dom.extract": "observe",
+  "web.dom.extract_hierarchy": "observe",
   "web.dom.extract_list": "observe",
   // Pressing Next twice moves two pages.
   "web.dom.next_page": "mutate",
@@ -325,6 +329,7 @@ export function createWebAutomationOutputNodeDefinition(definition: WebAutomatio
     metadata: {
       domainId: WEB_AUTOMATION_DOMAIN_ID,
       outputId: definition.actionType,
+      ...(definition.actionType === "web.dom.extract_hierarchy" ? { captureFormat: "web.hierarchy.v1", countKind: "root_occurrences" } : {}),
       parameterSchema: definition.parameterSchema,
       // Read or change: the question Core's defensive policy asks before it
       // repeats an action. See WEB_AUTOMATION_ACTION_EFFECT above.

@@ -105,6 +105,23 @@ test("an action naming a child frame is delivered to that frame, not the top one
   assert.equal(run.frameId, 3);
 });
 
+test("private capture context follows the addressed command outside its action and result", async () => {
+  const calls = installChromeStub([0, 3]);
+  const action: BrowserActionCommand = { commandId: "capture.command", actionType: "web.dom.extract", selector: "#records", tabId: TAB_ID, frameId: 3 };
+  const datasetCapture = { grant: { version: 1 as const, datasetId: action.commandId, sourceKey: action.commandId, chunkBytes: 65_536, required: true }, token: "private.synthetic.token" };
+  const dispatched: Array<[number, number]> = [];
+  try {
+    const run = await runBrowserActionCommand({ action, datasetCapture, attachTabForRecording: async () => undefined, noteDispatch: async (tabId, frameId) => { dispatched.push([tabId, frameId]); } });
+    assert.deepEqual(dispatched, [[TAB_ID, 3]]);
+    assert.deepEqual(calls.sent[0]?.message["datasetCapture"], datasetCapture);
+    assert.deepEqual(calls.sent[0]?.message["action"], action);
+    assert.equal(JSON.stringify(run).includes(datasetCapture.token), false);
+    assert.equal(JSON.stringify(action).includes(datasetCapture.token), false);
+  } finally {
+    delete (globalThis as { chrome?: unknown }).chrome;
+  }
+});
+
 test("the frame may be named by the raw browserFrameId parameter, which is how it arrives today", async () => {
   const { run, sent } = await runAgainstStub(
     { commandId: "c-raw", actionType: "web.dom.click", selector: "#pay", tabId: TAB_ID, options: { browserFrameId: 3 } },

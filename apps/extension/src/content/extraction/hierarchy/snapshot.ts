@@ -1,6 +1,6 @@
 import { createAutomationStudioDatasetCaptureDigest } from "@fluxiq/contracts/records";
 import type { WebAutomationHierarchyNode } from "@fluxiq-web-extension/domain/client";
-import { hierarchyJsonTokens } from "./json-tokens";
+import { captureJsonTokens as hierarchyJsonTokens } from "../capture-stream";
 import { hierarchyLiveState } from "./live-state";
 import type { HierarchyPrivacy } from "./privacy";
 import { hierarchyAncestors } from "./ancestors";
@@ -19,7 +19,8 @@ export class HierarchySnapshot {
   private readonly listeners: Array<() => void> = [];
   private readonly dirty = (): void => { this.changed = true; };
 
-  constructor(roots: readonly Element[], private readonly privacy: HierarchyPrivacy) { for (const root of roots) { if (root.isConnected === false) this.issues.add("source.root_detached"); this.watch(root); } }
+  constructor(roots: readonly Element[], private readonly privacy: HierarchyPrivacy) { for (const root of roots) { if (root.isConnected === false) this.issues.add("source.root_detached");
+    this.watch(root); } }
 
   watch(root: Node): void {
     if (this.watched.has(root)) return;
@@ -29,7 +30,8 @@ export class HierarchySnapshot {
       if (ancestor.nodeType === 1) this.observe(ancestor, { attributes: true });
     }
     const document = root.nodeType === 9 ? root as Document : root.ownerDocument;
-    if (!document) { this.issues.add("source.observer_unavailable"); return; }
+    if (!document) { this.issues.add("source.observer_unavailable");
+      return; }
     this.observer(document);
     this.observe(root, { subtree: true, attributes: true, childList: true, characterData: true });
     if (typeof root.addEventListener === "function") for (const type of ["input", "change", "slotchange"]) {
@@ -44,7 +46,9 @@ export class HierarchySnapshot {
       const Constructor = document.defaultView?.MutationObserver ?? globalThis.MutationObserver;
       const observer = typeof Constructor === "function" ? new Constructor((records) => { if (records.some((record) => this.affected(record))) this.changed = true; }) : undefined;
       this.observers.set(document, observer);
-      if (observer) { const options = { subtree: true, childList: true }; observer.observe(document, options); this.observations.set(document, options); }
+      if (observer) { const options = { subtree: true, childList: true };
+        observer.observe(document, options);
+        this.observations.set(document, options); }
       else this.issues.add("source.observer_unavailable");
     }
     return this.observers.get(document);
@@ -52,7 +56,8 @@ export class HierarchySnapshot {
 
   private observe(node: Node, options: MutationObserverInit): void {
     const document = node.nodeType === 9 ? node as Document : node.ownerDocument;
-    if (!document) { this.issues.add("source.observer_unavailable"); return; }
+    if (!document) { this.issues.add("source.observer_unavailable");
+      return; }
     const observer = this.observer(document);
     const prior = this.observations.get(node);
     const merged = { subtree: Boolean(prior?.subtree || options.subtree), attributes: Boolean(prior?.attributes || options.attributes), childList: Boolean(prior?.childList || options.childList), characterData: Boolean(prior?.characterData || options.characterData) };
@@ -61,7 +66,8 @@ export class HierarchySnapshot {
   }
 
   frame(element: HTMLIFrameElement, document: Document | null): void {
-    if (this.frames.has(element)) { if (this.frames.get(element) !== document) this.changed = true; return; }
+    if (this.frames.has(element)) { if (this.frames.get(element) !== document) this.changed = true;
+      return; }
     this.frames.set(element, document);
     if (document) this.watch(document);
     if (typeof element.addEventListener === "function") {

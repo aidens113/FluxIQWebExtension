@@ -9,6 +9,7 @@
 
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { validateAutomationStudioRecords, type AutomationStudioRecordSchema } from "fluxiq/components/automation";
+import { automationStudioDatasetCaptureData } from "fluxiq/automation";
 import { isWebAutomationExtractFieldKey, webAutomationExtractionSummaryValue, type WebAutomationExtractionItemMark, type WebAutomationExtractionRejectionObservation } from "../../../actions/extraction";
 import { webAutomationNextPageAnswerValue } from "../../../actions/next-page";
 import { webAutomationExtractListDispatch } from "../../../output-nodes";
@@ -325,6 +326,9 @@ const INDEX_KEY = /^\d+$/u;
  * labels name every row it saw.
  */
 export function webNodeReplayReadRows(payload: JsonValue | undefined, where: unknown, ranWhere?: unknown): JsonObject | undefined {
+  // Captured source presentation is metadata-only, including when a client
+  // supplies obsolete inline rows beside otherwise authoritative receipts.
+  if (isJsonRecord(payload) && (Object.hasOwn(payload, "recordsCapture") || Object.hasOwn(payload, "datasetCaptures"))) return undefined;
   const summary = isJsonRecord(payload) ? webAutomationExtractionSummaryValue(payload.extraction) : undefined;
   if (!summary || !isJsonRecord(payload)) return undefined;
   const fields = summary.fieldNames;
@@ -398,12 +402,13 @@ function screenedObservation(observation: WebAutomationExtractionRejectionObserv
  */
 export function webNodeReplayFlowRows(parameters: JsonObject, payload: JsonValue | undefined): JsonObject | undefined {
   const dispatch = webAutomationExtractListDispatch(parameters);
-  const extracted = isJsonRecord(payload) ? payload.extracted : undefined;
+  const source = automationStudioDatasetCaptureData.of(payload);
+  const selected = source !== undefined && isJsonRecord(payload) && isJsonRecord(payload.outputs) && Array.isArray(payload.outputs.records) ? payload.outputs.records : source?.records;
+  const extracted = selected ?? (isJsonRecord(payload) ? payload.extracted : undefined);
   if (!dispatch.ok || !Array.isArray(extracted)) return undefined;
   const output = isJsonRecord(dispatch.payload.recordOutput) ? dispatch.payload.recordOutput : undefined;
   if (!output || !isJsonRecord(output.schema)) return undefined;
-  const maxRecords = typeof output.maxRecords === "number" ? output.maxRecords : undefined;
-  const validated = validateAutomationStudioRecords(extracted, output.schema as unknown as AutomationStudioRecordSchema, { maxRecords });
+  const validated = validateAutomationStudioRecords(extracted, output.schema as unknown as AutomationStudioRecordSchema);
   if (validated.rows.length === 0 && validated.invalidCount > 0) return undefined;
   return { records: validated.rows };
 }

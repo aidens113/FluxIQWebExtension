@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
+import { automationStudioDatasetCaptureData, readAutomationStudioDatasetCaptureRecords, runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../../../../output-nodes";
 import type { WebLlmRepeatingStructure } from "../../../structure";
@@ -17,6 +17,7 @@ import { createWebAutomationLlmEvidenceRuntime } from "../../../tools";
 import { WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID } from "../../../vocabulary";
 import { webPlanListPageFamily } from "../list-family";
 import { webPlanListReadElsewhere } from "../list-stands";
+import { captureFixture } from "../../../node-run/tests/capture-fixture";
 
 const SCOPE = { projectId: "project.one", flowId: "flow.one" } as const;
 const CAPTURE = CAPTURED_DETECTIONS["product-catalog-largest"];
@@ -50,6 +51,7 @@ type Runtime = ReturnType<typeof createWebAutomationLlmEvidenceRuntime>;
 /** A shop whose page can be moved: the captured list on every page, and each read answering the page it ran on. */
 function shop(): { runtime: Runtime; reads: number; at: (location: string) => void; pager: (answer: JsonObject) => void } {
   let location = HOME;
+  let fixture = captureFixture([]);
   let pagerAnswer: JsonObject = { nextPage: { outcome: "moved", by: "next", page: 2 } };
   const state = {
     reads: 0,
@@ -59,6 +61,7 @@ function shop(): { runtime: Runtime; reads: number; at: (location: string) => vo
   };
   state.runtime = createWebAutomationLlmEvidenceRuntime({
     eligibleSessionIds: () => ["session.one"],
+    readDatasetCaptureRecords: (input) => readAutomationStudioDatasetCaptureRecords({ reader: fixture.reader, recordsCapture: input.recordsCapture, datasetCaptures: input.datasetCaptures }),
     structureDetectionSessionIds: () => ["session.one"],
     executeAction: async (_sessionId, command) => {
       if (command.actionType === "web.dom.capture_snapshot") {
@@ -68,7 +71,8 @@ function shop(): { runtime: Runtime; reads: number; at: (location: string) => vo
       if (command.actionType === "web.dom.next_page") return { status: "succeeded", payload: { url: location, ...pagerAnswer } };
       state.reads += 1;
       const name = location === CART ? "Copper watering can" : "Seed tray";
-      return { status: "succeeded", payload: { url: location, extracted: [{ name, price: "$4.00" }], extraction: { recordCount: 1, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: ["name", "price"], missingFields: [] } } };
+      fixture = captureFixture([{ name, price: "$4.00" }]);
+      return { status: "succeeded", payload: { url: location, ...fixture.payload, extraction: { recordCount: 1, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: ["name", "price"], missingFields: [] } } };
     }
   });
   return state;
@@ -78,16 +82,19 @@ function inBuild<T>(run: () => T, opening?: "fresh"): T {
   return runWithAutomationStudioEvidenceBuildScope(opening ? { ...SCOPE, buildId: "build.one", opening } : { ...SCOPE, buildId: "build.one" }, run);
 }
 
-const look = (runtime: Runtime) => inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } }));
+// Trusted fixture setup; actual list reads/replays below remain model-framed.
+const look = (runtime: Runtime) => runtime.executeTool({ ...SCOPE, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
 
 /** Detect the home page's list and read it there by its handle: the handle and what the read saved. */
 async function readOnHome(runtime: Runtime): Promise<{ handle: string; ranWith: { node: string; parameters: JsonObject; consequences?: JsonValue } }> {
-  await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } }), "fresh");
-  const detected = await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} }));
+  await look(runtime);
+  const detected = await runtime.executeTool({ ...SCOPE, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
+  assert.equal(detected.resultCode, "web.structure.detected");
   const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
   const read = await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: EXTRACT_NODE, parameters: { extractList: { handle, fields: FIELDS, minItems: 0 } }, consequences: [] } }));
   assert.equal(read.resultCode, "web.inspect.succeeded", JSON.stringify(read.evidence).slice(0, 300));
-  assert.match(JSON.stringify(read.evidence), /Seed tray/u);
+  assert.equal(automationStudioDatasetCaptureData.of(read)?.records[0]?.name, "Seed tray");
+  assert.doesNotMatch(JSON.stringify(read.evidence), /Seed tray/u);
   return { handle, ranWith: JSON.parse(JSON.stringify(read.draft?.ranWith)) };
 }
 

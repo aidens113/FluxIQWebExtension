@@ -34,7 +34,7 @@ test("the grammar leads with the handle form, and says how to keep, rename and r
   assert.equal(grammar.length <= 700, true, `${grammar.length} characters`);
   // The page budget's clause left with the read's paging (read-list redesign
   // S4): a read reads one page, and says so.
-  assert.equal(grammar.includes("Reads this page only."), true, "the grammar says a read reads one page");
+  assert.equal(grammar.includes("Reads loaded page only."), true, "the grammar says a read reads one page");
   for (const term of ['handle: "tN"', 'fields?: {yourKey: "colKey"|"colKey@href"}', "absolute URL", "raw href"]) {
     assert.equal(grammar.includes(term), true, `the grammar does not say ${term}`);
   }
@@ -149,5 +149,5 @@ test("the read's catalog text says nothing of paging, and its tags name none", (
     "Read the rows of a list or table on this page, or one record, into the dataset. Name the list by a line of it (handle tN); it keeps every column. Fields {yourKey: \"text\"} alone read that one element. It saves its rows itself: no save step."
   );
   // dedupe, sort and maxItems now work over every row the read collects in the run.
-  assert.match(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /Across collected rows: dedupe\?: true\|key, sort\?: "key desc", minItems/u);
+  assert.match(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /Read selection: dedupe\?: true\|key, sort\?: "key desc", minItems/u);
 });

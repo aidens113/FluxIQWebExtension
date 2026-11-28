@@ -30,11 +30,13 @@ export function webAutomationHierarchyNodeValue(value: unknown): WebAutomationHi
     if (kind === "excluded") return keys(value, ["id", "kind", "reason"]) && (value.reason === "sensitive" || value.reason === "policy") ? { ...base, kind, reason: value.reason } : undefined;
     if (kind === "unavailable") return keys(value, ["id", "kind", "nodeType", "reason"]) && id(value.nodeType) && value.reason === "unsupported_node" ? { ...base, kind, nodeType: value.nodeType, reason: value.reason } : undefined;
     return undefined;
-  } catch { return undefined; }
+  } catch { throw new Error("source.hierarchy_node_unreadable"); }
 }
 
 function object(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null); }
 function id(value: unknown): value is number { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0; }
 function namespace(value: unknown): value is string | null { return value === null || typeof value === "string"; }
-function ids(value: unknown): value is number[] { if (!Array.isArray(value)) return false; for (const entry of value) if (!id(entry)) return false; return true; }
+function ids(value: unknown): value is number[] { if (!Array.isArray(value)) return false;
+  for (const entry of value) if (!id(entry)) return false;
+  return true; }
 function keys(value: Record<string, unknown>, allowed: readonly string[]): boolean { return Object.keys(value).every((key) => allowed.includes(key)); }

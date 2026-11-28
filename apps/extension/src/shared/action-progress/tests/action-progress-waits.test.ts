@@ -105,7 +105,7 @@ test("an inner told wait that ends hands back to the outer one still open, not t
 test("humanness is told once per command, and only for planned pauses of 400 ms or more", () => {
   const { told, waits } = recorder();
   waits.humanness(399)();
-  assert.deepEqual(told, []);
+  assert.equal(told.length, 0);
   const end = waits.humanness(1_300);
   assert.deepEqual(told, [{ commandId: "cmd-1", kind: "humanness", seconds: 1 }]);
   end();

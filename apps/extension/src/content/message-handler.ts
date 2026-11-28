@@ -74,6 +74,8 @@ import { TRACE_PAGE_CAPTURE_MESSAGE, type TracePageCaptureResponse } from "../sh
 import type { BrowserActionCommand } from "./types";
 import { guardedCommandListener, ownDocument, type ContentRoute } from "./own-document";
 import { CONTENT_REVOKED_MESSAGE } from "../shared/own-pages";
+import type { ContentDatasetCaptureContext } from "../shared/dataset-capture";
+import { withContentDatasetCapture } from "./dataset-capture";
 import { ContentRevokedError, contentRevokedRefusal, revokedEpoch, revokedFence } from "./revoked";
 import { suspendContent } from "./lifecycle";
 
@@ -144,7 +146,7 @@ export function routeMessage(message: unknown): ContentRoute | undefined {
 }
 
 function routeUnfenced(message: unknown): ContentRoute | undefined {
-  const typed = message as { type?: string; recording?: boolean; settings?: { captureMutations?: boolean; captureInputValues?: boolean; captureSnapshots?: boolean }; capturePolicy?: unknown; action?: BrowserActionCommand; extraction?: unknown; actMark?: unknown; commandId?: string; selector?: string; x?: number; y?: number; frameId?: number; topFrameOnly?: boolean; includeHidden?: unknown; request?: unknown };
+  const typed = message as { type?: string; recording?: boolean; settings?: { captureMutations?: boolean; captureInputValues?: boolean; captureSnapshots?: boolean }; capturePolicy?: unknown; action?: BrowserActionCommand; extraction?: unknown; actMark?: unknown; commandId?: string; selector?: string; x?: number; y?: number; frameId?: number; topFrameOnly?: boolean; includeHidden?: unknown; request?: unknown; datasetCapture?: ContentDatasetCaptureContext };
   if (typed.type === "fluxiq.ping") {
     return { liveness: true, answer: (sendResponse) => sendResponse({ ok: true, active: isActiveContentInstance() && revokedEpoch.current() === 0, version: CONTENT_SCRIPT_VERSION }) };
   }
@@ -198,7 +200,7 @@ function routeUnfenced(message: unknown): ContentRoute | undefined {
     // paginated list read across documents (`action-runtime/extraction-continuation.ts`),
     // and `actMark` beside a press whose landing the worker judges (`action-runtime/act-mark/`, t968).
     return {
-      answer: (sendResponse) => void executeAction(action, typed.extraction, typed.actMark)
+      answer: (sendResponse) => void withContentDatasetCapture(action.commandId, typed.datasetCapture, () => executeAction(action, typed.extraction, typed.actMark))
         .then(sendResponse)
         // A revoked document builds no failure: that would read its page.
         .catch((error: unknown) => sendResponse(error instanceof ContentRevokedError ? contentRevokedRefusal("interrupted") : actionFailure(action, error)))

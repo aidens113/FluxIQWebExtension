@@ -11,11 +11,18 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
-- **Human-message unit verified:** t1107 passed the lead's 357 Core and 66 shared chat tests, plus both affected package typechecks. Existing summary carries human narration for decisions, ordered batches, repairs and both judges, without narration-only calls. Structured failures, permissions, retry states and verdicts remain authoritative. Six generated-punctuation baseline entries were removed without growth elsewhere. Paired integration is next; browser visual acceptance remains pending.
+- **Latest capture boundary review:** external group-field sources outside list items must be retained and observed alongside item roots; original source occurrence counts remain distinct from derived item counts. Saved versioned read selection, canonical receipt-only projection and sealed read/processed presentation stages are under final verification.
+- **Integration checkpoint:** t1107 is merged and pushed in both repositories (downstream4e1508376, Core5eb6908ba). All four idle test lanes contain the latest downstream dev; their shared Core sync/build completed exit0. One accidental Core full-check attempt was stopped after tooling tests; no full sweep acceptance or main promotion is claimed.
+
+- **Human-message unit verified:** t1107 passed the lead's 357 Core and 66 shared chat tests, plus both affected package typechecks. Existing summary carries human narration for decisions, ordered batches, repairs and both judges, without narration-only calls. Structured failures, permissions, retry states and verdicts remain authoritative. Six generated-punctuation baseline entries were removed without growth elsewhere. Paired integration is complete; browser visual acceptance remains pending.
 
 - Phase 6 active: t1107 is an isolated paired task owned by implementation_map under briefs/t1107-human-messages.md. The existing required summary field remains the human-message envelope; no wire rename is needed. Approved implementation covers central screening, batch/judge/repair narration and UI precedence while retaining structured outcome truth. The t1106 capture unit remains active independently; no message acceptance is claimed yet.
 
 - **Execution resumed (Codex, 2026-11-28):** user requested agents and execution. Task t1102 owns phase 1b and implementation preparation. Workers `lean_measurement`, `handoff_check`, and `implementation_map` have disjoint written briefs under this plan's `briefs/` directory. The first measures the latest lean view, the second checks t1099/t1101 integration readiness, and the third maps implementation interfaces. No new paid runs or panel management started. Existing main-checkout instruction edits are preserved.
+- **Authoring compatibility gate:** t1106 registers complete root-graph reads, but legacy list authoring remains available with deprecation guidance until phase5 proves generic expansion, JSON access and processed-output inspection. A successful hierarchy read alone does not replace a working list-task authoring path.
+- **Complete-data checkpoint:** lead independently passed24 engine/private-source tests and a real service Flow run reading durable canonical source with an80KiB field. Complete10002-row source, deliberate read selection and processed-answer limit stay separate. SQL tests proved100002 actual rows,12000-level JSON, immutable source history across derived deletion and forged-receipt refusal; streaming exceeded256MiB. Package/audit and full exploration/feed/replay integration remain pending. Additional gateway6 tests preserve complete originals plus failed-derived receipts even when client claims are missing or forged.
+- **Read adapter checkpoint:** lead independently passed38 extension and18 domain tests, including complete sources before selection, privacy masks, source mutation failure, generic saved-node hydration, command receipt authority and metadata-only model results. Ambiguous old maxItems1000 retains originals then requires rebuild; a versioned authored1000 selection retains all1002 original/logical rows. Broader regression/type/audit work is active; required-field defaults remain unchanged.
+- **Capture transport checkpoint:** lead independently passed 71 Core authorization/storage/dispatch tests, 107 extension transport tests, 52 SDK tests and the final 10 bridge tests after a test-only typing fix. The private source reader passed 11 tests, including 10,002 records. Source-to-graph/replay binding and shared package/audit checks remain pending; no live acceptance is claimed.
 - **Current next step:** wire verified hierarchy capture and command-bound transport into new/legacy reads, then remove Core processing truncation and prove complete exploration/runtime/replay. Older V3/raw-page and fixed-ten-item instructions below are historical where they conflict with the latest user refinement.
 - **Phase 1b accepted (2026-11-28):** lead independently ran 17 measurement tests and replayed all eight immutable real-page captures. Every unlimited projection retained the captured text and explicit controls; neither preview omitted controls outside detected records. The ten-record comparison measured Eldorado at 22,087 characters (6,311 estimated tokens), largest IKEA at 78,440 (22,412 estimated tokens); it is not the production default. All measurement token figures use characters / 3.5, not a tokenizer. Capture is not complete visual coverage: cross-origin frames, closed shadows and lazy unloaded content remain limitations. Report: reports/phase-1b-lean-view.md.
 - **Observation clarification (user question, same session):** general look/describe tools are removed, but the approved shortened-list design retains a narrowly scoped show-more request. It reveals already captured records, not a new browser snapshot. This is still an observation request; removing every observation request would require showing all captured records initially.
@@ -132,11 +139,12 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
   - for each child, its tag, all attributes, its text, links and image sources, and its nested children;
   - no field picking and no selectors from the model.
 
-  The dataset stores rows as the container's children, untouched. Paging stays an act (Next page, scroll), and the Flow repeats extract after it.
+  The durable capture stores one complete root graph per selected root occurrence, preserving all safe loaded descendants and their order. Root counts are not inferred list-item counts; downstream schema guidance identifies children for pure processing. The new records port hydrates those full graphs privately. Paging stays an act (Next page, scroll), and the Flow repeats extract after it.
 - **D6. Data processing is its own graph.** It is a data subgraph of pure nodes run by Core's existing graph engine, beside the action graph, never touching the client.
   - Starting node set: filter (conditions), extract-by-regex, derive or rename field, dedupe, sort, limit, group and count, join two datasets, branch on a condition, and an expression node in a safe expression language.
+  - Complete root graphs are source records, not pre-inferred item rows. Generic JSON-path/array expansion in the pure data graph must let the model derive item rows without a new browser read; hierarchy interpretation and examples stay downstream.
   - The model edits the data graph with tools.
-  - The judge sees both the raw rows and the processed output.
+  - The judge sees verified source receipts, counts and completeness plus screened processed output. Raw source records remain available privately to computation; any model-facing list preview follows the token allowance and never constrains retained data.
 - **D7. Messages are written by the model for the person** (user, 2026-11-28).
   - Every model call also returns a short message saying exactly what is happening, in plain first-person words for the person. The chat shows that message, in place of Core's canned step texts.
   - Core's own messages remain only where no model call is involved (a page loading, a humanness pause, a site's rate limit). Those are t1099's statuses, and they stay plain.
@@ -296,6 +304,23 @@ Their key metric is total tokens per correctly completed workflow, including ret
 - **Phase 7:** real-site runs reviewed by the lead, with the runs, costs and model inputs recorded here.
 
 ## Work Ledger
+
+### 2026-11-28 - Final capture source and structure checks
+- Validation: lead contracts owning matrix ->218passed11files; SQL capture/source/gateway matrix ->35passed7files; service/source/evidence matrix ->60passed9files. Exact commands/results are in the downstream storage-integration report.
+- Validation: final capture/feed matrix ->92passed/1failed because the moved source-data test imported a parser absent from its public barrel. After adding the export, `pnpm.cmd exec vitest run src/framework/automation-service/service/answer-first/rows/tests/source-data.test.ts --maxWorkers 1 --minWorkers 1` ->3passed,exit0. The failed wrapper/preview-invariance assertion now actually ran.
+- Validation: actual10002-row typed capture remains complete before explicit selection; its immutable read projection is hashed once across loop indices, independently verified. `node scripts/structure-audit.mjs` -> Core passed590warnings/1747baselined; downstream passed266warnings/579baselined. No baselines expanded.
+- Remaining: finite >100000-step execution, refreshed public outputs, downstream owning regressions/types, final package checks and integration against the latest dev. No live/browser acceptance yet.
+
+### 2026-11-28 - Capture structure gate before acceptance
+- Validation: `node scripts/structure-audit.mjs --rule working-docs --update` -> baseline unchanged; generated working index refreshed.
+- Validation: `node scripts/structure-audit.mjs` -> failed with 43 violations across 8 rules. Source completeness tests are not the cause; new structural violations include packed statements and barrel imports. Core additionally flags an error-as-absence path, one test-directory limit, capture lifecycle names colliding with the facade audit and a temp cleanup guard false match.
+- Decision: correct source/test organization and explicit failure handling; do not grow baselines. Wait for the active Core compiler to finish before source corrections, then emit and run final narrow acceptance checks. No live run or main promotion.
+
+### 2026-11-28 - Capture transport independently checked in extension and SDK
+- Validation: from apps/extension, `$env:EXTENSION_TEST_BUILD_LABEL='t1106-lead-transport'; node scripts/test-extension.mjs content/dataset-capture/tests background/connection/dataset-capture/tests runtime/tests/action-runner.test.ts background/connection/tests/gateway-session.test.ts background/connection/tests/server-command-channel.test.ts` -> 107 passed, 0 failed (lead).
+- Validation: paired Core `pnpm.cmd --filter @fluxiq/client-gateway-websocket exec vitest run src/connection/tests/live-send.test.ts src/connection/tests/connection.test.ts` -> 52 passed (lead).
+- Evidence: private chunks stay out of durable outbox; exact issued sender/document and navigation invalidation govern uploads; duplicate active grants cannot rebind. Full gateway/storage and complete-read processing acceptance remains pending; no live browser run.
+
 
 ### 2026-11-28 - Ordered actions independently verified
 - Changed: strict action_batch decision, existing per-action execution/settlement, backend-only admission, isolated preflight capability, trusted constructor scopes and continuation, ordinary repeat/permission behavior and explicit partial receipts.

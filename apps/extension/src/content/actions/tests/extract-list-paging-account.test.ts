@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WEB_AUTOMATION_EXTRACT_MAX_PAGES, webAutomationActionResultPayload } from "@fluxiq-web-extension/domain/client";
-import { extractListAction } from "../extract-list";
+import { extractListAction } from "../extract";
 import type { ActionResultEvidence } from "../../action-runtime";
 import type { ListExtractionOutcome } from "../../extraction";
 import type { ContentActionDependencies } from "../types";

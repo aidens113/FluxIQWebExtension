@@ -3,7 +3,7 @@
 // `list-reader.ts` on 2026-10-20 with the rest of `item-record/`, unchanged.
 
 import type { WebAutomationExtractListRequest } from "../../types";
-import { normalizeExtractField, type ExtractFieldReader } from "../field-spec";
+import { normalizeExtractField, type ExtractFieldReader } from "../field";
 
 export type FieldReaders = ReadonlyArray<readonly [name: string, reader: ExtractFieldReader]>;
 

@@ -281,7 +281,7 @@ export class GatewaySession extends FluxIQClientGatewayConnection {
       return;
     }
     // The lease rides beside the mapped action, which keeps only the fields it knows.
-    onCommand(withLease({ command: "execute_action", action }, message.payload.lease), message.id);
+    onCommand(withLease({ command: "execute_action", action, ...(message.payload.datasetCapture !== undefined ? { datasetCapture: message.payload.datasetCapture } : {}) }, message.payload.lease), message.id);
   }
 
   private reportRejection(result: ClientGatewayActionResult, fallback: string): void {

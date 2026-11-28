@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { webAutomationHierarchyNodeValue } from "../index";
 
+test("unreadable source properties fail explicitly without exposing their error text", () => {
+  const unreadable = Object.defineProperty({}, "id", { get: () => { throw new Error("private source sentinel"); } });
+  assert.throws(() => webAutomationHierarchyNodeValue(unreadable), { message: "source.hierarchy_node_unreadable" });
+});
+
 test("preserves large raw strings, namespace/attribute order and independent safe state", () => {
   const value = "a🙂\u0000".repeat(30_000);
   const node = { id: 0, kind: "element", namespace: "urn:original", name: "original:tag", attributes: [{ namespace: "urn:attribute", name: "data:value", value }, { namespace: null, name: "class", value: " a   b " }], children: [1, 2, 3], state: { value, checked: true, selectedIndex: -1 }, shadow: { status: "not_observable" } };

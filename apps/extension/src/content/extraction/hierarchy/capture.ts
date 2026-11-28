@@ -3,7 +3,7 @@ import type { WebHierarchyCaptureOptions } from "./options";
 import { HierarchyPrivacy } from "./privacy";
 import { HierarchySnapshot } from "./snapshot";
 import { hierarchyRecordTokens } from "./record-tokens";
-import { HierarchyStream } from "./stream";
+import { CaptureStream } from "../capture-stream";
 import { registerHierarchySources } from "./register-sources";
 
 /** Capture complete safe loaded roots privately; model rendering, traversal and output selection are separate. */
@@ -25,7 +25,7 @@ export async function captureWebElementHierarchy(options: WebHierarchyCaptureOpt
     captureId = ref.captureId;
     if (ref.version !== 1 || typeof captureId !== "string" || !captureId || ref.datasetId !== options.begin.datasetId) throw new Error("source.invalid_acknowledgement");
     snapshot.check(true);
-    const stream = new HierarchyStream(options.writer, captureId, chunkBytes, () => snapshot.check());
+    const stream = new CaptureStream(options.writer, captureId, chunkBytes, () => snapshot.check());
     const issues = new Set<string>();
     for (const [ordinal, root] of roots.entries()) await stream.record(hierarchyRecordTokens(root, ordinal, provenance, privacy, snapshot, issues));
     snapshot.check(true);

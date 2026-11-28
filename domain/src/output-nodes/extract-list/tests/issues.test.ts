@@ -94,7 +94,7 @@ test("each malformed shape is refused with the code for its part", () => {
     [{ ...good, minItems: -1 }, ["web.extract_list.invalid_min_items"]],
     [{ ...good, minItems: "1" }, ["web.extract_list.invalid_min_items"]],
     [{ ...good, minItems: 600 }, ["web.extract_list.min_items_exceed_max"]],
-    [{ ...good, maxItems: undefined, minItems: 1_001 }, ["web.extract_list.min_items_exceed_max"]],
+    [{ ...good, maxItems: undefined, minItems: 1_001 }, []],
     [{ ...good, maxItems: 0 }, ["web.extract_list.invalid_max_items"]],
     [{ ...good, maxItems: "all" }, ["web.extract_list.invalid_max_items"]],
     [{ ...good, pagination: { next: "a.next", maxPages: 3 } }, ["web.extract_list.unknown_key"]],

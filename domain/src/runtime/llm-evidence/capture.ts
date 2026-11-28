@@ -22,7 +22,7 @@ import type { AutomationStudioActionPermissionCheck } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
 import type { WebAutomationClearedCheckWait } from "../../actions/cleared-check-wait";
-import { executeWebEvidenceAction, webActionFailureRefusal, webActionNeedsPerson, type WebActionRefusal, type WebFailedActionResult } from "./action-failure";
+import { executeWebEvidenceAction, webActionFailureRefusal, webActionNeedsPerson, type WebActionRefusal } from "./action-failure";
 import type { WebLlmNameAssumption } from "./name-assumption";
 import { present } from "./present";
 import { webResetResource } from "./control-spot";
@@ -37,23 +37,8 @@ import {
 } from "./tool-rejection";
 import { jsonRecord } from "./untrusted-json";
 import { webCapturedTargetObservation, type WebTargetScope } from "../target-reacquire/identity";
-
-type ClientActionResult = WebFailedActionResult & {
-  payload?: JsonObject;
-  error?: string;
-};
-
-export type WebLlmEvidenceGateway = {
-  eligibleSessionIds(): string[];
-  /**
-   * The eligible sessions whose client declares repeating-structure detection
-   * (`WEB_AUTOMATION_STRUCTURE_DETECTION_CAPABILITY_ID`). Absent, no session
-   * does, and the detection tool refuses to run: a client that ignored the flag
-   * would answer with a bare snapshot, which is not an answer.
-   */
-  structureDetectionSessionIds?(): string[];
-  executeAction(sessionId: string, command: { actionType: string; parameters: JsonObject; metadata: JsonObject; timeoutMs?: number }): Promise<ClientActionResult>;
-};
+import type { WebLlmEvidenceGateway } from "./gateway";
+export type { WebLlmEvidenceGateway } from "./gateway";
 
 export type WebLlmEvidenceToolExecution = {
   kind: "llm_evidence_tool_execution";

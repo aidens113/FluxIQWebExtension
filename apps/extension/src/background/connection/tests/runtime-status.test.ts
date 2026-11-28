@@ -42,6 +42,7 @@ const confirmations: Record<BrowserActionType, Confirmation> = {
   "web.dom.wait_for_selector": undefined,
   "web.dom.wait_for_text": undefined,
   "web.dom.extract": undefined,
+  "web.dom.extract_hierarchy": undefined,
   "web.dom.capture_snapshot": undefined,
   // A hover makes no input the recorder confirms (t903).
   "web.dom.hover": undefined,

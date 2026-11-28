@@ -13,7 +13,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readField } from "../field-reader";
+import { readField } from "../field";
 import { statedMoreTightly, tightestStatedValue } from "../value-statement";
 
 // `isSensitiveFormControl` narrows `instanceof HTMLInputElement` on the way

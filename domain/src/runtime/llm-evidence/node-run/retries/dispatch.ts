@@ -1,4 +1,7 @@
 import { executeWebEvidenceAction } from "../../action-failure";
+import { webAutomationReadRequiresCapture, webAutomationCanonicalCapturePayload } from "../../../../actions/extraction";
+import { webNodeReadCaptureData, webNodeReadSelectionData } from "../read";
+import { automationStudioDatasetCaptureData } from "fluxiq/automation";
 import { readWebHostFailure, webHostAttemptFailure } from "../../../host-failure";
 import { webAutomationResolvedActionEffect } from "../../../../actions/action-effect";
 // A node a build runs against the live page -- while it explores, and while its
@@ -116,6 +119,7 @@ export async function webNodeDispatchWithRetries(
   reacquire?: WebNodeReacquire,
   capture?: WebNodeDispatchCapture
 ): Promise<WebNodeRetriedDispatch> {
+  if (webAutomationReadRequiresCapture(command.actionType)) command = { ...command, metadata: { ...command.metadata, datasetCaptureRequired: true } };
   if (command.actionType === "web.dom.extract_list") {
     command = { ...command, parameters: webAutomationExtractListReferenceNow(command.parameters, run.request.referenceNow) };
   }
@@ -128,6 +132,15 @@ export async function webNodeDispatchWithRetries(
     dispatch: async () => {
       const send = () => run.gateway.executeAction(run.sessionId, command);
       const answer = await executeWebEvidenceAction(() => capture === undefined ? send() : capture.dispatch(command, send));
+      if (answer.payload !== undefined) answer.payload = webAutomationCanonicalCapturePayload(answer.payload);
+      if (answer.status === "succeeded") {
+        const data = await webNodeReadCaptureData(run, command.actionType, answer.payload);
+        if (data !== undefined) {
+          const selected = command.actionType === "web.dom.extract_list" ? webNodeReadSelectionData(data, command.parameters, run.request.referenceNow) : { data, rows: data.records };
+          automationStudioDatasetCaptureData.attach(answer, selected.data, { records: selected.rows }, "read");
+          if (answer.payload !== undefined) automationStudioDatasetCaptureData.attach(answer.payload, selected.data, { records: selected.rows }, "read");
+        }
+      }
       answers.push(answer);
       return answer;
     },

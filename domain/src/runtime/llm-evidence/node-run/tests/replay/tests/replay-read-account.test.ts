@@ -1,3 +1,4 @@
+import { createCapturedRuntimeFixture } from "../../capture-fixture";
 // A replayed list read is compared by the read's own account, not by the
 // longest array its payload happens to carry.
 //
@@ -10,8 +11,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { automationStudioDatasetCaptureData } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../../..";
+import { WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../../..";
 import { webNodeReplayStatement } from "../../../replay";
 import { webNodeReplayReadRows } from "../../../replay-answer";
 import { WEB_LLM_WITHHELD_TEXT } from "../../../../withheld";
@@ -95,7 +97,7 @@ async function replay(payload: JsonObject, produced: JsonObject, parameters: Jso
       return { status: "succeeded", payload };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   return await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.19", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
     value: { replay: "step", node: EXTRACT, parameters, consequences: [], produced }
@@ -160,7 +162,7 @@ test("a replayed read with conditions asks the page for the rows each removed by
   // A row the price condition left out carries the price it tested (t195-w34, run
   // `run-murwcaj0-40e56557` R6); the name condition's rows carry none, since
   // the column it tested is their label.
-  assert.deepEqual((replayed.result.evidence as JsonObject).readRows, {
+  assert.deepEqual(replayed.legacyReadRows, {
     rows: [{ name: "Trevio T5 Wireless Earbuds, Ivory" }, { name: "Soundcrest Air Lite" }],
     leftOutOnlyByThis: [
       { condition: "price", rows: [{ name: "Soundcrest Air Pro Max", price: "$89.99" }] },
@@ -176,7 +178,7 @@ test("a replayed read with conditions asks the page for the rows each removed by
 test("a replayed read names every row it returned, with no cap, and withholds a label shaped like a secret", async () => {
   const kept = Array.from({ length: 53 }, (_, index) => row(index === 0 ? "Gift card 4111 1111 1111 1111" : `Earbuds ${index}`, "$10.00"));
   const replayed = await replaySent(readOf(kept), { extractList: { item: ".card", fields: fieldMap() } });
-  const rows = (replayed.result.evidence as JsonObject).readRows as JsonObject;
+  const rows = replayed.legacyReadRows as JsonObject;
   // A read without conditions asks for no rejected rows.
   assert.equal(replayed.sent?.rejectedSamples, undefined);
   assert.equal((rows.rows as JsonObject[]).length, 53);
@@ -191,7 +193,7 @@ test("a Flow whose read already says what rejected rows to ask for is replayed a
     rejectedSamples: false
   });
   assert.equal(replayed.sent?.rejectedSamples, false);
-  assert.deepEqual((replayed.result.evidence as JsonObject).readRows, { rows: [{ name: "Soundcrest Air Lite" }] });
+  assert.deepEqual(replayed.legacyReadRows, { rows: [{ name: "Soundcrest Air Lite" }] });
 });
 
 test("a replayed step that is not a list read names no rows", async () => {
@@ -230,12 +232,19 @@ async function replaySent(payload: JsonObject, parameters: JsonObject) {
       return { status: "succeeded", payload };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const result = await runtime.executeTool({
     ...PROJECT, callId: "dryrun.1.19", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED,
-    value: { replay: "step", node: EXTRACT, parameters, consequences: [], produced: { records: 1 } }
+    value: { replay: "step", node: EXTRACT, parameters, consequences: [], produced: Object.hasOwn(payload, "extraction") ? { records: 1 } : {} }
   });
-  return { result, sent };
+  if (result.resultCode === "core.replay.replayed") {
+    assert.deepEqual(automationStudioDatasetCaptureData.of(result)?.records, Array.isArray(payload.extracted) ? payload.extracted : []);
+    assert.equal(automationStudioDatasetCaptureData.stageOf(result), "read");
+    assert.equal((result.evidence as JsonObject).readRows, undefined, "captured replay never emits raw row labels");
+  }
+  const where = (parameters.extractList as JsonObject | undefined)?.where;
+  // Keep legacy label-screening assertions separate from the actual captured runtime evidence above.
+  return { result, sent, legacyReadRows: webNodeReplayReadRows(payload, where, where) };
 }
 
 
@@ -364,7 +373,9 @@ test("a replayed read whose conditions removed nothing by themselves and kept ro
 async function replayedReadRows(payload: JsonObject): Promise<JsonObject> {
   const { result } = await replaySent(payload, NOTE_PARAMETERS);
   assert.equal(result.resultCode, "core.replay.replayed");
-  return (result.evidence as JsonObject).readRows as JsonObject;
+  assert.equal((result.evidence as JsonObject).readRows, undefined);
+  const where = (NOTE_PARAMETERS.extractList as JsonObject).where;
+  return webNodeReplayReadRows(payload, where, where) as JsonObject;
 }
 
 // Live run `run-muwao5n4-44977b2a` (lane D, cause D2-2): an amend decision
@@ -409,7 +420,7 @@ async function replayNeverAppeared(at: string, from: JsonObject | undefined) {
       };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const value: JsonObject = { replay: "step", node: EXTRACT, parameters: READ, consequences: [], produced: { records: 8, itemsSeen: 8 } };
   if (from) value.from = from;
   return await runtime.executeTool({ ...PROJECT, callId: "dryrun.1.3", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value });

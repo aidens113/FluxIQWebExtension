@@ -9,6 +9,7 @@ export { dispatchClickGesture } from "./click-gesture";
 export { actedClock } from "./acted-at";
 export { actMarkSender } from "./act-mark";
 export { executeAction } from "./execute-action";
+export { extractElement } from "./extract";
 export { waitUntil } from "./waits";
 export { opensElsewhere, watchActionNavigation } from "./navigation-watch";
 export { extraPressesMade, noteExtraPress, pressAgain, watchPressAnswered } from "./ignored-press";

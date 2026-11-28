@@ -74,8 +74,9 @@
 import { WEB_AUTOMATION_EXTRACT_CONDITION_KEPT_VALUES_MOST, type WebAutomationExtractionRejectionObservation } from "@fluxiq-web-extension/domain/client";
 import { automationStudioRecordConditionHolds } from "fluxiq/components/automation";
 import type { WebAutomationExtractItemCondition, WebAutomationExtractListRequest } from "../types";
-import { readField } from "./field-reader";
-import { normalizeExtractField, type ExtractFieldReader } from "./field-spec";
+import { readField } from "./field";
+import { normalizeExtractField, type ExtractFieldReader } from "./field";
+import type { WebHierarchySourceWatch } from "./hierarchy";
 
 /** One record as the reader built it: a value per included field, `null` where an optional field was unreadable. */
 type ReadRecord = Record<string, string | null>;
@@ -125,17 +126,18 @@ const KEPT: ExtractItemRejections = [];
  * every field is, so a condition the page cannot honour refuses the read before
  * it starts rather than midway through a list.
  */
-export function itemFilterFor(request: WebAutomationExtractListRequest): ExtractItemFilter {
+export function itemFilterFor(request: WebAutomationExtractListRequest, readSource?: () => WebHierarchySourceWatch | undefined): ExtractItemFilter {
   const written = request.where;
   if (written === undefined || written.length === 0) return undefined;
   const conditions = written.map((condition, index) => normalize(condition, index, request));
   return (item, record, seen, capture, kept) => {
+    const source = readSource?.();
     // The run's instant when the request carries it, so a relative date is judged as at run end; else this item's own clock.
     const now = request.now ?? Date.now();
     let rejectedBy: number[] | undefined;
     const values: (string | undefined)[] = [];
     for (const [index, entry] of conditions.entries()) {
-      const value = valueOf(entry, item, record);
+      const value = valueOf(entry, item, record, source);
       values.push(value);
       if (automationStudioRecordConditionHolds(entry.says, value, now)) {
         if (seen?.[index] === null && value) seen[index] = value;
@@ -154,7 +156,7 @@ export function itemFilterFor(request: WebAutomationExtractListRequest): Extract
     // rejection judged partial text (`list-reader.ts`).
     for (const [index, entry] of conditions.entries()) {
       if (entry.value.kind !== "read" || (entry.value.reader.kind !== "text" && entry.value.reader.kind !== "column")) continue;
-      if (rejectedBy === undefined || rejectedBy.includes(index)) readField(item, entry.name, entry.value.reader, "complete");
+      if (rejectedBy === undefined || rejectedBy.includes(index)) readField(item, entry.name, entry.value.reader, "complete", source);
     }
     if (rejectedBy) return rejectedBy;
     if (kept) noteKept(kept, values);
@@ -193,10 +195,10 @@ function normalize(condition: WebAutomationExtractItemCondition, index: number, 
 }
 
 /** The value a condition tests on an item, or `undefined` when the item does not have it. */
-function valueOf(entry: Condition, item: Element, record: ReadRecord): string | undefined {
+function valueOf(entry: Condition, item: Element, record: ReadRecord, source?: WebHierarchySourceWatch): string | undefined {
   return entry.value.kind === "field"
     ? valueInRecord(record, entry.value.key)
-    : readField(item, entry.name, entry.value.reader, "visible") ?? undefined;
+    : readField(item, entry.name, entry.value.reader, "visible", source) ?? undefined;
 }
 
 /**

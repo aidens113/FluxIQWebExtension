@@ -11,6 +11,7 @@ import type { JsonObject, JsonValue } from "fluxiq/core";
 import { withoutWebLlmDeniedKeys } from "../denied-keys";
 import { present } from "../present";
 import { isJsonRecord } from "../untrusted-json";
+import { webAutomationExtractListRequestValue } from "../../../actions/extraction";
 
 /** The parameter a list read names its list in, kept as a handle (`webNodeFlowParameters`). */
 const EXTRACTION_SLOT = "extractList";
@@ -38,7 +39,14 @@ const ELEMENT_SLOTS: readonly string[] = [...HANDLE_SLOTS, "visualTarget"];
  * needs nothing in memory (`../plan-resolution/extraction/saved-list.ts`, t869).
  */
 export function webNodeFlowParameters(written: JsonObject, ran: JsonObject): JsonObject {
-  return written[EXTRACTION_SLOT] === undefined ? ran : { ...ran, [EXTRACTION_SLOT]: written[EXTRACTION_SLOT] };
+  const list = written[EXTRACTION_SLOT];
+  if (list === undefined) return ran;
+  const resolved = webAutomationExtractListRequestValue(ran[EXTRACTION_SLOT]);
+  if (!isJsonRecord(list) || resolved?.selection === undefined) return { ...ran, [EXTRACTION_SLOT]: list };
+  // The saved handle keeps the resolved explicit declaration; writing back
+  // maxItems would lose its provenance at the old ambiguous1000 boundary.
+  const { maxItems: _legacy, ...kept } = list;
+  return { ...ran, [EXTRACTION_SLOT]: { ...kept, selection: { ...resolved.selection } } };
 }
 
 /**

@@ -1,4 +1,6 @@
 import { webHostFailure } from "../../host-failure";
+import { automationStudioDatasetCaptureData, type AutomationStudioDatasetCaptureDataValue } from "fluxiq/automation";
+import { webNodeReadCaptureData } from "./read";
 import { webAutomationResolvedActionEffect } from "../../../actions/action-effect";
 import { webActionabilityFromPayload } from "../../../actions/actionability";
 // Running the draft again as the Flow will run it, with no model attached.
@@ -181,6 +183,7 @@ type WebNodeProduced = {
 function webNodeProduced(payload: JsonValue | undefined): WebNodeProduced | undefined {
   const account = extractionAccount(payload);
   if (account) return account;
+  if (isJsonRecord(payload) && isJsonRecord(payload.readPreview) && isCount(payload.readPreview.totalCount)) return { records: payload.readPreview.totalCount };
   const records = webNodeRecordCount(payload);
   return records === undefined ? undefined : { records };
 }
@@ -462,6 +465,7 @@ async function replayStep(run: WebNodeRun): Promise<WebLlmEvidenceToolExecution>
   // from a list read's own account, and otherwise the longest list
   // (`webNodeProduced`). What counts as a change is `readChange`.
   const payload = result.payload as JsonValue | undefined;
+  const captureData = await webNodeReadCaptureData(run, node.actionType, payload);
   // A saved read whose list does not stand on the page it read fails as that, naming the list and where it was made,
   // and none of the rows its selector matched there is answered or kept (`../plan-resolution/extraction/list-stands.ts`,
   // t1022). A list the Flow's own Next page moved stands wherever the pager took it (`./list-pages/`).
@@ -495,11 +499,12 @@ async function replayStep(run: WebNodeRun): Promise<WebLlmEvidenceToolExecution>
   const after = before === undefined ? undefined : await replayPage(run, false);
   const replayed = answer(moved?.route === "ended" ? REPLAY_RESULT_CODES.ended : REPLAY_RESULT_CODES.replayed, said, true, { resultReason: onARow ? webNodePassRowReason(result) : undefined, nodeId: undefined, assumed, actionability }, true, readRows(payload, where, ranWhere), webNodePageChanges(node, before, after), moved?.route);
   // A read's outputs, on the ports the Flow's own node fills, for the test's later steps to read (D6, t646).
-  const outputs = replayedReadOutputs(node.actionType, resolvedParameters, payload);
+  const outputs = replayedReadOutputs(node.actionType, resolvedParameters, payload, captureData);
   // A list read's rows and command, so a later pass whose row went stale can read it again (`./retries/replayed-reads.ts`, t786).
   const rows = node.actionType === EXTRACT_LIST_ACTION && Array.isArray(outputs?.records) ? outputs.records.filter((row): row is JsonObject => isJsonRecord(row)) : undefined;
   if (rows !== undefined) webNodeReplayedReads(run).remember({ command: { actionType: node.actionType, parameters: ran }, parameters: resolvedParameters, rows });
-  return webListReadRecordSchema(node.definitionId, resolvedParameters, withNodeOutputs(replayed, outputs));
+  const completed = webListReadRecordSchema(node.definitionId, resolvedParameters, withNodeOutputs(replayed, captureData === undefined ? outputs : undefined));
+  return captureData === undefined ? completed : automationStudioDatasetCaptureData.attach(completed, captureData, outputs ?? {}, "read");
 }
 
 /**
@@ -515,8 +520,12 @@ async function replayStep(run: WebNodeRun): Promise<WebLlmEvidenceToolExecution>
  * sensitive control, whose value the gateway mapping drops -- carries nothing,
  * as the Flow's port is left empty. Every other step carries no outputs.
  */
-function replayedReadOutputs(actionType: string, parameters: JsonObject, payload: JsonValue | undefined): JsonObject | undefined {
+function replayedReadOutputs(actionType: string, parameters: JsonObject, payload: JsonValue | undefined, data?: AutomationStudioDatasetCaptureDataValue): JsonObject | undefined {
   if (actionType === EXTRACT_LIST_ACTION) return flowRows(parameters, payload);
+  if (actionType === EXTRACT_ACTION && data !== undefined) {
+    const row = data.records[0];
+    return row !== undefined && Object.hasOwn(row, "value") ? { [WEB_AUTOMATION_EXTRACT_VALUE_PORT.id]: row.value! } : undefined;
+  }
   if (actionType !== EXTRACT_ACTION || !isJsonRecord(payload) || !Object.hasOwn(payload, "extracted")) return undefined;
   const value = payload.extracted;
   return value === undefined ? undefined : { [WEB_AUTOMATION_EXTRACT_VALUE_PORT.id]: value };

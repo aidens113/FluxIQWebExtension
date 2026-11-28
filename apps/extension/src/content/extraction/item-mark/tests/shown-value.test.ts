@@ -18,8 +18,8 @@ globals.HTMLTextAreaElement = controlClass("TEXTAREA");
 globals.getComputedStyle = (target: { cursor?: string }) => ({ cursor: target.cursor });
 
 const { fakeShadowDom } = await import("../../tests/fake-shadow-dom");
-const { readField } = await import("../../field-reader");
-const { normalizeExtractField } = await import("../../field-spec");
+const { readField } = await import("../../field");
+const { normalizeExtractField } = await import("../../field");
 
 const dom = fakeShadowDom();
 type Shown = "label" | "options" | "checked" | "disabled" | "marked";

@@ -73,7 +73,7 @@ test("authored true dedupe keeps its selected key, count and order while retaini
   ];
   const { request, output } = await resolvedList({ fields: ["name", "price"], dedupe: true });
   assert.deepEqual(request.dedupe, { by: ["name", "price"] });
-  assert.deepEqual((output.process as JsonObject).dedupe, { by: ["name", "price"] });
+  assert.equal((output.process as JsonObject).dedupe, undefined, "read dedupe is not answer processing");
   const before = webAutomationExtractListRequestValue({ item: ".row", fields: { name: attribute("name"), price: attribute("price") }, dedupe: true });
   assert.ok(before);
   const oldRows = (await read(before, rows)).records;

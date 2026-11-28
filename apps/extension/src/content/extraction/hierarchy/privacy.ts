@@ -60,7 +60,9 @@ export class HierarchyPrivacy {
   account(before: ReadonlyMap<string, number> = new Map()): { count: number; reasons: string[] } {
     const reasons: string[] = [];
     let count = 0;
-    for (const [reason, total] of this.counts) { const difference = total - (before.get(reason) ?? 0); if (difference > 0) { reasons.push(reason); count += difference; } }
+    for (const [reason, total] of this.counts) { const difference = total - (before.get(reason) ?? 0);
+      if (difference > 0) { reasons.push(reason);
+      count += difference; } }
     return { count, reasons: reasons.sort() };
   }
 }

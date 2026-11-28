@@ -516,6 +516,7 @@ function boundList(
       fields: Object.fromEntries(readable.map((field) => [field.key, readableSpec(field.spec)])),
       paginate,
       maxItems: undefined,
+      selection: undefined,
       minItems: undefined,
       answer: undefined,
       // A detection describes a list; which of its items a read wants is the

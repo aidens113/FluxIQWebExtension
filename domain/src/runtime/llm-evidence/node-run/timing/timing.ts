@@ -53,6 +53,7 @@ export function webNodeTiming(gateway: WebLlmEvidenceGateway): WebNodeTiming {
     }
   };
   if (gateway.structureDetectionSessionIds) timed.structureDetectionSessionIds = () => gateway.structureDetectionSessionIds!();
+  if (gateway.readDatasetCaptureRecords) timed.readDatasetCaptureRecords = (input) => gateway.readDatasetCaptureRecords!(input);
   const phase = async <T>(name: string, work: () => Promise<T>, after?: (startedAt: number, finishedAt: number) => void): Promise<T> => {
     const startedAt = Date.now();
     try {

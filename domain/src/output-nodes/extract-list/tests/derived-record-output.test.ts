@@ -60,8 +60,8 @@ test("pagination and the item bound change the rows kept, not the dataset", () =
   assert.equal(paged.datasetId, plain.datasetId);
   // The item bound is the collection's (`process.limit`, read-list redesign
   // C3), not one capture's, so it no longer sets `maxRecords`.
-  assert.equal(paged.maxRecords, 1_000);
-  assert.equal(plain.maxRecords, 1_000);
+  assert.equal(paged.maxRecords, undefined);
+  assert.equal(plain.maxRecords, undefined);
 });
 
 test("a long field list is cut to Core's label bound", () => {

@@ -43,6 +43,7 @@ import { webAutomationOutputNodeId } from "../../../output-nodes";
 import { isJsonRecord } from "../untrusted-json";
 
 const EXTRACT_NODE_ID = webAutomationOutputNodeId("web.dom.extract");
+const HIERARCHY_NODE_ID = webAutomationOutputNodeId("web.dom.extract_hierarchy");
 const ASSERT_NODE_ID = webAutomationOutputNodeId("web.dom.assert");
 /** The one extract mode that reads no words of the element. */
 const ATTRIBUTE_MODE = "attribute";
@@ -55,6 +56,7 @@ export function webPlanReadIdentity(nodeDefinitionId: string, parameters: JsonOb
 
 /** Whether a node of `nodeDefinitionId` with `parameters` reads its element's text (header). */
 function readsText(nodeDefinitionId: string, parameters: JsonObject): boolean {
+  if (nodeDefinitionId === HIERARCHY_NODE_ID) return true;
   if (nodeDefinitionId === ASSERT_NODE_ID) return isJsonRecord(parameters.assert) && parameters.assert.kind === "text";
   if (nodeDefinitionId !== EXTRACT_NODE_ID) return false;
   const structured = isJsonRecord(parameters.extract) ? parameters.extract.mode : undefined;

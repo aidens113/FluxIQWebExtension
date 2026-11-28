@@ -11,10 +11,10 @@ export function rememberRejected(
   itemRead: ItemRead,
   fields: FieldReaders,
   deduplicate: boolean,
-  maxItems: number
+  maxItems?: number
 ): void {
   if (aside === undefined) return;
-  if (aside.records.length >= maxItems) {
+  if (maxItems !== undefined && aside.records.length >= maxItems) {
     aside.truncated = true;
     return;
   }
