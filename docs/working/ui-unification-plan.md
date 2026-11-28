@@ -1,9 +1,9 @@
 # UI Unification Plan
 
 Status: Active
-Status detail: Phase 1 audit and decisions recorded; phase 2 fixes dispatched by the t1095 sub-supervisor.
+Status detail: t1095 UI unification integrated. t1099 live statuses independently pass narrow behavior checks; real paired-host visual acceptance remains outstanding.
 Created: 2026-11-27
-Last updated: 2026-11-27
+Last updated: 2026-11-28
 Owner: Senior supervisor agent (t1095 sub-supervisor for the audit and fixes)
 Scope: One obvious way to make and run a Flow from the extension, with the panel showing the same project and conversation; configuration and project management in the panel; the project-name click and the stuck connect request fixed.
 Paired document: none (Core changes are recorded here; Core has no separate working document for t1095)
@@ -15,10 +15,10 @@ Related: [page-diff-delivery-plan briefs/t1095](./page-diff-delivery-plan/briefs
   syncing ... IT NEEDS TO BE UNIFIED AND EASY TO UNDERSTAND. CLICKING THE PROJECT NAME IN EXTENSION SHOULDNT MINIMIZE
   OR MAXIMIZE CONVERSATIONS ... DO A FULL AUDIT AND FIX ALL THAT." Then: config, keys and project management live in
   the panel for every client; the client shows what is happening (every project, the Flow being worked on).
-- **Done:** the audit (three read-only reports under `ui-unification-plan/reports/t1095/`) and the decisions below.
-- **In progress:** phase 2, the fixes, partitioned by file in "Changes By File". Results go to
-  `ui-unification-plan/reports/t1095.md`.
-- **Not yet:** live browser check of the new path by a person; the lead commits.
+- **Done:** t1095 UI unification was integrated in both repositories; its historical audit and decisions remain below.
+- **t1099:** live statuses are implemented. Lead independently reran 239 Core status tests, 16 shared-header tests and 289 extension progress/overlay tests: all passed. Extension typecheck passed. Three Core package typechecks are being rechecked after additive version bumps.
+- **Test isolation correction:** cover-detection now replaces an own undefined DOM constructor in its stub and restores descriptors; the combined batch passes with a regression for that case. No production workaround.
+- **Not yet verified:** a real paired-host status journey, screenshots, emitter/message ordering on a real site, and panel rendering. The isolated public-page gallery could not mount the unpaired chat and produced no screenshots; it is not visual acceptance. Report: `ui-unification-plan/reports/t1099/codex-validation.md`.
 
 ## The Single Path (decision)
 
