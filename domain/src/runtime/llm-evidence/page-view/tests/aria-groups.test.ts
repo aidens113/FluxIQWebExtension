@@ -67,20 +67,20 @@ function bodyLines(): string[] {
 test("each control ends with the nearest named group around it, a fieldset or an ARIA group", () => {
   assert.deepEqual(bodyLines(), [
     // aria-labelledby: the label's own line says the group's name, so the group gets none.
-    "t2 \"Seating area\"",
+    "t2 span \"Seating area\"",
     "t4 radio \"Stalls\" unchecked group=\"Seating area\"",
     "t5 radio \"Circle\" unchecked group=\"Seating area\"",
     // aria-label: no element carries the words, so the group's name is its own line.
-    "t6 \"Extras\"",
-    "t7 checkbox \"Printed programme\" unchecked group=\"Extras\"",
+    "t6 div \"Extras\"",
+    "  t7 checkbox \"Printed programme\" unchecked group=\"Extras\"",
     // A fieldset inside the group is nearer: its legend names its options.
-    "t9 \"Interval drinks\"",
-    "t10 checkbox \"Glass of wine\" unchecked group=\"Interval drinks\"",
-    "t11 checkbox \"Cloakroom ticket\" unchecked group=\"Extras\"",
+    "  t9 legend \"Interval drinks\"",
+    "  t10 checkbox \"Glass of wine\" unchecked group=\"Interval drinks\"",
+    "  t11 checkbox \"Cloakroom ticket\" unchecked group=\"Extras\"",
     // An unnamed group names nothing.
     "t13 checkbox \"Send me the season brochure\" unchecked",
     // A group whose legend says its name: the legend's line, once.
-    "t16 \"Access needs\"",
+    "t16 legend \"Access needs\"",
     "t17 checkbox \"Wheelchair space\" unchecked group=\"Access needs\""
   ]);
 });

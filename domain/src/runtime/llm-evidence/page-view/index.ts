@@ -4,6 +4,7 @@
 // exactly as the view does.
 
 export * from "./element";
+export * from "./lean";
 export { webLlmFullPageView } from "./full-view";
 export { webLlmGroupNames, type WebLlmGroupNames } from "./group-names";
 export { webLlmHandleFreeViewLines } from "./handle-free-lines";

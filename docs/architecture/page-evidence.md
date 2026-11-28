@@ -6,7 +6,7 @@ controls, whether it is still working, how it is laid out, what repeats on it,
 its forms, and how it was navigated to. Current-state design, verified against
 source on 2026-09-13; the limits on the path to a model were removed on
 2026-09-30 (t200), and what replaced them is under
-[No Limits On The Way To A Model](#no-limits-on-the-way-to-a-model).
+[No Limits On The Way To A Model](#complete-private-capture-and-extraction).
 
 Element descriptors and the recording path around them are in
 [extension client architecture](extension-client.md#recording-evidence); what
@@ -575,243 +575,75 @@ an earlier attempt made are carried in and no reading from before them is held,
 the judge is told so in Core's words and the note is never handed to this
 domain's judge-evidence projector, which could not read it.
 
-## What A Model Reads: The Compact Page View
+<a id="what-a-model-reads-the-compact-page-view"></a>
 
-The user's order of 2026-09-30 (t223): only elements with visible text or that
-are controls, in the least possible format, and a search over everything else.
-Every page leaves the domain as `web-llm-page.v4`
-(`llm-evidence/page-view/published-page.ts`; `.v3` carried the same lines as
-one `page` string):
+## What A Model Reads: The Current Lean View
 
-```text
-{ schemaVersion: "web-llm-page.v4", trust, location, truncated,
-  failedTarget?, failedTargetMissing?, failedTargetUnknown?, repairParameters?, repairCandidates?,
-  pageView: { key, lines: [{ key, text, extra? }] } }
-  // the lines' texts joined by "\n": header lines, a blank line, then one line per element
-```
+Every decision receives the newest complete **model view** as `web-llm-page.v5`.
+The domain publishes `pageView: {key, source?, lines, preview?}` through Core's
+neutral `observedStateKeys` and `core.current_view` projection. Earlier result
+views become immutable references to their own original calls. Core never parses
+DOM, handles, list structure or addresses and never sends page differences, byte
+budgets or numbered parts. Only the current captured page is shown; earlier read
+results remain separate evidence.
 
-- **Keyed lines for Core's page channel** (t1036, D1). `pageView.key` is the
-  page's key (`page-view/location-key.ts`): its screened location without the
-  query (user, 2026-11-25: the URL "not including the ? params"), with the scheme
-  and host lower-cased, a default port dropped, the path's trailing slash
-  dropped (not the root's) and the fragment dropped unless it is a route
-  (`#/`, `#!`; the lead's reading). A layer over a page, a filter, a sort and
-  another page of the same list are the same key and arrive as changes; where a
-  query names a different page, Core's channel sends a diff longer than the base
-  as a new base. Each line is keyed (`page-view/keyed-line.ts`): a header
-  line by its label (`PAGE`, `URL`, `VIEW`, ...), the blank line `-`, an
-  element line by its handle (`t49`, its text starting with it), and a marker
-  line by the element line it stands before (`^t62`, then `^t62.2`). Keys are
-  unique in a view. Core keeps the last view it delivered for each key in a
-  run and sends the next as the lines that changed; it never reads a text.
-  `extra: true` marks a line only a full capture shows, never part of the base
-  a later diff compares with. Every domain reader of the text reads it through
-  `webLlmShownPageText` (`llm-evidence/shown-page/`, browser-safe), which also reads a `.v3`
-  page's `page` string, as a stored state summary or a recorded result may
-  carry. The keyed view is not an observed-state key
-  (`observed-state/observed-state-keys.ts`): Core's page channel owns it.
-- **Header lines**, each only when it has something to say: `PAGE "<title>"`,
-  `URL <location on a ~ base>   (~ = <base>)`, `VIEW <w>x<h> at the top · <n>
-  elements with visible words or a control, in page order`, `COVERING`,
-  `DIALOG`, `LOADING`, `FRAMES ... did not answer`, `ARRIVED`, `SELECTED`, and
-  `CAPTURE incomplete`. The view says nothing of a page search (D15).
-- **The whole page on request** (t1036, D5). `webLlmFullPage`
-  (`llm-evidence/full-page/`) is Core's `core.full_page` hook: it takes the
-  capture that also lists what is not rendered (`includeHidden`), restamps it
-  as every authoring capture is, and publishes the ordinary view with, marked
-  `extra`, a `FULL` header line, each hidden element as
-  `tN hidden <kind> "<words>"` (key `tN`) and each element's attributes whole
-  as `tN attributes: name="value" ...` (key `tN.attributes`), in page order
-  (`page-view/full-view.ts`). The lines that are not extra are exactly the
-  ordinary view of the same capture. A page that cannot be read now answers
-  nothing; Core sends a view over its page budget in parts.
-- **Which elements get a line**, in document order (`page-view/line/choice.ts`):
-  every visible control, every visible layer, every visible element with
-  meaningful words of its own, and an image whose alt says something no line
-  near it says. "Visible" is not a search capture's `hidden`, and a box, when
-  there is one, that reaches into the document (an off-page honeypot does not).
-  Words already printed by the control or semantic element a text sits in, a
-  label repeating its control, and a line repeating the one before are folded;
-  letterless fragments of one value (`$`, `39.`, `99`) are joined. No element
-  that qualifies is capped, ranked or cut. A `<legend>`, a `<caption>`, a
-  `<label>` naming no control beside it, an `<a>` with no address and an
-  element whose role is `heading`, `tooltip`, `cell`, `row` or `listitem` take
-  their words from `text` alone, so the sanitizer keeps their `text` even
-  where it equals the name (`elements.ts`, `wordsOnlyInText`, t605); it used
-  to drop it, and a filter sidebar's group headings never reached the model.
-- **A line** is `<handle> [<heading>] [<kind>] ["<words>"] <state> [group]`:
-  the `tN` handle, the kind (`link`, `button`, `field[:type]`,
-  `field[search]`, `select`, `checkbox`, `radio`, `toggle`, `tab`, `img`,
-  `h1`-`h6`, `clickable`, `dialog`, `layer`, ...), the words in quotes, and
-  states (`="value"`, a select's options, `checked`, `open`, `disabled`,
-  `selected`, `pressed`, `current`, `marked`, `placeholder "…"`, a table cell's
-  column, a link's address, `covered-by tA`, `focused`). Links are written on
-  the page's `~` base, and a repeated address is written `same href`. A
-  control inside a `<fieldset>` ends with its legend, `group="Size"`
-  (`page-view/element/group-token.ts`, t605): the extension collects
-  `context.fieldsetLegend` for every element, and the sanitizer publishes it
-  as the element's `group` where it says something the element's name and
-  text do not (a legend's own group is left out). A bare option says what it
-  filters by only through it. A control in an option set drawn without a
-  fieldset -- an element whose role is `group` or `radiogroup`, named by
-  `aria-labelledby` or `aria-label` -- ends the same way (t610,
-  `page-view/group-names.ts`): the view reads the group from the packet's tree,
-  the ARIA group's accessible name as the capture resolved it, else the words
-  of the packet elements its `aria-labelledby` points at. The nearest named
-  group around a control wins, a fieldset or an ARIA group; an unnamed one (a
-  fieldset with no legend, a group with neither attribute) names nothing and
-  the walk goes on up. A named ARIA group gets a text line of its name before
-  its options, as a legend does, unless the element its `aria-labelledby`
-  points at has a line, or a legend around it or inside it says the same
-  words. The sanitizer writes the same resolved group into the packet's
-  `group` field once every parent is known (`sanitize.ts`, `writeGroups`), so
-  the packet, the state digest (`web-state.v7`) and the look-alike
-  descriptions name the group the view prints: two "None" radios in two ARIA
-  groups are told apart by their group.
-- **Structure markers** on lines of their own: `[landmark]` (with frame, modal
-  dialog and form), `- i/n` for a list item, `- row r`, and
-  `--- below the fold ---` and its kin where the screen zone changes.
-- **Whole page and detail.** There is no page search (page-diff D15, t1036):
-  the way to see more than the view is the whole page on request
-  (`core.full_page`, `llm-evidence/full-page/`), the view with the hidden
-  elements and every element's attributes as extra lines, captured with
-  `includeHidden`. `web.describe_element` (`llm-evidence/page-find/`) prints one
-  element whole: its line, every attribute, its box and where it is, and every
-  other field, `group` among them, read as the view reads it
-  (`web-llm-describe.v1`), from a fresh capture that also lists what is not
-  rendered. It is an authoring tool and a recovery option
-  (`web.recovery.describe_element`); a hidden element never moves a visible
-  element's handle, and the state digest leaves hidden elements out. The
-  retired ids stay in the vocabulary and the call words only so that recorded
-  runs still read.
-- **Every path a page reaches a model** goes through `publishedWebLlmPage`: a
-  node run's look or action result (`node-run/run.ts`), a refusal's `page`
-  (`tool-rejection.ts`), a replay or verify answer, every recovery option, the
-  failure evidence (`captureSanitizedFailureEvidence`), the adapter's
-  `metadata.failureEvidence`, and the host runtime's state summary and diff.
-  A node's read never carries the extension's page record (`snapshot`,
-  `element`, `visualTarget`, `resolution`, `structure`;
-  `node-run/page-record.ts`).
-- **A handle outlives a layer.** A popup, dialog or cookie banner the page
-  puts beside its main column shifts every positional selector
-  (`body > div` becomes `body > div:nth-of-type(2)`), and handles used to be
-  keyed on the selector, so the whole page renumbered each time one opened or
-  closed (`run-mup2i28c-6c7fc209`, C1). `stable-handles.ts` now finds an
-  element whose exact address is new by its address with positions removed,
-  its tag, record and words, so every control behind the layer keeps its
-  handle, and the layer's controls get their own. A changed list is not paired
-  up by position: new items get new handles.
-- **The same element keeps its handle for the whole run** (t1036, D2). Within
-  one document, an element keeps the number last seen with its own node
-  (`nodeToken`, the content script's serial per element) while it is the same
-  kind of element at the same address with positions removed, record included:
-  through an insertion above it, a change of its words, or a filter applied
-  without a load (top frame only). The address with positions removed and the
-  place name the page by its path, not its query, so the same card under
-  another query -- a filter, a sort -- is found again by that address and its
-  words, only where exactly one element of the capture and exactly one number
-  last seen under another query have them; look-alikes get new handles, never
-  a guess. A control on another path keeps a number of its own. A bare handle
-  that two remembered pages place at selectors differing only in positions
-  resolves to its newest view (`plan-resolution/target-packets.ts`).
-- **A handle the page as it is now still gives to an element binds to it**
-  (t1036, t1042). Whichever view printed a handle -- a view of another address,
-  one whose selector has since moved, the whole page -- the capture a call
-  takes before it acts, numbered by the run's stable handles, says whether the
-  handle still names an element; when it does, that element as it is now is the
-  target and nothing is refused. Only a handle the page now gives to no element
-  is refused as stale (`page_moved_since_packet`, `handle_no_longer_on_page`),
-  with the page as it is. One check serves every path that binds against a
-  capture of its own (`structure/held-now.ts`): a detection
-  (`structure/detect.ts`) and a runtime recovery's press and field entry
-  (`press.ts`). A node run's press and read bind through the packet store,
-  which is handed the same numbered capture before the call resolves
-  (`node-run/run.ts`), so the same handle resolves there
-  (`node-run/tests/held-handle/tests/press-and-read.test.ts`).
-- **A runtime recovery gets the page as a build does** (t1042). Core carries
-  the page channel into a recovery's exploration: each result's page whole the
-  first time the exploration meets its key, then only what changed, and
-  `core.full_page` among its tools. There is no look option:
-  `web.recovery.inspect` is retired, and the opening look before the first
-  decision -- also the look after a person's Continue on a robot check -- is
-  Core's own first call of `web.recovery.navigate_in_scope` with no address, an
-  input its schema refuses from the model (`harness-options/options.ts`), which
-  captures the page where it stands and moves nothing. Every capture a recovery
-  option takes is numbered by the run's stable handles, as authoring's are, so
-  a recovery's pages and the whole page print one handle per element. The
-  `core.full_page` hook answers with the published page; Core reads the view
-  under its `pageView` member.
-- **A press through a cover is not sent.** When the look a press takes before
-  acting shows its control `coveredBy` a layer, the press is refused
-  `target_covered` (`blocked_by_dialog` under a modal) with the reason
-  `covered_by_layer`, the covering handles in `instead`, and the page, whose
-  `COVERING` or `DIALOG` line names the layer (`node-run/covered-target.ts`).
-  Its `layerControls` (t792) name the layer's own controls by handle, header
-  controls first and an icon-only one as "a control with no words in the
-  layer's header" (`node-run/layer/own-controls.ts`); the links inside the
-  layer are its content and are never listed as its controls, and a repeat of
-  the refusal keeps them (`repeated-refusal.ts`). The client never presses one
-  by itself: naming it lets the builder close or collapse the layer.
-  A refusal for a handle the page no longer has carries the page too, and
-  both pages become the shown packet, so the next call can use their handles
-  (C3, C4, C9).
-- **The repair check reads what the model read.** A shown page, search or
-  description is retained under `location + " " + text`
-  (`page-view/result-retention-key.ts`) with the structured packet behind it,
-  24 per window (Core's default recovery budget), and
-  `validateTargetOverrideEvidence` checks a repair's handle against that
-  packet. One that was let go, or edited, is `evidence_unrecognized`.
-- **A candidate names only what it was shown** (since t378;
-  `llm-evidence/plan-resolution/target-packets.ts`,
-  `resolve-plan-node.ts`). When a candidate submission's steps are resolved
-  against the Flow's view history (`view_history`), a handle resolves only if
-  some evidence the model read printed it: a line of any capture's page view
-  (a look's too), a failure packet's repair candidates, or a handle that
-  begins a line of any tool answer -- a search's matches, a description, a
-  detection's column `at` (which may name a wordless element the view left
-  out), a node run's answer (`tools.ts` feeds each answer as it leaves the
-  runtime). A refused call's own input echoed back does not count, and
-  neither does a handle mid-line. A handle the store holds that nothing
-  printed -- a number in a gap the view left between wordless wrappers -- is
-  refused `web.handle.unknown`, as a handle no packet carried.
-- **A candidate press needs a control.** A candidate's
-  `web.output.dom-click` (also inside a Run Output node) on an element that is
-  not pressable is refused `web.handle.not_a_control`, with
-  `web.handle.not_a_control:<position>`. An element is pressable when it is a
-  control by its own tag, role, listener or cursor, is actionable by implicit
-  role, a layer or a `<label>`, or sits inside an ancestor the view prints as a
-  control (not a delegate holder such as a chat panel listening on its whole
-  body) (`pressable-targets.ts`, `page-view/line/control-holders.ts`). The
-  exception: words exploration pressed and saw change the page
-  (`node-run/run.ts` marks the handle `pressed` when the capture after the
-  press differs) are not refused; a press that changed nothing proves
-  nothing. A Next page control is not held to this rule.
-- **Exploration itself is unrestricted.** The model's own node runs while it
-  explores are held to neither rule: it may press anything a person could, and
-  a listener a framework adds at the document is invisible to the capture, so
-  text and a control can look the same.
-- **The model is told how to read it.** The domain binds
-  `systemInstructions` (`llm-evidence/system-instructions/`, version
-  `web-12`, under 3,600 characters) on its evidence runtime, and Core places the
-  text in the system message of every model request made for this domain's
-  work (evidence decisions, bootstrap, runtime patch, result checks and the
-  chat), after Core's JSON and injection rules and before Core's task prose
-  (t237; Core's seam is `llm/domain-instructions/`). It says the model operates
-  a real website in the person's browser on their behalf, how the header lines,
-  element lines, states and markers above read, that the site's own search and
-  navigation find things,
-  how a covering popup is handled (press the control; the runtime closes a
-  dismissable layer first; only a refusal with `closeWith` needs a closer),
-  that optional cookies are declined, that a marked option is left alone, that
-  every page of a list is a loop the Flow states and one page read plus one
-  Next page is enough to explore, and never to solve a robot check. The rules
-  that hold for every domain -- written instructions outrank recordings, the
-  person's limits (money, delete, send/publish asked first; never type a
-  secret), the loop and bound-value rules, item type by evidence, stating
-  `repeat`, and efficiency -- are not here: Core says them in its own task
-  prose (`runtime/llm/deepseek/system-prompt.ts`), only to the task kinds
-  that act or write steps ([build loop](build-loop.md#the-models-instructions)).
-  Change `version` with the text, so a run's step log names what its model read.
+Capture and model display are different representations. The private capture keeps
+its complete screened element descriptors, attributes, values and fingerprint maps.
+The display retains visible text, every control and current value, and nesting; it
+omits styling/tracking attributes, image payloads, empty wrappers and long address
+noise. Full addresses remain private and action/replay resolution uses those originals.
+Dialog, loading, unanswered-frame and incomplete-capture facts remain explicit.
+
+The runtime's optional fourth argument `viewOptions` accepts `tokenAllowance`
+and an injected `estimateTokens(text) -> {estimatedTokens, method}`. The default
+allowance is 20,000 **estimated tokens of view text**, using Core's existing UTF-8
+bytes/3 estimator. This is an estimate, not an exact tokenizer or hard model-context
+bound. The complete lean view is rendered and measured first. A list stays complete
+when it fits. Only an exceeded allowance shortens repeated record prefixes; controls
+and text outside those records remain intact. The view's `preview` metadata reports
+the method, estimate, allowance, per-list captured/shown record counts and unavoidable
+overflow. There is no fixed result-count default. Overflow never truncates outside
+content, resets a round or ends a build.
+
+`LIST` lines distinguish captured counts from the site's possible total. One
+`web.show_more` call shows a token-sized range from a shortened retained list. It copies
+`source`, `list` and the zero-based `start` cursor printed in the current view, captures
+nothing, and creates no Flow step. This replaces that list's displayed range, retaining
+outside controls and text. Each range reports its start/end, shown count and `nextStart`;
+an explicit start can revisit any captured record. At least one requested record stays
+reachable; if it and the required outside evidence exceed the allowance, overflow is
+explicit. Direct legacy hosts may omit start to advance to the next range. The source
+stays stable across expansions, changes when a capture is replaced, and is checked
+against private project/Flow/client scope. A stale or foreign source is refused with
+instructions to use the current view. Missing frames never become an "all data" claim.
+
+Authoring and recovery offer no detection, description, full-page or snapshot tools.
+Their catalog and scoped dispatch reject those model calls. Internal opening and
+after-action capture, automatic legacy extraction detection, persisted fingerprint
+resolution and saved Flow replay remain operational. Recovery publications use the
+same retained-view memory. The step log's existing domain text reader writes exactly
+the published lines to `page.txt`; full result records carry the preview metadata.
+
+Display ranges never reach extraction parameters or dataset storage. A data
+Flow can be authored from structure and samples, tested whole when ready, then checked
+against its processed output without expanding every source row. Legacy
+`web.dom.extract_list` execution and its automatic one-call detection are retained
+until the hierarchy-extraction migration. The existing descriptor sensitivity rules
+still apply to both full capture and model display.
+
+Handles keep their private fingerprint, record, document and frame identity through
+`stable-handles.ts` and target packets. Empty-wrapper removal and shortened lists
+change display only. A vanished or ambiguous target is refused; its old number is
+never deliberately reassigned to another record. The private continuation hook compares
+retained capture identity and remaining handles between ordered actions. Missing or
+partial provenance and unproven child-frame epochs fail closed.
+
+Retaining a capture does not authorize its undisplayed handles. The runtime marks only
+the final published view's element lines, including indentation, as shown. Showing a
+new range makes its published handles available. An unreadable replacement explicitly
+clears the current view and judge evidence and invalidates retained expansion; prior
+receipts remain history. Refusal views occupy the same declared current-view fields;
+nested refusal metadata retains the source correlation without duplicating view text.
 
 ### Controls The Markup Does Not Name
 
@@ -862,9 +694,11 @@ bytes of view (5.2%), the largest page 15,056 bytes; one whole decide request on
 everything-store results went from 1,414,167 bytes (471,405 tokens) to 159,997
 bytes (53,349 tokens).
 
-## Detecting A List, Or One Record
+<a id="detecting-a-list-or-one-record"></a>
 
-`web.detect_repeating_structure` asks the page for the list around an element
+## Internal List Detection And Saved Reads
+
+The internal `detectRepeatingStructure` helper asks the page for the list around an element
 the model was shown, or for the page's largest list (`web.dom.capture_snapshot`
 with `detectStructure`; the page side is `apps/extension/src/content/extraction/`).
 The domain splits the answer (`domain/src/runtime/llm-evidence/structure/`):
@@ -1004,13 +838,13 @@ command's own timeout less a 1 s margin
 (`apps/extension/src/runtime/frame-address.ts`, `waitForFrameChoice`). An
 ambiguous or empty frame list is answered at once.
 
-## No Limits On The Way To A Model
+## Complete Private Capture And Extraction
 
 The user's order of 2026-09-30 (t200): "Remove ANY AND ALL LIMITS ON THE NUMBER
 OF ELEMENTS PASSED TO MODEL. DO NOT HIDE INFORMATION OR USE ANY RANKING
 ALGORITHM." What the domain does with a capture, as of that task -- the
-structured packet below is what the compact view is written from, and what
-`web.describe_element` and the whole page read:
+structured packet below remains complete behind the lean model view. The later
+model-only token preview does not change these capture or extraction invariants:
 
 - **Every element, in the capture's order.** `sanitize.ts` describes every
   element the capture sent, in document order. There is no element bound (it

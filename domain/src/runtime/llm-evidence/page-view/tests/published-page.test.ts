@@ -13,9 +13,9 @@ test("an observation keeps its location and truncated flag, and says everything 
   const published = publishedWebLlmPage(fixturePacket([{ tag: "button", name: "Go" }], {
     title: "Kettles", frame: { isTop: true }, selectedText: "Gooseneck", dialogs: [{ name: "Cookies", modal: true }]
   }));
-  assert.equal(WEB_LLM_PAGE_SCHEMA_VERSION, "web-llm-page.v4");
+  assert.equal(WEB_LLM_PAGE_SCHEMA_VERSION, "web-llm-page.v5");
   assert.deepEqual(Object.keys(published), ["schemaVersion", "trust", "location", "truncated", "pageView", "judgeState"]);
-  assert.equal(published.schemaVersion, "web-llm-page.v4");
+  assert.equal(published.schemaVersion, "web-llm-page.v5");
   assert.equal(published.pageView.key, "https://shop.test/store/s", "keyed by the normalized location, without its query");
   assert.equal(published.trust, "untrusted-page-evidence");
   assert.equal(published.location, "https://shop.test/store/s?k=kettle", "the exact screened location, which plan resolution compares");

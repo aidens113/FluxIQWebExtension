@@ -41,7 +41,7 @@ test("it teaches no realistic fixture", () => {
 
 test("the version is one Core's seam accepts, and names the web-only text", () => {
   assert.match(version, /^[a-z0-9][a-z0-9._-]{0,63}$/u);
-  assert.equal(version, "web-15");
+  assert.equal(version, "web-16");
 });
 
 // FluxIQ declines optional cookies by default (user, 2026-10-18): a consent
@@ -62,17 +62,14 @@ test("it says the model operates a website on the person's behalf", () => {
   assert.match(text, /on their behalf/u);
 });
 
-test("it reads the page view's header lines and the terms the renderer prints", () => {
-  for (const term of ["PAGE", "URL", "VIEW", "COVERING", "DIALOG", "field[search]", "covered-by", "group=", "placeholder", "marked", "selected", "pressed", "current", "- i/n", "--- below the fold ---"]) {
-    assert.ok(text.includes(term), `missing ${term}`);
-  }
-});
-
-test("site search is the site's own search field; the page shown is the page now and core.full_page shows all of it; no page search is named", () => {
-  assert.match(text, /use the site's own search/u);
-  assert.match(text, /The page shown below your evidence is the page now, refreshed after every result: never ask for it/u);
-  assert.match(text, /core.full_page shows the whole page, hidden elements and their attributes included, in parts/u);
-  assert.doesNotMatch(text, /find_on_page/u);
+test("it explains current capture, retained list expansion and independent complete extraction", () => {
+  assert.match(text, /Every decision receives the current captured page view/u);
+  assert.match(text, /nextStart cursor/u);
+  assert.match(text, /Every captured record is reachable by its zero-based start index/u);
+  assert.match(text, /web.show_more/u);
+  assert.match(text, /Use the data already in front of you/u);
+  assert.match(text, /without inspecting the browser/u);
+  assert.doesNotMatch(text, /core.full_page|web.describe_element|find_on_page/u);
 });
 
 // F34 (`run-muqiho5c-e830ce01`): told to close popups first, the model closed a

@@ -16,7 +16,7 @@ import {
   type WebAutomationLlmEvidenceRuntime,
   type WebLlmEvidenceGateway
 } from "..";
-import { shownPageLines } from "../page-view/tests/shown-page-lines";
+import { shownHandle, shownPageLines, shownPageText } from "../page-view/tests/shown-page-lines";
 
 test("captures through the generic action bridge and keeps navigation on the inspected origin", async () => {
   const commands: Array<{ sessionId: string; actionType: string; parameters: unknown; metadata: unknown }> = [];
@@ -106,116 +106,20 @@ test("binds from the production host seam and selects the sole trusted web clien
     },
   };
   bindWebAutomationLlmEvidenceRuntime(fluxiq as never);
-  // One tool of this domain's own. Everything else a build does is a node of
-  // the library, which Core offers because Core is what enumerates the registry.
-  assert.deepEqual(bound?.tools.map(tool => tool.toolId), [WEB_LLM_DETECT_STRUCTURE_TOOL_ID, "web.describe_element"]);
-  // `runnable` names what this domain will actually run, and Core narrows the
-  // library it offers the model to it. Without that the enum held Core's
-  // built-ins too -- available in every scope -- and every call naming one
-  // arrived here only to be refused (`../../../../docs` t126).
+  assert.deepEqual(bound?.tools.map(tool => tool.toolId), ["web.show_more"]);
   assert.deepEqual(bound?.runsNodes?.initial, { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] });
-  assert.deepEqual(bound?.runsNodes?.runnable, webRunnableNodeIds());
-  // The node that moves the page and the parameter Core writes the start
-  // location into, so a build's opening call is the Flow's first kept step
-  // (F31): found by what the node runs, so it is the navigation node.
+  assert.ok(!bound?.runsNodes?.runnable?.includes("web.output.dom-capture_snapshot"));
+  assert.ok(!bound?.runsNodes?.runnable?.some(id => id.startsWith("builtin.")));
   assert.deepEqual(bound?.runsNodes?.arrival, { node: "web.output.browser-navigate", parameter: "url" });
-  assert.equal(bound?.tools.some(tool => tool.toolId === "web.find_on_page"), false, "the page search is retired (page-diff D15)");
-  const describeDescription = bound?.tools.find(tool => tool.toolId === "web.describe_element")?.description ?? "";
-  assert.match(describeDescription, /printed on a page line/u);
-  assert.equal(describeDescription.length <= 2_000, true, `${describeDescription.length} characters, over Core's 2,000`);
-  assert.ok(!bound?.runsNodes?.runnable?.some(id => id.startsWith("builtin.")), "only this domain's own nodes are offered");
-  assert.deepEqual(bound?.tools.map(tool => ({ toolId: tool.toolId, effect: tool.effect, repeatPolicy: tool.repeatPolicy, initialObservation: tool.initialObservation })), [
-    // Observe-only, and deliberately without a repeat policy: a second target is a different request, and Core refuses an identical one.
-    { toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, effect: "observe", repeatPolicy: undefined, initialObservation: undefined },
-    { toolId: "web.describe_element", effect: "observe", repeatPolicy: undefined, initialObservation: undefined },
-  ]);
-  // The detection tool states the shape its handle is written in, because a
-  // live build that was shown only a code invented a handle of its own and had
-  // every acting step refused `web.handle.malformed`.
-  const detectDescription = bound?.tools.find(tool => tool.toolId === WEB_LLM_DETECT_STRUCTURE_TOOL_ID)?.description ?? "";
-  assert.match(detectDescription, /extractList: \{handle/u);
-  // It also says plainly that it is never a step of the Flow: it is an
-  // observation about the page, and the Flow is made of nodes that ran.
-  assert.match(detectDescription, /never a step of the Flow/u);
-  // Core refuses a harness option's description above 2,000 characters outright
-  // rather than cutting it (`harness_option.description_invalid`), and the
-  // refusal names neither the length nor this text -- it surfaced on 2026-09-24
-  // as five unrelated tests failing inside the option registry. Asserted here so
-  // the next clause that overflows fails as a length.
-  assert.equal(detectDescription.length <= 2_000, true, `${detectDescription.length} characters, over Core's 2,000`);
-  // R791 (2026-10-29): Core's registry over this binding, as every build builds it
-  // before its first turn. It throws on the first option it refuses, and the build
-  // then ends `flow_bootstrap.pre_provider_validation_failed` naming only
-  // `thrown.Error`: t790's date bound took Core's condition rules to 1,334
-  // characters, the detection that said them whole to 2,641, and 30 of 31 headed
-  // site-reset specs failed there. The detection now points at the rules instead,
-  // with room left for them to grow.
   const registry = automationStudioHarnessOptionRegistry({ binding: bound!, nodeIds: webRunnableNodeIds(), startLocation: "https://example.test/" });
   for (const tool of bound!.tools) assert.deepEqual(automationStudioHarnessOptionIssues(registry.get(tool.toolId)!), [], tool.toolId);
-  assert.ok(detectDescription.length <= 1_800, `${detectDescription.length} characters`);
-  // A date is compared with a date bound at exploration too, where a read runs before any submission (t790).
-  assert.match(detectDescription, /"as": "date"/u);
-  // It says filtering is optional before it says how to filter, and why: a run
-  // whose conditions rejected every row returned 0 records where 13 were wanted
-  // (`run-mug3tnti-9ab80b85`), and creation is meant to write the least it needs
-  // and let the repair narrow it.
-  assert.match(detectDescription, /where is optional/u);
-  assert.match(detectDescription, /leave it out and every item is a row/u);
-  assert.equal(detectDescription.indexOf("where is optional") < detectDescription.indexOf("atLeast"), true, "optional comes before the vocabulary that narrows");
-  // t378, lane D (`run-mv0fuual-f9e6f089`): "narrow excess later" read as leave to
-  // filter at the run's end, which never changes the rows a repeat presses.
-  assert.match(detectDescription, /But rows a later step acts on, a press repeated over the read, are narrowed here by where/u);
-  assert.match(detectDescription, /never changes which rows a repeat visits/u);
-  // A condition may test a column the plan does not keep, and the text says so:
-  // live run `run-muq4oaof-464f5bce` kept `plus` and `ad` only to filter on them,
-  // stored six columns where four were asked, and the judge paired no row.
-  assert.match(detectDescription, /It may name a column fields does not keep: keep only the columns asked for and a mark core\.set_result_processing filters by\./u);
-  // t970 (user, 2026-11-19): filtering the rows already read is offered beside the page's own filters, and
-  // the page is narrowed first only where that cuts reading a lot; it never names a site, task or answer.
-  assert.match(detectDescription, /Narrow on the page only where it cuts reading a lot; else filter rows read with core\.set_result_processing where offered\./u);
-  assert.doesNotMatch(detectDescription, /Narrow the page first/u);
-  // And it says what the node does when conditions reject everything, since a
-  // model that read an empty answer as an empty page would repair nothing.
-  assert.match(detectDescription, /returns what it read and says so in its report/u);
-  // t478, lane D round 11 (`run-mv5yaapw-6d20d23d`): the where vocabulary is
-  // Core's one text, the one the submission's format carries through any look
-  // withdrawal. R791: the detection points at it rather than saying it whole,
-  // since t790's date bound took the two together past Core's 2,000 (above).
-  assert.equal(detectDescription.includes(AUTOMATION_STUDIO_FLOW_CONDITION_RULES), false, "the detection never repeats Core's condition rules");
-  assert.match(detectDescription, /What a condition may say is the where rules in the submission's flow format/u);
-  // S4 of the read-list redesign: the read reads one page and never goes
-  // through pages by itself, so the description teaches no `paginate` (a read
-  // that carries one is refused `paginate_retired`). `pagination` says how the
-  // list continues, and every page is Next page on the same handle with repeat.
-  assert.doesNotMatch(detectDescription, /paginate|maxPages|maxScrolls/u);
-  assert.match(detectDescription, /pagination says how the list continues/u);
-  assert.match(detectDescription, /Next page on the same handle/u);
-  assert.match(detectDescription, /nextPage: \{list: handle\}/u);
-  assert.match(detectDescription, /repeat/u);
-  const validationEvidence = sanitizeWebLlmSnapshot({
-    url: "https://example.test/form",
-    title: "Form",
-    interactiveElements: [{ tagName: "button", selector: "#continue", visibleText: "Continue" }],
-  });
-  const clickAction = { nodeId: "continue", definitionId: "web.output.dom-click", recordedTarget: { element: { tagName: "button", visibleText: "Continue" } } };
-  // No selector: this packet was built by the test rather than issued by the
-  // runtime, so the runtime holds no binding for it and the repair resolves
-  // fingerprint-only. The retained-binding path is covered below.
-  const resolution = { tagName: "button", visibleText: "Continue" };
-  assert.deepEqual(bound?.validateTargetOverrideEvidence(validationEvidence, { handles: { element: "t1" } }, clickAction), {
-    status: "resolved",
-    target: { handles: { element: "t1" }, handleResolution: "named", ...resolution },
-    // What the repair names, for a permission request (t059).
-    control: { name: "Continue", kind: "button" },
-  });
-  // A handle nobody minted is refused: nothing is put in its place.
-  assert.deepEqual(bound?.validateTargetOverrideEvidence(validationEvidence, { handles: { element: "t9" } }, clickAction), { status: "absent", reason: "handle_not_issued" });
-  const result = await bound!.executeTool({ projectId: "project.one", flowId: "flow.one", callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
-  assert.equal(result.effectApplied, false);
-  assert.equal(result.resultCode, "web.inspect.succeeded");
-  assert.deepEqual((result.evidence as any).location, "https://example.test/right");
-  // No silent fallback: a host without the binding seam is a wiring failure, so binding throws.
-  assert.throws(() => bindWebAutomationLlmEvidenceRuntime({ programs: { automationStudio: {} } } as never), TypeError);
+  assert.match(bound!.tools[0]!.description, /never becomes a Flow step/u);
+  const loop = registry.evidenceLoopBinding({ projectId: "project.one", flowId: "flow.one" }, { scope: { kind: "domain", domainId: bound!.domainId }, allowSideEffectsWithoutPolicy: true });
+  const refused = await loop.executeTool({ callId: "model.snapshot", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } }) as { resultCode?: string };
+  assert.equal(refused.resultCode, "web.look.retired");
+  for (const toolId of ["web.detect_repeating_structure", "web.describe_element", "core.full_page"]) {
+    await assert.rejects(loop.executeTool({ callId: "model.old", toolId, value: {} }), /not offered/u);
+  }
 });
 
 test("captures the whole sanitized post-failure page without returning the raw snapshot or its secrets", async () => {
@@ -245,7 +149,7 @@ test("captures the whole sanitized post-failure page without returning the raw s
   });
 
   // The page as the model reads every page (t223), with no element objects.
-  assert.equal(evidence.schemaVersion, "web-llm-page.v4");
+  assert.equal(evidence.schemaVersion, "web-llm-page.v5");
   assert.equal(Object.hasOwn(evidence, "elements"), false);
   // The query is kept and its secret withheld; nothing is left out.
   assert.equal(evidence.location, "https://example.test/form?token=(withheld)#secret");
@@ -451,6 +355,8 @@ test("presses any observed control, refuses only a handle it never showed, and n
   };
   const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
   const base = { projectId: "project.one", flowId: "flow.one" } as const;
+  await runtime.executeTool({ ...base, callId: "call.initial", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
+  actionTypes.length = 0;
   const applied = await runtime.executeTool({ ...base, callId: "call.reveal", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-click", parameters: { target: { handle: "t1" } }, consequences: [] } });
   assert.deepEqual({ kind: applied.kind, effectApplied: applied.effectApplied, resultCode: applied.resultCode }, { kind: "llm_evidence_tool_execution", effectApplied: true, resultCode: "web.action.succeeded" });
   assert.deepEqual(actionTypes, [
@@ -527,6 +433,8 @@ test("reports a successful press with unchanged parsed evidence as no progress",
         : { status: "succeeded" };
     },
   });
+  await runtime.executeTool({ projectId: "project.one", flowId: "flow.one", callId: "call.initial", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
+  actionTypes.length = 0;
   const result = await runtime.executeTool({ projectId: "project.one", flowId: "flow.one", callId: "call.reveal", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-click", parameters: { target: { handle: "t1" } }, consequences: [] } });
   // The press ran and the page looks the same, which is a fact about the page
   // rather than a refusal: the step stands and the Flow keeps it. Since t511 the
@@ -557,6 +465,7 @@ test("refuses an action the page did not take, and keeps disconnect and malforme
   });
   // A failure that names no reason is `action_failed`, with the page as it now
   // is, and never the gateway's own words (`page-refusal.test.ts` has the rest).
+  await failedAction.executeTool({ ...base, callId: "call.initial", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
   const refused = await failedAction.executeTool({ ...base, callId: "call.action", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-click", parameters: { target: { handle: "t1" } }, consequences: [] } });
   assert.equal(refused.resultCode, "web.action.rejected.action_failed");
   assert.equal(refused.effectApplied, false);
@@ -573,3 +482,85 @@ test("refuses an action the page did not take, and keeps disconnect and malforme
 function snapshot(url: string): JsonObject {
   return { url, title: "Fixture", viewport: { width: 100, height: 100, scrollX: 0, scrollY: 0 }, interactiveElements: [{ tagName: "button", selector: "#go", visibleText: "Go" }] };
 }
+
+const scope = { projectId: "project.preview", flowId: "flow.preview" };
+const capture = { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] };
+
+function listSite() {
+  const commands: string[] = [];
+  let unreadable = false;
+  let clicks = 0;
+  const gateway: WebLlmEvidenceGateway = {
+    eligibleSessionIds: () => ["session.one"],
+    executeAction: async (_session, command) => {
+      commands.push(command.actionType);
+      if (command.actionType !== "web.dom.capture_snapshot") {
+        clicks += 1;
+        return { status: "succeeded" };
+      }
+      if (unreadable) return { status: "failed" };
+      return { status: "succeeded", payload: { snapshot: {
+        url: "https://shop.test/items", title: "Items",
+        interactiveElements: [
+          { tagName: "ul", selector: "#items", ownText: "" },
+          ...Array.from({ length: 40 }, (_, index) => [
+            { tagName: "li", selector: `#row-${index}`, parent: 0, ownText: "" },
+            { tagName: "button", selector: `#open-${index}`, parent: 1 + index * 2, visibleText: `Open record ${index + 1} with complete fields` }
+          ]).flat(),
+          { tagName: "p", selector: "#status", visibleText: `Opened ${clicks} records` }
+        ]
+      } } };
+    }
+  };
+  return { gateway, commands, unreadable: () => { unreadable = true; } };
+}
+
+test("actions and both public repair paths refuse a hidden preview handle until its range is published", async () => {
+  const site = listSite();
+  const runtime = createWebAutomationLlmEvidenceRuntime(site.gateway, undefined, undefined, { tokenAllowance: 500 });
+  const call = (callId: string, toolId: string, value: JsonObject) => runtime.executeTool({ ...scope, callId, toolId, value });
+  const initial = await call("initial", WEB_LLM_RUN_NODE_TOOL_ID, capture);
+  assert.doesNotMatch(shownPageText(initial.evidence), /Open record 40/u);
+  const failedAction = { nodeId: "saved.click", definitionId: "web.output.dom-click", recordedTarget: { element: { tagName: "button", visibleText: "Open record 40 with complete fields" } } };
+  assert.deepEqual(runtime.validateTargetOverrideEvidence(initial.evidence as JsonObject, { handles: { element: "t81" } }, failedAction), { status: "absent", reason: "handle_not_issued" });
+  const repair = (evidence: JsonObject) => runtime.resolvePlanNodeParameters({ ...scope, nodeDefinitionId: "web.output.dom-click", parameters: { target: { handle: "t81" } }, declaredConsequences: [], permission: async () => ({ permitted: true as const }), handleEvidence: evidence });
+  const hiddenRepair = await repair(initial.evidence as JsonObject);
+  assert.equal(hiddenRepair.status, "refused");
+  if (hiddenRepair.status === "refused") assert.ok(hiddenRepair.issueCodes.includes("web.handle.unknown"));
+  const refused = await call("hidden.action", WEB_LLM_RUN_NODE_TOOL_ID, { node: "web.output.dom-click", parameters: { target: { handle: "t81" } }, consequences: [] });
+  assert.equal(refused.resultCode, "web.action.rejected.target_unobserved");
+  assert.equal(site.commands.includes("web.dom.click"), false);
+  assert.doesNotMatch(shownPageText(refused.evidence), /Open record 40/u);
+  const page = refused.evidence as JsonObject;
+  const view = page.pageView as JsonObject;
+  const list = ((view.preview as JsonObject).lists as JsonObject[])[0]!;
+  const captures = site.commands.length;
+  const expanded = await call("expand", "web.show_more", { source: view.source!, list: list.list!, start: 39 });
+  assert.equal(site.commands.length, captures, "expansion never recaptures the browser");
+  const handle = shownHandle(expanded.evidence, "Open record 40 with complete fields");
+  assert.match(shownPageText(expanded.evidence), new RegExp(`^  ${handle} button`, "mu"));
+  assert.equal((expanded.evidence as JsonObject).pageView && ((expanded.evidence as JsonObject).pageView as JsonObject).source, view.source);
+  assert.equal(runtime.validateTargetOverrideEvidence(expanded.evidence as JsonObject, { handles: { element: handle } }, failedAction).status, "resolved");
+  assert.equal((await repair(expanded.evidence as JsonObject)).status, "resolved");
+  const applied = await call("expanded.action", WEB_LLM_RUN_NODE_TOOL_ID, { node: "web.output.dom-click", parameters: { target: { handle } }, consequences: [] });
+  assert.equal(applied.effectApplied, true);
+  assert.equal(site.commands.filter((command) => command === "web.dom.click").length, 1);
+});
+
+test("an unreadable replacement clears the declared current view and invalidates retained expansion", async () => {
+  const site = listSite();
+  const runtime = createWebAutomationLlmEvidenceRuntime(site.gateway, undefined, undefined, { tokenAllowance: 500 });
+  const initial = await runtime.executeTool({ ...scope, callId: "initial", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: capture });
+  const original = JSON.stringify(initial.evidence);
+  const view = (initial.evidence as JsonObject).pageView as JsonObject;
+  const list = ((view.preview as JsonObject).lists as JsonObject[])[0]!;
+  site.unreadable();
+  const unavailable = await runtime.executeTool({ ...scope, callId: "unreadable", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: capture });
+  assert.equal((unavailable.evidence as JsonObject).pageView, null);
+  assert.equal((unavailable.evidence as JsonObject).judgeState, null);
+  assert.equal((unavailable.evidence as JsonObject).viewStatus, "unavailable");
+  const stale = await runtime.executeTool({ ...scope, callId: "stale.expand", toolId: "web.show_more", value: { source: view.source!, list: list.list! } });
+  assert.equal((stale.evidence as JsonObject).code, "web.show_more.stale");
+  assert.equal(JSON.stringify(initial.evidence), original, "prior receipt remains immutable history");
+  assert.equal(site.commands.length, 2, "an unreadable view does not cause a recapture loop");
+});

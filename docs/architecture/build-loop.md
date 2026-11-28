@@ -28,6 +28,13 @@ The domain explicitly tags secondary operations: check provides selection,
 type provides submit, and browser tab provides open. A restricted catalog
 missing a required operation is rejected before invoking a model.
 
+The model receives the current lean view automatically and cannot request snapshot,
+list-detection, description or full-page tools. Only `web.show_more` advances a
+shortened captured-list preview by its printed start cursor within the view allowance.
+Internal capture and automatic legacy
+extraction detection still run. Preview token allowances never change extraction
+records or fields, including saved-parameter replay. See [page evidence](page-evidence.md#what-a-model-reads-the-current-lean-view).
+
 ## Frozen prior-call execution
 
 The host can attest exact original executions and rerun them without reusing a
@@ -126,7 +133,7 @@ mentioning another type in a title does not establish membership in that type.
 This guidance leaves deterministic filter operators unchanged. Its delivery is
 tested; correct semantic filtering still requires live trial and oracle evidence.
 
-The registered list-detection tool describes numeric bounds against recognized
+The extraction node guidance describes numeric bounds against recognized
 combined counts using their whole total; otherwise the parser uses the first
 numeric token. Quantity constraints use those numeric comparisons. Text regex
 conditions match characters, so their cohorts still require semantic verification

@@ -9,9 +9,11 @@ Use existing generic observedStateKeys/core.current_view; preserve latest whole 
 Browser rendering/list grouping/expansion stays downstream. No new DOM/URL logic in Core.
 Keep existing safe capture/screening, stable handles scoped to document/frame, private fingerprint replay and internal automatic capture.
 Model view: visible text, controls, current values, nesting; no class/style/tracking/blob payloads; short addresses, private originals.
-Default list preview tentatively 10, configurable per rendering; await phase1b coverage/results before acceptance.
+Latest user refinement supersedes fixed-ten preview: show full lists until configurable estimated-token allowance is exceeded.
+Lead choice: default20k view_text estimated tokens via Core UTF8-bytes/3; preserve outside controls/text and explicit unavoidable overflow.
 No heuristic deletion of task data. Explicit captured/shown counts and one captured-list expansion tool, scoped to current retained view.
-Expansion uses retained data, no browser recapture, not saved as a Flow step; stale source/list refused with actionable explanation.
+Expansion uses retained bounded ranges {source,list,start}; report shown/captured counts, endIndexExclusive/nextStart, no recapture or Flow step.
+All captured records remain reachable; preview limits never constrain capture, processing, exploration, runtime or replay.
 Remove detect/describe/full-page and snapshot from model catalog AND model dispatch admission; keep internal detection/extraction and saved Flow replay.
 Legacy extraction remains executable and its one-call automatic detection remains usable until phase4.
 Retire diff/budget/parts runtime. For public pageChannel types retain deprecated compatibility surface mapping member into generic observedStateKeys; no obsolete diff behavior.

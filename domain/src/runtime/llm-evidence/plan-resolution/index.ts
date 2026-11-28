@@ -48,5 +48,6 @@ export {
 } from "./target-packets";
 // One packet's handles alone, for a step a repair wrote from it (t429).
 export { webLlmPacketTargets } from "./packet-targets";
+export { webLlmPrintedTargetHandles } from "./printed-handles";
 // What one Flow's exploration was shown, kept after it moved on, for a candidate submission (t358).
 export { createWebLlmViewHistory, type WebLlmTargetView, type WebLlmViewHistory } from "./view-history";

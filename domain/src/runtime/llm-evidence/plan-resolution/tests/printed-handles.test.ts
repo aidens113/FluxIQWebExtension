@@ -17,16 +17,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../../../output-nodes";
-import {
-  createWebAutomationLlmEvidenceRuntime,
-  WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID,
-  WEB_LLM_RUN_NODE_TOOL_ID,
-  type WebLlmEvidenceGateway
-} from "../..";
 import { sanitizeWebLlmSnapshotWithBindings } from "../../sanitize";
 import { createWebLlmStableTargetHandles } from "../../stable-handles";
 import { createWebLlmExtractionHandles } from "../../structure";
-import { webLlmPageText, webLlmShownPageText } from "../../page-view";
+import { webLlmPageText } from "../../page-view";
+import { webLlmPrintedTargetHandles } from "../printed-handles";
 import { createWebLlmTargetPackets, resolveWebPlanNodeParameters, type WebPlanNodeResolutionInput } from "..";
 
 const SCOPE = { projectId: "project.printed", flowId: "flow.printed" };
@@ -98,45 +93,22 @@ test("exploration's own node runs resolve against the pages as before: only a ca
   assert.equal(resolution.ok, true, JSON.stringify(resolution));
 });
 
-/** A page whose account menu is closed: its items are listed only when a capture asks for hidden elements. */
-function site(): WebLlmEvidenceGateway {
-  return {
-    eligibleSessionIds: () => ["session.one"],
-    executeAction: async (_sessionId, command) => {
-      if (command.actionType !== "web.dom.capture_snapshot") return { status: "succeeded" };
-      const visible = [
-        { tagName: "button", selector: "#account", accessibleName: "Account" },
-        { tagName: "a", selector: "#home", accessibleName: "Home", attributes: { href: "/home" } }
-      ];
-      const hidden = [
-        { tagName: "a", selector: "#orders", accessibleName: "Your orders", attributes: { href: "/orders" }, hidden: true },
-        { tagName: "a", selector: "#sign-out", accessibleName: "Sign out", attributes: { href: "/sign-out" }, hidden: true }
-      ];
-      const interactiveElements = command.parameters.includeHidden === true ? [...visible, ...hidden] : visible;
-      return { status: "succeeded", payload: { snapshot: { url: "https://shop.test/home", title: "Shop", interactiveElements } } };
-    }
-  };
-}
+test("explicit publication authorizes only the indented handles in the final view", () => {
+  const targets = createWebLlmTargetPackets({ publication: "explicit" });
+  const capture = createWebLlmStableTargetHandles().restamp(SCOPE, sanitizeWebLlmSnapshotWithBindings({ url: SEARCH, interactiveElements: CARD }));
+  targets.rememberLook(SCOPE, capture);
+  const link = capture.evidence.elements[0]!.target;
+  const wrapper = capture.evidence.elements[1]!.target;
+  assert.equal(targets.resolveObservedOn(SCOPE, link, SEARCH).ok, true, "private capture remains available for passive accounting");
+  assert.deepEqual(targets.resolve(SCOPE, link, SEARCH), { ok: false, code: "not_shown" });
+  targets.printed(SCOPE, { pageView: { lines: [{ text: `    ${link} link "Dish soap"` }] }, read: { extracted: [{ column: wrapper }] } });
+  assert.equal(targets.resolveOn(SCOPE, link, SEARCH).ok, true);
+  assert.deepEqual(targets.resolveOn(SCOPE, wrapper, SEARCH), { ok: false, code: "not_shown" });
+});
 
-test("a handle a page line or a description printed is one a candidate may name; one the same capture held unprinted is not", async () => {
-  const runtime = createWebAutomationLlmEvidenceRuntime(site());
-  const call = (callId: string, toolId: string, value: JsonObject) => runtime.executeTool({ ...SCOPE, callId, toolId, value });
-  const candidate = (handle: string) => runtime.resolvePlanNodeParameters(input(CLICK, { target: { handle } }, { handleReach: "view_history" }));
-
-  const looked = await call("call.look", WEB_LLM_RUN_NODE_TOOL_ID, { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] });
-  assert.match(String(webLlmShownPageText(looked.evidence)), /^t1 button "Account"$/mu);
-  assert.equal((await candidate("t1")).status, "resolved", "printed by the page view");
-  assert.equal((await candidate("t3")).status, "refused", "a hidden element the view leaves out is not printed");
-  const hiddenDescribed = await call("call.describe.orders", WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID, { target: "t3" });
-  assert.match((hiddenDescribed.evidence as { element: string }).element, /^t3 <a> link "Your orders"/mu);
-  assert.doesNotMatch((hiddenDescribed.evidence as { element: string }).element, /\bt4\b/u, "the description printed only its element");
-  assert.equal((await candidate("t3")).status, "resolved", "printed by the description");
-  const unprinted = await candidate("t4");
-  assert.equal(unprinted.status, "refused", JSON.stringify(unprinted));
-  if (unprinted.status === "refused") assert.equal(unprinted.issueCodes[0], "web.handle.unknown");
-
-  // Describing it prints it, and then it may be named.
-  const described = await call("call.describe", WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID, { target: "t4" });
-  assert.equal(described.resultCode, "web.inspect.succeeded", JSON.stringify(described.evidence));
-  assert.equal((await candidate("t4")).status, "resolved", "printed by the description");
+test("printed-handle reading accepts indentation and ignores handles in unrelated result fields", () => {
+  const held = new Set(["t1", "t2", "t3"]);
+  const printed = webLlmPrintedTargetHandles({ pageView: { lines: [{ text: '  target.1 button "Open"' }, { text: '\tt2 link "Next"' }] }, read: { extracted: ["t3"] } }, held, "line_start");
+  assert.deepEqual([...printed], ["t1", "t2"]);
+  assert.deepEqual([...webLlmPrintedTargetHandles({ pageView: null, detail: "t3" }, held, "line_start")], []);
 });

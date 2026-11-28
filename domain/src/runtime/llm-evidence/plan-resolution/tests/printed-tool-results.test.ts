@@ -21,7 +21,6 @@ import type { JsonObject, JsonValue } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../../../output-nodes";
 import {
   createWebAutomationLlmEvidenceRuntime,
-  WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID,
   WEB_LLM_DETECT_STRUCTURE_TOOL_ID,
   WEB_LLM_RUN_NODE_TOOL_ID,
   WEB_LLM_STRUCTURE_RESULT_CODE,
@@ -29,7 +28,7 @@ import {
   type WebLlmRepeatingStructure
 } from "../..";
 import { shownPageText } from "../../page-view/tests/shown-page-lines";
-import { createWebLlmTargetPackets, type WebPlanNodeResolutionInput } from "..";
+import { createWebLlmTargetPackets } from "..";
 import { sanitizeWebLlmSnapshotWithBindings } from "../../sanitize";
 import { createWebLlmStableTargetHandles } from "../../stable-handles";
 
@@ -109,36 +108,15 @@ test("a detection's column `at` that the page view never printed is one a candid
   }
 });
 
-test("a held handle a refused description named is not printed by it", async () => {
+test("a hidden held handle echoed by a refused action stays unpublished", async () => {
   const runtime = runtimeOver();
   const looked = await runtime.executeTool({ ...SCOPE, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
-  // Without the view history it is exploration's own resolution, which gates
-  // itself and saves no step, so the identity guard does not judge it (t425).
-  const resolve = (handle: string, reach: "view_history" | undefined) => {
-    const input: WebPlanNodeResolutionInput = {
-      ...SCOPE,
-      nodeDefinitionId: CHECK,
-      parameters: { target: { handle }, checked: true },
-      declaredConsequences: [],
-      permission: async () => ({ permitted: true as const }),
-      handleReach: reach
-    };
-    return runtime.resolvePlanNodeParameters(reach === undefined ? { ...input, gatedByCaller: true } : input);
-  };
-  // A handle the capture holds (exploration resolves it) that the view left out.
-  const printed = new Set([...shownPageText(looked.evidence).matchAll(/^t[0-9]+/gmu)].map((match) => match[0]));
-  let unprinted: string | undefined;
-  for (let index = 1; index <= 12 && unprinted === undefined; index += 1) {
-    const handle = `t${index}`;
-    if (!printed.has(handle) && (await resolve(handle, undefined)).status === "resolved") unprinted = handle;
-  }
-  assert.ok(unprinted, "some held handle is left out of the view");
-
-  // A description refused for its input names the handle and prints nothing of it.
-  const refused = await runtime.executeTool({ ...SCOPE, callId: "call.describe.bad", toolId: WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID, value: { target: unprinted, selector: "#x" } });
-  assert.equal(refused.resultCode, "web.action.rejected.invalid_input", JSON.stringify(refused.evidence));
-  const answer = await resolve(unprinted, "view_history");
-  assert.equal(answer.status, "refused", `${unprinted}: ${JSON.stringify(answer)}`);
+  const unprinted = "t3";
+  assert.doesNotMatch(shownPageText(looked.evidence), /\bt3\b/u, "the wordless thumbnail stays private");
+  const refused = await runtime.executeTool({ ...SCOPE, callId: "call.hidden", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: CHECK, parameters: { target: { handle: unprinted }, checked: true }, consequences: [] } });
+  assert.equal(refused.resultCode, "web.action.rejected.target_unobserved", JSON.stringify(refused.evidence));
+  const answer = await runtime.resolvePlanNodeParameters({ ...SCOPE, nodeDefinitionId: CHECK, parameters: { target: { handle: unprinted }, checked: true }, declaredConsequences: [], permission: async () => ({ permitted: true as const }), handleReach: "view_history" });
+  assert.equal(answer.status, "refused", JSON.stringify(answer));
   if (answer.status === "refused") assert.equal(answer.issueCodes[0], "web.handle.unknown");
 });
 

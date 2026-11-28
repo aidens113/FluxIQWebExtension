@@ -32,8 +32,9 @@ const STRUCTURE: JsonValue = {
 type Sent = { actionType: string; parameters: JsonObject };
 
 /** A page with a heading over a two-item list; the detection answers `STRUCTURE`, and a read answers two rows under whatever keys it asked. */
-function listPage(): WebLlmEvidenceGateway & { sent: Sent[] } {
+function listPage(rowCount = 2): WebLlmEvidenceGateway & { sent: Sent[] } {
   const sent: Sent[] = [];
+  const titles = Array.from({ length: rowCount }, (_, index) => ["Leek soup", "Bean soup"][index] ?? `Soup ${index + 1}`);
   return {
     sent,
     eligibleSessionIds: () => ["session.one"],
@@ -41,7 +42,7 @@ function listPage(): WebLlmEvidenceGateway & { sent: Sent[] } {
     executeAction: async (_sessionId, command) => {
       sent.push({ actionType: command.actionType, parameters: command.parameters });
       if (command.actionType === "web.dom.capture_snapshot") {
-        const snapshot = {
+        const snapshot: JsonObject = {
           url: "https://recipes.test/search?q=soup",
           title: "Soups",
           viewport: { width: 1000, height: 1000, scrollX: 0, scrollY: 0 },
@@ -51,12 +52,22 @@ function listPage(): WebLlmEvidenceGateway & { sent: Sent[] } {
             { tagName: "a", selector: "#second", visibleText: "Bean soup", href: "https://recipes.test/r/2" }
           ]
         };
-        return { status: "succeeded", payload: command.parameters.detectStructure === undefined ? { snapshot } : { snapshot, structure: structuredClone(STRUCTURE) } };
+        if (rowCount > 2) snapshot.interactiveElements = [
+          { tagName: "h2", selector: "#soups-heading", visibleText: "Soups to try" },
+          { tagName: "ul", selector: "ul.css-1a2b", ownText: "" },
+          ...titles.flatMap((title, index) => [
+            { tagName: "li", selector: "#row-" + index, parent: 1, ownText: "" },
+            { tagName: "a", selector: index === 0 ? "#first" : "#link-" + index, parent: 2 + index * 2, visibleText: title, href: "https://recipes.test/r/" + (index + 1) }
+          ])
+        ] as JsonValue;
+        const detected = structuredClone(STRUCTURE) as JsonObject;
+        (detected.proposal as JsonObject).itemCount = rowCount;
+        return { status: "succeeded", payload: command.parameters.detectStructure === undefined ? { snapshot } : { snapshot, structure: detected } };
       }
       const list = command.parameters.extractList as JsonObject;
       const keys = Object.keys(list.fields as JsonObject);
-      const rows = ["Leek soup", "Bean soup"].map((words) => Object.fromEntries(keys.map((key) => [key, words])));
-      return { status: "succeeded", payload: { extracted: rows, extraction: { recordCount: 2, pagesRead: 1, itemsSeen: 2, truncated: false, fieldNames: keys, missingFields: [] } } };
+      const rows = titles.map((words) => Object.fromEntries(keys.map((key) => [key, words])));
+      return { status: "succeeded", payload: { extracted: rows, extraction: { recordCount: rowCount, pagesRead: 1, itemsSeen: rowCount, truncated: false, fieldNames: keys, missingFields: [] } } };
     }
   };
 }
@@ -166,5 +177,32 @@ test("a line outside the list reads the record it sits in, but a heading names t
     const result = await runtime.executeTool({ ...PROJECT, callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: { handle: shownHandle(look.evidence, words) } }, consequences: [] } });
     assert.equal(result.effectApplied, true, JSON.stringify(result.evidence).slice(0, 600));
     assert.equal(readList(gateway.sent)?.item, item, words);
+  }
+});
+
+
+test("view-token allowances never limit complete legacy extraction or its saved-parameter replay", async () => {
+  for (const tokenAllowance of [300, 1_000_000]) {
+    const gateway = listPage(40);
+    const runtime = createWebAutomationLlmEvidenceRuntime(gateway, undefined, undefined, { tokenAllowance });
+    const looked = await runtime.executeTool({ ...PROJECT, callId: "preview", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
+    const view = (looked.evidence as JsonObject).pageView as JsonObject;
+    const preview = view.preview as JsonObject;
+    const list = (preview.lists as JsonObject[])[0]!;
+    assert.equal(list.capturedRecords, 40);
+    assert.equal(Number(list.shownRecords) < 40, tokenAllowance === 300);
+    const result = await runtime.executeTool({ ...PROJECT, callId: "read.complete", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: {} }, consequences: [] } });
+    assert.equal(result.effectApplied, true);
+    const read = (result.evidence as JsonObject).read as JsonObject;
+    assert.equal((read.extracted as JsonObject[]).length, 40);
+    assert.deepEqual(Object.keys((read.extracted as JsonObject[])[39]!), ["link", "url", "text"]);
+    const saved = result.draft!.ranWith as JsonObject;
+    const replay = await runtime.executeTool({ ...PROJECT, callId: "replay.complete", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { ...saved, replay: "step", from: (result.draft!.replay as JsonObject).from! } });
+    assert.equal((replay.outputs!.records as JsonObject[]).length, 40);
+    for (const command of gateway.sent.filter((command) => command.actionType === "web.dom.extract_list")) {
+      assert.deepEqual(Object.keys((command.parameters.extractList as JsonObject).fields as JsonObject), ["link", "url", "text"]);
+      assert.equal("previewItems" in command.parameters, false);
+      assert.equal("tokenAllowance" in command.parameters, false);
+    }
   }
 });

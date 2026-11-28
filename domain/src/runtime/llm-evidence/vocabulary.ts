@@ -48,7 +48,8 @@ export const WEB_LLM_EVIDENCE_TOOL_IDS = [
   "web.press_control",
   "web.enter_field",
   "web.find_on_page",
-  "web.describe_element"
+  "web.describe_element",
+  "web.show_more"
 ] as const;
 
 export type WebLlmEvidenceToolId = (typeof WEB_LLM_EVIDENCE_TOOL_IDS)[number];

@@ -48,7 +48,7 @@ test("an ARIA-grouped option's packet group is the group its view line ends with
   assert.equal(groupOf("t1"), undefined, "the label is outside the group it names");
   const page = webLlmPageViewText(publishedWebLlmPage(evidence).pageView).split("\n");
   for (const target of ["t3", "t4", "t6", "t7"]) {
-    const line = page.find((candidate) => candidate.startsWith(`${target} `));
+    const line = page.find((candidate) => candidate.trimStart().startsWith(`${target} `));
     assert.ok(line?.endsWith(` group="${groupOf(target)}"`), `${target}: ${line}`);
   }
 });

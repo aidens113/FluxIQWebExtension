@@ -30,7 +30,7 @@ const OPENING = WEB_RECOVERY_NAVIGATE_OPTION_ID;
 // Core's harness-option registry, not built into Core. Every assertion below
 // goes through the real registry, so "registered" means the registry accepted
 // them, offered them, and dispatched to them.
-test("registers six options into Core's registry and offers them only while exploring", () => {
+test("registers four options into Core's registry and offers them only while exploring", () => {
   const registry = registered();
 
   assert.deepEqual(registry.list(resolution()).map((option) => option.toolId), [...WEB_RECOVERY_HARNESS_OPTION_IDS]);
@@ -69,38 +69,17 @@ test("declares nothing destructive, and withholds the mutating options from a ca
   assert.deepEqual(registry.list(resolution()).filter((option) => option.safety?.sideEffect === "destructive"), []);
   assert.deepEqual(
     registry.list({ scope: { kind: "domain", domainId: WEB_AUTOMATION_DOMAIN_ID }, stage: "gather" }).map((option) => option.toolId),
-    ["web.recovery.wait_for_change", "web.recovery.detect_repeating_structure", "web.recovery.describe_element"]
+    ["web.recovery.wait_for_change"]
   );
 });
 
-test("describes one element of the page the exploration showed, and keeps what the model read for the repair", async () => {
-  const { registry, commands, retained } = registeredWith();
-
-  await execute(registry, OPENING, {});
-  assert.deepEqual(commands, ["web.dom.capture_snapshot"]);
-  // The page's capture is retained beside what the model read of it.
-  assert.equal(retained.length, 1);
-  assert.equal(retained[0]!.selectors.get("t2"), "#delete");
-
-  const described = await execute(registry, "web.recovery.describe_element", { target: "t2" }) as JsonObject;
-  assert.equal(described.schemaVersion, "web-llm-describe.v1");
-  assert.match(String(described.element), /^t2 <button> button "Delete item"$/mu);
-  // Described from the packet the page showed: nothing was captured again.
-  assert.deepEqual(commands, ["web.dom.capture_snapshot"]);
-  assert.equal(retained.length, 2);
-
-  const pressed = await run(registry, "web.recovery.press", { target: "t2", consequences: [] }) as { resultCode: string };
-  assert.equal(pressed.resultCode, "web.action.succeeded", "a handle the page printed is one a press binds");
-});
-
-test("describe refuses before this exploration has shown anything, and a handle no page showed", async () => {
+test("retired recovery detection and description are neither offered nor dispatchable", async () => {
   const { registry, commands } = registeredWith();
-  const before = await run(registry, "web.recovery.describe_element", { target: "t1" }) as { resultCode: string; resultReason?: string };
-  assert.deepEqual([before.resultCode, before.resultReason], ["web.action.rejected.target_unobserved", "nothing_observed_yet"]);
-  await execute(registry, OPENING, {});
-  const unknown = await run(registry, "web.recovery.describe_element", { target: "t9" }) as { resultCode: string; resultReason?: string };
-  assert.deepEqual([unknown.resultCode, unknown.resultReason], ["web.action.rejected.target_unobserved", "handle_not_in_packet"]);
-  assert.deepEqual(commands, ["web.dom.capture_snapshot"]);
+  for (const id of ["web.recovery.detect_repeating_structure", "web.recovery.describe_element", "web.recovery.inspect"]) {
+    assert.equal(registry.tools(resolution()).some((tool) => tool.toolId === id), false);
+    await assert.rejects(run(registry, id, {}), /not offered/u);
+  }
+  assert.deepEqual(commands, []);
 });
 
 test("the opening look returns the compact view naming elements by opaque handle, moves nothing, and keeps its selectors for the repair", async () => {
@@ -109,7 +88,7 @@ test("the opening look returns the compact view naming elements by opaque handle
   const evidence = await execute(registry, OPENING, {});
 
   // The page as the model reads every page (t223), with no element objects.
-  assert.equal((evidence as JsonObject).schemaVersion, "web-llm-page.v4");
+  assert.equal((evidence as JsonObject).schemaVersion, "web-llm-page.v5");
   assert.equal(Object.hasOwn(evidence as JsonObject, "elements"), false);
   assert.deepEqual(shownPageLines(evidence).map((line) => line.target), ["t1", "t2", "t3"]);
   assert.equal(JSON.stringify(evidence).includes("#delete"), false);
@@ -150,8 +129,8 @@ test("presses the control it is asked to, whatever it says, and retains only wha
 test("refuses a target handle before this exploration has shown any packet, and clicks nothing", async () => {
   const { registry, commands } = registeredWith();
 
-  for (const optionId of ["web.recovery.press", "web.recovery.detect_repeating_structure"]) {
-    const refused = await run(registry, optionId, optionId === "web.recovery.press" ? { target: "t1", consequences: [] } : { target: "t1" });
+  for (const optionId of ["web.recovery.press"]) {
+    const refused = await run(registry, optionId, { target: "t1", consequences: [] });
     // The refusal says which of the ways a handle names nothing this was. (In a
     // run Core's opening look comes first, so a page has always been shown.)
     // `resultReason` beside the code is the same word the model is given, kept
@@ -290,6 +269,8 @@ function registeredWith(overrides: { scopePolicy?: { kind: "same_scope" } | { ki
     retainSelectors: (binding) => { retained.push(binding); },
     extractionHandles: createWebLlmExtractionHandles(),
     restamp: (scope, binding) => handles.restamp(scope, binding),
+    projectEvidence: undefined,
+    authorizeTarget: undefined,
     sleep: overrides.sleep
   })));
   const setPage = (url: string, kept: boolean): void => {

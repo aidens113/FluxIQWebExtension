@@ -39,7 +39,7 @@ export function shownPageLines(result: unknown): ShownPageLine[] {
   const blank = text.indexOf("\n\n");
   const body = blank < 0 ? "" : text.slice(blank + 2);
   return body.split("\n").flatMap((line) => {
-    const match = /^(t[1-9][0-9]*)(?: (.*))?$/u.exec(line);
+    const match = /^[ \t]*(t[1-9][0-9]*)(?: (.*))?$/u.exec(line);
     return match ? [parsed(match[1]!, match[2] ?? "", line)] : [];
   });
 }
@@ -63,6 +63,9 @@ function parsed(target: string, rest: string, line: string): ShownPageLine {
     index = 2;
   } else if (KINDS.test(tokens[0] ?? "")) {
     kind = tokens[0];
+    index = 1;
+  } else if (/^[a-z][a-z0-9-]*$/u.test(tokens[0] ?? "")) {
+    // The lean view preserves a text-bearing element's tag before its quoted words.
     index = 1;
   }
   const after = tokens.slice(index).join(" ");
