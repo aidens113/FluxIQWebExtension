@@ -1,15 +1,23 @@
 # Full Page Model Input Plan
 
 Status: Active
-Status detail: Planned and decided 2026-11-28 (V3 page input, starting node set, model-written messages). Phase 1 measured; phase 0 audit running. Next session: phase 2 (page input) and phase 3 (no look tools) in parallel, then phase 4.
+Status detail: Phase 1b independently verified. Latest direction: complete data on every execution path; collapse model-view lists only above a token allowance. Delivery, batching and boundary guards are in progress.
 Created: 2026-11-28
 Last updated: 2026-11-28
 Owner: Senior supervisor agent
 Scope: Redo how the model sees and uses pages: the entire page every time with only markup syntax removed, no look tools, extraction of an element's whole hierarchy as data, node-based data processing separate from actions, chat text written for people, and an audit of extension logic in Core.
-Paired document: none yet (Core gets one when phase 2 starts)
+Paired document: ../!FluxIQ/docs/working/full-page-model-input-plan.md (t1103)
 Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded in part: its page diffs, page budget, page window parts and full-page tool), [data-first-simplification-plan.md](./data-first-simplification-plan.md) (extraction and data layer rules this plan replaces), [ui-unification-plan.md](./ui-unification-plan.md) (statuses and UI text)
 
 ## Current State
+
+- **Execution resumed (Codex, 2026-11-28):** user requested agents and execution. Task t1102 owns phase 1b and implementation preparation. Workers `lean_measurement`, `handoff_check`, and `implementation_map` have disjoint written briefs under this plan's `briefs/` directory. The first measures the latest lean view, the second checks t1099/t1101 integration readiness, and the third maps implementation interfaces. No new paid runs or panel management started. Existing main-checkout instruction edits are preserved.
+- **Current next step:** validate phase 1b's measured lean view and choose its concrete format using the user's latest refinement; proceed into implementation under the current execution authorization. Older V3/raw-page instructions below are historical where they conflict with that refinement.
+- **Phase 1b accepted (2026-11-28):** lead independently ran 17 measurement tests and replayed all eight immutable real-page captures. Every unlimited projection retained the captured text and explicit controls; neither preview omitted controls outside detected records. Ten records is the initial preview: Eldorado 22,087 characters (6,311 estimated tokens), largest IKEA 78,440 (22,412 estimated tokens). All token figures use characters / 3.5, not a tokenizer. Capture is not complete visual coverage: cross-origin frames, closed shadows and lazy unloaded content remain limitations. Report: reports/phase-1b-lean-view.md.
+- **Observation clarification (user question, same session):** general look/describe tools are removed, but the approved shortened-list design retains a narrowly scoped show-more request. It reveals already captured records, not a new browser snapshot. This is still an observation request; removing every observation request would require showing all captured records initially.
+- **Latest user correction (same session):** all limits apply ONLY to what the model sees. Flow reads capture all target records and fields during exploration, runtime and replay. Encourage the model to build Flows against complete data without inspecting every row, test the whole Flow, inspect processed output and repair against the user's request. Collapse lists only after the model view exceeds a token allowance, not unconditionally at ten records. The ten-record measurements remain comparative evidence, not the new default. Lead implementation choice: configurable 20k estimated-token preview allowance using the existing estimator; explicit estimates and unavoidable non-list overflow, no remote token-count round trip per decision.
+- **Implementation ownership:** t1103 is a paired worktree for phases 2 and 3, which share capture/catalog/delivery files and therefore have one owner. Core's existing generic `core.current_view` is the preferred delivery seam; the domain owns rendering and list expansion. Batched decisions and message changes follow the frozen interfaces rather than concurrently editing those shared files.
+- **Handoff verification:** t1101 has a committed test-fixture correction only, now under lead verification. t1099 has been synced with downstream dev (the generated index conflict was regenerated), and `status_validation` owns narrow checks and an isolated real-page status-gallery feasibility check. Old fixture Lab acceptance is not substituted for the latest real-site requirement.
 
 - **The user's direction (2026-11-28), recorded in AGENTS.md:**
   1. "we need to feed the entire page to the model, no exceptions ... just remove dead characters ('<','/>',etc)" and "we tried saving tokens by reducing data, but actually just made things 10x more complicated for no reason. That ends today."
@@ -20,7 +28,7 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
   6. "EVERY SINGLE MESSAGE should be completely tailored towards the human! ... (NO EM DASHES)".
   7. The same day: "you should push back if any specific suggestions seem like they would add too much time or be more complicated in some way, just tell me what they are." Pushback is under Risks And Pushback.
 - **Why.** The user's three manual runs on eldorado.gg (logs in `test-runs/manual-panel/`) failed in how the model is fed. A full page of 180,000 characters arrived in 10 parts, with hidden menus first. Handles went stale between views. Repeat calls were refused, and look calls were spent on asking for what was already there.
-- **Done:** nothing built. The rules are in AGENTS.md (`0d8911be1`).
+- **Done:** initial audit, page-size investigation and phase 1b measurement tooling. Product implementation is in progress and has not been accepted. The original rules are in AGENTS.md (`0d8911be1`).
 - **Running:**
   - t1099 (live statuses) is integrating;
   - t1101 (answer-first endings tests) is working.
@@ -76,7 +84,7 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
     - **Tells the model to work from the data in front of it.** Controls and paging sit outside the list, so a shortened list does not hide them.
   - **Phase 1b (first thing next session):** measure this lean view (with list items shortened to 5 and to 10) on the same 8 pages, with a token breakdown by category. Target: 15k-30k tokens for a heavy page like eldorado.
   - If it cannot reach the target, item 9's compact or zoom view is measured against it. D1 is under review until phase 1b reports.
-- **Next session, first:** phase 1b, then confirm the plan with the user, then brief phases 2, 3, 3b and 6.
+- **Execution now:** phase 1b is accepted under the user's execution authorization; t1103 owns phases 2+3, t1104 owns phase 3b, and t1105 owns boundary guards. Phase 6 follows the batch schema and t1099 integration. Phases 4/5 follow the view and dataset contracts; phase 7 proves real-site behavior.
 - **Next session, in order:**
   1. Integrate t1099, t1101 and the phase 0 report: verify, merge, bump.
   2. Phase 2 (page input, V3), phase 3 (remove look tools) and phase 3b (several actions per call) in parallel: different files. Write briefs first.
@@ -102,21 +110,16 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Decisions (lead's, within the user's direction; reversible)
 
-- **D1. The page format** is the page's own DOM, with only markup syntax removed:
-  - every element, its tag, every attribute, and every text node, in document order;
-  - nesting shown by indentation;
-  - each element carrying one short handle for actions and extraction.
-  - It is not the compact view, not a summary, and not split into parts.
-  - The model reads it as text, so a line looks like `div class="card" data-id="881" @t412` and then indented children. `<`, `>`, `</...>` and quote noise are dropped where unambiguous.
-- **D2. Every decision request carries the current page whole.** Earlier pages are not repeated in later requests: their data lives in the results and datasets the steps produced. This keeps one page per request instead of a growing pile. Prompt caching covers the unchanged instructions and history.
+- **D1. The page format follows the latest lean-view refinement.** Keep captured visible text, actionable handles, current values and meaningful nesting. Omit code/blob payloads, class/style/tracking noise and empty wrappers; shorten addresses while keeping originals privately. Render complete lists first; only collapse record groups when the model-view token allowance requires it. Explicitly name captured/shown counts, estimate method and retained-data expansion. Keep controls outside records even when non-list content exceeds the allowance. Preview never changes capture, extraction or dataset contents on any path.
+- **D2. Every decision request carries the current lean view whole.** Earlier page copies are replaced by immutable references; datasets retain extracted data. Reuse Core's generic current-view projection. No page diffs, numbered page parts or page budget silently reduce the view.
 - **D3. Handles stay** as the one way to point at an element: a short, stable attribute on each element line. Saved Flows keep using full fingerprints (the existing multi-signal identity), so replay does not depend on handles.
-- **D4. No look tools at all.** Removed:
+- **D4. No general look tools.** Removed from model offer and admission:
   - `web_detect_repeating_structure`;
   - `web_describe_element`;
   - `core_full_page`;
   - model-facing snapshot captures.
 
-  Core still captures the page itself after every act. That is delivery, not a tool.
+  Automatic capture remains internal. The one explicit exception is downstream show-more for records already retained from the current capture; stale sources are refused and expansion is never a Flow action.
 - **D5. One extraction tool.** `extract(element)` returns JSON for the element's whole subtree:
   - for each child, its tag, all attributes, its text, links and image sources, and its nested children;
   - no field picking and no selectors from the model.
@@ -285,6 +288,15 @@ Their key metric is total tokens per correctly completed workflow, including ret
 - **Phase 7:** real-site runs reviewed by the lead, with the runs, costs and model inputs recorded here.
 
 ## Work Ledger
+
+### 2026-11-28 - Lean-view measurements independently verified; execution assigned
+- Changed: reproducible provider-free measurement scripts, phase 1b report, implementation map and worker briefs.
+- Decision: ten-record initial preview, explicit captured/shown counts, retained-data expansion and no general look tools. Current State supersedes the original raw-DOM proposal.
+- Validation: `node --test scripts/page-input-measure/tests/*.test.mjs` -> 17 passed, 0 failed.
+- Validation: `node scripts/page-input-measure/replay.mjs phase1b-reviewed-2026-11-28` -> eight sites reproduced; every `unlimitedCoverageExact` true and `missingOutsideControls` 0.
+- Evidence: eight immutable captures copied outside the disposable task tree to `fxwork/recorded-evidence/t1102-phase1b/`.
+- Outcome: measurement accepted; model quality and actual tokenizer counts remain unverified. No paid calls.
+- Follow-up: t1103 current views and tool removal, t1104 action batches, t1105 boundary guards; t1099/t1101 integration verification continues.
 
 ### 2026-11-28 - Planned on the user's instruction
 - Changed:
