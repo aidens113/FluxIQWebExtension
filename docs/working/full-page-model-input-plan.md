@@ -11,7 +11,9 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
-- Phase 6 preparation: t1107 is an isolated paired task for model-written human messages. Its brief is briefs/t1107-human-messages.md. Assignment waits for the transport owner to finish t1106 and the task setup build to complete; no message implementation or acceptance is claimed. The current t1106 capture unit remains active independently.
+- **Human-message unit verified:** t1107 passed the lead's 357 Core and 66 shared chat tests, plus both affected package typechecks. Existing summary carries human narration for decisions, ordered batches, repairs and both judges, without narration-only calls. Structured failures, permissions, retry states and verdicts remain authoritative. Six generated-punctuation baseline entries were removed without growth elsewhere. Paired integration is next; browser visual acceptance remains pending.
+
+- Phase 6 active: t1107 is an isolated paired task owned by implementation_map under briefs/t1107-human-messages.md. The existing required summary field remains the human-message envelope; no wire rename is needed. Approved implementation covers central screening, batch/judge/repair narration and UI precedence while retaining structured outcome truth. The t1106 capture unit remains active independently; no message acceptance is claimed yet.
 
 - **Execution resumed (Codex, 2026-11-28):** user requested agents and execution. Task t1102 owns phase 1b and implementation preparation. Workers `lean_measurement`, `handoff_check`, and `implementation_map` have disjoint written briefs under this plan's `briefs/` directory. The first measures the latest lean view, the second checks t1099/t1101 integration readiness, and the third maps implementation interfaces. No new paid runs or panel management started. Existing main-checkout instruction edits are preserved.
 - **Current next step:** wire verified hierarchy capture and command-bound transport into new/legacy reads, then remove Core processing truncation and prove complete exploration/runtime/replay. Older V3/raw-page and fixed-ten-item instructions below are historical where they conflict with the latest user refinement.
@@ -202,7 +204,7 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 - It replaces `core_set_result_processing`; its tests and judge evidence are updated.
 
 ### Phase 6: Chat text for people (the D7 wrapper)
-- Every decision, judge and repair call gains a short `say` for the person: one field in each tool's input, generic in its instruction.
+- Every decision, judge and repair call supplies a short message for the person through its existing central `summary` field. Lead implementation choice: reuse that response contract rather than rename it to `say`; keep the instruction generic and out of action parameters.
 - The chat shows it as the step's text. Core's canned step and ending words are kept only for moments with no model call.
 - Measure the extra output tokens on a recorded run.
 - Then rewrite the canned messages left (moments with no model call) in plain words. Cover:
