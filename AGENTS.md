@@ -604,6 +604,16 @@ below on diffs and a page data limit. Plan: [full-page-model-input-plan.md](docs
 element? that shouldnt even be something the model needs to do." The model is never offered a tool whose only job is to look
 at or describe the page; the page is already in front of it.
 
+**Preview limits never limit captured data** (user, 2026-11-28): "this should ONLY apply to what hte model sees. The flows
+that read list for instance should ALWAYS be capturing 100% of this data no matter what. At runtime, epxloration,
+whatever." Model-view shortening must never change extraction fields, row coverage, retained datasets, exploration,
+runtime or replay. Capture the full target collection; any unavailable or incomplete coverage must be explicit.
+The user also said "we can cap it by tokens before collapsing a list": show a full list while it fits the model-view
+token allowance, rather than always shortening to a fixed number of records. Token estimates must be named as estimates.
+"We should encourage the model to create flows around the data even without seeing it all, testing flows first, then
+seeing the output to see if it matches what user wants." Guidance should encourage authoring against complete datasets,
+testing the whole Flow when it should work, then inspecting its processed output and repairing it against the task.
+
 **Extraction takes an element's whole hierarchy as data** (user, 2026-11-28): "Rather than simply having these rigid data
 types like read a list, just extract the jsonify data straight from elements. In many cases a list of grid items or items in
 general are contained within a heriarchical element ... And preserve all the element's given data. This way the data
