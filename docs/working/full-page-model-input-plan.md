@@ -18,7 +18,8 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 - **Latest user correction (same session):** all limits apply ONLY to what the model sees. Flow reads capture all target records and fields during exploration, runtime and replay. Encourage the model to build Flows against complete data without inspecting every row, test the whole Flow, inspect processed output and repair against the user's request. Collapse lists only after the model view exceeds a token allowance, not unconditionally at ten records. The ten-record measurements remain comparative evidence, not the new default. Lead implementation choice: configurable 20k estimated-token preview allowance using the existing estimator; explicit estimates and unavoidable non-list overflow, no remote token-count round trip per decision.
 - **Implementation ownership:** t1103 is a paired worktree for phases 2 and 3, which share capture/catalog/delivery files and therefore have one owner. Core's existing generic `core.current_view` is the preferred delivery seam; the domain owns rendering and list expansion. Batched decisions and message changes follow the frozen interfaces rather than concurrently editing those shared files.
 - **Full-data retention gap confirmed by lead:** Core `packages/contracts/src/record-sets/output.ts` still declares a default 1,000 rows per capture, a 10,000-row capture ceiling, a 100,000-row dataset limit with dropping, 64 KiB per row and JSON depth 32. Phase 4 must trace and replace truncating storage behavior with complete retention and explicit failure/completeness reporting. Preview-isolation tests alone do not establish the user's 100% capture guarantee. User-requested filtering or output limits belong after raw capture; infrastructure must not silently discard originals.
-- **Handoff verification:** t1101 has a committed test-fixture correction only, now under lead verification. t1099 has been synced with downstream dev (the generated index conflict was regenerated), and `status_validation` owns narrow checks and an isolated real-page status-gallery feasibility check. Old fixture Lab acceptance is not substituted for the latest real-site requirement.
+- **Handoff verification:** t1099 is merged into both dev branches after independent narrow checks; live visual acceptance remains outstanding (the isolated real-page gallery was unpaired and hidden). t1101's lead check has passed its 510 SQL tests and continues through the parallel group. Old fixture Lab acceptance is not substituted for the latest real-site requirement.
+- **Full-data implementation preparation:** t1106 is a paired worktree. Its worker is tracing pre-storage filtering, capture limits, JSON validation and dataset retention before freezing the raw capture/receipt contract. Preserve complete originals separately from the derived answer, including legacy Flow reads; inaccessible content is explicit, never labelled complete.
 
 - **The user's direction (2026-11-28), recorded in AGENTS.md:**
   1. "we need to feed the entire page to the model, no exceptions ... just remove dead characters ('<','/>',etc)" and "we tried saving tokens by reducing data, but actually just made things 10x more complicated for no reason. That ends today."
@@ -284,11 +285,18 @@ Their key metric is total tokens per correctly completed workflow, including ret
 
 ## Validation
 
-- **Every phase:** narrow checks per the repository rules; Core `pnpm check`; both structure audits; provider-free harnesses 4 of 4 where behaviour changes.
+- **Every phase:** touched-package typechecks, owning tests and both structure audits per repository rules. Full sweeps run at most twice daily, not once per phase. Eligible real-site Flow acceptance requires exploration plus three saved-Flow continuations; unit probes are not a substitute.
 - **Phase 2 and on:** the step log shows the exact page sent; review it on a real-site run.
 - **Phase 7:** real-site runs reviewed by the lead, with the runs, costs and model inputs recorded here.
 
 ## Work Ledger
+
+### 2026-11-28 - Token-triggered previews and complete originals
+- Decision: user limits only model presentation; lists remain fully shown until the configurable estimated-token allowance is exceeded. Build a Flow, test it against complete data, inspect processed output and repair. The previous fixed-ten-item default is superseded.
+- Finding: existing collection/validation/storage can drop originals before the model preview stage; t1106 traces those paths and proposes complete raw retention with explicit completeness.
+- Validation: lead `node --test scripts/structure-audit/rules/domain-boundary/tests/domain-boundary.test.mjs scripts/structure-audit/tests/baseline.test.mjs` in t1105 Core -> 24 passed, 0 failed.
+- Integration: t1099 merged both repositories after independent 289 extension, 239 Core and 16 UI tests plus package typechecks; Core finish contract gate -> 70 passed. Real-page visual acceptance remains unverified.
+- Follow-up: finish current-view and batch checks, integrate boundary guards, implement complete capture and data graph, then model messages and reviewed real-site runs.
 
 ### 2026-11-28 - Lean-view measurements independently verified; execution assigned
 - Changed: reproducible provider-free measurement scripts, phase 1b report, implementation map and worker briefs.
