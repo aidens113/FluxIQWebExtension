@@ -24,6 +24,7 @@
 import { WEB_AUTOMATION_CHECK_WAIT_MS, type WebAutomationClearedCheckWait } from "@fluxiq-web-extension/domain/client";
 import type { BrowserActionCommand } from "../shared/protocol";
 import { readLandedPage, type FrameSender, type LandedPageReading } from "./landed-challenge";
+import type { ActionProgressPort } from "../shared/action-progress";
 
 /** How a wait on a self-clearing check ended, and how long it took. */
 export type LandedCheckWait = {
@@ -35,6 +36,12 @@ export type LandedCheckWait = {
 export type LandedTabAccess = {
   send: FrameSender;
   settle(tabId: number): Promise<void>;
+  /**
+   * Where the running command's waits for a landing are told (t1099,
+   * `shared/action-progress/`): a press's page loading, its new tab settling.
+   * Absent, they run untold.
+   */
+  progress?: ActionProgressPort | undefined;
 };
 
 /** A landed page's reading once any self-clearing check on it has been waited out, and how that wait went. */

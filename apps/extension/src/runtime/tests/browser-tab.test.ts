@@ -17,6 +17,7 @@ import type { BrowserActionCommand, BrowserActionResult } from "../../shared/pro
 import { currentAutomationTabId, forgetAutomationTab, setAutomationTab } from "../automation-tab";
 import { runBrowserActionCommand } from "../action-runner";
 import { runBrowserTabAction, selectTabForSwitch, type SwitchableTab } from "../browser-tab";
+import { recordingPort } from "../../shared/action-progress/tests/recording-port";
 
 const tabs: SwitchableTab[] = [
   { id: 1, url: "https://example.test/" },
@@ -340,4 +341,24 @@ test("a switch to a tab the browser already fronted remembers the tab that opene
   assert.equal(closed.status, "succeeded", closed.message);
   assert.deepEqual(fronted, [6, 5]);
   assert.equal(currentAutomationTabId(), 5);
+});
+
+// What a tab action tells a person while its tab settles (t1099). The port records what it was told.
+test("a tab action that opens a page tells the new tab settling", async () => {
+  const record = recordingPort();
+  (globalThis as { chrome?: unknown }).chrome = {
+    tabs: {
+      create: async () => ({ id: 902 }),
+      get: async () => ({ id: 902, url: "https://fixture.test/landing", status: "complete" }),
+      onUpdated: { addListener: () => {}, removeListener: () => {} }
+    }
+  };
+  try {
+    await runBrowserTabAction({ commandId: "told-open", actionType: "web.browser.tab", tab: { operation: "open", url: "https://fixture.test/landing" } }, { progress: record.port });
+  } finally {
+    forgetAutomationTab();
+    delete (globalThis as { chrome?: unknown }).chrome;
+  }
+  assert.deepEqual(record.told, [{ kind: "page_loading", reason: "new_tab" }]);
+  assert.equal(record.ended.length, 1);
 });

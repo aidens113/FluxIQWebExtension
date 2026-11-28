@@ -161,3 +161,14 @@ test("a run held for the person is drawn as paused, never fades, and says how to
   const running = activityOverlayView(display({ phase: "paused" }), "expanded");
   assert.equal(running?.detail, "Running step 2 of 5: Open the cart", "only a held run, not a stray phase on working display, takes the paused words");
 });
+
+test("while FluxIQ works the detail line is the live status, a wait with an ellipsis (t1099)", () => {
+  const waiting = activityOverlayView(display({ status: { kind: "page_loading", text: "Waiting for the page to finish loading", sinceMs: 0 } }), "expanded")!;
+  assert.equal(waiting.detail, "Waiting for the page to finish loading…");
+  const acting = activityOverlayView(display({ status: { kind: "acting", text: "Pressing “Next page”", sinceMs: 0 } }), "expanded")!;
+  assert.equal(acting.detail, "Pressing “Next page”");
+  const starting = activityOverlayView(display({ status: { kind: "starting", text: "Starting…", sinceMs: 0 } }), "expanded")!;
+  assert.equal(starting.detail, "Starting…");
+  const settled = activityOverlayView(display({ working: false, outcome: "done", detail: "Run finished", status: null }), "expanded")!;
+  assert.equal(settled.detail, "Run finished");
+});

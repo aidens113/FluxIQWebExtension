@@ -36,10 +36,22 @@ import { actionFailure, actionNeedsPerson, actionNotImplemented, actionRateLimit
 import { listReadFor } from "./extraction-continuation";
 import { hoverState } from "./hover-state";
 import { actMarkSender } from "./act-mark";
+import { workerProgress } from "./progress";
+import type { ActionProgressPort } from "../../shared/action-progress";
 
 export async function executeAction(action: BrowserActionCommand, extractionContinuation?: unknown, actMark?: unknown): Promise<BrowserActionResult> {
   // A hover lasts until the next action that acts, as a resting pointer lasts until the hand moves (t903).
   hoverState.releaseFor(action.actionType);
+  // What this command waits on, told to the worker by its id until it has its result (t1099).
+  const progress = workerProgress(action.commandId);
+  try {
+    return await executeWithProgress(action, extractionContinuation, actMark, progress);
+  } finally {
+    progress.close();
+  }
+}
+
+function executeWithProgress(action: BrowserActionCommand, extractionContinuation: unknown, actMark: unknown, progress: ActionProgressPort): Promise<BrowserActionResult> {
   return executeContentAction(action, {
     captureSnapshot,
     resolveTarget,
@@ -60,11 +72,12 @@ export async function executeAction(action: BrowserActionCommand, extractionCont
     waitForCondition,
     sightText: (text) => sightText(text),
     watchInPlaceEffect,
-    watchRateLimitNotice: (pressed) => watchRateLimitNotice(pressed),
+    watchRateLimitNotice: (pressed) => watchRateLimitNotice(pressed, undefined, progress),
     watchRobotCheck: (pressed) => watchRobotCheck(pressed),
     watchIgnoredPress: (pressed) => watchIgnoredPress(pressed),
     watchPressReadiness,
     watchPressAnswered: (pressed) => watchPressAnswered(pressed),
+    progress,
     success,
     failure: actionFailure,
     rejected: actionRejected,

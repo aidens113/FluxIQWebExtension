@@ -5,19 +5,19 @@
 // again, by the page it is about to open, if a journey opens a scenario its
 // row here does not name.
 import { unrealisticScenarioRefusal } from "../realistic-scenarios/index.js";
-import { RECORDED_TASKS } from "./journeys/index.js";
+import { CART_EXTRACTION_TASK, RECORDED_TASKS } from "./journeys/index.js";
 import { selectUiE2eJourneys, type UiE2eArguments, type UiE2eJourneyId } from "./journey-selection.js";
 
 /**
  * The scenarios each journey opens in its browser. A journey that is not wired
- * opens none. F2's is the extraction journey's default scenario; F4 reruns the
+ * opens none. F2's is the extraction journey's task (the everything store's cart); F4 reruns the
  * Flows F2 and F3 saved, on their scenarios.
  */
 export const UI_E2E_JOURNEY_SCENARIOS: Readonly<Record<UiE2eJourneyId, readonly string[]>> = Object.freeze({
   F1: [RECORDED_TASKS["missing-target"].scenarioId],
-  F2: ["product-catalog"],
+  F2: [CART_EXTRACTION_TASK.scenarioId],
   F3: [RECORDED_TASKS["missing-target"].scenarioId],
-  F4: ["product-catalog", RECORDED_TASKS["missing-target"].scenarioId],
+  F4: [CART_EXTRACTION_TASK.scenarioId, RECORDED_TASKS["missing-target"].scenarioId],
   P1: [], P2: [], P3: [], P4: [], P5: [], P6: [],
 });
 

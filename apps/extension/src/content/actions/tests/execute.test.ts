@@ -122,7 +122,8 @@ function dependencies(overrides: Partial<ContentActionDependencies> = {}): Conte
     get(target, property: string | symbol) {
       const found = (target as unknown as Record<string | symbol, unknown>)[property];
       if (found !== undefined) return found;
-      if (typeof property === "symbol") return undefined;
+      // `progress` (t1099) is no page capability: a verb with none tells nothing, so it is absent rather than a throw.
+      if (typeof property === "symbol" || property === "progress") return undefined;
       return () => {
         throw new Error(`the page is gone: ${property}`);
       };

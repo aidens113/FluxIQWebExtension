@@ -33,6 +33,7 @@ import type { WebAutomationFailureCode } from "@fluxiq-web-extension/domain/clie
 import type { ListExtractionOptions, ListExtractionOutcome } from "../extraction";
 import type { PageMove } from "../extraction/page-advance";
 import type { SnapshotCaptureOptions } from "../../shared/snapshot-capture-options";
+import type { ActionProgressPort } from "../../shared/action-progress";
 import type {
   BrowserActionCommand,
   BrowserActionResult,
@@ -139,6 +140,12 @@ export type ContentActionDependencies = {
    * press's notice and check windows run to their end.
    */
   watchPressAnswered?(pressed: Element): PressAnswered | undefined;
+  /**
+   * What the command is waiting on, told to the worker and on to Core (t1099,
+   * `shared/action-progress/`): a retry's back-off, a press made once more, a
+   * humanness pause long enough to notice. Absent, every wait runs untold.
+   */
+  progress?: ActionProgressPort;
 
   /**
    * Succeeds, or fails with `output_not_observed` when the validation did not

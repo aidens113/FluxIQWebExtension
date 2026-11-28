@@ -21,6 +21,7 @@ import {
   waitForTabReady
 } from "../automation-tab";
 import { tabNavigationEpochs } from "../navigation-events";
+import { recordingPort } from "../../shared/action-progress/tests/recording-port";
 
 function stubOpenTabs(t: TestContext, open: ReadonlySet<number>): void {
   const holder = globalThis as { chrome?: unknown };
@@ -107,6 +108,8 @@ function stubDrivableTab(t: TestContext, tabId: number, url: string, options: { 
           documents += 1;
         }
       },
+      // A new tab the drive opens is this same tab, so a row that opens one reads it as it reads the rest.
+      create: async () => ({ id: tabId }),
       reload: async (asked: number) => {
         reloads.push(asked);
         if (loads) documents += 1;
@@ -276,4 +279,18 @@ test("a proof a worker kept before it restarted is used once, and only while it 
   assert.equal(await readyFromSnapshot(7), false, "another worker's proof is consumed once");
   await page.storeProof({ tabId: 7, url: "https://example.test/form", documentId: "document.one", capturedAt: Date.now() - 60_000 });
   assert.equal(await readyFromSnapshot(7), false, "and refused once stale");
+});
+
+// What a drive tells a person while the tab settles (t1099): a navigate's page
+// loading, and a new tab opened for it. The port records what it was told.
+test("a navigate's drive tells the page loading; a new tab opened for it tells the new tab", async (t) => {
+  stubDrivableTab(t, 30, "https://example.test/start");
+  const record = recordingPort();
+  forgetAutomationTab();
+  setAutomationTab(30);
+  await resolveAutomationTab({ initialUrl: "https://example.test/orders", progress: record.port });
+  await resolveAutomationTab({ initialUrl: "https://example.test/help", forceNew: true, progress: record.port });
+  forgetAutomationTab();
+  assert.deepEqual(record.told, [{ kind: "page_loading", reason: "loading" }, { kind: "page_loading", reason: "new_tab" }]);
+  assert.equal(record.ended.length, 2);
 });

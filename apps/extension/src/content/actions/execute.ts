@@ -200,7 +200,11 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
         cleared.push(...pressed);
         return pressed.length;
       },
-      () => clearableLayerOverPage(clearingTarget(action, deps, false))
+      () => clearableLayerOverPage(clearingTarget(action, deps, false)),
+      undefined,
+      undefined,
+      // A back-off long enough to notice is told to the worker, and on to Core, as a retry (t1099).
+      deps.progress
     );
   } finally {
     navigation.stop();

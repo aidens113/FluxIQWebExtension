@@ -45,6 +45,7 @@ import { tabRequestForAction } from "./command-options";
 import { fluxiqOpenedTabs } from "./fluxiq-opened-tabs";
 import { compareNavigatedUrl } from "./navigation";
 import { ownPageRefusedResult } from "./own-page";
+import { reportedWait, type ActionProgressPort } from "../shared/action-progress";
 
 import { unsupportedAutomationPageReason } from "./unsupported-page";
 
@@ -60,7 +61,15 @@ type OpenRequest = Extract<WebAutomationTabRequest, { operation: "open" }>;
 type SwitchRequest = Extract<WebAutomationTabRequest, { operation: "switch" }>;
 type CloseRequest = Extract<WebAutomationTabRequest, { operation: "close" }>;
 
-export async function runBrowserTabAction(action: BrowserActionCommand, options: { attachTabForRecording?: ((tabId: number) => Promise<void>) | undefined; verifyLanding?: ((tabId: number, requested: string, startedAt: number) => Promise<BrowserActionResult>) | undefined } = {}): Promise<BrowserActionResult> {
+/** What the runner hands a tab action: the recording attach, the landing check, and where its waits are told (t1099). */
+type TabActionOptions = {
+  attachTabForRecording?: ((tabId: number) => Promise<void>) | undefined;
+  verifyLanding?: ((tabId: number, requested: string, startedAt: number) => Promise<BrowserActionResult>) | undefined;
+  /** Told of the wait for a tab opened or switched to, while it opens and settles. */
+  progress?: ActionProgressPort | undefined;
+};
+
+export async function runBrowserTabAction(action: BrowserActionCommand, options: TabActionOptions = {}): Promise<BrowserActionResult> {
   const startedAt = Date.now();
   const request = tabRequestForAction(action);
   if (request === undefined) {
@@ -74,7 +83,7 @@ export async function runBrowserTabAction(action: BrowserActionCommand, options:
   }
   try {
     if (request.operation === "open") return await openTab(action, startedAt, request, options);
-    if (request.operation === "switch") return await switchTab(action, startedAt, request);
+    if (request.operation === "switch") return await switchTab(action, startedAt, request, options.progress);
     return await closeTab(action, startedAt, request);
   } catch (error) {
     const detail = error instanceof Error ? error.message : "The browser refused the tab operation.";
@@ -165,7 +174,7 @@ async function findTabForSwitch(request: SwitchRequest, timeoutMs: number | unde
   }
 }
 
-async function openTab(action: BrowserActionCommand, startedAt: number, request: OpenRequest, options: { attachTabForRecording?: ((tabId: number) => Promise<void>) | undefined; verifyLanding?: ((tabId: number, requested: string, startedAt: number) => Promise<BrowserActionResult>) | undefined }): Promise<BrowserActionResult> {
+async function openTab(action: BrowserActionCommand, startedAt: number, request: OpenRequest, options: TabActionOptions): Promise<BrowserActionResult> {
   if (request.url !== undefined && isOwnPage(request.url)) return ownPageRefusedResult(action, startedAt, "a new tab at a page FluxIQ may automate");
   const created = await openBrowserTab({ url: request.url, active: request.active ?? true });
   const tabId = created.id;
@@ -181,7 +190,7 @@ async function openTab(action: BrowserActionCommand, startedAt: number, request:
   // (`fluxiq-opened-tabs.ts`); the tab driven before it is where it came from.
   fluxiqOpenedTabs.note(tabId, currentAutomationTabId());
   setAutomationTab(tabId);
-  if (request.url !== undefined) await waitForTabReady(tabId);
+  if (request.url !== undefined) await reportedWait(options.progress, "page_loading", "new_tab", () => waitForTabReady(tabId));
   const landed = await readTabUrl(tabId);
   if (request.url === undefined) {
     return workerActionResult(action, startedAt, {
@@ -203,13 +212,14 @@ async function openTab(action: BrowserActionCommand, startedAt: number, request:
   });
 }
 
-async function switchTab(action: BrowserActionCommand, startedAt: number, request: SwitchRequest): Promise<BrowserActionResult> {
+async function switchTab(action: BrowserActionCommand, startedAt: number, request: SwitchRequest, progress: ActionProgressPort | undefined): Promise<BrowserActionResult> {
   const expected = request.tabId !== undefined
     ? `tab ${request.tabId} active`
     : request.urlPath !== undefined
       ? `a tab at path "${request.urlPath}" active`
       : `a tab whose URL contains "${request.urlPattern ?? ""}" active`;
-  const found = await findTabForSwitch(request, action.timeoutMs);
+  // A tab still opening, waited for and then let settle, is told as the new tab loading (t1099).
+  const found = await reportedWait(progress, "page_loading", "new_tab", () => findTabForSwitch(request, action.timeoutMs));
   if (found === "own_page") return ownPageRefusedResult(action, startedAt, expected);
   const match = found;
   const tabId = match?.id;
@@ -227,7 +237,7 @@ async function switchTab(action: BrowserActionCommand, startedAt: number, reques
   await activateTab(tabId);
   if (before !== undefined) setAutomationTab(before);
   setAutomationTab(tabId);
-  if (match.status !== "complete") await waitForTabReady(tabId);
+  if (match.status !== "complete") await reportedWait(progress, "page_loading", "new_tab", () => waitForTabReady(tabId));
   const landed = await readTabUrl(tabId);
   return workerActionResult(action, startedAt, {
     status: "succeeded",

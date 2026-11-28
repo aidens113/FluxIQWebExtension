@@ -77,6 +77,7 @@ import { composedParent } from "../shadow-dom";
 import { boundedLayerText, isPageRequirementText, isRateLimitLayerText, isTransientRefusalText, overlaysOverPage } from "./interference";
 import { watchWrittenLines, type WrittenLines } from "./written-lines";
 import type { PressAnswered } from "./ignored-press";
+import type { ActionProgressPort } from "../../shared/action-progress";
 
 /** A press the page refused -- for going too fast, because it was busy, or because it needs something first -- as far as it may be reported. */
 export type RateLimitNotice = {
@@ -169,8 +170,13 @@ const PAGE_PROBE: RateLimitProbe = {
  * notice the press opens. Made between the hover and the press, like the link
  * verb's in-place watch, so a layer already over the page is never taken for
  * the press's answer.
+ *
+ * With `progress`, the two waits the watch makes past a plain window are told
+ * (t1099): a notice seen before its countdown could be read, as the site asking
+ * FluxIQ to slow down, and a control still working on the press past the
+ * window, as a busy page. Both end when the watch does.
  */
-export function watchRateLimitNotice(pressed: Element, probe: RateLimitProbe = PAGE_PROBE): RateLimitWatch {
+export function watchRateLimitNotice(pressed: Element, probe: RateLimitProbe = PAGE_PROBE, progress?: ActionProgressPort): RateLimitWatch {
   const startedAt = Date.now();
   const before = new Set(probe.layers());
   let leaving = false;
@@ -181,10 +187,17 @@ export function watchRateLimitNotice(pressed: Element, probe: RateLimitProbe = P
   };
   const unlisten = listenForLeaving(pressed, leave);
   const written = probe.writtenLines?.(pressed);
+  let endTold: (() => void) | undefined;
+  /** Tells the wait the watch is in now, ending the one before it. */
+  const tell = (kind: "site_pace" | "page_loading", reason: "rate_limited" | "page_busy"): void => {
+    endTold?.();
+    endTold = progress?.wait(kind, reason);
+  };
   let stopped = false;
   const stop = (): void => {
     if (stopped) return;
     stopped = true;
+    endTold?.();
     unlisten();
     written?.stop();
   };
@@ -241,6 +254,11 @@ export function watchRateLimitNotice(pressed: Element, probe: RateLimitProbe = P
   const settles = (found: RateLimitNotice | "answered" | undefined): boolean => {
     if (found === undefined) return false;
     if (found !== "answered" && found.needs === undefined && found.retryAfterMs === undefined) {
+      // A page that said it was busy is told as busy; one that said the press went too fast, as asking FluxIQ to slow down.
+      if (waitless === undefined) {
+        if (found.busy === true) tell("page_loading", "page_busy");
+        else tell("site_pace", "rate_limited");
+      }
       waitless ??= found;
       return false;
     }
@@ -287,6 +305,8 @@ export function watchRateLimitNotice(pressed: Element, probe: RateLimitProbe = P
           if (overtime) return;
           if (stillWorking() && Date.now() - startedAt < BUSY_LIMIT_MS) {
             overtime = true;
+            // A refusal already seen stays what is told; otherwise the page is busy with the press.
+            if (waitless === undefined) tell("page_loading", "page_busy");
             return;
           }
           finish(check());

@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { watchRateLimitNotice, type RateLimitProbe } from "../rate-limit-notice";
+import { recordingPort } from "../../../shared/action-progress/tests/recording-port";
 
 /** social-network-feed's notice, read as `boundedLayerText` reads it. */
 const FEED_NOTICE = "You're going too fast It looks like you were misusing this feature by going too fast. You've been temporarily blocked from using it. You can try again in 12 seconds. OK";
@@ -347,4 +348,58 @@ test("a press that began no request, or whose requests are still out, keeps the 
   setTimeout(() => never.announce(), 20);
   assert.equal(await watch.settle(200, never), undefined);
   assert.ok(Date.now() - startedAt >= 195);
+});
+
+// What the watch tells a person (t1099): a notice seen before its countdown could
+// be read is the site asking FluxIQ to slow down, and a control still working on
+// the press past the window is a busy page; both end when the watch does. A
+// notice that names its wait settles at once and tells nothing: Core waits that
+// wait itself. The port records what it was told.
+
+const TOLD_PRESSED = { isConnected: true, ownerDocument: undefined, getAttribute: () => null } as unknown as Element;
+
+/** A page whose only layer after the press says `words`. */
+function noticeOnlyPage(words: string): RateLimitProbe {
+  let pressed = false;
+  const layer = {} as Element;
+  return {
+    layers: () => {
+      const layers = pressed ? [layer] : [];
+      pressed = true;
+      return layers;
+    },
+    textOf: () => words
+  };
+}
+
+test("a going-too-fast notice still missing its countdown is told as the site asking to slow down, until the watch ends", async () => {
+  const record = recordingPort();
+  const watch = watchRateLimitNotice(TOLD_PRESSED, noticeOnlyPage("You're doing that too fast. OK"), record.port);
+  assert.notEqual(await watch.settle(40), undefined);
+  assert.deepEqual(record.told, [{ kind: "site_pace", reason: "rate_limited" }]);
+  assert.deepEqual(record.ended, record.told);
+});
+
+test("a notice that names its wait settles at once and tells nothing", async () => {
+  const record = recordingPort();
+  const watch = watchRateLimitNotice(TOLD_PRESSED, noticeOnlyPage("Too many attempts. Try again in 12 seconds."), record.port);
+  assert.equal((await watch.settle(500))?.retryAfterMs, 12_500);
+  assert.deepEqual(record.told, []);
+});
+
+test("a control still working on the press past the window is told as a busy page, ended when it stops", async () => {
+  const record = recordingPort();
+  const pressedAt = Date.now();
+  let asked = 0;
+  const probe: RateLimitProbe = {
+    layers: () => [],
+    textOf: () => "",
+    regionTexts: () => [],
+    // Its label before the press, then "…" while it works, then its label again.
+    labelOf: () => (asked++ === 0 || Date.now() - pressedAt > 250 ? "Add to cart" : "…")
+  };
+  const watch = watchRateLimitNotice(TOLD_PRESSED, probe, record.port);
+  assert.equal(await watch.settle(40), undefined);
+  assert.deepEqual(record.told, [{ kind: "page_loading", reason: "page_busy" }]);
+  assert.deepEqual(record.ended, record.told);
 });

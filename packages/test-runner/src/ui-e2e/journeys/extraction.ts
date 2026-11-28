@@ -8,7 +8,6 @@
 // only when the dataset that run stored answers the scenario's record oracle
 // -- `matchedRecords === expectedRecords` -- and the panel shows the stored
 // rows and hands out non-empty CSV and JSON exports.
-import { loadScenarioManifest } from "../../scenarios.js";
 import { RunnerFailure } from "../../failure.js";
 import {
   assertConnectedSession, type DemoFlowProfile, type DemoWorkspaceConfiguration, extensionStatus,
@@ -18,6 +17,7 @@ import {
 import { assertDatasetJudgement, type DatasetJudgement, judgeStoredDataset, readSingleRunDataset } from "./dataset-judgement.js";
 import { type DatasetPanelResult, verifyRunDatasetPanel } from "./dataset-panel.js";
 import { connectExtensionForProject } from "./extension-project.js";
+import { CART_EXTRACTION_TASK, type ExtractionTask } from "./extraction-task.js";
 import { type FieldReviewSummary, reviewPickedFields } from "./field-review.js";
 import { assertProviderFreeRun } from "./provider-free-run.js";
 import type { SavedJourneyFlow } from "./saved-flow.js";
@@ -25,10 +25,8 @@ import { JOURNEY_RECORDING_FINALIZE_TIMEOUT_MS, journeyFlowConfiguration, type J
 import { type JourneyCheckpoint, journeyTimeline } from "./timeline.js";
 
 export type ExtractionJourneyOptions = Readonly<{
-  /** The scenario whose first page is extracted and whose record oracle judges it. */
-  scenarioId?: string;
-  /** The test id of the item clicked as the example. */
-  exampleItemTestId?: string;
+  /** The list picked, and the records that judge it. */
+  task?: ExtractionTask;
   flowId?: string;
   flowName?: string;
 }>;
@@ -47,22 +45,21 @@ export type ExtractionJourneyResult = Readonly<{
   checkpoints: readonly JourneyCheckpoint[];
 }>;
 
-const DEFAULTS = { scenarioId: "product-catalog", exampleItemTestId: "product-card", flowId: "flow.ui-e2e-extraction", flowName: "UI E2E Extraction" } as const;
+const DEFAULTS = { task: CART_EXTRACTION_TASK, flowId: "flow.ui-e2e-extraction", flowName: "UI E2E Extraction" } as const;
 
 /** Runs the journey on its own Core and browser session. */
 export async function runExtractionJourney(config: DemoWorkspaceConfiguration, options: ExtractionJourneyOptions = {}): Promise<ExtractionJourneyResult> {
-  const scenarioId = options.scenarioId ?? DEFAULTS.scenarioId;
-  const manifest = await loadScenarioManifest(config.repositoryRoot, scenarioId);
-  return withJourneyCore(config, core => withJourneyBrowser(core, { evidenceId: "ui-e2e-extraction", scenarioPath: manifest.startPath }, session => extractionJourney(session, options)));
+  const task = options.task ?? DEFAULTS.task;
+  return withJourneyCore(config, core => withJourneyBrowser(core, { evidenceId: "ui-e2e-extraction", scenarioPath: task.scenarioPath }, session => extractionJourney(session, options)));
 }
 
 /** The journey inside a running session whose scenario page shows the scenario's start page. */
 export async function extractionJourney(session: JourneySession, options: ExtractionJourneyOptions = {}): Promise<ExtractionJourneyResult> {
   const { control, extensionPage, panelPage, scenarioPage, scenarioUrl, evidence } = session;
   const timeline = journeyTimeline();
-  const scenarioId = options.scenarioId ?? DEFAULTS.scenarioId;
-  const manifest = await loadScenarioManifest(session.config.repositoryRoot, scenarioId);
-  const entry = manifest.expected.extracted?.[0];
+  const task = options.task ?? DEFAULTS.task;
+  const scenarioId = task.scenarioId;
+  const entry = task.expected;
   if (!entry?.records) throw new RunnerFailure("fixture.invalid", "The extraction journey's scenario lists no expected records", { details: { reasonCode: "extraction.oracle_missing" } });
   const context = { scenarioOrigin: new URL(scenarioUrl).origin };
   const config = journeyFlowConfiguration(session.config, "extraction", { flowId: options.flowId ?? DEFAULTS.flowId, flowName: options.flowName ?? DEFAULTS.flowName });
@@ -74,6 +71,7 @@ export async function extractionJourney(session: JourneySession, options: Extrac
   timeline.mark("extension-connected", { sessionReset: connection.sessionReset });
 
   await evidence.step("scenario", "extraction-focus-scenario", "Focus the scenario before recording", () => scenarioPage.bringToFront());
+  await task.prepare(scenarioPage, evidence);
   await scenarioPage.waitForTimeout(500);
   let recording = false;
   let picked: { proposedItems: number; capturedRecords: number; review: FieldReviewSummary };
@@ -83,7 +81,7 @@ export async function extractionJourney(session: JourneySession, options: Extrac
       await pollStatus(extensionPage, value => value.recordingState === "recording" && value.projectId === provisioned.projectId, "extraction recording acceptance");
     });
     recording = true;
-    picked = await pickAndConfirm(session, { exampleItemTestId: options.exampleItemTestId ?? DEFAULTS.exampleItemTestId, expected: entry.records, ...(entry.optionalFields ? { optionalFields: entry.optionalFields } : {}), context });
+    picked = await pickAndConfirm(session, { exampleItemSelector: task.exampleItemSelector, expected: entry.records, ...(entry.optionalFields ? { optionalFields: entry.optionalFields } : {}), context });
     timeline.mark("extraction-confirmed", { proposedItems: picked.proposedItems, capturedRecords: picked.capturedRecords });
     await evidence.step("extension", "extraction-record-stop", "Stop extension recording", async () => {
       await extensionPage.getByRole("button", { name: "Stop recording" }).click();
@@ -132,7 +130,7 @@ export async function extractionJourney(session: JourneySession, options: Extrac
     run: { actionAttempts: detail.actionAttempts.length, providerCalls: activity.providerCalls, interventions: activity.interventions },
     judgement,
     panel,
-    saved: { label: "extraction", scenarioId, scenarioPath: manifest.startPath, state: { ...state, latestRuntimeRunId: execution.runId }, judge: { kind: "dataset", sha256: judged.sha256, records: judged.observedRecords } },
+    saved: { label: "extraction", scenarioId, scenarioPath: task.scenarioPath, state: { ...state, latestRuntimeRunId: execution.runId }, judge: { kind: "dataset", sha256: judged.sha256, records: judged.observedRecords }, oracle: { extracted: entry } },
     checkpoints: timeline.checkpoints,
   };
 }
@@ -143,12 +141,12 @@ export async function extractionJourney(session: JourneySession, options: Extrac
  * driven: foregrounding the extension page makes the active tab unsupported
  * and disables Stop recording (`w2-extraction-exit-live.md`).
  */
-async function pickAndConfirm(session: JourneySession, input: { exampleItemTestId: string; expected: Parameters<typeof reviewPickedFields>[2]["expected"]; optionalFields?: readonly string[]; context: { scenarioOrigin: string } }): Promise<{ proposedItems: number; capturedRecords: number; review: FieldReviewSummary }> {
+async function pickAndConfirm(session: JourneySession, input: { exampleItemSelector: string; expected: Parameters<typeof reviewPickedFields>[2]["expected"]; optionalFields?: readonly string[]; context: { scenarioOrigin: string } }): Promise<{ proposedItems: number; capturedRecords: number; review: FieldReviewSummary }> {
   const { extensionPage, scenarioPage, evidence } = session;
   await evidence.step("extension", "extraction-open-picker", "Open Extract data from this page", () => extensionPage.getByRole("button", { name: "Extract data from this page", exact: true }).click());
   await extensionPage.getByText("Click one example item on the page -- a product, a row, a card. FluxIQ finds the rest.", { exact: true }).waitFor();
   await scenarioPage.bringToFront();
-  await evidence.step("scenario", "extraction-pick-example", "Click one example item", () => scenarioPage.getByTestId(input.exampleItemTestId).first().click({ position: { x: 6, y: 6 } }));
+  await evidence.step("scenario", "extraction-pick-example", "Click one example item", () => scenarioPage.locator(input.exampleItemSelector).first().click({ position: { x: 6, y: 6 } }));
   await extensionPage.getByText("Check the columns, then confirm.", { exact: true }).waitFor({ timeout: 30_000 }).catch(() => {
     throw new RunnerFailure("runtime.behavior", "The picker did not propose a repeating structure for the example item", { details: { reasonCode: "extraction.no_proposal" } });
   });

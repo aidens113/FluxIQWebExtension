@@ -22,6 +22,7 @@
 
 import { activateTab, navigateTab, openTab, reloadTab, tabReads } from "../background/tab-gate";
 import { pageWorkSettled, refreshDeclaredSoon, tabNavigationEpochs } from "./navigation-events";
+import { reportedWait, type ActionProgressPort } from "../shared/action-progress";
 
 const DEFAULT_AUTOMATION_URL = "about:blank";
 
@@ -105,6 +106,8 @@ export type AutomationTabRequest = {
   forceNew?: boolean;
   /** Whether the tab's page is a robot check now. Asked only before reloading a tab that already shows the URL. */
   holdsRobotCheck?: (tabId: number) => Promise<boolean>;
+  /** Told of the wait for a driven tab to settle (t1099): a new tab's, or a navigation's. */
+  progress?: ActionProgressPort | undefined;
 };
 
 export async function resolveAutomationTab(input: AutomationTabRequest = {}): Promise<AutomationTabResolution> {
@@ -112,12 +115,12 @@ export async function resolveAutomationTab(input: AutomationTabRequest = {}): Pr
   if (input.requestedTabId !== undefined) {
     // A named tab is still driven to the requested URL; otherwise a navigation
     // addressed at a specific tab would resolve the tab and go nowhere.
-    const drive = initialUrl ? await updateTabUrl(input.requestedTabId, initialUrl, input.holdsRobotCheck) : undefined;
+    const drive = initialUrl ? await updateTabUrl(input.requestedTabId, initialUrl, input.holdsRobotCheck, input.progress) : undefined;
     return { tabId: input.requestedTabId, drive };
   }
   const existing = input.forceNew === true ? undefined : await existingAutomationTab();
   if (existing !== undefined) {
-    const drive = initialUrl ? await updateTabUrl(existing, initialUrl, input.holdsRobotCheck) : undefined;
+    const drive = initialUrl ? await updateTabUrl(existing, initialUrl, input.holdsRobotCheck, input.progress) : undefined;
     return { tabId: existing, drive };
   }
   const tab = await openTab({
@@ -128,7 +131,8 @@ export async function resolveAutomationTab(input: AutomationTabRequest = {}): Pr
   setAutomationTab(tab.id);
   if (!initialUrl) return { tabId: tab.id };
   // A new tab has had no navigation of its own before this one.
-  await waitForTabReady(tab.id, { epochBefore: 0 });
+  const opened = tab.id;
+  await reportedWait(input.progress, "page_loading", "new_tab", () => waitForTabReady(opened, { epochBefore: 0 }));
   // A tab opened at the URL is a move by construction: there was no document
   // before it, and the one it now holds is the navigation's own.
   return {
@@ -229,7 +233,7 @@ async function existingAutomationTab(): Promise<number | undefined> {
  * is only brought to the front, and the record says the drive was held
  * (`heldForCheck`).
  */
-async function updateTabUrl(tabId: number, url: string, holdsRobotCheck?: (tabId: number) => Promise<boolean>): Promise<TabDriveRecord> {
+async function updateTabUrl(tabId: number, url: string, holdsRobotCheck?: (tabId: number) => Promise<boolean>, progress?: ActionProgressPort): Promise<TabDriveRecord> {
   await clearSnapshotReadiness();
   const urlBefore = await readTabUrl(tabId);
   const documentBefore = await readTopDocumentId(tabId);
@@ -246,7 +250,8 @@ async function updateTabUrl(tabId: number, url: string, holdsRobotCheck?: (tabId
   } else {
     await navigateTab(tabId, url);
   }
-  await waitForTabReady(tabId, { epochBefore });
+  // The page a navigate asked for, loading: told as the page finishing loading (t1099).
+  await reportedWait(progress, "page_loading", "loading", () => waitForTabReady(tabId, { epochBefore }));
   return {
     urlBefore,
     documentBefore,

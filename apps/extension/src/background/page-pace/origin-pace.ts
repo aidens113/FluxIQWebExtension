@@ -45,7 +45,16 @@ type OriginState = {
   nextAt: number;
   spacingMs: number;
   refusals: number;
+  /** Whether `nextAt` is the hold a refusal set and no load has been booked since. */
+  heldByRefusal: boolean;
 };
+
+/**
+ * A booked load's turn: how long to wait before starting it, and whether that
+ * wait is a refusal's hold rather than the origin's spacing, which a person is
+ * told as the site asking FluxIQ to slow down (t1099).
+ */
+export type PaceTurn = { waitMs: number; afterRefusal: boolean };
 
 export class OriginPace {
   private readonly origins = new Map<string, OriginState>();
@@ -61,11 +70,18 @@ export class OriginPace {
    * starts then, so the load after it is spaced from it.
    */
   reserve(origin: string): number {
+    return this.reserveTurn(origin).waitMs;
+  }
+
+  /** `reserve`, saying too whether the wait is a refusal's hold (`PaceTurn`). */
+  reserveTurn(origin: string): PaceTurn {
     const now = this.now();
     const state = this.stateOf(origin);
     const startAt = Math.max(now, state.nextAt);
+    const afterRefusal = state.heldByRefusal && startAt > now;
+    state.heldByRefusal = false;
     state.nextAt = startAt + state.spacingMs;
-    return startAt - now;
+    return { waitMs: startAt - now, afterRefusal };
   }
 
   /**
@@ -80,7 +96,9 @@ export class OriginPace {
     state.refusals += 1;
     // Backed off as a pace that had held the base spacing all along would be: twice it at the first refusal.
     state.spacingMs = Math.min(this.settings.cooledSpacingCapMs, Math.max(2 * this.settings.spacingMs, state.spacingMs * 2));
-    state.nextAt = Math.max(state.nextAt, this.now() + this.settings.refusalWaitMs);
+    const held = this.now() + this.settings.refusalWaitMs;
+    if (held >= state.nextAt) state.heldByRefusal = true;
+    state.nextAt = Math.max(state.nextAt, held);
     return true;
   }
 
@@ -108,7 +126,7 @@ export class OriginPace {
   private stateOf(origin: string): OriginState {
     let state = this.origins.get(origin);
     if (state === undefined) {
-      state = { nextAt: Number.NEGATIVE_INFINITY, spacingMs: 0, refusals: 0 };
+      state = { nextAt: Number.NEGATIVE_INFINITY, spacingMs: 0, refusals: 0, heldByRefusal: false };
       this.origins.set(origin, state);
     }
     return state;

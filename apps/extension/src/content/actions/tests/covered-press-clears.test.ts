@@ -115,7 +115,8 @@ function dependencies(page: CoveredPage): ContentActionDependencies {
   return new Proxy(provided as ContentActionDependencies, {
     get(target, property: string | symbol) {
       const found = (target as unknown as Record<string | symbol, unknown>)[property];
-      if (found !== undefined || typeof property === "symbol") return found;
+      // `progress` (t1099) is no page capability: absent, a verb tells nothing.
+      if (found !== undefined || typeof property === "symbol" || property === "progress") return found;
       return () => {
         throw new Error(`not provided: ${property}`);
       };
