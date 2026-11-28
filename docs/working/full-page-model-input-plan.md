@@ -11,6 +11,8 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
+- **Phase5 kernels started:** paired task t1108 owns reusable pure processing kernels and generic JSON/regex operations. It reuses the existing AST and pipeline operations through a neutral lower layer; it does not implement another scheduler or claim saved data-graph acceptance. Exact interfaces are frozen with the lead before code edits. Canonical execution, model tools/inspection and fresh-source save/replay remain dependent units. Discovery report and t1108 brief are under this plan.
+
 - **Human-message unit verified:** t1107 passed the lead's 357 Core and 66 shared chat tests, plus both affected package typechecks. Existing summary carries human narration for decisions, ordered batches, repairs and both judges, without narration-only calls. Structured failures, permissions, retry states and verdicts remain authoritative. Six generated-punctuation baseline entries were removed without growth elsewhere. Paired integration is next; browser visual acceptance remains pending.
 
 - Phase 6 active: t1107 is an isolated paired task owned by implementation_map under briefs/t1107-human-messages.md. The existing required summary field remains the human-message envelope; no wire rename is needed. Approved implementation covers central screening, batch/judge/repair narration and UI precedence while retaining structured outcome truth. The t1106 capture unit remains active independently; no message acceptance is claimed yet.
