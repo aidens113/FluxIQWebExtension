@@ -16,7 +16,7 @@ Related: [page-diff-delivery-plan briefs/t1095](./page-diff-delivery-plan/briefs
   OR MAXIMIZE CONVERSATIONS ... DO A FULL AUDIT AND FIX ALL THAT." Then: config, keys and project management live in
   the panel for every client; the client shows what is happening (every project, the Flow being worked on).
 - **Done:** t1095 UI unification was integrated in both repositories; its historical audit and decisions remain below.
-- **t1099:** live statuses are implemented. Lead independently reran 239 Core status tests, 16 shared-header tests and 289 extension progress/overlay tests: all passed. Extension typecheck passed. Three Core package typechecks are being rechecked after additive version bumps.
+- **t1099:** live statuses are implemented. Lead independently reran 239 Core status tests, 16 shared-header tests and 289 extension progress/overlay tests: all passed. Extension typecheck and contracts, fluxiq and ui-components typechecks passed after additive version bumps (0.27.0, 0.56.0 and 0.17.0 respectively).
 - **Test isolation correction:** cover-detection now replaces an own undefined DOM constructor in its stub and restores descriptors; the combined batch passes with a regression for that case. No production workaround.
 - **Not yet verified:** a real paired-host status journey, screenshots, emitter/message ordering on a real site, and panel rendering. The isolated public-page gallery could not mount the unpaired chat and produced no screenshots; it is not visual acceptance. Report: `ui-unification-plan/reports/t1099/codex-validation.md`.
 
