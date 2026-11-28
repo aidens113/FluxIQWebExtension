@@ -33,3 +33,4 @@ export * from "./reconcile";
 export { webActionabilityProperty } from "../actions/actionability";
 
 export { createWebElementMatcher, WEB_ELEMENT_FINGERPRINT_WEIGHTS, type WebElementFingerprint, type WebElementFingerprintScore } from "../element-fingerprint";
+export * from "../actions/extract-hierarchy";
