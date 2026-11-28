@@ -76,7 +76,7 @@ export const CONFIG = {
       "apps/extension/src/sidepanel/index.ts"
     ],
     ownedElsewhere: [{ pattern: /^fluxiq(\/|$)/ }, { pattern: /^@fluxiq\// }],
-    browserPackages: []
+    browserPackages: ["@noble/hashes"]
   },
 
   // Paths whose files build values that must satisfy an external wire
