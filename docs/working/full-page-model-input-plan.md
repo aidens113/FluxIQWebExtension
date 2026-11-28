@@ -11,6 +11,9 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
+- **Execution resumed (Codex, 2026-11-28):** user requested agents and execution. Task t1102 owns phase 1b and implementation preparation. Workers `lean_measurement`, `handoff_check`, and `implementation_map` have disjoint written briefs under this plan's `briefs/` directory. The first measures the latest lean view, the second checks t1099/t1101 integration readiness, and the third maps implementation interfaces. No new paid runs or panel management started. Existing main-checkout instruction edits are preserved.
+- **Current next step:** validate phase 1b's measured lean view and choose its concrete format using the user's latest refinement; proceed into implementation under the current execution authorization. Older V3/raw-page instructions below are historical where they conflict with that refinement.
+
 - **The user's direction (2026-11-28), recorded in AGENTS.md:**
   1. "we need to feed the entire page to the model, no exceptions ... just remove dead characters ('<','/>',etc)" and "we tried saving tokens by reducing data, but actually just made things 10x more complicated for no reason. That ends today."
   2. "remove the look action entirely."
