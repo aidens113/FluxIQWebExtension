@@ -1,99 +1,9 @@
-// What a `web.dom.extract_list` node dispatches beyond its parameters.
-//
-// **The record output.** Core saves an output's rows only when the dispatch
-// effect carries `recordOutput` (`runtime/executor/record-capture.ts`), so a
-// node that sends none reads the page and stores nothing. The node sends the
-// one derived from its extraction (`./derived-record-output.ts`), or, where its
-// author set one, that output holding the columns its extraction actually reads
-// (`./reconciled-record-output.ts`) -- because a schema the page cannot satisfy
-// loses every row without failing anything. Either is parsed first, and one
-// that does not parse fails the node **before** the page is read, exactly as
-// Core's `builtin.policy.action` does, with the same codes: reading rows that
-// cannot be saved as declared would only collect them. The record output leaves
-// the parameters, because it is Core's instruction rather than the page's.
-//
-// The records path is the node's own (`./records-path.ts`, CD19) whatever an
-// author wrote: the node knows where its rows are, and a path naming anywhere
-// else can only find nothing. Only a request that did not parse leaves an
-// authored path alone, since there is then no extraction to reconcile it with.
-//
-// **The declared columns (live run 11).** Where the author's record output
-// names a subset of the field map, the read the page is sent keeps only those
-// columns; a column kept only to filter by is read by its condition instead
-// (`./declared-columns.ts`). Only then is `extractList` sent as the reader read
-// it rather than as written, since only then is there anything to change.
-//
-// **One page (read-list redesign S4, contract C3).** A Flow reads a list one
-// page a pass: a Next page step and a repeat go through the rest, and the run's
-// dataset collects each pass. So a read whose `paginate` goes past one page --
-// any `maxPages` above 1, or any scroll -- is refused before anything runs,
-// with `web.extract_list.paginate_retired` and a sentence that names the loop,
-// rather than read one page and reported a success
-// (`../../actions/extraction/retired-paging.ts`). What is left reads one page,
-// and `dedupe`, `sort`, `maxItems` and `minItems` leave it for the record
-// output's `process` (`./one-page-read.ts`), in the derived output and the
-// reconciled one alike (`./record-output-process.ts`). An author's own
-// `process` is kept where the read says nothing of a member; a read that says
-// "list each once" -- a dedupe over every column it reads -- writes no dedupe,
-// and clears the author's, so Core's default whole-row identity applies. The
-// whole output, `process` included, then goes through Core's record-output
-// parser, so a `process` Core refuses fails the node before the page is read,
-// with Core's own `record_output.process_*` issues, like any other refusal --
-// each naming the field or sort key it refused and what it can use instead
-// (`./process-issues.ts`, t510).
-//
-// **The timeout (D14).** The page reads a list within
-// `WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS`, and the command's `timeoutMs`
-// bounds the read. A node whose author left the default -- sent none, which is
-// what Core passes for an unset parameter, or sent the default itself, which
-// is what an editor prefills -- is given the page's wait. Any other value is the
-// author's decision and is sent as it is. Until S4 the wait was scaled by the
-// pages a read could follow; a read now follows none.
-//
-// **And the timeout is the dispatch's own, not only the page's.** Core gives a
-// command the time its dispatch payload's `timeoutMs` names, plus its answer
-// margin, and a command that names none gets the gateway's default of 30 s
-// (Core `runtime/io-policy.ts`, `client-gateway/service/commands.ts`). Until
-// 2026-09-30 the timeout travelled in `parameters` alone, and a long read was
-// abandoned by Core while the page was still reading it. So the node's final
-// `timeoutMs` is sent beside the parameters too.
-//
-// **The rows each condition removed by itself (t194 w49).** A read with `where`
-// conditions is sent asking the page for the rows each condition removed by
-// itself -- rows every other condition kept -- leading each list, then the rows
-// it removed together with another condition, without their observations, so a
-// read's labels can cover every row it saw (t655)
-// (`WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_ALONE_ONLY`). On live run 15
-// (`run-muqj2bgb-d048ec37`) the Flow held 10 of 13 earbuds: the accessory rule
-// `name not contains ["charging case", ...]` removed by itself three earbuds sold
-// "with Wireless Charging Case", and the judge was told only "5 of them by
-// itself" and passed it. The rows reach the judge's read account as labels
-// (Core `runtime/result-verification/read-account/`). Information only: the
-// read keeps and stores exactly what it did. A Flow whose parameters already
-// say `rejectedSamples` is sent as it says. The draft's replay asks the same
-// way (`webAutomationExtractListAloneRowsAsked`, t194 w55), for the judge of
-// the build's test.
-//
-// **Only the rows it kept (C5).** A Flow's read, and the replay's, also asks the
-// page to answer only the rows it kept, possibly none (`answer: "kept"`): a
-// page with no qualifying item is an ordinary pass of a loop, not a failed
-// read, and its rejected rows are not the instruction's.
-//
-// **The stored columns (t489).** Before anything else, the names the record
-// output writes for its columns are read against the read's own columns by the
-// one function the plan resolver reads them with at submit
-// (`./stored-columns.ts`): a name matching a column renames that column in the
-// read, and a name matching none refuses the node, naming it and the read's
-// columns. So a record output accepted at submit is one this dispatch stores,
-// and run `run-mv66sc3c-c47e74b8`'s schema of `name` and `mutualFriends` over a
-// detected read can no longer pass one and fail the other.
-//
-// A request that does not parse derives nothing and moves nothing: it is sent
-// as authored, and the dispatch refuses it with its own reason.
-
-// The value comes from the narrow `nodes` entry point: this module is bundled
-// into the browser extension, and Core's whole `automation-studio` entry point
-// reaches Node-only modules (`node:crypto`) that a browser bundle cannot load.
+// Resolve a saved list read into its trusted output-dispatch effect. Complete
+// source capture precedes read selection; host-owned recordSelection preserves
+// explicit dedupe/order/limit for read outputs and loops. recordOutput.process
+// remains answer-only. No infrastructure maxRecords survives this adapter.
+// Schema reconciliation keeps safe source fields and records display columns
+// separately. Paging/disclosure changes require explicit Flow actions.
 import type { AutomationStudioFailureRecord } from "fluxiq/automation";
 import { parseAutomationStudioRecordOutput } from "fluxiq/components/automation";
 import type { AutomationNodeExecutionResult } from "fluxiq/components/automation";
@@ -105,6 +15,7 @@ import {
   WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_KEY,
   webAutomationExtractListPagesBeyondOne,
   webAutomationExtractListRequestValue,
+  webAutomationExtractListReadSelection,
   type WebAutomationExtractListRequest
 } from "../../actions/extraction";
 import { webAutomationDeclaredColumnsRead } from "./declared-columns";
@@ -116,6 +27,7 @@ import { webAutomationExtractListReferenceNow } from "./reference-now";
 import { webAutomationRecordOutputIssues } from "./process-issues";
 import { WEB_AUTOMATION_EXTRACT_LIST_RECORDS_PATH } from "./records-path";
 import { webAutomationStoredColumnIssues, webAutomationStoredColumns, type WebAutomationStoredColumnName } from "./stored-columns";
+import { webAutomationCompleteRecordOutput } from "./complete-record-output";
 
 /**
  * The dispatch payload's fields beside `outputId`, or the node's refusal when its record output cannot be saved.
@@ -165,22 +77,16 @@ export function webAutomationExtractListDispatch(nodeParameters: JsonObject, run
   const dropped = narrowed?.dropped.length ? { droppedColumns: narrowed.dropped } : {};
   if (declared === undefined) return { ok: true, payload: { parameters, ...timeout }, ...dropped };
   if (intermediate) {
-    const original = parseAutomationStudioRecordOutput(declared);
+    const original = parseAutomationStudioRecordOutput(webAutomationCompleteRecordOutput(declared));
     if (!original.ok) return { ok: false, result: recordOutputRefusal(original.issues, declared) };
-    // Whole-row dedupe is normally omitted as the durable answer's default.
-    // There is no durable answer here: never silently lose that read request.
-    if (request?.dedupe !== undefined && isJsonObject(declared)) {
-      const deduped = { ...declared, process: { dedupe: request.dedupe as unknown as JsonValue } };
-      const checked = parseAutomationStudioRecordOutput(deduped);
-      if (!checked.ok) return { ok: false, result: recordOutputRefusal(checked.issues, deduped) };
-    }
   }
-  const processed = withReadProcess(declared, onePage);
+  const processed = webAutomationCompleteRecordOutput(withReadProcess(declared, onePage));
   const parsed = parseAutomationStudioRecordOutput(processed);
   if (!parsed.ok) return { ok: false, result: recordOutputRefusal(parsed.issues, processed) };
   // The parsed output is plain JSON; its type only spells the optional keys.
   const recordOutput = parsed.output as unknown as JsonObject;
-  return { ok: true, payload: { parameters, ...timeout, recordOutput }, ...dropped };
+  const recordSelection = request === undefined ? undefined : webAutomationExtractListReadSelection(request);
+  return { ok: true, payload: { parameters, ...timeout, recordOutput, ...(recordSelection === undefined ? {} : { recordSelection: recordSelection as unknown as JsonObject }) }, ...dropped };
 }
 
 /** Keep the native minimum while mapping all collection processing through the normal reader. */
@@ -210,19 +116,12 @@ function withFlowAsks(parameters: JsonObject, request: WebAutomationExtractListR
   return { ...asked, [WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_KEY]: WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_ALONE_ONLY };
 }
 
-/**
- * The record output with the read's processing over its author's: the read's
- * members win where both say, and a whole-row dedupe clears the author's (see
- * the header). An output that is not an object, or a `process` that is not
- * one, is handed on as it is, for Core's parser to refuse.
- */
+/** Add the read minimum without changing authored answer processing or read selection. */
 function withReadProcess(declared: JsonValue, onePage: ReturnType<typeof webAutomationExtractListOnePageRead> | undefined): JsonValue {
   if (onePage === undefined || !isJsonObject(declared)) return declared;
   const authored = declared.process;
   if (authored !== undefined && !isJsonObject(authored)) return declared;
-  const { dedupe, ...rest } = authored ?? {};
-  const kept: JsonObject = onePage.wholeRowDedupe || dedupe === undefined ? rest : { ...rest, dedupe };
-  const process: JsonObject = { ...kept, ...(onePage.process as JsonObject | undefined) };
+  const process: JsonObject = { ...authored, ...(onePage.process as JsonObject | undefined) };
   const { process: _process, ...output } = declared;
   return Object.keys(process).length > 0 ? { ...output, process } : output;
 }

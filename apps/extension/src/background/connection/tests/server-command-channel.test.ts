@@ -645,3 +645,23 @@ test("while the socket is not connected nothing is sent or queued for a wait", (
   h.page({ type: ACTION_PROGRESS_MESSAGE, commandId: "c-offline", kind: "acting" });
   assert.deepEqual(h.sent, []);
 });
+
+test("a thrown action releases private capture and progress listeners", async (t) => {
+  const listeners = new Set<ProgressListener>();
+  const global = globalThis as { chrome?: unknown };
+  const before = global.chrome;
+  t.after(() => { global.chrome = before; });
+  global.chrome = { runtime: { id: "own-extension", onMessage: { addListener: (listener: ProgressListener) => { listeners.add(listener); }, removeListener: (listener: ProgressListener) => { listeners.delete(listener); } } } };
+  let released = 0;
+  const h = harness({}, {
+    session: () => ({ clientId: "client-1", sessionId: "session.one" }) as FluxIQSession,
+    reconciliation: { answerRepeat: async () => undefined, begin: async () => undefined, release: () => { released += 1; } } as unknown as NonNullable<ServerCommandChannelDeps["reconciliation"]>,
+    captureActionBoundary: async () => {
+      assert.equal(listeners.size, 2, "capture and progress contexts were installed before action work");
+      throw new Error("synthetic action failure");
+    }
+  });
+  await assert.rejects(h.channel.handleCommand({ command: "execute_action", action: { commandId: "command.one", actionType: "web.dom.extract", selector: "#records" }, datasetCapture: { version: 1, datasetId: "command.one", sourceKey: "command.one", chunkBytes: 65_536, required: true } }, "message.one"), /synthetic action failure/u);
+  assert.equal(listeners.size, 0);
+  assert.equal(released, 1);
+});

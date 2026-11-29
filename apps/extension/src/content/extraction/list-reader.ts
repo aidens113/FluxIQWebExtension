@@ -1,152 +1,14 @@
-// Reading a repeating structure into records: the page half of
-// `web.dom.extract_list`.
-//
-// `item` selects each record's root, `where` says which of those items are
-// records at all (`item-filter.ts`), and `fields` maps a record field key to
-// what is read inside it: `field-spec.ts` normalizes each field and
-// `field-reader.ts` reads it. Every field is normalized before anything on the
-// page is read, so an excluded field is never read (decision D12), and an
-// `encrypt` field or a field the page cannot honour refuses the read before it
-// starts. With `paginate`, the read goes on page by page through
-// `pagination.ts`, which stops at the list's end, the mode's bound, or the
-// command's deadline.
-//
-// The page a read starts on is waited for in three steps that ask different
-// questions. `page-render.ts` asks whether the list is *there* -- drawn, and no
-// longer arriving on its own. `list-wait.ts` asks whether it is *all* there, by
-// revealing the end of the list and seeing what that brings, because a page
-// that loads its last results on scroll is stable, unfinished and
-// indistinguishable from a finished one until something scrolls. Only then is
-// the request's own `minItems` asked for. A read that pages asks the first for
-// its first item; a `next` or numbered read then reveals every page it reads,
-// the first included, before reading it, and a scroll or load-more read
-// reaches the rest of its list by its own mechanism.
-//
-// An item already read is not read again, so a page that appends its next
-// items rather than replacing them yields each item once. In `scroll` mode an
-// item is its element and its content together (decision D16): a virtualised
-// list that recycles a node for a new record still yields that record, while a
-// node showing what it showed when read is skipped. `maxItems` bounds the
-// result, and the domain's `WEB_AUTOMATION_EXTRACT_MAX_ITEMS` bounds it when the
-// request names no bound.
-//
-// The two modes that move to another page -- `next` and `numbered` -- also
-// leave out, and count (`earlierPageRepeats`), a record that repeats one an
-// earlier page yielded, field for field. An element cannot say that: a page
-// replaced in place, or loaded as a new document, shows only new elements, so
-// the listing a search's index shifted onto the next page would be read twice,
-// and only when the page happened to be replaced rather than reloaded. Two
-// equal records on the same page are still two records, as the page shows them.
-//
-// A read can outlive its document. With a `checkpoint`, the records and pages
-// read so far, and the counts its account is built from, are handed over, and
-// awaited, before each control is followed; with `resume`, a new document goes
-// on from such a checkpoint -- its records count toward the bound, its pages
-// toward `maxPages`, its items toward `itemsSeen`, its repeats toward
-// `earlierPageRepeats`, and in every mode none of its records is read again,
-// since a new document can only show them as new elements -- after waiting for
-// the page to show its records (`page-render.ts`). What is carried, and what an
-// absent count means, is `continued-read/`. The worker's side of that is
-// `runtime/extract-list-continuation.ts`. A document the server refused (429,
-// 503) is waited out and reloaded, and the reload goes on the same way; one it
-// kept refusing ends the read truncated, with the records already read
-// (`pagination.ts`).
-//
-// An item a `where` condition rejects is not a record and never becomes one:
-// it is left out of the records, it does not count toward `maxItems`, and a
-// required field it lacks is not reported missing, because the request never
-// asked to read it. `filtered` counts them, so a read says how much of the run
-// it left out rather than only how much it kept.
-//
-// Full disclosure is the rows the read keeps, checked after `where`. An item's
-// fields are read as the page shows them, the conditions judge that, and only a
-// kept item must show every field whole: one collapsed "Read more" refuses the
-// read with `incomplete_text`. A rejected item refuses it only where a condition
-// that rejected it tested a field still collapsed, since that rejection judged
-// partial text. Until 2026-10-20 every item was held to it before the conditions
-// ran, so one long row a date condition dropped refused a read that kept none of
-// its kind, and a repeat that disclosed only the rows a first read kept could
-// never be followed by a read with the same conditions (`run-mvgw3ve5-294881b5`).
-// Reading an item into its record, and that check, are `item-record/`.
-//
-// **The read presses each such row's own disclosure itself, unless
-// `discloseText: false`** (`text-disclosure/read-disclosing.ts`): where the check
-// refuses a row, the control it names is pressed and the row read and judged
-// again, so a kept row comes back whole and a rejection that judged partial text
-// is judged again; a row rejected on other fields is never pressed, and a row
-// still cut after its press is refused as before. `disclosedRows` counts the rows
-// pressed, present once any was. Until t752 (2026-10-20) the only repair was a
-// second Flow shape around the read, which pressed every row a step at a time
-// when its first read had no conditions; t752 made pressing an opt-in, and its
-// unit C2 the default, since such a row was always refused, so no read that
-// passed before reads differently, and the refused read and its retries (about
-// 48 s each in one round-5 build) are gone.
-//
-// **Unless the conditions left nothing at all, in which case the read answers
-// with the rows it rejected and says so** (`conditions.unfiltered`). That is a
-// deliberate preference for too much over nothing, and it was bought with a
-// measurement: on 2026-09-24 `run-mug3tnti-9ab80b85` returned 0 records where 13
-// were wanted, because conditions a newly sharper vocabulary made writable
-// rejected every row, and an empty table is indistinguishable from a page that
-// had nothing on it. A superset is visibly too wide and the loop's own judgement
-// can say so; nothing is a plausible-looking answer that ends the loop.
-//
-// That floor is an exploration read's only. A Flow-run or replayed read reads
-// one page and says so with `answer: "kept"` (S5): it answers the rows it kept,
-// possibly none, and never the rows it rejected, because a page with nothing
-// that matches is a page with nothing to collect (`filtered-answer.ts`). Its
-// `minItems` counts the items the page showed rather than the rows kept, which
-// is what the wait below already counts; the verb reads it so
-// (`actions/extract-list.ts`).
-//
-// So the rejected rows are kept as they are read -- the record is built before
-// the conditions are asked, so this costs an array rather than a second pass --
-// and `conditions` reports what happened in counts alone: how many items the
-// conditions were applied to, how many survived, how many each condition
-// rejected, and whether the read fell back. A model that gets thirty rows and
-// "condition 2 rejected all thirty" can repair condition 2; a model that gets
-// nothing cannot repair anything.
-//
-// A record carries every included field: its value, or `null` for an optional
-// field the page could not read. `missingFields` names every required field
-// some record lacked, which is what makes the verb's validation fail instead of
-// silently returning blanks.
-//
-// **Almost nothing is required any more, and the gap is stated instead.** A
-// field is required only where the author wrote `required: true`
-// (`field-spec.ts`), because until 2026-09-26 the string grammar asserted it for
-// every field and three ratingless cards of forty-three therefore failed the
-// whole read and stored nothing. What replaces the failure is an account: the
-// records come back with `null` in the cells the page had nothing for,
-// `blankFields` names those columns, `incompleteRecords` counts the rows that
-// are short, and `emptyRecords` counts the rows that yielded nothing at all --
-// which is the reading of a page whose columns were all read off the wrong
-// element, a renamed `column:` header included. `itemsSeen` sits beside them and
-// says how many items the selector named, so a zero is attributable: no items,
-// items the conditions removed, or items whose every field came back empty.
-//
-// Three conditions are not "the page differs" but "the request cannot be
-// performed", so they throw and become a failed result: a `column` field on
-// items that are not table rows, a pagination control followed without the
-// list ever changing, and a field that resolved to a sensitive control or to
-// an element inside one. The last carries an ACTION_REJECTED record, so the
-// whole read is refused (decision D2).
-//
-// Running out of the command's `timeoutMs` is neither: the read stops, and the
-// outcome says `timedOut` with the records and pages it did read (decision D5).
-// Without a `timeoutMs` the read is bounded by the mode's bound and the wait
-// for each page.
-//
-// **`dedupe` and `sort` come between `where` and `maxItems`** (`order-rows.ts`).
-// A kept row that repeats an earlier one under the request's `dedupe` columns
-// is left out as it is read, so it never takes a place under the bound, and is
-// counted. A request that sorts reads every row up to the domain's record bound
-// rather than stopping at `maxItems`, because "the five newest" has to see
-// every row before it can say which five; the answer is sorted and only then
-// cut, and `truncated` says it was. `order` reports both counts, including the
-// rows a sort key could not read, which go last.
-
-import { type WebAutomationExtractionItemMark, type WebAutomationExtractionRejectionObservation, WEB_AUTOMATION_EXTRACT_MAX_ITEMS } from "@fluxiq-web-extension/domain/client";
+// Legacy logical rows, derived from the current loaded sources. Captured reads
+// first retain every safe matched root, then apply visibility and the request's
+// where/dedupe/order/answer limit. No infrastructure row limit applies.
+// A source/policy/control watch remains open through the action's row capture.
+// Captured reads never scroll, page or click to materialize more content.
+// The direct non-command picker/legacy harness reader retains its own explicit
+// materialization options; it cannot be an uncaptured Flow fallback.
+import { type WebAutomationExtractionItemMark, type WebAutomationExtractionRejectionObservation, webAutomationExtractListSelectionIssue } from "@fluxiq-web-extension/domain/client";
+import type { AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
+import { listCapturePrivacyMasks, listCaptureSourceRoots, watchWebListCapture, type WebReadCapture } from "./read-capture";
+import type { WebHierarchySourceWatch } from "./hierarchy";
 import type { ExtractionCheckpoint } from "../../shared/extraction-continuation";
 import type { WebAutomationExtractListPagination, WebAutomationExtractListRequest } from "../types";
 import { filteredListAnswer, type ListExtractionConditionReport } from "./filtered-answer";
@@ -181,6 +43,13 @@ export type ExtractedListRecord = Record<string, string | null>;
 
 export type ListExtractionOutcome = {
   records: ExtractedListRecord[];
+  /** Every qualified logical source row before intentional read dedupe/order/limit. */
+  sourceRecords?: ExtractedListRecord[] | undefined;
+  compatibilityIssue?: string | undefined;
+  /** Private source lifecycle; action adapters close it only after the derived row capture finishes. */
+  sourceWatch?: WebHierarchySourceWatch | undefined;
+  datasetCaptures?: AutomationStudioDatasetCaptureReceipt[] | undefined;
+  captureFailed?: boolean | undefined;
   /** Pages actually read, the first included. */
   pagesRead: number;
   /**
@@ -307,6 +176,7 @@ export type ListExtractionOutcome = {
  * where it hands its progress.
  */
 export type ListExtractionOptions = {
+  readCapture?: WebReadCapture | undefined;
   timeoutMs?: number | undefined;
   /** The read another document began, which this one continues. */
   resume?: ExtractionCheckpoint | undefined;
@@ -322,30 +192,32 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
   const item = request.item.trim();
   if (!item) throw new Error("An extract_list request needs an item selector.");
   const fields = fieldReaders(request.fields);
+  let sourceWatch: ListExtractionOutcome["sourceWatch"];
   // Before anything on the page is read, as every field is: a condition the
   // page cannot honour refuses the read rather than emptying a list midway.
-  const rejects = itemFilterFor(request);
+  const rejects = itemFilterFor(request, () => sourceWatch);
   const paginate = request.paginate;
-  const maxItems = itemBound(request.maxItems);
+  const maxItems = requestedItemLimit(request.selection?.limit ?? request.maxItems);
   // `dedupe` and `sort`, over the columns the read reads. A sort is over every
   // row read, so `maxItems` bounds its answer, and the read itself is bounded
   // only by the domain's record bound.
   const order = listRowOrderFor(request, fields.map(([name]) => name));
-  const readBound = order?.sorts ? WEB_AUTOMATION_EXTRACT_MAX_ITEMS : maxItems;
   const contentAware = paginate?.mode === "scroll";
   const resume = options.resume;
   const disclose = request.discloseText !== false;
   // The fields held to full text: a column kept but never asked for is read as it shows (t1033).
   const whole = wholeFields(request);
   let disclosedRows = 0;
+  const captures: AutomationStudioDatasetCaptureReceipt[] = [];
+  let captureFailed = false;
+  let compatibilityIssue: string | undefined;
 
   const records: ExtractedListRecord[] = resume ? resume.records.map((record) => ({ ...record })) : [];
   // Every dedupe identity a kept row already has, the carried rows' included,
   // and how many kept rows this document left out for repeating one, or for
   // repeating, field for field, a record an earlier page yielded -- the second
   // added to the count a continued read was handed (`repeatsSoFar`).
-  const identities = new Set<string>(order === undefined ? [] : records.flatMap((record) => order.identity(record) ?? []));
-  let duplicates = 0, earlierPageRepeats = 0;
+  let earlierPageRepeats = 0;
   const missing = new Set<string>(resume?.missingFields ?? []);
   // The rows the conditions rejected, kept only so a read the conditions emptied
   // has something to answer with. They are bounded and deduplicated exactly as
@@ -456,21 +328,24 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       rejected: rejectedRows?.records ?? [],
       rejectedMissing: rejectedRows?.missing ?? new Set(),
       rejectedTruncated: rejectedRows?.truncated ?? false
-    }, truncated, request.answer);
+    }, truncated, options.readCapture === undefined ? request.answer : "kept");
     // Then dedupe, sort and the bound, over whichever rows the answer is. For
     // kept rows the dedupe is already done and finds nothing more; for the rows
     // a read the conditions emptied falls back to, it is the whole of it.
     const ordered = order?.apply(answer.records, maxItems);
-    const answered = ordered?.rows ?? answer.records;
+    const answered = ordered?.rows ?? (maxItems === undefined ? answer.records : answer.records.slice(0, maxItems));
     const seen = itemsSeen();
     const repeats = repeatsSoFar();
     const hidden = [...namedItems].filter((element) => element.isConnected && !isRenderedItem(element)).length;
     return {
       records: answered,
+      sourceRecords: answer.records,
+      ...(compatibilityIssue === undefined ? {} : { compatibilityIssue }),
+      ...(options.readCapture === undefined ? {} : { datasetCaptures: [...captures], sourceWatch, captureFailed }),
       pagesRead: progress.pagesRead,
-      truncated: answer.truncated || (ordered?.cut ?? false),
+      truncated: answer.truncated || options.readCapture === undefined && ((ordered?.cut ?? false) || maxItems !== undefined && answer.records.length > maxItems),
       timedOut: ended.timedOut,
-      missingFields: answer.missingFields,
+      missingFields: fields.filter(([name, reader]) => reader.required && answered.some((record) => record[name] === undefined || record[name] === null)).map(([name]) => name),
       filtered,
       ...recordGaps(answered, fields),
       ...(hidden === 0 ? {} : { notRenderedItems: hidden }),
@@ -485,7 +360,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       ...(paginate === undefined || paginationStop === undefined ? {} : { paginationStop }),
       ...(spent.retries === 0 ? {} : { pageRetries: spent.retries }),
       ...(refusedStatus === undefined ? {} : { refusedStatus }),
-      ...(ordered === undefined ? {} : { order: { duplicates: duplicates + ordered.duplicates, unsortable: ordered.unsortable } }),
+      ...(ordered === undefined ? {} : { order: { duplicates: ordered.duplicates, unsortable: ordered.unsortable } }),
       ...(repeats === undefined ? {} : { earlierPageRepeats: repeats }),
       ...(listContinues === undefined ? {} : { listContinues }),
       ...(place === undefined ? {} : { place }),
@@ -517,6 +392,8 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
   // A document continuing a read was reached by the control the last one
   // followed, so it is waited on as that control's page would have been --
   // unless the server refused it, which no wait for a list can change.
+  if (options.readCapture !== undefined && (resume !== undefined || paginate !== undefined)) throw new Error("source.explicit_paging_required: rebuild this read with separate paging Flow actions");
+  try {
   if (resume && paginate) {
     const status = host.status();
     const refusal = status === undefined ? undefined : pageRefusalOf(status);
@@ -548,9 +425,9 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
     // holding sixteen items holds twelve, and waiting there spends the whole
     // command on a sixteenth that was never going to come.
     const required = requiredItems(request.minItems);
-    listWait = await awaitListPresent(item, 1, paginate === undefined, progress);
+    listWait = await awaitListPresent(item, 1, paginate === undefined && options.readCapture === undefined, progress);
     listPresence = listWait.presence;
-    if (paginate === undefined) {
+    if (paginate === undefined && options.readCapture === undefined) {
       // `maxItems` bounds records rather than items, so only a read with no
       // condition can tell from the page that it has already seen every item it
       // could keep -- which is how the picker's five-row preview is read
@@ -558,7 +435,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       // Nor can a read that dedupes or sorts: a duplicate takes no place under
       // the bound, and a sort has to see every row.
       itemsAtStart = Array.from(document.querySelectorAll(item));
-      const completion = await awaitListComplete(item, rejects || order ? Number.MAX_SAFE_INTEGER : maxItems, progress.deadline, progress.listRetries);
+      const completion = await awaitListComplete(item, maxItems, progress.deadline, progress.listRetries);
       revealCutShort = completion === "timed_out";
       stillGrowing = completion === "growing";
       if (required > 1) {
@@ -576,10 +453,24 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
     // Each page of a `next` or numbered read, reached however it was, is the
     // whole of its page before it is read, bounded as the read of one page is.
     if (pageByPage) {
-      const want = { everything: rejects !== undefined || order !== undefined, records: readBound - records.length, taken: (element: Element) => read.has(element) };
+      const want = { everything: maxItems === undefined || rejects !== undefined || order !== undefined, records: maxItems === undefined ? 0 : maxItems - records.length, taken: (element: Element) => read.has(element) };
       revealCutShort = await awaitPageComplete(item, want, progress.deadline, progress.listRetries) === "timed_out";
     }
     const shown = Array.from(document.querySelectorAll(item));
+    if (options.readCapture !== undefined) {
+      const roots = listCaptureSourceRoots(shown, request);
+      const masks = listCapturePrivacyMasks(shown, request);
+      const watched = options.readCapture.watch(roots, masks);
+      sourceWatch = watchWebListCapture(shown, roots, request, watched);
+      sourceWatch.check("phase");
+      const receipt = await options.readCapture.hierarchy(roots, masks);
+      captures.push(receipt);
+      sourceWatch.check("phase");
+      if (receipt.state !== "complete") { captureFailed = true;
+          return outcome({ timedOut: false }); }
+      compatibilityIssue = webAutomationExtractListSelectionIssue(request);
+      if (compatibilityIssue !== undefined) return outcome({ timedOut: false });
+    }
     // A list no wait saw but the read does -- a later page's, or one drawn between the two -- still appeared.
     if (listPresence === "never_appeared" && shown.length > 0) {
       listPresence = "appeared";
@@ -594,6 +485,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
     // Every item this page showed that was read, by content, for the repeat check below.
     const shownThisPage: string[] = [];
     for (const [itemOrdinal, element] of shown.entries()) {
+      sourceWatch?.check();
       // Reading one item is where the page can fail under the read: a
       // virtualized list recycles the row a field reader is holding, and a
       // re-render detaches it. The item is skipped and counted; the rows already
@@ -606,24 +498,20 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       try {
         const seen = read.get(element);
         if (seen !== undefined && !contentAware) continue;
-        // A new element past the bound is not read at all; a recycled one is
-        // read first, because only its content says whether it is a new record.
-        if (seen === undefined && records.length >= readBound) {
-          truncated = true;
-          break;
-        }
         // The row read and judged; unless `discloseText: false`, again after each press
         // of a control the disclosure check refused it over (see the header).
         const judge = () => {
-          const itemRead = readRecord(element, fields, rejects ? "visible" : "complete", whole);
+          const itemRead = readRecord(element, fields, rejects ? "visible" : "complete", whole, sourceWatch);
           const key = keyOf(itemRead);
           if (seen === key) return undefined;
           const observations: WebAutomationExtractionRejectionObservation[] = [];
           const rejectedBy = rejects?.(element, itemRead.record, seenEach, samples ? { observations, page: progress.pagesRead, item: itemOrdinal + 1 } : undefined, keptValuesEach) ?? [];
-          if (rejects) assertDisclosed(element, fields, rejectedBy.length > 0 ? rejectedBy.map((index) => request.where?.[index]?.field) : undefined, whole);
+          if (rejects) assertDisclosed(element, fields, rejectedBy.length > 0 ? rejectedBy.map((index) => request.where?.[index]?.field) : undefined, whole, sourceWatch);
           return { itemRead, key, observations, rejectedBy };
         };
-        const judged = disclose ? await readDisclosing(element, judge, progress.deadline, conditionNotes(seenEach, keptValuesEach)) : { value: judge(), pressed: 0 };
+        // Captured reads never change the source. Existing explicit/default true
+        // remains compatible when judge succeeds without opening anything.
+        const judged = disclose && options.readCapture === undefined ? await readDisclosing(element, judge, progress.deadline, conditionNotes(seenEach, keptValuesEach)) : { value: judge(), pressed: 0 };
         if (judged.value === undefined) continue;
         const { itemRead, key, observations, rejectedBy } = judged.value;
         if (judged.pressed > 0 && seen === undefined) disclosedRows += 1;
@@ -644,7 +532,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
               const only = rejectedBy.length === 1 ? rejectedBy[0] : undefined;
               if (only !== undefined) aloneEach[only] = (aloneEach[only] ?? 0) + 1;
               samples?.note(rejectedBy, itemRead.record, observations, itemOfferMarks(element));
-              rememberRejected(rejectedRows, itemRead, fields, earlierPages !== undefined, order ? WEB_AUTOMATION_EXTRACT_MAX_ITEMS : maxItems);
+              rememberRejected(rejectedRows, itemRead, fields, earlierPages !== undefined);
             }
             read.set(element, key);
             continue;
@@ -657,19 +545,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
           read.set(element, key);
           continue;
         }
-        // After `where`, before the bound: a repeat of a kept row is not a row.
-        const identity = order?.identity(itemRead.record);
-        if (identity !== undefined && identities.has(identity)) {
-          duplicates += 1;
-          read.set(element, key);
-          continue;
-        }
-        if (records.length >= readBound) {
-          truncated = true;
-          break;
-        }
         read.set(element, key);
-        if (identity !== undefined) identities.add(identity);
         records.push(itemRead.record);
         firstReturned ??= itemOrdinal;
         thisPage.push(content);
@@ -692,6 +568,9 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       if (paginate) paginationStop = "deadline";
       break;
     }
+    // The non-command picker/harness may deliberately stop its explicit
+    // materialization at a requested limit. Captured Flow reads retain all rows.
+    if (options.readCapture === undefined && maxItems !== undefined && order?.sorts !== true && (order?.apply(records, maxItems).rows.length ?? records.length) >= maxItems) truncated = true;
     if (truncated || !paginate) {
       if (truncated && paginate) paginationStop = "item_limit";
       break;
@@ -752,7 +631,10 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
     listContinues = listContinuesPast(run, stillGrowing);
     place = readPlace({ item, run, listContinues: listContinues?.kind, itemsAtStart, firstReturned, whole: !resume && order?.sorts !== true });
   }
+  sourceWatch?.check("phase");
   return outcome({ timedOut });
+  } catch (error) { sourceWatch?.close();
+    throw error; }
 }
 
 /** What a judged row writes into the conditions' `seen` and kept values, and how to put it back before the row is judged again. */
@@ -767,7 +649,7 @@ function conditionNotes(seen: (string | null)[], kept: string[][]): () => void {
 
 /** Whether a throw is a refusal of the whole read, which carries its own failure record, rather than a page fault. */
 function isRefusal(error: unknown): boolean {
-  return error instanceof Error && typeof (error as { failure?: unknown }).failure === "object" && (error as { failure?: unknown }).failure !== null;
+  return error instanceof Error && (/^source\./u.test(error.message) || typeof (error as { failure?: unknown }).failure === "object" && (error as { failure?: unknown }).failure !== null);
 }
 
 /** Whether the read moves from page to page -- replaced in place or loaded anew -- rather than growing one list. */
@@ -786,7 +668,6 @@ function requiredItems(requested: number | undefined): number {
 }
 
 /** The request's `maxItems` held to the domain's record bound, which is also the bound when it names none. */
-function itemBound(requested: number | undefined): number {
-  const whole = typeof requested === "number" && !Number.isNaN(requested) ? Math.trunc(requested) : WEB_AUTOMATION_EXTRACT_MAX_ITEMS;
-  return Math.min(Math.max(0, whole), WEB_AUTOMATION_EXTRACT_MAX_ITEMS);
+function requestedItemLimit(requested: number | undefined): number | undefined {
+  return typeof requested === "number" && Number.isSafeInteger(requested) && requested >= 0 ? requested : undefined;
 }

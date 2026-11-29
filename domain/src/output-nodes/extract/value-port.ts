@@ -1,17 +1,7 @@
 import type { AutomationNodePort } from "fluxiq/components/automation";
 
-/**
- * Where in `web.dom.extract`'s dispatched answer the value it read lies: the
- * client answers it on `extracted` (`apps/extension/src/content/actions/extract.ts`,
- * forwarded by `client/gateway-mapping.ts`), and the dispatch wraps the client's
- * answer under `result` (`io/gateway-output-dispatcher.ts`), so two segments, as
- * the list extraction's records path has (`../extract-list/records-path.ts`).
- *
- * A value read off a sensitive control never reaches that path: the page refuses
- * the read, and the gateway mapping and the runtime adapter drop `extracted`
- * beside a sensitive element, so the port is left empty rather than filled.
- */
-export const WEB_AUTOMATION_EXTRACT_VALUE_PATH = "result.extracted";
+/** The verified private scalar row is hydrated before Core resolves this stable value port. */
+export const WEB_AUTOMATION_EXTRACT_VALUE_PATH = "records.0.value";
 
 /**
  * The output the single-value read hands its value on through (t646), so a

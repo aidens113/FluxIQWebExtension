@@ -135,15 +135,10 @@ test("the live shape -- where, maxItems 3, repeat most 3 over a lasting press --
   assert.deepEqual(issueCodes(verdict), []);
 });
 
-test("a maxItems that is not the repeat's own is refused at extractList.maxItems, the key the model wrote", async () => {
+test("an explicit read selection remains independent from the repeat's own maximum", async () => {
   const { runtime, handle } = await detected();
   const verdict = await check(runtime, script(handle, new Map([["extractList.where", WHERE], ["extractList.maxItems", "5"]])));
-  assert.deepEqual(issueCodes(verdict), [CODE]);
-  const [refusal] = orderRefusals(verdict);
-  assert.ok(refusal, JSON.stringify(verdict));
-  // Core's feedback names the key at which it was refused; it must be the key the model wrote.
-  assert.match(JSON.stringify(refusal), /extractList\.maxItems/u);
-  assert.doesNotMatch(JSON.stringify(refusal), /process\.limit/u);
+  assert.deepEqual(issueCodes(verdict), []);
 });
 
 const SORTED = "[{\"field\": \"due\", \"order\": \"asc\", \"as\": \"date\"}]";

@@ -766,18 +766,18 @@ test("the bound is the thousand records the domain allows", () => {
   assert.equal(WEB_AUTOMATION_EXTRACT_MAX_ITEMS, 1_000);
 });
 
-test("an unbounded read stops at the domain's record bound and says it was truncated", async () => {
+test("an omitted limit reads every source record without the former infrastructure ceiling", async () => {
   const outcome = await withList(WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 5, () => extractList(BOUND_READ, FRESH_READ));
-  assert.equal(outcome.records.length, WEB_AUTOMATION_EXTRACT_MAX_ITEMS);
-  assert.equal(outcome.truncated, true);
+  assert.equal(outcome.records.length, WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 5);
+  assert.equal(outcome.truncated, false);
   assert.deepEqual(outcome.records[0], { name: "Bulk item 1" });
-  assert.deepEqual(outcome.records.at(-1), { name: `Bulk item ${WEB_AUTOMATION_EXTRACT_MAX_ITEMS}` });
+  assert.deepEqual(outcome.records.at(-1), { name: `Bulk item ${WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 5}` });
 });
 
-test("a maxItems above the bound is held to it", async () => {
+test("an explicit limit above the former ceiling is not silently clamped", async () => {
   const outcome = await withList(WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 5, () => extractList({ ...BOUND_READ, maxItems: 5_000 }, FRESH_READ));
-  assert.equal(outcome.records.length, WEB_AUTOMATION_EXTRACT_MAX_ITEMS);
-  assert.equal(outcome.truncated, true);
+  assert.equal(outcome.records.length, WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 5);
+  assert.equal(outcome.truncated, false);
 });
 
 test("a list at the bound is read whole and is not truncated", async () => {

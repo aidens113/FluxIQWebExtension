@@ -21,6 +21,7 @@ import type { JsonValue } from "fluxiq/core";
 import { webAutomationExtractionSummaryValue } from "../../../../actions/extraction";
 import type { WebLlmEvidenceToolExecution } from "../../capture";
 import { isJsonRecord } from "../../untrusted-json";
+import { webNodeCapturedReadMetadata } from "../read";
 
 /** The node that reads a list (`../call-words.ts` names it the same way). */
 const LIST_NODE = "web.output.dom-extract_list";
@@ -34,7 +35,7 @@ type WebListReadConditionAccount = NonNullable<NonNullable<WebLlmEvidenceToolExe
  */
 export function webListReadConditionAccount(nodeId: string, payload: JsonValue | undefined): WebListReadConditionAccount | undefined {
   if (nodeId !== LIST_NODE || !isJsonRecord(payload)) return undefined;
-  const report = webAutomationExtractionSummaryValue(payload.extraction)?.conditions;
+  const report = webAutomationExtractionSummaryValue((webNodeCapturedReadMetadata(payload) ?? payload).extraction)?.conditions;
   if (report === undefined || report.rejected.length === 0) return undefined;
   return report.rejected.map((rejected, index) => ({
     kept: Math.max(report.applied - rejected, 0),

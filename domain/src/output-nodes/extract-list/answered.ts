@@ -11,7 +11,7 @@
 // no list, is handed back as it is.
 
 import type { JsonObject, JsonValue } from "fluxiq/core";
-import { webAutomationExtractionPlaceText, webAutomationExtractionSummaryValue } from "../../actions/extraction";
+import { webAutomationExtractionPlaceText, webAutomationExtractionPlaceValue, webAutomationExtractionSummaryValue } from "../../actions/extraction";
 import { webAutomationExtractListKey } from "./list-key";
 
 /** The answer with `listKey` and `place`, for a read run with `parameters` (the node's, resolved). */
@@ -23,6 +23,8 @@ export function webAutomationExtractListAnswered<T extends JsonValue | undefined
   const frameId = parameters.browserFrameId;
   const frameUrlPath = parameters.browserFrameUrlPath;
   const listKey = webAutomationExtractListKey({ item, ...(typeof frameId === "number" ? { frameId } : {}), ...(typeof frameUrlPath === "string" ? { frameUrlPath } : {}) });
-  const place = webAutomationExtractionSummaryValue((answer as JsonObject).extraction)?.place;
+  const counts = (answer as JsonObject).kind === "captured_read" ? (answer as JsonObject).readCounts : undefined;
+  const declaredPlace = typeof counts === "object" && counts !== null && !Array.isArray(counts) ? webAutomationExtractionPlaceValue(counts.place) : undefined;
+  const place = webAutomationExtractionSummaryValue((answer as JsonObject).extraction)?.place ?? declaredPlace;
   return { ...answer, listKey, ...(place !== undefined ? { place: webAutomationExtractionPlaceText(place) } : {}) } as T;
 }

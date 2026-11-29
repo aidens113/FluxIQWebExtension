@@ -15,23 +15,23 @@ function request(value: Record<string, unknown>): WebAutomationExtractListReques
   return read;
 }
 
-test("every member maps to Core's processing, in its own words", () => {
+test("read selection never overwrites answer processing; only minimum contributes validation", () => {
   assert.deepEqual(
     webAutomationRecordOutputProcessOfRead(request({ dedupe: { by: ["url"] }, sort: [{ field: "posted", order: "desc", as: "date" }, "title"], maxItems: 25, minItems: 0 })),
     {
-      process: { dedupe: { by: ["url"] }, sort: [{ field: "posted", order: "desc", as: "date" }, { field: "title", order: "asc" }], limit: 25, minRows: 0 },
+      process: { minRows: 0 },
       wholeRowDedupe: false
     }
   );
   assert.deepEqual(webAutomationRecordOutputProcessOfRead(request({})), { process: {}, wholeRowDedupe: false });
 });
 
-test("'list each once' is Core's default whole-row identity: no dedupe written, and said so", () => {
+test("explicit read dedupe stays separate from answer processing", () => {
   for (const dedupe of [true, "unique", { by: ["title", "company", "posted", "url"] }, { by: ["url", "posted", "company", "title"] }]) {
-    assert.deepEqual(webAutomationRecordOutputProcessOfRead(request({ dedupe })), { process: {}, wholeRowDedupe: true }, JSON.stringify(dedupe));
+    assert.deepEqual(webAutomationRecordOutputProcessOfRead(request({ dedupe })), { process: {}, wholeRowDedupe: false }, JSON.stringify(dedupe));
   }
 });
 
-test("a dedupe naming a subset of the columns is kept as written", () => {
-  assert.deepEqual(webAutomationRecordOutputProcessOfRead(request({ dedupe: ["title", "company"] })).process, { dedupe: { by: ["title", "company"] } });
+test("read dedupe does not inject an answer dedupe", () => {
+  assert.deepEqual(webAutomationRecordOutputProcessOfRead(request({ dedupe: ["title", "company"] })).process, {});
 });

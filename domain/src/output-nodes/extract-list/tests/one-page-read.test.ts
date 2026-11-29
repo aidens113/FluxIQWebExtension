@@ -67,15 +67,13 @@ test("intermediate reads preserve native minimum/where and saved redispatch with
   }
 });
 
-test("intermediate reads refuse collection processing instead of dropping ordering, dedupe or limits", () => {
+test("intermediate reads preserve host read selection and refuse only unsupported answer processing", () => {
   for (const changes of [{ maxItems: 2 }, { sort: ordered.sort }, { dedupe: ordered.dedupe }, { dedupe: { by: Object.keys(read.fields) } }]) {
-    const dispatch = webAutomationExtractListDispatch({ extractList: { ...read, ...changes }, recordOutput: { ...authored, purpose: "intermediate" } });
-    assert.equal(dispatch.ok, false);
-    if (dispatch.ok) continue;
-    assert.ok(JSON.stringify(dispatch.result.outputs).includes("record_output.intermediate_process_unsupported"));
+    const dispatched = sent({ extractList: { ...read, ...changes }, recordOutput: { ...authored, purpose: "intermediate" } });
+    assert.ok(dispatched.payload.recordSelection);
+    assert.equal(dispatched.recordOutput.process, undefined);
   }
-  const dispatch = webAutomationExtractListDispatch({ extractList: { ...read, dedupe: { by: Object.keys(read.fields) } },
-    recordOutput: { ...authored, purpose: "intermediate", process: { dedupe: { by: ["title"] } } } });
+  const dispatch = webAutomationExtractListDispatch({ extractList: read, recordOutput: { ...authored, purpose: "intermediate", process: { dedupe: { by: ["title"] } } } });
   assert.equal(dispatch.ok, false);
   if (!dispatch.ok) assert.ok(JSON.stringify(dispatch.result.outputs).includes("record_output.intermediate_process_unsupported"));
 });
@@ -116,34 +114,23 @@ test("a one-page paginate, which is what the picker records, is dropped: it read
   }
 });
 
-test("dedupe, sort, maxItems and minItems leave the page and land in the derived output's process", () => {
-  const { extractList, recordOutput } = sent({ extractList: ordered });
-  for (const key of ["dedupe", "sort", "maxItems", "minItems"]) assert.equal(Object.hasOwn(extractList, key), false, key);
+test("read dedupe/sort/limit stay explicit and are sealed separately from answer minimum", () => {
+  const { extractList, recordOutput, payload } = sent({ extractList: ordered });
+  for (const key of ["dedupe", "sort", "maxItems"]) assert.deepEqual(extractList[key], ordered[key as keyof typeof ordered]);
+  assert.equal(Object.hasOwn(extractList, "minItems"), false);
   assert.deepEqual(extractList.where, read.where);
-  assert.deepEqual(recordOutput.process, {
-    dedupe: { by: ["title", "company"] },
-    sort: [{ field: "posted", order: "desc", as: "date" }],
-    limit: 25,
-    minRows: 3
-  });
-  // The collection's limit is processing's, not the capture's.
-  assert.equal(recordOutput.maxRecords, 1_000);
-  // Core's own parser takes the whole output, process and all.
-  const parsed = parseAutomationStudioRecordOutput(recordOutput);
-  assert.equal(parsed.ok, true, JSON.stringify(parsed));
-  if (parsed.ok) assert.deepEqual(parsed.output.process, recordOutput.process);
+  assert.deepEqual(recordOutput.process, { minRows: 3 });
+  assert.deepEqual(payload.recordSelection, { limit: 25, dedupe: ordered.dedupe, sort: ordered.sort });
+  assert.equal(recordOutput.maxRecords, undefined);
+  assert.equal(parseAutomationStudioRecordOutput(recordOutput).ok, true);
 });
 
-test("and in the reconciled output, beside what its author wrote", () => {
-  const { extractList, recordOutput } = sent({ extractList: ordered, recordOutput: authored });
-  for (const key of ["dedupe", "sort", "maxItems", "minItems"]) assert.equal(Object.hasOwn(extractList, key), false, key);
+test("reconciled output keeps the same separation", () => {
+  const { extractList, recordOutput, payload } = sent({ extractList: ordered, recordOutput: authored });
+  assert.equal(extractList.maxItems, 25);
   assert.equal(recordOutput.datasetId, "roles");
-  assert.deepEqual(recordOutput.process, {
-    dedupe: { by: ["title", "company"] },
-    sort: [{ field: "posted", order: "desc", as: "date" }],
-    limit: 25,
-    minRows: 3
-  });
+  assert.deepEqual(recordOutput.process, { minRows: 3 });
+  assert.deepEqual(payload.recordSelection, { limit: 25, dedupe: ordered.dedupe, sort: ordered.sort });
 });
 
 test("a read that says nothing of them sends no process, so Core's whole-row default applies", () => {
@@ -159,9 +146,10 @@ test("a minimum of zero stays on the page too, since an absent list is then an a
   assert.deepEqual(recordOutput.process, { minRows: 0 });
 });
 
-test("an authored process is kept, and the read's own members win where both say", () => {
-  const { recordOutput } = sent({ extractList: { ...read, maxItems: 10 }, recordOutput: { ...authored, process: { limit: 50, minRows: 2 } } });
-  assert.deepEqual(recordOutput.process, { limit: 10, minRows: 2 });
+test("authored answer limit does not overwrite explicit read selection", () => {
+  const { recordOutput, payload } = sent({ extractList: { ...read, maxItems: 10 }, recordOutput: { ...authored, process: { limit: 50, minRows: 2 } } });
+  assert.deepEqual(recordOutput.process, { limit: 50, minRows: 2 });
+  assert.deepEqual(payload.recordSelection, { limit: 10 });
 });
 
 test("an authored process Core refuses fails the node before the page is read, with Core's issue codes", () => {
@@ -185,26 +173,17 @@ test("an authored process Core refuses fails the node before the page is read, w
   }
 });
 
-test("'list each once' writes no process dedupe, so Core's whole-row identity applies", () => {
-  // The page's own read of `true` is the whole record, so it agrees in exploration too.
+test("explicit whole-row read dedupe is sealed without changing authored answer dedupe", () => {
   assert.deepEqual(webAutomationExtractListRequestValue({ ...read, dedupe: true })?.dedupe, { by: ["title", "company", "posted", "url"] });
-  for (const recordOutput of [undefined, authored]) {
-    for (const dedupe of [true, { by: ["url", "posted", "company", "title"] }]) {
-      const { recordOutput: output } = sent({ extractList: { ...read, dedupe, maxItems: 5 }, ...(recordOutput ? { recordOutput } : {}) } as JsonObject);
-      assert.deepEqual(output.process, { limit: 5 }, JSON.stringify(dedupe));
-    }
-    // It clears an authored dedupe too: the read's own member wins.
-    const { recordOutput: output } = sent({ extractList: { ...read, dedupe: true }, recordOutput: { ...authored, process: { dedupe: { by: ["url"] }, minRows: 2 } } });
-    assert.deepEqual(output.process, { minRows: 2 });
-  }
+  const { recordOutput, payload } = sent({ extractList: { ...read, dedupe: true, maxItems: 5 }, recordOutput: { ...authored, process: { dedupe: { by: ["url"] }, minRows: 2 } } });
+  assert.deepEqual(recordOutput.process, { dedupe: { by: ["url"] }, minRows: 2 });
+  assert.deepEqual(payload.recordSelection, { limit: 5, dedupe: { by: ["title", "company", "posted", "url"] } });
 });
 
-test("an explicit dedupe naming a subset is kept as written", () => {
-  for (const recordOutput of [undefined, authored]) {
-    const { recordOutput: output } = sent({ extractList: { ...read, dedupe: { by: ["url"] } }, ...(recordOutput ? { recordOutput } : {}) } as JsonObject);
-    assert.deepEqual(output.process, { dedupe: { by: ["url"] } });
-    assert.equal(parseAutomationStudioRecordOutput(output).ok, true);
-  }
+test("explicit subset read dedupe is kept as host selection", () => {
+  const { recordOutput, payload } = sent({ extractList: { ...read, dedupe: { by: ["url"] } } });
+  assert.equal(recordOutput.process, undefined);
+  assert.deepEqual(payload.recordSelection, { dedupe: { by: ["url"] } });
 });
 
 test("'each once' keeps all safe fields while selected columns define the answer view", () => {

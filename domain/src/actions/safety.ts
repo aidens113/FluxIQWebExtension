@@ -22,6 +22,7 @@ export const WEB_AUTOMATION_ACTION_SAFETY = {
   "web.dom.wait_for_selector": "safe",
   "web.dom.wait_for_text": "safe",
   "web.dom.extract": "safe",
+  "web.dom.extract_hierarchy": "safe",
   "web.dom.capture_snapshot": "safe",
   // Added in Week 1 (decision D6). An assertion and a list extraction only read
   // the page, so they are safe; check, upload, and dialog change it, and a tab

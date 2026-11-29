@@ -97,6 +97,8 @@ import { webNodeFrozenGateway, webNodeFrozenSubject, webNodeFrozenDispatchParame
 import { webNodeCurrentPage as currentPage, webNodeReadablePage as readablePage } from "./frozen-execution/page";
 import { webNodeTiming } from "./timing";
 import { webStandingChoicesFound, webStandingChoicesStated, webStandingChoicesUnshown } from "./standing-choices";
+import { webNodeReadCaptureData } from "./read";
+import { automationStudioDatasetCaptureData } from "fluxiq/automation";
 
 /** The keys the library verb takes (`Core runtime/llm/node-tools/`), as a refusal names them. */
 const CALL_KEYS = ["node", "parameters", "consequences"];
@@ -422,6 +424,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
         : new RecoverableToolRejection(refused.code, webStartLocationRefusal(run.request.startLocation ?? ""), undefined, refused.personNeeded, failure, actionability);
     }
     await webNodeListReadGuard(run, { actionType: node.actionType, written, ran, payload: result.payload as JsonValue | undefined, current, failure, actionability }); // A read whose list does not stand on the page it read is refused naming it and where it was made, none of its rows kept (t1022).
+    const captureData = await webNodeReadCaptureData(run, node.actionType, result.payload as JsonValue | undefined);
     actionAnswered = true;
     // The command worked. Should the look after it meet a robot check, the step
     // stands with what it read, as a success's statement would say.
@@ -615,7 +618,8 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
       actionability
     ), current, after));
     timing.record("compose", composing, Date.now());
-    return webListReadRecordSchema(node.definitionId, ran, answered);
+    const complete = webListReadRecordSchema(node.definitionId, ran, answered);
+    return captureData === undefined ? complete : automationStudioDatasetCaptureData.inherit(result, complete);
   } catch (error) {
     if (error instanceof RecoverableToolRejection) {
       // Only a refusal the page caused carries the page, and only the page the

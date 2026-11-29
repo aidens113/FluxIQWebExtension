@@ -363,6 +363,12 @@ export const webAutomationActionDefinitions: WebAutomationActionDefinition[] = [
     description: "Capture a structured DOM snapshot.",
     parameterSchema: { type: "object", properties: {} }
   },
+  {
+    actionType: "web.dom.extract_hierarchy",
+    label: "Extract element",
+    description: "Capture the complete safe hierarchy currently loaded beneath the published target handle. Children, attributes, hidden loaded content and accessible open boundaries are retained privately; the model receives receipts and a labelled sample. Reveal or page explicitly before reading additional content.",
+    parameterSchema: selectorSchema
+  },
   // The seven actions added in Week 1 (decision D6). Each parameter is named
   // and shaped as the field of `WebAutomationActionCommand` it becomes, so a
   // Flow's parameters reach the verb that runs them without being reshaped.

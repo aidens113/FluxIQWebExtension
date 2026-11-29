@@ -32,6 +32,8 @@ import type {
 import type { WebAutomationFailureCode } from "@fluxiq-web-extension/domain/client";
 import type { ListExtractionOptions, ListExtractionOutcome } from "../extraction";
 import type { PageMove } from "../extraction/page-advance";
+import type { WebReadCapture } from "../extraction/read-capture";
+import type { WebHierarchySourceWatch } from "../extraction/hierarchy";
 import type { SnapshotCaptureOptions } from "../../shared/snapshot-capture-options";
 import type { ActionProgressPort } from "../../shared/action-progress";
 import type {
@@ -51,6 +53,8 @@ import type {
 import type { WebAutomationTextSighting } from "@fluxiq-web-extension/domain/client";
 
 export type ContentActionDependencies = {
+  /** Missing outside an authorized live command: every data read fails explicitly. */
+  readCapture?: WebReadCapture | undefined;
   /** The page as it is now; `includeHidden` also lists what is not rendered, flagged `hidden`. */
   captureSnapshot(options?: SnapshotCaptureOptions): DomSnapshot;
   /**
@@ -66,7 +70,7 @@ export type ContentActionDependencies = {
   resolveTarget(action: BrowserActionCommand): ResolvedTarget;
   describeElement(element: Element): DomElementDescriptor;
   /** Reads a value off the target, or refuses to when the target is a sensitive control (D2). */
-  extractElement(element: Element, options?: JsonObject): ExtractedElementValue;
+  extractElement(element: Element, options?: JsonObject, source?: WebHierarchySourceWatch): ExtractedElementValue;
   scrollElementIntoView(element: Element): void;
   setElementValue(element: HTMLInputElement | HTMLTextAreaElement, value: string): void;
   dispatchInputEvents(element: Element): void;
@@ -160,7 +164,7 @@ export type ContentActionDependencies = {
     evidence?: ActionResultEvidence,
     failureCode?: WebAutomationFailureCode
   ): BrowserActionResult;
-  failure(action: BrowserActionCommand, error: unknown, startedAt?: number): BrowserActionResult;
+  failure(action: BrowserActionCommand, error: unknown, startedAt?: number, evidence?: ActionResultEvidence): BrowserActionResult;
   /** The target was disabled, hidden, or covered: ACTION_REJECTED with a code. */
   rejected(
     action: BrowserActionCommand,

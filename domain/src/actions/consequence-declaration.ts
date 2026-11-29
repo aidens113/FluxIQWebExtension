@@ -44,6 +44,7 @@ export const WEB_AUTOMATION_ACTION_CONSEQUENCE_DECLARATION: Readonly<Record<WebA
   "web.dom.wait_for_selector": "not_required",
   "web.dom.wait_for_text": "not_required",
   "web.dom.extract": "not_required",
+  "web.dom.extract_hierarchy": "not_required",
   "web.dom.extract_list": "not_required",
   "web.dom.next_page": "not_required",
   "web.dom.capture_snapshot": "not_required",

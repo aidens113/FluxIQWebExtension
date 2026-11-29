@@ -7,8 +7,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readField } from "../../field-reader";
-import { normalizeExtractField } from "../../field-spec";
+import { readField } from "../../field";
+import { normalizeExtractField } from "../../field";
 import { fakeShadowDom } from "../../tests/fake-shadow-dom";
 import { ownStateMarkSources, stateMarkSources } from "..";
 

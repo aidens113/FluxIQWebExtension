@@ -12,8 +12,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { WebAutomationExtractField } from "@fluxiq-web-extension/domain/client";
-import { readField } from "../field-reader";
-import { normalizeExtractField } from "../field-spec";
+import { readField } from "../field";
+import { normalizeExtractField } from "../field";
 import { inferFields } from "../infer-fields";
 import { fakeShadowDom } from "./fake-shadow-dom";
 

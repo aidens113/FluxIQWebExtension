@@ -9,6 +9,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { automationStudioDatasetCaptureData, readAutomationStudioDatasetCaptureRecords } from "fluxiq/automation";
+import { captureFixture } from "../../../node-run/tests/capture-fixture";
 import type { JsonObject } from "fluxiq/core";
 import { webLlmShownPageText } from "../../../shown-page";
 import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebAutomationLlmEvidenceRuntime } from "../../..";
@@ -22,12 +24,14 @@ const WORDS = "Saved lists: Winter coats; Desk lamps; Garden chairs; Reading gla
 type Sent = { actionType: string; parameters: JsonObject };
 
 function runtimeOver(sent: Sent[]): WebAutomationLlmEvidenceRuntime {
+  const fixture = captureFixture([{ saved: WORDS }]);
   return createWebAutomationLlmEvidenceRuntime({
     eligibleSessionIds: () => ["session.one"],
+    readDatasetCaptureRecords: (input) => readAutomationStudioDatasetCaptureRecords({ reader: fixture.reader, recordsCapture: input.recordsCapture, datasetCaptures: input.datasetCaptures }),
     executeAction: async (_sessionId, command) => {
       sent.push({ actionType: command.actionType, parameters: command.parameters });
       if (command.actionType === "web.dom.extract_list") {
-        return { status: "succeeded", payload: { extracted: [{ saved: WORDS }], extraction: { recordCount: 1, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: ["saved"], missingFields: [] } } };
+        return { status: "succeeded", payload: { ...fixture.payload, extraction: { recordCount: 1, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: ["saved"], missingFields: [] } } };
       }
       if (command.actionType !== "web.dom.capture_snapshot") return { status: "succeeded" };
       const interactiveElements: JsonObject[] = [{ tagName: "button", selector: "#account", accessibleName: "Account" }];
@@ -56,10 +60,10 @@ test("Extract List reads one element named by its own handle as a one-row table 
   assert.equal(read.resultCode, "web.inspect.succeeded", JSON.stringify(read.evidence).slice(0, 600));
   // The page is asked for the element itself as the one item, its own words as the column.
   const dispatched = sent.find((entry) => entry.actionType === "web.dom.extract_list")?.parameters.extractList as JsonObject | undefined;
-  assert.deepEqual(dispatched, { item: LINE, fields: { saved: { selector: ":scope", kind: "text" } }, maxItems: 1 });
+  assert.deepEqual(dispatched, { item: LINE, fields: { saved: { selector: ":scope", kind: "text" } }, selection: { version: 1, limit: 1 } });
   // The rows come back as rows, under the read's rows key, an array of one.
-  const rows = ((read.evidence as JsonObject).read as JsonObject | undefined)?.extracted;
-  assert.deepEqual(rows, [{ saved: WORDS }]);
+  assert.deepEqual(automationStudioDatasetCaptureData.of(read)?.records, [{ saved: WORDS }]);
+  assert.equal(((read.evidence as JsonObject).read as JsonObject | undefined)?.extracted, undefined);
   assert.equal(read.recordSchema?.fields.find((field) => field.id === "saved")?.valueType, "string");
   assert.equal(read.recordSchema?.fields.length, 1);
 

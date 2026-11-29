@@ -158,10 +158,10 @@ export async function waitUntil(condition: () => boolean, windowMs: number, poll
  * `retries` is what the read has left of its Retry presses (see the header);
  * a caller that passes none gives this call a budget of its own.
  */
-export async function awaitListComplete(item: string, wanted: number, actionDeadline: number | undefined, retries: RetryBudget = newRetryBudget()): Promise<ListCompletion> {
+export async function awaitListComplete(item: string, wanted: number | undefined, actionDeadline: number | undefined, retries: RetryBudget = newRetryBudget()): Promise<ListCompletion> {
   for (let reveal = 0; reveal < LIST_REVEALS; reveal += 1) {
     const before = matchCount(item);
-    if (before === 0 || before >= wanted) return "complete";
+    if (before === 0 || (wanted !== undefined && before >= wanted)) return "complete";
     // A reveal that moved nothing waits for nothing, but a Retry already on
     // screen is still pressed: the failed part may be what the list ends on.
     const moved = revealListEnd(item);

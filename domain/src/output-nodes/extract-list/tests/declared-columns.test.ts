@@ -65,12 +65,12 @@ const recordOutput = {
 /** A row as a page that read every field would hand it back. */
 const sixColumnRow = { name: "synthetic-earbuds", price: "$39.99", rating: "4.4", url: "https://store.example/dp/SYNTH1", plus: "true", ad: null };
 
-function dispatched(parameters: JsonObject): { extractList: WebAutomationExtractListRequest; recordOutput: JsonObject } {
+function dispatched(parameters: JsonObject): { extractList: WebAutomationExtractListRequest; recordOutput: JsonObject; recordSelection?: JsonObject } {
   const dispatch = webAutomationExtractListDispatch(parameters);
   assert.equal(dispatch.ok, true, JSON.stringify(dispatch));
   if (!dispatch.ok) throw new Error("unreachable");
   const sent = dispatch.payload.parameters as JsonObject;
-  return { extractList: sent.extractList as unknown as WebAutomationExtractListRequest, recordOutput: dispatch.payload.recordOutput as JsonObject };
+  return { extractList: sent.extractList as unknown as WebAutomationExtractListRequest, recordOutput: dispatch.payload.recordOutput as JsonObject, ...(dispatch.payload.recordSelection === undefined ? {} : { recordSelection: dispatch.payload.recordSelection as JsonObject }) };
 }
 
 function storedColumns(recordOutputValue: JsonObject, row: JsonObject): string[] {
@@ -98,8 +98,8 @@ test("run 11: every column is stored and every condition runs by key, and the an
   // collection, from the record output's process (read-list redesign C3); a
   // minimum of zero stays on the page as well. The answer shows the declared four.
   assert.equal(Object.hasOwn(sent.extractList, "paginate"), false);
-  assert.equal(Object.hasOwn(sent.extractList, "dedupe"), false);
-  assert.deepEqual(sent.recordOutput.process, { dedupe: extractList.dedupe, minRows: 0, columns: ["name", "price", "rating", "url"] });
+  assert.deepEqual(sent.recordSelection, { dedupe: extractList.dedupe });
+  assert.deepEqual(sent.recordOutput.process, { minRows: 0, columns: ["name", "price", "rating", "url"] });
   assert.equal(sent.extractList.minItems, 0);
   // The read is one the dispatch's own reader reads back unchanged.
   assert.deepEqual(webAutomationExtractListRequestValue(sent.extractList), sent.extractList);
@@ -125,7 +125,7 @@ test("a helper an ordering names is stored and not shown", () => {
   const sent = dispatched({ extractList: sorted, recordOutput });
   assert.deepEqual(Object.keys(sent.extractList.fields), ["name", "price", "rating", "url", "plus", "ad"]);
   assert.deepEqual(sent.extractList.where?.slice(0, 2), [{ field: "ad", is: "absent" }, { field: "plus", is: "present" }]);
-  assert.deepEqual((sent.recordOutput.process as JsonObject).sort, [{ field: "plus", order: "desc" }]);
+  assert.deepEqual(sent.recordSelection?.sort, [{ field: "plus", order: "desc" }]);
   assert.deepEqual((sent.recordOutput.process as JsonObject).columns, ["name", "price", "rating", "url"]);
 });
 
@@ -135,7 +135,7 @@ test("a helper no current operation reads remains available in storage and hidde
   assert.deepEqual(Object.keys(sent.extractList.fields), ["name", "price", "rating", "url", "plus", "ad"]);
   assert.deepEqual(storedColumns(sent.recordOutput, sixColumnRow), ["name", "price", "rating", "url", "plus"]);
   assert.ok(schemaIds(sent.recordOutput).some(([id]) => id === "ad"), "an absent optional value does not erase its retained field");
-  assert.deepEqual(sent.recordOutput.process, { dedupe: extractList.dedupe, minRows: 0, columns: ["name", "price", "rating", "url"] });
+  assert.deepEqual(sent.recordOutput.process, { minRows: 0, columns: ["name", "price", "rating", "url"] });
   const dispatch = webAutomationExtractListDispatch({ extractList: unread, recordOutput });
   assert.deepEqual(dispatch.ok ? dispatch.droppedColumns ?? [] : undefined, []);
 });
@@ -148,7 +148,7 @@ test("no declared schema, a schema naming a column the read does not take, or on
   }
   // And the dispatch then sends the read as written, less what left the page
   // (read-list redesign C3), and asking for the rows it kept.
-  const { paginate: _paginate, dedupe: _dedupe, ...onePage } = extractList;
+  const { paginate: _paginate, ...onePage } = extractList;
   assert.deepEqual(dispatched({ extractList, recordOutput: null }).extractList, { ...onePage, answer: "kept" });
   // Since t489 a name the read does not take is matched to the column it means
   // before anything is hidden (`../stored-columns.ts`): `link` is the url
@@ -198,7 +198,7 @@ test("actual dispatch keeps authored schema order before the stored helpers and 
   assert.deepEqual(schemaIds(sent.recordOutput).map(([id]) => id), ["gamma", "alpha", "beta", "delta", "epsilon"]);
   assert.deepEqual(Object.keys(sent.extractList.fields), ["alpha", "beta", "gamma", "delta", "epsilon"]);
   assert.deepEqual(sent.extractList.where, [{ field: "delta", is: "present" }]);
-  assert.deepEqual((sent.recordOutput.process as JsonObject).sort, [{ field: "beta", order: "asc" }]);
+  assert.deepEqual(sent.recordSelection?.sort, [{ field: "beta", order: "asc" }]);
   assert.deepEqual((sent.recordOutput.process as JsonObject).columns, ["gamma", "alpha"]);
   const excluded = (sent.recordOutput.schema as { fields: { id: string; handling?: string }[] }).fields.find((field) => field.id === "epsilon");
   assert.equal(excluded?.handling, "exclude");
@@ -229,6 +229,7 @@ test("t510: a schema of the declared columns and a process.sort on a helper stor
   assert.deepEqual(Object.keys(sent.extractList.fields), ALL_TASK_COLUMNS);
   assert.deepEqual(schemaIds(sent.recordOutput), ALL_TASK_COLUMNS.map((id) => [id, null]));
   assert.deepEqual(sent.recordOutput.process, { sort: [{ field: "due", order: "asc" }], columns: ["title", "owner", "status"] });
+  assert.equal(sent.recordSelection, undefined);
   // `archived` was read to filter by: it stays a column and its condition still names it.
   assert.deepEqual(sent.extractList.where, [{ field: "archived", is: "absent" }]);
 });
@@ -275,7 +276,8 @@ test("t970: a helper Core's anyOf, compare or derive reads is stored and not sho
 test("t510: a helper the read's own sort names is stored and not shown", () => {
   const sent = dispatched({ extractList: { ...tasks, sort: [{ field: "due", order: "asc" }] }, recordOutput: { datasetId: "tasks", writeMode: "append", schema: taskSchema("title", "owner", "status") } });
   assert.deepEqual(schemaIds(sent.recordOutput).map(([id]) => id), ALL_TASK_COLUMNS);
-  assert.deepEqual(sent.recordOutput.process, { sort: [{ field: "due", order: "asc" }], columns: ["title", "owner", "status"] });
+  assert.deepEqual(sent.recordOutput.process, { columns: ["title", "owner", "status"] });
+  assert.deepEqual(sent.recordSelection, { sort: [{ field: "due", order: "asc" }] });
 });
 
 /**

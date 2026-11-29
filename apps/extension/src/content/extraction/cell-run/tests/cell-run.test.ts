@@ -15,8 +15,8 @@ import {
   type WebAutomationExtractField,
   type WebAutomationExtractionProposal
 } from "@fluxiq-web-extension/domain/client";
-import { readField } from "../../field-reader";
-import { normalizeExtractField } from "../../field-spec";
+import { readField } from "../../field";
+import { normalizeExtractField } from "../../field";
 import { inferFields } from "../../infer-fields";
 import { itemFilterFor } from "../../item-filter";
 import { fakeShadowDom } from "../../tests/fake-shadow-dom";

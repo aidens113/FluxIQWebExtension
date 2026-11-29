@@ -21,3 +21,4 @@ export * from "./rows-order";
 export * from "./stored-columns";
 export * from "./swapped-name";
 export { webAutomationDedupeLinkIdentity } from "./dedupe-link-identity";
+export { webAutomationCompleteRecordOutput } from "./complete-record-output";

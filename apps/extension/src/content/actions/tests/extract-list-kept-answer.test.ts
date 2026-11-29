@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { extractListAction } from "../extract-list";
+import { extractListAction } from "../extract";
 import type { ListExtractionOutcome } from "../../extraction";
 import type { ContentActionDependencies } from "../types";
 import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation, WebAutomationExtractListRequest } from "../../types";

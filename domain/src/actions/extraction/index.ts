@@ -16,3 +16,5 @@ export * from "./schema";
 export * from "./seen-values";
 export * from "./summary";
 export * from "./value-shown";
+export * from "./capture";
+export * from "./selection";

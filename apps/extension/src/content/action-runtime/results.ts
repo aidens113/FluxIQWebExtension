@@ -93,6 +93,9 @@ export type ActionResultEvidence = {
   element?: DomElementDescriptor | undefined;
   snapshot?: DomSnapshot | undefined;
   extracted?: JsonValue | undefined;
+  datasetCaptures?: BrowserActionResult["datasetCaptures"];
+  recordsCapture?: BrowserActionResult["recordsCapture"];
+  readPreview?: BrowserActionResult["readPreview"];
   extraction?: BrowserActionResult["extraction"];
   dialog?: BrowserActionResult["dialog"];
   /** A snapshot asked to detect a structure: what it found, or why nothing. Structure only, never a value (D3). */
@@ -154,7 +157,7 @@ export type ActionResultEvidence = {
  * this lift is a shortcut rather than a second mechanism; anything else is an
  * action that ran and failed for a reason no code names.
  */
-export function actionFailure(action: BrowserActionCommand, error: unknown, startedAt = Date.now()): BrowserActionResult {
+export function actionFailure(action: BrowserActionCommand, error: unknown, startedAt = Date.now(), evidence: ActionResultEvidence = {}): BrowserActionResult {
   const message = error instanceof Error ? error.message : "Action failed.";
   const reported = reportedFailure(error);
   const classified = reported ?? classifyWebAutomationFailure(error, { status: "failed", actionType: action.actionType, message });
@@ -164,7 +167,7 @@ export function actionFailure(action: BrowserActionCommand, error: unknown, star
     validation: { status: "none", reason: "not-yet-validated" },
     message,
     failure: classified ?? webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNKNOWN, { actual: message })
-  }, resolution ? { resolution } : {});
+  }, { ...evidence, ...(resolution ? { resolution } : {}) });
 }
 
 /** The failure record a thrower attached, when its code is one the closed set names. */
@@ -620,6 +623,9 @@ function buildResult(
   const snapshot = evidence.snapshot ?? (captureSettings.snapshots || core.status !== "succeeded" ? captureSnapshot() : undefined);
   if (snapshot) result.snapshot = snapshot;
   if (evidence.extracted !== undefined) result.extracted = evidence.extracted;
+  if (evidence.datasetCaptures !== undefined) result.datasetCaptures = evidence.datasetCaptures;
+  if (evidence.recordsCapture !== undefined) result.recordsCapture = evidence.recordsCapture;
+  if (evidence.readPreview !== undefined) result.readPreview = evidence.readPreview;
   if (evidence.extraction) result.extraction = evidence.extraction;
   if (evidence.dialog) result.dialog = evidence.dialog;
   if (evidence.structure) result.structure = evidence.structure;

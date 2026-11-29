@@ -1,13 +1,13 @@
+import { createCapturedRuntimeFixture } from "./capture-fixture";
 // The library verb, end to end against a stub gateway: the model names a node,
 // the node runs through the same command the built Flow dispatches, and what
 // comes back says which step the Flow now contains.
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AutomationStudioActionPermissionGate } from "fluxiq/automation";
+import { AutomationStudioActionPermissionGate, automationStudioDatasetCaptureData } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import {
-  createWebAutomationLlmEvidenceRuntime,
   webRunnableNode,
   webRunnableNodeIds,
   WEB_LLM_DETECT_STRUCTURE_TOOL_ID,
@@ -43,22 +43,22 @@ test("the runnable library is derived from the domain's own node definitions", (
   assert.equal(webRunnableNode("builtin.logic.and"), undefined);
 });
 
-test("the runtime offers detection beside Core's library verb, and says it runs nodes", () => {
-  const runtime = createWebAutomationLlmEvidenceRuntime(stub().gateway);
-  assert.deepEqual(runtime.tools.map((tool) => tool.toolId), ["web.detect_repeating_structure", "web.describe_element"]);
+test("the runtime offers retained-view expansion beside Core's library verb, and says it runs nodes", () => {
+  const runtime = createCapturedRuntimeFixture(stub().gateway);
+  assert.deepEqual(runtime.tools.map((tool) => tool.toolId), ["web.show_more"]);
   // `runnable` is said beside the first look, because Core narrows the library
   // it offers to it and a refusal names it back (`../../tools.ts`).
   assert.deepEqual(runtime.runsNodes, {
     initial: { node: SNAPSHOT, parameters: {}, consequences: [] },
     // The node Core runs with the start location as the build's opening call.
     arrival: { node: "web.output.browser-navigate", parameter: "url" },
-    runnable: webRunnableNodeIds()
+    runnable: webRunnableNodeIds().filter((id) => id !== SNAPSHOT)
   });
 });
 
 test("running a node dispatches the node's own command and records the step it becomes", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   // The look first, so the packet the handle comes from has been shown.
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   assert.equal(looked.effectApplied, false);
@@ -89,7 +89,7 @@ test("running a node dispatches the node's own command and records the step it b
 
 test("a node run reads a handle written the old way, `target.N`, as the `tN` the packet printed (t223)", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   const handle = shownPageLines(looked.evidence)[0]!.target;
   assert.match(handle, /^t[1-9][0-9]*$/u, "the domain mints `tN`");
@@ -109,7 +109,7 @@ test("a node run reads a handle written the old way, `target.N`, as the `tN` the
 
 test("a node that fails is a result, under its own name, and never a step of the Flow", async () => {
   const stubbed = stub({ failClick: true });
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   const handle = shownPageLines(looked.evidence)[0]!.target;
   const failed = await runtime.executeTool({ ...PROJECT, callId: "call.two", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: CLICK, parameters: { target: { handle } }, consequences: [] } });
@@ -127,7 +127,7 @@ test("a node that fails is a result, under its own name, and never a step of the
 
 test("a node this domain cannot run is refused with the ones it can, and nothing is captured", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const refused = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "builtin.logic.and", parameters: { target: { handle: "target.1" } }, consequences: [] } });
   const evidence = refused.evidence as JsonObject & { detail: { reason: string; instead: string[] } };
   assert.equal(evidence.ok, false);
@@ -140,7 +140,7 @@ test("a node this domain cannot run is refused with the ones it can, and nothing
 
 test("a declared consequence nobody permitted refuses the run, and nothing is dispatched", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   const handle = shownPageLines(looked.evidence)[0]!.target;
   const before = stubbed.commands.length;
@@ -170,7 +170,7 @@ test("a declared consequence nobody permitted refuses the run, and nothing is di
 // authority; reading the list is the instruction being carried out.
 test("a node that only reads runs under a gate that permits nothing, whatever it declared", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const gate = new AutomationStudioActionPermissionGate({ stage: "authoring", permittedConsequences: [] });
   await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
 
@@ -195,7 +195,7 @@ test("a node that only reads runs under a gate that permits nothing, whatever it
 
 test("a press that would move money still stops and asks, under that same gate", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const gate = new AutomationStudioActionPermissionGate({ stage: "authoring", permittedConsequences: [] });
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   const handle = shownPageLines(looked.evidence)[0]!.target;
@@ -222,7 +222,7 @@ test("a press that would move money still stops and asks, under that same gate",
 const NAVIGATE = "web.output.browser-navigate";
 const START = "https://example.test/start";
 
-async function lookedHandle(runtime: ReturnType<typeof createWebAutomationLlmEvidenceRuntime>): Promise<string> {
+async function lookedHandle(runtime: ReturnType<typeof createCapturedRuntimeFixture>): Promise<string> {
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   return shownPageLines(looked.evidence)[0]!.target;
 }
@@ -237,7 +237,7 @@ function askedNothing() {
 // true` and was left `taken`, never added. A run node's result says only that
 // it can be added; it is in the Flow once added, as the draft entry shows.
 test("a node run's result says it is addable, never that it is in the Flow; a written step says it is", async () => {
-  const runtime = createWebAutomationLlmEvidenceRuntime(stub().gateway);
+  const runtime = createCapturedRuntimeFixture(stub().gateway);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   assert.equal((looked.evidence as JsonObject).addable, false);
   assert.equal("inFlow" in (looked.evidence as JsonObject), false);
@@ -246,7 +246,7 @@ test("a node run's result says it is addable, never that it is in the Flow; a wr
   assert.equal(pressed.resultCode, "web.action.succeeded");
   assert.equal((pressed.evidence as JsonObject).addable, true);
   assert.equal("inFlow" in (pressed.evidence as JsonObject), false);
-  const writing = createWebAutomationLlmEvidenceRuntime(stub().gateway);
+  const writing = createCapturedRuntimeFixture(stub().gateway);
   const written = await writing.executeTool({ ...PROJECT, callId: "call.two", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: CLICK, parameters: { target: { handle: await lookedHandle(writing) } }, consequences: ["modify_existing"], write: true } });
   assert.equal(written.resultCode, "core.run_node.written");
   assert.equal((written.evidence as JsonObject).inFlow, true);
@@ -255,7 +255,7 @@ test("a node run's result says it is addable, never that it is in the Flow; a wr
 
 test("a written press is resolved into the step the Flow keeps and is not pressed, and nobody is asked", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const handle = await lookedHandle(runtime);
   const gate = askedNothing();
   const written = await runtime.executeTool({
@@ -281,7 +281,7 @@ test("a written press is resolved into the step the Flow keeps and is not presse
 
 test("a written step carrying a bound value keeps it untouched, and counts it as given", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   await lookedHandle(runtime);
   const url = { $state: { path: "site", fallback: START } };
   const written = await runtime.executeTool({
@@ -295,7 +295,7 @@ test("a written step carrying a bound value keeps it untouched, and counts it as
 
 test("a written step is held to the node's parameters: a required one missing, or one of the wrong kind, is refused", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   await lookedHandle(runtime);
   const missing = await runtime.executeTool({ ...PROJECT, callId: "call.two", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: NAVIGATE, parameters: {}, consequences: [], write: true } });
   const missingEvidence = missing.evidence as JsonObject & { code: string; detail: { reason: string; missing?: string[] } };
@@ -312,7 +312,7 @@ test("a written step is held to the node's parameters: a required one missing, o
 
 test("a written mutating step must declare its consequences readably, as a live one must", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const handle = await lookedHandle(runtime);
   const undeclared = await runtime.executeTool({ ...PROJECT, callId: "call.two", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: CLICK, parameters: { target: { handle } }, write: true } });
   assert.equal((undeclared.evidence as JsonObject & { detail: { reason: string } }).detail.reason, "missing_input_keys");
@@ -324,7 +324,7 @@ test("a written mutating step must declare its consequences readably, as a live 
 
 test("a written step whose handle names nothing is refused as a live one is", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   await lookedHandle(runtime);
   const refused = await runtime.executeTool({ ...PROJECT, callId: "call.two", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: CLICK, parameters: { target: { handle: "t999" } }, consequences: [], write: true } });
   assert.equal((refused.evidence as JsonObject & { code: string }).code, "target_unobserved");
@@ -333,7 +333,7 @@ test("a written step whose handle names nothing is refused as a live one is", as
 
 test("write must be a boolean, and write: false is an ordinary live run", async () => {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
   const handle = await lookedHandle(runtime);
   const odd = await runtime.executeTool({ ...PROJECT, callId: "call.two", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: CLICK, parameters: { target: { handle } }, consequences: [], write: "yes" } });
   assert.equal((odd.evidence as JsonObject & { detail: { reason: string } }).detail.reason, "unexpected_input_keys");
@@ -407,7 +407,7 @@ test("another list on the same page, or the same list on another path, is anothe
 });
 
 test("a press and a look carry no list code", async () => {
-  const runtime = createWebAutomationLlmEvidenceRuntime(stub().gateway);
+  const runtime = createCapturedRuntimeFixture(stub().gateway);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   assert.equal(looked.draft !== undefined && "reads" in looked.draft, false);
   const handle = shownPageLines(looked.evidence)[0]!.target;
@@ -433,7 +433,7 @@ function listPage(location: string, structure: JsonValue): WebLlmEvidenceGateway
 
 /** Detect the list on a page at `location` and read it by its handle; the code its draft statement sent. */
 async function readsOf(location: string, structure: JsonValue, extra: JsonObject): Promise<unknown> {
-  const runtime = createWebAutomationLlmEvidenceRuntime(listPage(location, structure));
+  const runtime = createCapturedRuntimeFixture(listPage(location, structure));
   const detected = await runtime.executeTool({ ...PROJECT, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
   const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
   const result = await runtime.executeTool({ ...PROJECT, callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: { handle, ...extra } }, consequences: [] } });
@@ -443,7 +443,7 @@ async function readsOf(location: string, structure: JsonValue, extra: JsonObject
 
 test("a list read the model wrote out by hand is refused before it goes out, as a guess at what it was never shown (t432)", async () => {
   const gateway = listPage(RESULTS_ONE, CARDS);
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const result = await runtime.executeTool({ ...PROJECT, callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: { item: ".card", fields: { name: ".name" } } }, consequences: [] } });
   assert.equal(result.effectApplied, false);
   assert.equal(gateway.reads, 0, "nothing was read");
@@ -474,7 +474,7 @@ test("an in-place press's draft statement says which lines it changed, as its ou
       return { status: "succeeded", payload: { value: "ok" } };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   assert.equal(looked.draft !== undefined && "changed" in looked.draft, false);
   const handle = shownPageLines(looked.evidence).find((line) => line.words === "Add to cart")!.target;
@@ -507,7 +507,7 @@ test("a handle from another page is refused as stale with the page as it is now,
       return command.actionType === "web.dom.capture_snapshot" ? { status: "succeeded", payload: { snapshot: pageOf(at) } } : { status: "succeeded" };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const look = async (callId: string) => await runtime.executeTool({ ...PROJECT, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   const towelsAdd = shownHandle((await look("look-towels")).evidence, "Add to cart: towels");
   at = "napkins";
@@ -530,8 +530,8 @@ test("a handle from another page is refused as stale with the page as it is now,
 // Core checks them before carrying them. Run `run-mvbr0w7e-6a01c05b`'s repair
 // resent one condition every row met six times because nothing said so. A
 // library catalogue rather than a store.
-test("a list read's statement says what each condition kept and rejected, with the values it read on kept rows; a look says none", async () => {
-  const counted = { applied: 3, kept: 3, rejected: [0, 1], unfiltered: false, keptValues: [["On loan", "Available"], ["1998"]] };
+test("a captured list read retains condition counts and full private rows without showing raw kept values; a look says none", async () => {
+  const counted = { applied: 3, kept: 3, rejected: [0, 1], unfiltered: false };
   const gateway: WebLlmEvidenceGateway = {
     eligibleSessionIds: () => ["session.one"],
     structureDetectionSessionIds: () => ["session.one"],
@@ -541,16 +541,65 @@ test("a list read's statement says what each condition kept and rejected, with t
       return { status: "succeeded", payload: { extracted, extraction: { recordCount: 3, pagesRead: 1, itemsSeen: 4, truncated: false, fieldNames: ["name", "status"], missingFields: [], conditions: counted } } };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const detected = await runtime.executeTool({ ...PROJECT, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
   const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
   const result = await runtime.executeTool({ ...PROJECT, callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: { handle } }, consequences: [] } });
   assert.equal(result.effectApplied, true, JSON.stringify(result.evidence).slice(0, 400));
-  assert.deepEqual(result.draft?.conditions, [{ kept: 3, rejected: 0, keptValues: ["On loan", "Available"] }, { kept: 2, rejected: 1, keptValues: ["1998"] }]);
+  assert.deepEqual(result.draft?.conditions, [{ kept: 3, rejected: 0, keptValues: [] }, { kept: 2, rejected: 1, keptValues: [] }]);
+  assert.deepEqual(automationStudioDatasetCaptureData.of(result)?.records, [{ name: "The Long Shore", status: "On loan" }, { name: "Tidewater", status: "Available" }, { name: "Salt Marsh", status: "On loan" }]);
   const shown = JSON.stringify(result.evidence);
-  for (const value of ["On loan", "Available", "1998"]) assert.equal(shown.includes(JSON.stringify(value)), true, value);
+  for (const value of ["On loan", "Available", "1998"]) assert.equal(shown.includes(JSON.stringify(value)), false, value);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   assert.equal(looked.draft !== undefined && "conditions" in looked.draft, false);
+});
+
+test("captured exploration and saved replay admit only metadata without reading raw hints or unknown getters", async () => {
+  for (const mode of ["sentinel", "getter"] as const) {
+    const sentinel = "client-private-metadata-sentinel";
+    const rows = [{ name: "complete-private-source-sentinel", product: "complete", category: "public", price: "1", stock: "1" }];
+    const conditions: JsonObject = { applied: 1, kept: 1, rejected: [0], unfiltered: false };
+    const extraction: JsonObject = { recordCount: 1, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: ["name"], missingFields: [], conditions };
+    let getterReads = 0;
+    const hint = (value: JsonValue): PropertyDescriptor => mode === "sentinel" ? { enumerable: true, value } : { enumerable: true, get: () => {
+      getterReads += 1;
+      throw new Error("raw captured hint must not be inspected");
+    } };
+    Object.defineProperty(conditions, "keptValues", hint([[sentinel]]));
+    Object.defineProperty(extraction, "rejectedSamples", hint([[{ name: sentinel }]]));
+    Object.defineProperty(extraction, "unknownNestedSource", hint({ nested: [sentinel] }));
+    const place: JsonObject = { kind: "page", value: 4 };
+    Object.defineProperty(place, "unknownGetter", hint(sentinel));
+    extraction.place = place;
+    const nested: JsonObject = { unknownClientTree: { nested: [sentinel] } };
+    Object.defineProperty(nested, "unknownGetter", hint(sentinel));
+    const payload = { extracted: rows, extraction, result: nested, unknownClientTree: { nested: [sentinel] } };
+    Object.defineProperty(payload, "unknownGetter", hint(sentinel));
+    const runtime = createCapturedRuntimeFixture({
+      eligibleSessionIds: () => ["session.one"],
+      structureDetectionSessionIds: () => ["session.one"],
+      executeAction: async (_sessionId, command) => command.actionType === "web.dom.capture_snapshot"
+        ? { status: "succeeded", payload: { snapshot: page("Metadata fixture", 0), structure: structuredClone(ROWS) } }
+        : { status: "succeeded", payload }
+    });
+    const detected = await runtime.executeTool({ ...PROJECT, callId: `detect.${mode}`, toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
+    const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
+    const explored = await runtime.executeTool({ ...PROJECT, callId: `explore.${mode}`, toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
+      value: { node: EXTRACT, parameters: { extractList: { handle } }, consequences: [] } });
+    const saved = explored.draft?.ranWith?.parameters;
+    if (typeof saved !== "object" || saved === null || Array.isArray(saved)) assert.fail("the actual read must retain its executable saved binding");
+    const replayed = await runtime.executeTool({ ...PROJECT, callId: `replay.${mode}`, toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
+      value: { replay: "step", node: EXTRACT, parameters: saved, consequences: [] } });
+    assert.equal(explored.resultCode, "web.inspect.succeeded");
+    assert.equal(replayed.resultCode, "core.replay.replayed", JSON.stringify(replayed.evidence));
+    for (const result of [explored, replayed]) {
+      assert.deepEqual(automationStudioDatasetCaptureData.of(result)?.records, rows);
+      assert.equal(automationStudioDatasetCaptureData.stageOf(result), "read");
+      assert.doesNotMatch(JSON.stringify(result), /client-private-metadata-sentinel|complete-private-source-sentinel/u);
+      assert.match(JSON.stringify(result), /recordsCapture/u);
+    }
+    assert.equal(getterReads, 0, mode);
+  }
 });
 
 // I3: the model's own read of a list names the list by the site's structure and the place its pager said, beside the rows.
@@ -564,7 +613,7 @@ test("a live list read carries its listKey, and the place its pager said where i
     }
   };
   let paged = false;
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const read = async (callId: string, handle: string) => (await runtime.executeTool({ ...PROJECT, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: { handle } }, consequences: [] } })).evidence as JsonObject;
   const first = (await runtime.executeTool({ ...PROJECT, callId: "detect.1", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} })).evidence as WebLlmRepeatingStructure;
   const unpaged = (await read("read.1", first.extraction)).read as JsonObject;
@@ -578,7 +627,7 @@ test("a live list read carries its listKey, and the place its pager said where i
   assert.equal(again.place, "page=4");
 });
 
-test("a list read a Flow would refuse is refused where it is written, naming why, and nothing is read (t869)", async () => {
+test("intermediate reads permit read dedupe separately, while unsupported answer processing is refused before reading", async () => {
   let reads = 0;
   const gateway: WebLlmEvidenceGateway = {
     eligibleSessionIds: () => ["session.one"], structureDetectionSessionIds: () => ["session.one"],
@@ -588,18 +637,23 @@ test("a list read a Flow would refuse is refused where it is written, naming why
       return { status: "succeeded", payload: { extracted: [], extraction: { recordCount: 0, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: [], missingFields: [] } } };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const detected = await runtime.executeTool({ ...PROJECT, callId: "detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
   const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
   const recordOutput = { datasetId: "working", writeMode: "replace", purpose: "intermediate" };
-  const refused = await runtime.executeTool({ ...PROJECT, callId: "read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
+  const selected = await runtime.executeTool({ ...PROJECT, callId: "read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
     value: { node: EXTRACT, parameters: { extractList: { handle, dedupe: true }, recordOutput }, consequences: [] } });
-  assert.equal(reads, 0);
-  assert.equal(refused.effectApplied, false);
-  assert.match(JSON.stringify(refused.evidence), /record_output\.intermediate_process_unsupported/u);
+  assert.equal(reads, 1);
+  assert.equal(selected.effectApplied, true);
+  assert.deepEqual(automationStudioDatasetCaptureData.of(selected)?.records, []);
   await runtime.executeTool({ ...PROJECT, callId: "read.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
     value: { node: EXTRACT, parameters: { extractList: { handle }, recordOutput }, consequences: [] } });
-  assert.equal(reads, 1, "the same read with no dedupe goes out");
+  assert.equal(reads, 2, "the same read with no dedupe goes out");
+  const refused = await runtime.executeTool({ ...PROJECT, callId: "read.3", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
+    value: { node: EXTRACT, parameters: { extractList: { handle }, recordOutput: { ...recordOutput, process: { limit: 1 } } }, consequences: [] } });
+  assert.equal(reads, 2, "unsupported answer processing still refuses before dispatch");
+  assert.equal(refused.effectApplied, false);
+  assert.match(JSON.stringify(refused.evidence), /record_output\.intermediate_process_unsupported/u);
 });
 
 test("an incomplete-text list refusal reaches the builder with executable disclosure recovery", async () => {
@@ -613,7 +667,7 @@ test("an incomplete-text list refusal reaches the builder with executable disclo
         actual: "incomplete_text: field description contains an unexpanded text disclosure; expand it with an explicit registered row-bound click before reading the field again" } };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const detected = await runtime.executeTool({ ...PROJECT, callId: "detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
   const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
   const failed = await runtime.executeTool({ ...PROJECT, callId: "read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
@@ -648,7 +702,7 @@ async function nextPageAfterRead(answer: (command: { actionType: string }) => { 
       return { status: "succeeded", payload: { extracted: [{ name: "Night train" }], extraction: { recordCount: 1, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: ["name"], missingFields: [] } } };
     }
   };
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const detected = (await runtime.executeTool({ ...PROJECT, callId: "detect.1", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} })).evidence as WebLlmRepeatingStructure;
   const read = (await runtime.executeTool({ ...PROJECT, callId: "read.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: { handle: detected.extraction } }, consequences: [] } })).evidence as JsonObject;
   const moved = await runtime.executeTool({ ...PROJECT, callId: "next.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: NEXT_PAGE, parameters: { nextPage: { list: detected.extraction } }, consequences: [] } });

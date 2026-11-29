@@ -47,7 +47,6 @@
 // within the 80 characters Core keeps of it.
 
 import type { JsonObject } from "fluxiq/core";
-import { WEB_AUTOMATION_EXTRACT_MAX_ITEMS } from "../../actions/extraction";
 
 /**
  * Words of a scraping request. A tag of two words is ranked as both.
@@ -264,17 +263,9 @@ export const WEB_AUTOMATION_EXTRACT_LIST_DESCRIPTION = [
  * later, confirmed all eight friend requests where four were asked
  * (`run-mv0fuual-f9e6f089`). Paging's returned room paid for the clause.
  *
- * **Opening kept rows' collapsed text is the last clause (t752, 2026-10-20),
- * 96 characters, the rest of paging's room.** A read whose kept rows were cut
- * behind a "Read more" was refused `incomplete_text`, and the repair a build had
- * to write was a second Flow shape around the read, which failed three rounds
- * running; with no conditions on its first read it pressed every row of a long
- * list a step at a time and ran out of time. The read presses each kept row's
- * own control itself now (`actions/extraction/request.ts`): unit C made it the
- * opt-in `discloseText?: true`, and unit C2 the default, since such a row was
- * always refused, so the clause says the read does it and how to stop it, and
- * never asks for the default. Its example is a review list, a kind of site no
- * realistic scenario is. At 697 of 700 there are 3 characters left.
+ * Captured reads preserve one source state, so opening text and paging are
+ * explicit Flow actions. Saved disclosure permission remains compatible only
+ * when the requested text is already readable without changing the source.
  *
  * **A span of dates, `within: "7 days"` (t800, K1), is 18 characters, fitted
  * on 2026-10-29.** Since t790 a bound may be a date and since t800 one relative
@@ -303,8 +294,8 @@ export const WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR = [
   "tN: a line in/above the list (none: largest). All columns kept; fields picks some.",
   "where is optional: omit it for data; narrow action rows here before a repeat. atMost/greaterThan/equals, contains/startsWith/endsWith/matches; within: \"7 days\"; list = any; not: true inverts; badge: is: \"present\".",
   "link=absolute URL, @href=raw href.",
-  `Reads this page only. Across collected rows: dedupe?: true|key, sort?: "key desc", minItems (default 1, 0 = none), maxItems <=${WEB_AUTOMATION_EXTRACT_MAX_ITEMS}.`,
-  `Opens each kept row's own "Read more" (long text) itself; discloseText: false stops it.`
+  'Reads loaded page only. Read selection: dedupe?: true|key, sort?: "key desc", minItems (default 1, 0 = none), maxItems only for an explicit read limit.',
+  'Explicit Flow actions disclose/page; reads never click or scroll.'
 ].join(" ");
 
 /**
@@ -372,11 +363,8 @@ export const WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR = [
  * shown" would become "the cheapest five". `false` and `[]` declare the keys,
  * show where they go and change nothing; the grammar shows what they say.
  *
- * `discloseText` is the exception that proves the rule (t752 C2): a key the
- * example omits is refused beside `extractList`, and its value that changes
- * nothing is `true`, the default -- each kept row's collapsed text is opened.
- * Declared `false`, as unit C first had it, every read copied from the example
- * would have stopped opening it.
+ * No implicit disclosure option is added by the example. Explicit disclosure
+ * actions run before a captured read when its text is not yet readable.
  */
 export const WEB_AUTOMATION_EXTRACT_LIST_EXAMPLE: JsonObject = {
   handle: "t12",
@@ -384,6 +372,5 @@ export const WEB_AUTOMATION_EXTRACT_LIST_EXAMPLE: JsonObject = {
   where: [{ field: "promoted", is: "absent" }],
   dedupe: false,
   sort: [],
-  minItems: 1,
-  discloseText: true
+  minItems: 1
 };

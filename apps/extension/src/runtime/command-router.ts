@@ -10,6 +10,7 @@ import { currentAutomationTabId } from "./automation-tab";
 import { runFactCheck } from "./fact-check-runner";
 import type { MergeFrameSnapshots } from "./look-across-frames";
 import { runSnapshotCapture } from "./snapshot-runner";
+import type { ContentDatasetCaptureContext } from "../shared/dataset-capture";
 
 export type ExtensionRuntimeCommandRouterOptions = {
   activeTabId(): number | undefined;
@@ -44,7 +45,7 @@ export class ExtensionRuntimeCommandRouter {
    * grants rather than the tab in front (`action-runner.ts`). `progress`: where
    * the command's waits are told while it runs (t1099).
    */
-  async executeAction(action: BrowserActionCommand, options: { leased?: boolean; progress?: ActionProgressPort } = {}): Promise<void> {
+  async executeAction(action: BrowserActionCommand, options: { leased?: boolean; progress?: ActionProgressPort; datasetCapture?: ContentDatasetCaptureContext } = {}): Promise<void> {
     const request: Parameters<typeof runBrowserActionCommand>[0] = {
       action,
       // Every command FluxIQ sends shares the worker's one page-load pace, so
@@ -62,6 +63,7 @@ export class ExtensionRuntimeCommandRouter {
     if (this.options.mergeFrameSnapshots) request.mergeFrameSnapshots = this.options.mergeFrameSnapshots;
     if (options.leased === true) request.leased = true;
     if (options.progress !== undefined) request.progress = options.progress;
+    if (options.datasetCapture !== undefined) request.datasetCapture = options.datasetCapture;
     const noteDispatch = this.options.noteDispatch;
     if (noteDispatch) request.noteDispatch = async (tabId, frameId) => await noteDispatch(action.commandId, tabId, frameId);
     try {

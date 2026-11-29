@@ -44,9 +44,6 @@ export type WebAutomationRecordOutput = Omit<AutomationStudioRecordOutput, "reco
 /** What the dataset is built from: a recorded list extraction, or the same four parts of one a Flow authored. */
 export type WebAutomationRecordOutputSource = Pick<WebAutomationRecordedListExtraction, "datasetId" | "label" | "request" | "fieldLabels">;
 
-/** Core's default for the rows one capture keeps (`AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS`). */
-const DEFAULT_MAX_RECORDS = 1_000;
-
 /** Core's bound on a field label (`labelMaxLength`). */
 const LABEL_MAX_LENGTH = 200;
 
@@ -57,10 +54,8 @@ const LABEL_MAX_LENGTH = 200;
  * `writeMode` is `append`, so a Flow's later passes over a list add to the rows
  * the earlier ones stored rather than replacing them.
  *
- * `maxRecords` is Core's default, the most one capture -- one read of one page
- * -- keeps. It no longer comes from the read's `maxItems`: that is a bound on
- * every row the run collects, which the dispatch declares as the output's
- * `process.limit` (`./one-page-read.ts`, read-list redesign C3).
+ * Capture and computation have no infrastructure row limit. Deliberate read
+ * selection and answer-only process.limit are declared by their own adapters.
  */
 export function webAutomationRecordOutput(definition: WebAutomationRecordOutputSource): WebAutomationRecordOutput {
   const taken = new Set<string>();
@@ -72,8 +67,8 @@ export function webAutomationRecordOutput(definition: WebAutomationRecordOutputS
       // A link's target is a URL; everything else the page reads is text. A
       // number on the page is text too, because nothing has parsed it.
       valueType: (spec?.kind === "link" ? "url" : "string") satisfies AutomationStudioRecordValueType,
-      // A field is required unless it was picked as optional: an optional field
-      // the page cannot read is `null`, which Core stores as an absent key (D16).
+      // Preserve the existing derived schema contract: required unless the
+      // field explicitly declares otherwise. Original capture is independent.
       required: spec?.required !== false,
       ...(spec?.handling !== undefined ? { handling: spec.handling } : {})
     };
@@ -82,8 +77,7 @@ export function webAutomationRecordOutput(definition: WebAutomationRecordOutputS
     datasetId: definition.datasetId,
     label: definition.label,
     schema: { schemaVersion: "0.1", fields },
-    writeMode: "append",
-    maxRecords: DEFAULT_MAX_RECORDS
+    writeMode: "append"
   };
 }
 

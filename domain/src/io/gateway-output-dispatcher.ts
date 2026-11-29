@@ -2,7 +2,7 @@ import { webHostFailure, webHostThrownFailure } from "../runtime/host-failure";
 import { webActionabilityFromPayload, webActionabilityProperty } from "../actions/actionability";
 import type { FluxIQ, OutputDispatchRequest, OutputDispatchResult } from "fluxiq";
 import type { JsonObject } from "fluxiq/core";
-import { automationStudioEvidenceBuildScope } from "fluxiq/automation";
+import { automationStudioEvidenceBuildScope, automationStudioDatasetCaptureData, readAutomationStudioDatasetCaptureRecords } from "fluxiq/automation";
 import { ClientGatewayCommandContext, ClientGatewayRequiredCommandContext } from "fluxiq/client-gateway";
 import { webAutomationClearedCheckWaitValue } from "../actions/cleared-check-wait";
 import { webAutomationClearedLayersValue } from "../actions/cleared-layers";
@@ -14,6 +14,8 @@ import { webAutomationInterruptedDispatchReading, webAutomationUnansweredOutcome
 import { outputTargetFromPayload, webAutomationOutputNodeId } from "../output-nodes";
 import { pickWebAutomationSession } from "../runtime/web-sessions";
 import { webDefinitionFieldAdmission } from "../runtime/definition-fields";
+import { webAutomationCaptureReceipts, webAutomationRecordsCaptureRef, webAutomationReadRequiresCapture, webAutomationCanonicalCapturePayload, webAutomationExtractListRequestValue, webAutomationSelectCapturedRead } from "../actions/extraction";
+import { webAutomationDerivedRecordOutput } from "../output-nodes/extract-list";
 
 export async function dispatchWebAutomationOutput(
   fluxiq: FluxIQ,
@@ -36,10 +38,11 @@ export async function dispatchWebAutomationOutput(
   const payload = admitted.parameters;
   try {
     const target = outputTargetFromPayload(payload);
-    const command: { actionType: string; parameters: JsonObject; target?: JsonObject; timeoutMs?: number } = {
+    const command: { actionType: string; parameters: JsonObject; target?: JsonObject; timeoutMs?: number; metadata?: JsonObject } = {
       actionType: request.outputId,
       parameters: payload
     };
+    if (webAutomationReadRequiresCapture(request.outputId)) command.metadata = { datasetCaptureRequired: true };
     if (target) command.target = target;
     if (request.timeoutMs !== undefined) command.timeoutMs = request.timeoutMs;
     const durable = required ? await fluxiq.programs.automationStudioClientGateway.executeAction(sessionId, command, { context: request.commandContext!, ...(request.signal ? { signal: request.signal } : {}) }) : undefined;
@@ -53,7 +56,8 @@ export async function dispatchWebAutomationOutput(
       if (durable.status !== "outcome_unknown") throw new Error(`web.required_${durable.status}`);
       return unansweredResult(request.outputId);
     }
-    const result = durable ? durable.result : await fluxiq.programs.automationStudioClientGateway.executeAction(sessionId, command);
+    const settled = durable ? durable.result : await fluxiq.programs.automationStudioClientGateway.executeAction(sessionId, command);
+    const result = settled.payload === undefined ? settled : { ...settled, payload: webAutomationCanonicalCapturePayload(settled.payload) };
     // A command the browser lost in flight answers `interrupted` in its payload
     // (plan B3). Its status and record are decided again here from the command
     // this dispatch sent: a committing act is `unknown` and uncertain, any
@@ -120,6 +124,26 @@ export async function dispatchWebAutomationOutput(
     // was still made that way. Left nested, no replay step ever recorded it
     // (t898). A result at level 0 carries none, and nothing is added.
     const humanness = isRecord(result.payload) ? webAutomationHumannessRecordValue(result.payload.humanness) : undefined;
+    const outputPayload = compact({ status, message, result: isRecord(result.payload) && (clearedLayers || obstruction) ? { ...result.payload, ...(clearedLayers ? { clearedLayers } : {}), ...(obstruction ? { obstruction } : {}) } : result.payload, recordsCapture: isRecord(result.payload) ? webAutomationRecordsCaptureRef(result.payload.recordsCapture) : undefined, datasetCaptures: isRecord(result.payload) ? webAutomationCaptureReceipts(result.payload.datasetCaptures) : undefined, route, skipped, toggle, clearedLayers, obstruction, humanness });
+    if (succeeded && webAutomationReadRequiresCapture(request.outputId)) {
+      const owner = request.commandContext === undefined ? undefined : ClientGatewayCommandContext.owner(request.commandContext);
+      const frame = automationStudioEvidenceBuildScope();
+      if (owner !== undefined && frame !== undefined && owner.projectId !== frame.projectId) throw new Error("capture.not_authorized");
+      const projectId = owner?.projectId ?? frame?.projectId;
+      if (projectId === undefined) throw new Error("capture.trusted_scope_required");
+      const recordsCapture = webAutomationRecordsCaptureRef(outputPayload.recordsCapture);
+      const datasetCaptures = webAutomationCaptureReceipts(outputPayload.datasetCaptures);
+      if (recordsCapture === undefined || !datasetCaptures?.length || datasetCaptures.some((receipt) => receipt.state !== "complete")) throw new Error("capture.complete_source_required");
+      const reader = fluxiq.programs.automationStudio.runDatasets.datasetCaptureReader(projectId);
+      const data = await readAutomationStudioDatasetCaptureRecords({ reader, recordsCapture, datasetCaptures, ...(request.signal === undefined ? {} : { signal: request.signal }) });
+      if (data.sourceState !== "complete") throw new Error("capture.source_incomplete");
+      if (request.outputId === "web.dom.extract_list") {
+        const read = webAutomationExtractListRequestValue(payload.extractList);
+        if (read === undefined) throw new Error("capture.read_request_required");
+        const selected = webAutomationSelectCapturedRead(data, read, webAutomationDerivedRecordOutput(read).schema, read.now);
+        automationStudioDatasetCaptureData.attach(outputPayload, selected.data, { records: selected.rows }, "read");
+      } else automationStudioDatasetCaptureData.attach(outputPayload, data, {}, "read");
+    }
     return {
       // `ok` stays the success flag; `status` is the command's own outcome, so
       // Core sees `timed_out` or `cancelled` rather than a bare failure.
@@ -128,7 +152,7 @@ export async function dispatchWebAutomationOutput(
       metadata: { sessionId },
       status,
       ...targetControls,
-      payload: compact({ status, message, result: isRecord(result.payload) && (clearedLayers || obstruction) ? { ...result.payload, ...(clearedLayers ? { clearedLayers } : {}), ...(obstruction ? { obstruction } : {}) } : result.payload, route, skipped, toggle, clearedLayers, obstruction, humanness }),
+      payload: outputPayload,
       // Core's IO path builds the node message from `error` alone
       // (`failedDispatchResult`), so a command that failed with only a message
       // — the usual shape of a client-side timeout or cancellation — would

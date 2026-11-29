@@ -97,6 +97,7 @@ const ELEMENT_ROLE_BY_ACTION_TYPE: Readonly<Record<WebAutomationActionType, WebR
   "web.dom.wait_for_selector": "observable",
   "web.dom.wait_for_text": null,
   "web.dom.extract": "observable",
+  "web.dom.extract_hierarchy": "observable",
   "web.dom.capture_snapshot": null,
   "web.dom.check": "clickable",
   "web.dom.assert": "observable",

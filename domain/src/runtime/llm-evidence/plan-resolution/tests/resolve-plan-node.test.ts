@@ -292,7 +292,6 @@ test("an extraction handle becomes the request the detection kept, with the plan
       },
       writeMode: "append",
       label: "Extracted list: product, category, price, stock",
-      maxRecords: 1000,
       process: { minRows: 0 }
     }
   });
@@ -303,7 +302,7 @@ test("an extraction handle becomes the request the detection kept, with the plan
     // An unreadable `minItems` is dropped by the request reader rather than
     // refusing the request, so the resolver's own check names the member.
     [{ handle, minItems: -1 }, "extractList.minItems"],
-    [{ handle, maxItems: 5_000 }, "extractList.maxItems"],
+    [{ handle, maxItems: 0 }, "extractList.maxItems"],
     [{ handle, minItems: 20, maxItems: 10 }, "extractList.minItems"],
     [{ handle, fields: {} }, "extractList.fields"],
     [{ handle: 7 }, "extractList.handle"]
@@ -415,15 +414,14 @@ test("a misplaced or malformed handle refuses the whole node, by name", async ()
   assert.deepEqual(await resolve(runtime, EXTRACT_LIST_NODE, { extractList: { handle: "t2", fields: { label: "text" } } }), {
     status: "resolved",
     parameters: {
-      extractList: { item: "#submit", fields: { label: { selector: ":scope", kind: "text" } }, maxItems: 1 },
+      extractList: { item: "#submit", fields: { label: { selector: ":scope", kind: "text" } }, selection: { version: 1, limit: 1 } },
       recordOutput: {
         datasetId: "extracted-list-label:b65a6e49cb8ba4d7",
         recordsPath: "result.extracted",
         schema: { schemaVersion: "0.1", fields: [{ id: "label", label: "label", valueType: "string", required: true }] },
         writeMode: "append",
         label: "Extracted list: label",
-        maxRecords: 1000,
-        process: { limit: 1, columns: ["label"] }
+        process: { columns: ["label"] }
       }
     }
   });
@@ -521,7 +519,10 @@ test("a refusal for the wrong control names the node that acts on it, and only w
   const unknown: JsonObject = { tagName: "x-store-card", selector: "x-store-card", accessibleName: "Store" };
   const checkbox: JsonObject = { tagName: "input", inputType: "checkbox", selector: "#pickup", accessibleName: "Pickup", attributes: { type: "checkbox" } };
   const runtime = runtimeOver(() => ({ url: FORM_URL, elements: [setStore, chooser, listOption, nativeOption, unknown, checkbox] }));
-  await inspect(runtime);
+  const shown = await inspect(runtime);
+  const published = (shown.evidence as { pageView: { lines: Array<{ key: string }> } }).pageView.lines;
+  assert.equal(published.some((line) => line.key === "t5"), false, "the unsupported custom element was not published");
+  assert.equal(published.some((line) => line.key === "t6"), true, "the checkbox remains a published wrong-control case");
 
   // The choice node on a button: dom-click, at the slot the handle was written in.
   assert.deepEqual(await resolve(runtime, SELECT_NODE, { target: { handle: "t1" }, value: "Millbrook" }), refusedAt("web.handle.wrong_control", "target", USE_CLICK));
@@ -539,7 +540,7 @@ test("a refusal for the wrong control names the node that acts on it, and only w
   // A native option is chosen through its select, a different handle, so it
   // names nothing; neither does an element whose tag says nothing here knows.
   assert.deepEqual(await resolve(runtime, SELECT_NODE, { selector: { handle: "t4" }, value: "x" }), refusedAt("web.handle.wrong_control", "selector"));
-  assert.deepEqual(await resolve(runtime, SELECT_NODE, { selector: { handle: "t5" }, value: "x" }), refusedAt("web.handle.wrong_control", "selector"));
+  assert.deepEqual(await resolve(runtime, SELECT_NODE, { selector: { handle: "t5" }, value: "x" }), refusedAt("web.handle.unknown", "selector"));
   // Through Core's Run Output node the payload is refused the same way, at its own position.
   assert.deepEqual(
     await resolve(runtime, "builtin.policy.action", { outputId: "web.dom.select", parameters: { target: { handle: "t1" }, value: "x" } }),

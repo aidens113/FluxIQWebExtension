@@ -21,6 +21,7 @@
 
 import type { WebAutomationElementFingerprint } from "../types";
 import type { WebAutomationExtractValueShown } from "./value-shown";
+import type { WebAutomationExtractListSelection } from "./selection";
 
 /** What a structured field reads inside each item: its text, an attribute, a link's target, a control's value, or the cell under a table header. */
 export type WebAutomationExtractFieldKind = "text" | "attribute" | "link" | "value" | "column";
@@ -128,7 +129,7 @@ export type WebAutomationExtractFieldSpec = {
 export type WebAutomationExtractFieldMark = "badge" | "flag" | "state";
 
 /** What a `lines` field puts between two of its container's lines. */
-export const WEB_AUTOMATION_EXTRACT_LINE_SEPARATOR = " · ";
+export const WEB_AUTOMATION_EXTRACT_LINE_SEPARATOR = " Ã‚Â· ";
 
 /** One field: today's string grammar, or the structured spec. */
 export type WebAutomationExtractField = string | WebAutomationExtractFieldSpec;
@@ -385,12 +386,14 @@ export type WebAutomationExtractRead = {
  * and making one do so is a change there rather than here.
  */
 export type WebAutomationExtractListRequest = {
+  /** Current authored read selection; its version preserves intent across saved execution/replay. */
+  selection?: WebAutomationExtractListSelection | undefined;
   item: string;
   /** The element the item selector was generalized from, as the one fingerprint normalizer describes it. */
   itemElement?: WebAutomationElementFingerprint | undefined;
   fields: Record<string, WebAutomationExtractField>;
   paginate?: WebAutomationExtractListPagination | undefined;
-  /** At most this many records, held to `WEB_AUTOMATION_EXTRACT_MAX_ITEMS`, which is also the bound when absent. */
+  /** An intentional answer limit, applied after all loaded source rows are captured/read. Absence has no record limit. */
   maxItems?: number | undefined;
   /**
    * At least this many records, or the read fails as `output_not_observed` (or
@@ -438,7 +441,7 @@ export type WebAutomationExtractListRequest = {
    * words they do not want in a column they named is not that.
    */
   where?: WebAutomationExtractItemCondition[] | undefined;
-  /** Keep one row per value of these columns, the first in page order, across every page read, after `where` and before `sort` and `maxItems`. A Flow's dispatch sends this, `sort`, `maxItems` and `minItems` to the record output's `process` instead (S4). */
+  /** Keep one row per value of these columns, the first in page order, across every page read, after `where` and before `sort` and `maxItems`. The trusted host seals dedupe/sort/limit as read selection after full source capture; answer processing is separate. */
   dedupe?: WebAutomationExtractListDedupe | undefined;
   /**
    * The order the rows are answered in, over every page read, by each key in
@@ -446,29 +449,7 @@ export type WebAutomationExtractListRequest = {
    * the sorted answer rather than the first rows read.
    */
   sort?: WebAutomationExtractListSortKey[] | undefined;
-  /**
-   * Absent or `true` (the default since t752 C2): before reading a row's text,
-   * press that row's own text-disclosure control -- a "Read more" or "See more"
-   * button inside a text field the read takes -- on every row the read keeps, and on a rejected row only where a
-   * condition that rejected it judged collapsed text, which is then judged again
-   * on the whole text. A row rejected on other fields is never pressed, nor is
-   * anything but a recognised disclosure control inside the row: never a link to
-   * another page or a form's submit button. A kept row still cut after its press
-   * is refused `incomplete_text`. The read's summary says how many rows it
-   * pressed (`disclosedRows`), once it pressed any. `false`: nothing is pressed,
-   * and a kept collapsed row refuses the read, as every read did before t752.
-   *
-   * **Why (t752, 2026-10-20).** A read whose kept rows carried collapsed text was
-   * refused, and the only repair was a second shape of Flow around it -- a
-   * context read, a press repeated over its rows, then the full read. It failed
-   * three rounds running in three different ways, and in the last its context
-   * read had no conditions, so it pressed every row of a long list one model step
-   * at a time and the build ran out of time. The one read presses the rows it
-   * keeps itself now, in the same call (`apps/extension/src/content/extraction/text-disclosure/`).
-   * Unit C made it an opt-in; unit C2 the default, because such a kept row always
-   * failed, so no read that passed before reads differently, and the refused read
-   * and its retries (about 48 s each, 4.8 minutes of one round-5 build) are gone.
-   */
+  /** Legacy permission to disclose, retained for saved reads. Captured reads never click; unreadable collapsed text requires an explicit Flow action. */
   discloseText?: boolean | undefined;
   /**
    * The keys of `fields` the read was asked for, the rest being kept only
@@ -497,12 +478,7 @@ export const WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT = "kept" as const satisfies
 /** Upper bound on the pages one `web.dom.extract_list` may follow, mirroring the scenario contract's own. */
 export const WEB_AUTOMATION_EXTRACT_MAX_PAGES = 50;
 
-/**
- * Upper bound on the records one `web.dom.extract_list` may return, across every
- * page it reads, and the bound a request that names none is held to. The page
- * mirrors it (`content/action-runtime/list-extraction.ts`) with a test that the
- * two agree.
- */
+/** @deprecated Historical preview allowance only. Never constrain capture, processing or loop inputs with it. */
 export const WEB_AUTOMATION_EXTRACT_MAX_ITEMS = 1_000;
 
 /**

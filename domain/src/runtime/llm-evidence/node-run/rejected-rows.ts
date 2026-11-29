@@ -63,6 +63,7 @@ import { webNodeNumericTextFilterSentence } from "./numeric-text-filter";
 import { present } from "../present";
 import { webNodeWithoutPageRecord } from "./page-record";
 import { webNodeReadResult } from "./read-result";
+import { webNodeCapturedReadMetadata } from "./read";
 import { webNodeReadLinks, webNodeReadOutcome, type WebNodeReadLinks } from "./shown-rows";
 
 /** The only verb whose rows a condition decides. */
@@ -150,6 +151,8 @@ export function webNodeDispatchParameters(node: { actionType: string; proposes: 
  * as 5, a pattern does not.
  */
 export function webNodeReadWithRejectedRows(payload: JsonValue | undefined, parameters?: JsonObject): WebNodeReadWithRejectedRows {
+  const captured = webNodeCapturedReadMetadata(payload);
+  if (captured !== undefined) return { read: webNodeReadResult(captured), recorded: captured };
   const recorded = withoutSamples(payload);
   // One writer for the whole read, so its kept rows and its rejected rows state one origin (`./shown-rows/links.ts`).
   const links = webNodeReadLinks(objectValue(payload)?.url);

@@ -64,7 +64,7 @@ export type ListRowOrder = {
   /** The row's dedupe identity, or `undefined` for a request that dedupes nothing and for a row that cannot be identified. */
   identity(row: Row): string | undefined;
   /** Dedupe, sort, then cut to `bound`. */
-  apply<T extends Row>(rows: readonly T[], bound: number, now?: number): OrderedRows<T>;
+  apply<T extends Row>(rows: readonly T[], bound?: number, now?: number): OrderedRows<T>;
 };
 
 /**
@@ -87,7 +87,7 @@ export function listRowOrderFor(request: Pick<WebAutomationExtractListRequest, "
   return {
     sorts: sort.length > 0,
     identity,
-    apply<T extends Row>(rows: readonly T[], bound: number, now: number = request.now ?? Date.now()): OrderedRows<T> {
+    apply<T extends Row>(rows: readonly T[], bound?: number, now: number = request.now ?? Date.now()): OrderedRows<T> {
       const seen = new Set<string>();
       let duplicates = 0;
       const distinct = rows.filter((row) => {
@@ -101,8 +101,8 @@ export function listRowOrderFor(request: Pick<WebAutomationExtractListRequest, "
         return true;
       });
       const { rows: sorted, unsortable } = keys.length > 0 ? sortRows(distinct, keys, now) : { rows: distinct, unsortable: 0 };
-      const limit = Math.max(0, bound);
-      return { rows: sorted.slice(0, limit), duplicates, unsortable, cut: sorted.length > limit };
+      return bound === undefined ? { rows: sorted, duplicates, unsortable, cut: false }
+        : { rows: sorted.slice(0, Math.max(0, bound)), duplicates, unsortable, cut: sorted.length > Math.max(0, bound) };
     }
   };
 }

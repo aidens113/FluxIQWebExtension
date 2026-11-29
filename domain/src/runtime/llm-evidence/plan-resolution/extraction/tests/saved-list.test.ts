@@ -5,13 +5,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
+import { automationStudioDatasetCaptureData, readAutomationStudioDatasetCaptureRecords, runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../../../../output-nodes";
 import type { WebLlmRepeatingStructure } from "../../../structure";
 import { CAPTURED_DETECTIONS } from "../../../structure/tests/captured-detections";
 import { createWebAutomationLlmEvidenceRuntime } from "../../../tools";
 import { WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID } from "../../../vocabulary";
+import { captureFixture } from "../../../node-run/tests/capture-fixture";
 
 const SCOPE = { projectId: "project.one", flowId: "flow.one" } as const;
 const CAPTURE = CAPTURED_DETECTIONS["product-catalog-largest"];
@@ -37,11 +38,16 @@ type Runtime = ReturnType<typeof createWebAutomationLlmEvidenceRuntime>;
 
 function aProcess(): { runtime: Runtime; reads: JsonObject[] } {
   const reads: JsonObject[] = [];
+  const fixture = captureFixture(["c", "a", "a", "b"].map((name) => ({ name: `private-saved-row-${name}`, price: "$10.00" })));
   const runtime = createWebAutomationLlmEvidenceRuntime({
     eligibleSessionIds: () => ["session.one"],
+    readDatasetCaptureRecords: (input) => readAutomationStudioDatasetCaptureRecords({ reader: fixture.reader, recordsCapture: input.recordsCapture, datasetCaptures: input.datasetCaptures }),
     structureDetectionSessionIds: () => ["session.one"],
     executeAction: async (_sessionId, command) => {
-      if (command.actionType === "web.dom.extract_list") reads.push(structuredClone(command.parameters));
+      if (command.actionType === "web.dom.extract_list") {
+      reads.push(structuredClone(command.parameters));
+      return { status: "succeeded", payload: fixture.payload };
+    }
       if (command.actionType !== "web.dom.capture_snapshot") return { status: "succeeded" };
       const snapshot: JsonObject = { url: CAPTURE.url, title: CAPTURE.title, interactiveElements: [] };
       return { status: "succeeded", payload: { snapshot, structure: structuredClone(CAPTURE.structure) as JsonValue } };
@@ -55,8 +61,11 @@ function inBuild<T>(scope: { projectId: string; flowId: string }, run: () => T, 
 }
 
 const detect = async (runtime: Runtime, scope: { projectId: string; flowId: string } = SCOPE) => {
-  await inBuild(scope, () => runtime.executeTool({ ...scope, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } }), "fresh");
-  const detected = await inBuild(scope, () => runtime.executeTool({ ...scope, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} }));
+  // Fixture setup uses trusted internal observations; retired observation
+  // tools are deliberately unavailable inside a model evidence-build frame.
+  await runtime.executeTool({ ...scope, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
+  const detected = await runtime.executeTool({ ...scope, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
+  assert.equal(detected.resultCode, "web.structure.detected");
   return (detected.evidence as WebLlmRepeatingStructure).extraction;
 };
 
@@ -68,7 +77,7 @@ async function savedRead() {
   assert.equal(read.resultCode, "web.inspect.succeeded", JSON.stringify(read.evidence).slice(0, 300));
   const ranWith = JSON.parse(JSON.stringify(read.draft?.ranWith)) as { node: string; parameters: JsonObject; consequences?: JsonValue };
   const assembled = await first.runtime.resolvePlanNodeParameters({ ...SCOPE, nodeDefinitionId: EXTRACT_NODE, parameters: { extractList: { handle, fields: WRITTEN_FIELDS, minItems: 0 } }, declaredConsequences: [] });
-  assert.equal(assembled.status, "resolved");
+  assert.equal(assembled.status, "resolved", JSON.stringify(assembled));
   return { handle, read, ranWith, resolved: (assembled as { parameters: JsonObject }).parameters.extractList, reads: first.reads };
 }
 
@@ -79,6 +88,28 @@ test("what a read saves holds what its handle stood for, beside the handle, with
   const binding = list[KEY] as JsonObject;
   assert.equal(typeof (binding.extractList as JsonObject).item, "string");
   assert.equal(binding.handle, undefined);
+});
+
+test("actual exploration and saved replay preserve versioned selection and private aliases through final tool wrappers", async () => {
+  for (const limit of [2, 1_000]) {
+    const { runtime } = aProcess(), handle = await detect(runtime);
+    const read = await inBuild(SCOPE, () => runtime.executeTool({ ...SCOPE, callId: `read.${limit}`, toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: EXTRACT_NODE, parameters: { extractList: { handle, fields: WRITTEN_FIELDS, minItems: 0, maxItems: limit } }, consequences: [] } }));
+    assert.equal(read.resultCode, "web.inspect.succeeded", JSON.stringify(read.evidence));
+    const saved = read.draft?.ranWith as JsonObject;
+    const kept = (saved.parameters as JsonObject).extractList as JsonObject;
+    assert.deepEqual(kept.selection, { version: 1, limit });
+    assert.equal(kept.maxItems, undefined);
+    assert.equal(automationStudioDatasetCaptureData.of(read)?.records.length, 4);
+    assert.equal(((read as unknown as { outputs: JsonObject }).outputs.records as unknown[]).length, Math.min(limit, 4));
+    assert.equal(automationStudioDatasetCaptureData.stageOf(read), "read");
+    const replayed = await inBuild(SCOPE, () => runtime.executeTool({ ...SCOPE, callId: `replay.${limit}`, toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { ...saved, replay: "step" } }));
+    assert.equal(replayed.resultCode, "core.replay.replayed", JSON.stringify(replayed.evidence));
+    assert.equal(automationStudioDatasetCaptureData.of(replayed)?.records.length, 4);
+    assert.equal(((replayed as unknown as { outputs: JsonObject }).outputs.records as unknown[]).length, Math.min(limit, 4));
+    assert.equal(automationStudioDatasetCaptureData.stageOf(replayed), "read");
+    assert.doesNotMatch(JSON.stringify(read.evidence), /private-saved-row/u);
+    assert.doesNotMatch(JSON.stringify(replayed.evidence), /private-saved-row/u);
+  }
 });
 
 test("what the model is shown of the read holds none of it", async () => {

@@ -101,7 +101,6 @@
       "apps/extension/src/content/actions/assert.ts": 1,
       "apps/extension/src/content/element-finder.ts": 1,
       "apps/extension/src/content/evidence/navigation.ts": 1,
-      "apps/extension/src/content/extraction/field-reader.ts": 1,
       "apps/extension/src/content/message-handler.ts": 1,
       "apps/extension/src/runtime/browser-download.ts": 1,
       "apps/extension/src/runtime/browser-tab.ts": 1,

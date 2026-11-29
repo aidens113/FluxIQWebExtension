@@ -9,6 +9,8 @@
 // move (`extraction/page-advance/continued-move.ts`), from the same member.
 
 import { executeContentAction } from "../actions";
+import { contentDatasetCapture } from "../dataset-capture";
+import { createWebReadCapture } from "../extraction/read-capture";
 import { captureSnapshot } from "../dom-snapshot";
 import { describeElement } from "../describe-element";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
@@ -52,7 +54,9 @@ export async function executeAction(action: BrowserActionCommand, extractionCont
 }
 
 function executeWithProgress(action: BrowserActionCommand, extractionContinuation: unknown, actMark: unknown, progress: ActionProgressPort): Promise<BrowserActionResult> {
+  const access = contentDatasetCapture(action.commandId);
   return executeContentAction(action, {
+    readCapture: access === undefined ? undefined : createWebReadCapture(access),
     captureSnapshot,
     resolveTarget,
     describeElement,

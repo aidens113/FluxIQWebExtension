@@ -64,6 +64,8 @@ export type WebAutomationExtractListIssueCode =
   | "web.extract_list.invalid_dedupe"
   | "web.extract_list.invalid_sort"
   | "web.extract_list.invalid_max_items"
+  | "web.extract_list.invalid_selection"
+  | "web.extract_list.selection_rebuild_required"
   | "web.extract_list.invalid_min_items"
   | "web.extract_list.min_items_exceed_max"
   | "web.extract_list.invalid_disclose_text"
@@ -154,6 +156,8 @@ function addPaginateIssues(paginate: JsonValue | undefined, paginateKeys: Readon
 
 function addItemBoundIssues(value: JsonObject, issues: IssueSet): void {
   const { maxItems, minItems } = value;
+  if (value.selection !== undefined && !readable({ selection: value.selection, ...(maxItems === undefined ? {} : { maxItems }) })) issues.add("web.extract_list.invalid_selection");
+  if (value.selection === undefined && maxItems === 1_000) issues.add("web.extract_list.selection_rebuild_required");
   const maxItemsReadable = maxItems === undefined || isPositiveInteger(maxItems);
   if (!maxItemsReadable) issues.add("web.extract_list.invalid_max_items");
   if (minItems === undefined) return;
@@ -162,7 +166,7 @@ function addItemBoundIssues(value: JsonObject, issues: IssueSet): void {
     return;
   }
   // The reader holds the minimum to the maximum named, or to its bound.
-  if (!readable(maxItemsReadable && maxItems !== undefined ? { minItems, maxItems } : { minItems })) issues.add("web.extract_list.min_items_exceed_max");
+  if (!readable({ minItems, ...(maxItemsReadable && maxItems !== undefined ? { maxItems } : {}), ...(value.selection === undefined ? {} : { selection: value.selection }) })) issues.add("web.extract_list.min_items_exceed_max");
 }
 
 /**

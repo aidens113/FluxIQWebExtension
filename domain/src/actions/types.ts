@@ -4,7 +4,8 @@
 // keeping a copy, so the wire shape cannot drift between the domain, the
 // background worker, and the content script.
 
-import type { ElementFingerprint } from "fluxiq/automation";
+import type { ElementFingerprint, AutomationStudioDatasetCaptureRef, AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
+import type { WebAutomationReadPreview } from "./extraction";
 import type { AutomationStudioTargetActionabilityRecord } from "fluxiq/automation/actionability";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 // The result's `failure` is Core's record with `code` narrowed to the closed
@@ -37,6 +38,7 @@ export type WebAutomationActionType =
   | "web.dom.wait_for_selector"
   | "web.dom.wait_for_text"
   | "web.dom.extract"
+  | "web.dom.extract_hierarchy"
   | "web.dom.capture_snapshot"
   | "web.dom.check"
   | "web.dom.assert"
@@ -602,6 +604,11 @@ export type WebAutomationActionResult<TElement = JsonObject, TSnapshot = JsonObj
   snapshot?: TSnapshot | undefined;
   /** What a read took off the page: one value, or `web.dom.extract_list`'s records. Never dialog evidence. */
   extracted?: JsonValue | undefined;
+  /** Complete logical rows are streamed privately; these fields carry references and small receipts only. */
+  recordsCapture?: AutomationStudioDatasetCaptureRef | undefined;
+  datasetCaptures?: AutomationStudioDatasetCaptureReceipt[] | undefined;
+  /** Explicitly bounded presentation, never a source for computation or replay. */
+  readPreview?: WebAutomationReadPreview | undefined;
   /** `web.dom.extract_list`'s account of its own read (C2): counts, a flag, and declared field keys only. */
   extraction?: WebAutomationExtractionSummary | undefined;
   /** `web.dom.click` with `ensureState`: the target already showed that state, so nothing was pressed. */
@@ -694,6 +701,7 @@ export const WEB_AUTOMATION_ACTION_TYPES: WebAutomationActionType[] = [
   "web.dom.wait_for_selector",
   "web.dom.wait_for_text",
   "web.dom.extract",
+  "web.dom.extract_hierarchy",
   "web.dom.capture_snapshot",
   "web.dom.check",
   "web.dom.assert",
@@ -723,6 +731,7 @@ export const WEB_AUTOMATION_ACTION_TO_LEGACY_BROWSER = {
   "web.dom.wait_for_selector": "dom.wait_for_selector",
   "web.dom.wait_for_text": "dom.wait_for_text",
   "web.dom.extract": "dom.extract",
+  "web.dom.extract_hierarchy": "dom.extract_hierarchy",
   "web.dom.capture_snapshot": "dom.capture_snapshot",
   "web.dom.check": "dom.check",
   "web.dom.assert": "dom.assert",

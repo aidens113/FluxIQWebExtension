@@ -17,7 +17,7 @@ import {
   type WebAutomationElementFingerprint,
   type WebAutomationObservedDialog
 } from "../actions/types";
-import { webAutomationExtractionSummaryValue, webAutomationRecordedExtraction, type WebAutomationExtractListRequest } from "../actions/extraction";
+import { webAutomationCaptureReceipts, webAutomationRecordsCaptureRef, webAutomationReadPreviewValue, webAutomationExtractionSummaryValue, webAutomationRecordedExtraction, type WebAutomationExtractListRequest } from "../actions/extraction";
 import { webAutomationStructureDetectionValue } from "../extraction";
 import { webAutomationActionDefinitions } from "../actions/schemas";
 import { webAutomationSelectOptionIssue } from "../actions/select-option-issue";
@@ -368,6 +368,7 @@ function elementFingerprintSources(target: JsonObject, parameters: JsonObject): 
  * still has pages.
  */
 export function webAutomationActionResultPayload(result: WebAutomationActionResult): JsonObject {
+  const captured = result.recordsCapture !== undefined || result.datasetCaptures !== undefined;
   const nextPage = webAutomationNextPageAnswerValue(result.nextPage);
   const sighting = result.status === "succeeded" ? undefined : webAutomationTextSightingValue(result.textPresence, result.visibleNear);
   return compactJsonObject({
@@ -382,7 +383,10 @@ export function webAutomationActionResultPayload(result: WebAutomationActionResu
     element: result.element,
     visualTarget: result.visualTarget,
     snapshot: result.snapshot,
-    extracted: secretSafeExtracted(result.extracted, result.element),
+    extracted: captured ? undefined : secretSafeExtracted(result.extracted, result.element),
+    recordsCapture: webAutomationRecordsCaptureRef(result.recordsCapture),
+    datasetCaptures: webAutomationCaptureReceipts(result.datasetCaptures),
+    readPreview: webAutomationReadPreviewValue(result.readPreview),
     extraction: webAutomationExtractionSummaryValue(result.extraction),
     dialog: observedDialogValue(result.dialog),
     structure: webAutomationStructureDetectionValue(result.structure),

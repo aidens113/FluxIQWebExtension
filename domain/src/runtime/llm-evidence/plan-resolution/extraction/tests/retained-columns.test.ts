@@ -78,6 +78,7 @@ test("summary/detail reads in a child frame retain full metadata after the handl
   const restored = resolve(JSON.parse(JSON.stringify(saved.extractList)) as JsonObject, framed, true);
   assert.equal(restored.slot.frameId, 7);
   assert.equal(restored.slot.frameUrlPath, "/embedded/summary");
+  assert.equal(restored.slot.request.selection, undefined);
   assert.equal(restored.slot.request.maxItems, 1);
   assert.deepEqual(restored.slot.recordSchema.primaryKey, ["url"]);
   assert.equal(restored.slot.recordSchema.fields.length, 8);

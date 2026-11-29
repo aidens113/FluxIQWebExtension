@@ -29,17 +29,10 @@ test("a Flow's dispatch keeps discloseText on the page request, beside where", (
   assert.equal(Object.hasOwn(page, "minItems"), false, "the collection's members still leave the page");
 });
 
-// t752 C2: the read opens each kept row's own collapsed text by default, so the
-// grammar says it does so itself and how to stop it, and never asks for `true`.
-test("the grammar says the read opens each kept row's own Read more itself and discloseText: false stops it, and the example declares the default", () => {
-  assert.match(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /opens each kept row's own "Read more" \([^)]*\) itself;/iu);
-  assert.match(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /discloseText: false stops it/u);
-  assert.doesNotMatch(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /discloseText\?: true/u);
-  // Core's parameter-description bound is 700.
-  assert.equal(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR.length <= 700, true, `${WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR.length} characters`);
-  // Core reads the example's top-level keys as the keys a model may write
-  // beside extractList; declared as the default, so copying it changes nothing.
-  assert.equal(WEB_AUTOMATION_EXTRACT_LIST_EXAMPLE.discloseText, true);
-  // Model guidance never teaches to the test: no social feed's words.
-  assert.doesNotMatch(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /\bpost|feed|group|friend|See more/iu);
+test("guidance uses explicit disclosure actions and the example adds no implicit traversal", () => {
+  assert.match(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /Explicit Flow actions disclose\/page/u);
+  assert.match(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /never click or scroll/u);
+  assert.doesNotMatch(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR, /opens each kept row|discloseText: false stops it/iu);
+  assert.equal(WEB_AUTOMATION_EXTRACT_LIST_GRAMMAR.length <= 700, true);
+  assert.equal(Object.hasOwn(WEB_AUTOMATION_EXTRACT_LIST_EXAMPLE, "discloseText"), false);
 });

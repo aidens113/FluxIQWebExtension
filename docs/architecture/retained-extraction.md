@@ -56,7 +56,32 @@ The complete safe schema reaches `recordOutput`; requested columns use
 does not invalidate an otherwise valid row. Explicit handling exclusions remain
 authoritative: the page does not read those values, validation removes them,
 and stored schemas omit them. Sensitive-field screening remains before handle
-retention. No raw page capture is added to storage.
+retention. Targeted data reads now also retain complete safe loaded originals
+through immutable private captures; see [dataset captures](dataset-captures.md)
+for graph/row framing, current-command receipt authority and source coverage.
+
+Captured original roots, qualified logical source rows and intentionally selected
+read outputs are distinct. Read selection governs the private loop alias;
+`recordOutput.process.limit` remains answer-only, and deprecated `maxRecords`
+never truncates capture or computation. Fresh authored limits use versioned
+`selection`; ambiguous persisted `maxItems: 1000` needs an explicit rebuild.
+Raw model read receipts contain no fixed row sample. Legacy list authoring stays
+available until complete root graphs have a usable generic array/JSON processing
+path; registration of the hierarchy read alone does not remove that gate.
+
+External ancestor-group and table-header contexts used to resolve fields also
+join original capture and source observation. They add source occurrences,
+never logical rows. A change between original and logical capture fails the read;
+privacy exclusions apply before either stream receives bytes. Fresh drafts keep
+their resolved versioned selection, while a saved legacy binding never converts
+an ambiguous1000 into new intent. Raw presentation stays metadata-only under a
+trusted private `read` stage; JSON cannot grant processed disclosure.
+
+Captured exploration and saved replay preserve typed pager location metadata,
+including page numbers, while omitting raw rejected samples and kept condition
+values from model evidence. Canonical receipts and private computational values
+survive that projection unchanged. Unknown client fields are not admitted as
+additional evidence.
 
 A browser client that does not declare the semantic-definition capability still
 gets ordinary reads (`definition-fields/admission.ts`, t991). A definition column

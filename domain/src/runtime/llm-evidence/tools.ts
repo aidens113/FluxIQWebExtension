@@ -4,7 +4,7 @@
 
 import type { FluxIQ } from "fluxiq";
 import type { WebAutomationLlmEvidenceRuntime } from "./runtime-contract";
-import { AUTOMATION_STUDIO_ACTION_CONSEQUENCES, automationStudioEvidenceBuildScope } from "fluxiq/automation";
+import { AUTOMATION_STUDIO_ACTION_CONSEQUENCES, automationStudioEvidenceBuildScope, readAutomationStudioDatasetCaptureRecords } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { estimateAutomationStudioLlmTokensFromUtf8Bytes } from "fluxiq/runtime/models";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
@@ -536,6 +536,12 @@ export function createWebAutomationLlmEvidenceRuntime(
 /** Bind web-only evidence tools into Core's domain-neutral global LLM harness. */
 export function bindWebAutomationLlmEvidenceRuntime(fluxiq: FluxIQ): void {
   fluxiq.programs.automationStudio.bindLlmEvidenceRuntime(createWebAutomationLlmEvidenceRuntime({
+    readDatasetCaptureRecords: async (input) => {
+      const actual = automationStudioEvidenceBuildScope();
+      if (actual === undefined || actual.projectId !== input.projectId) throw new Error("capture.not_authorized");
+      const reader = fluxiq.programs.automationStudio.runDatasets.datasetCaptureReader(actual.projectId);
+      return await readAutomationStudioDatasetCaptureRecords(present<Parameters<typeof readAutomationStudioDatasetCaptureRecords>[0]>({ reader, recordsCapture: input.recordsCapture, datasetCaptures: input.datasetCaptures, signal: input.signal }));
+    },
     eligibleSessionIds: () => eligibleWebSessionIds(fluxiq),
     structureDetectionSessionIds: () => eligibleWebSessionIds(fluxiq, WEB_AUTOMATION_STRUCTURE_DETECTION_CAPABILITY_ID),
     executeAction: async (sessionId, command) => {

@@ -8,6 +8,7 @@ export function webNodeFinalGateway(sessions: WebLlmEvidenceGateway): WebLlmEvid
   return present<WebLlmEvidenceGateway>({
     eligibleSessionIds: () => sessions.eligibleSessionIds(),
     structureDetectionSessionIds: sessions.structureDetectionSessionIds?.bind(sessions),
+    readDatasetCaptureRecords: sessions.readDatasetCaptureRecords?.bind(sessions),
     executeAction: (sessionId, command) => {
       const actual = { ...command, parameters: webAutomationCheckWaitParameters(command.actionType, command.parameters) };
       webNodeFinalDispatch(sessionId, command, actual);

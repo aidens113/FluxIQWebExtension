@@ -13,8 +13,7 @@
 // its evidence reported (Core tells the model to add one after exploring):
 //
 // - as the whole value, beside `fields` (or `columns`), `where`, `dedupe`,
-//   `sort`, `minItems`, `maxItems` and `discloseText` (t752: the read opens each
-//   kept row's own collapsed text itself by default, and `false` stops it);
+//   `sort`, `minItems`, `maxItems`, versioned `selection` and legacy `discloseText`;
 // - as the `item`, the literal request's name for which elements are the list;
 // - on a field, as `./columns.ts` reads it.
 //
@@ -57,7 +56,7 @@
 
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import type { AutomationStudioRecordSchema } from "fluxiq/automation";
-import { webAutomationExtractListRequestRead, webAutomationExtractListRequestValue } from "../../../../actions/extraction";
+import { webAutomationAuthoredReadSelection, webAutomationExtractListRequestRead, webAutomationExtractListRequestValue } from "../../../../actions/extraction";
 import type { WebLlmExtractionHandles, WebLlmExtractionHandleScope } from "../../structure";
 import { present } from "../../present";
 import { isJsonRecord } from "../../untrusted-json";
@@ -121,7 +120,7 @@ const NEXT_PAGE_INSTEAD = "web.handle.expected.extract_list.next_page";
 /** The shape hints a slot refusal may carry beside its reason: paging, or `sameAs` for two fields meant to read one column (`./columns.ts`, t975). */
 type WebExtractionSlotHint = typeof NEXT_PAGE_INSTEAD | typeof WEB_EXTRACTION_SAME_AS_HINT | typeof WEB_EXTRACTION_FIELD_KEY_HINT;
 
-const LIST_KEYS: ReadonlySet<string> = new Set(["handle", "location", "item", "fields", "columns", "where", "dedupe", "sort", "minItems", "maxItems", "discloseText"]);
+const LIST_KEYS: ReadonlySet<string> = new Set(["handle", "location", "item", "fields", "columns", "where", "dedupe", "sort", "minItems", "maxItems", "selection", "discloseText"]);
 const REFERENCE_KEYS: ReadonlySet<string> = new Set(["handle", "location"]);
 /** The keys a read that paged by itself took, each refused where it is written (`NEXT_PAGE_INSTEAD`). */
 const RETIRED_PAGING_KEYS: ReadonlySet<string> = new Set(["paginate", "maxPages", "maxScrolls"]);
@@ -186,8 +185,13 @@ export function resolveWebExtractionSlot(value: unknown, scope: WebLlmExtraction
   if (columns.requested !== undefined && Object.keys(columns.fields).length > columns.requested.length) request.askedFields = [...columns.requested];
   if (value.minItems !== undefined) request.minItems = value.minItems as JsonValue;
   if (value.maxItems !== undefined) request.maxItems = value.maxItems as JsonValue;
-  // The boolean written is carried, as the reader carries it: `false` stops the
-  // default press (`../../../../actions/extraction/read-request.ts`, t752 C2).
+  if (value.selection !== undefined) {
+    const read = webAutomationExtractListRequestRead({ ...request, selection: value.selection });
+    const selection = read.request?.selection;
+    if (read.dropped.includes("selection") || selection === undefined) return refused("web.handle.malformed", ["selection"]);
+    request.selection = { version: selection.version, limit: selection.limit };
+  }
+  // Preserve the declared legacy permission; captured reads never press implicitly.
   if (value.discloseText !== undefined) {
     if (typeof value.discloseText !== "boolean") return refused("web.handle.malformed", ["discloseText"]);
     request.discloseText = value.discloseText;
@@ -195,17 +199,29 @@ export function resolveWebExtractionSlot(value: unknown, scope: WebLlmExtraction
   // A handle that names one record reads one row, whatever the plan wrote: two
   // rows from what the model chose as one record would be a wrong table
   // (`../../structure/handles.ts`, `oneRecord`).
-  if (binding.oneRecord === true) request.maxItems = 1;
+  if (binding.oneRecord === true) {
+    if (request.selection === undefined) request.maxItems = 1;
+    else {
+      if (webAutomationExtractListRequestRead(request).dropped.includes("selection")) return refused("web.handle.malformed", ["selection"]);
+      request.selection = { version: 1, limit: 1 };
+      delete request.maxItems;
+    }
+  }
   // The request is held to the reader a dispatch is refused by, so a handle
   // never resolves into one the page would not run, clamp or read otherwise.
   const checked = webAutomationExtractListRequestValue(request);
   if (checked === undefined) return refused("web.handle.malformed", []);
+  if (webAutomationExtractListRequestRead(request).dropped.includes("selection")) return refused("web.handle.malformed", ["selection"]);
   if (checked.minItems !== request.minItems) return refused("web.handle.malformed", ["minItems"]);
   if (checked.maxItems !== request.maxItems) return refused("web.handle.malformed", ["maxItems"]);
   const order = keptOrder(value, request, columns.requested);
   if ("issue" in order) return order;
   const assumed = [...columns.assumed, ...(where !== undefined && where.ok ? where.assumed : [])];
-  const resolved: Extract<WebExtractionSlotResolution, { status: "resolved" }> = { status: "resolved", request, recordSchema: webPlanRetainedExtractionSchema(binding, columns), frameId: binding.frameId, frameUrlPath: binding.frameUrlPath, assumed };
+  const normalized = webAutomationExtractListRequestValue(request)!;
+  // A host-held saved binding may contain historically clamped maxItems1000.
+  // Only fresh authoring converts legacy spelling into explicit provenance.
+  const fresh = saved === undefined ? webAutomationAuthoredReadSelection(normalized) : normalized;
+  const resolved: Extract<WebExtractionSlotResolution, { status: "resolved" }> = { status: "resolved", request: fresh as unknown as JsonObject, recordSchema: webPlanRetainedExtractionSchema(binding, columns), frameId: binding.frameId, frameUrlPath: binding.frameUrlPath, assumed };
   if (columns.requested !== undefined) resolved.requestedColumns = columns.requested;
   const siteNames = webPlanSiteNames(columns.sources, binding.names, Object.fromEntries((binding.recordSchema?.fields ?? []).map((field) => [field.id, field.label])));
   if (siteNames !== undefined) resolved.siteNames = siteNames;

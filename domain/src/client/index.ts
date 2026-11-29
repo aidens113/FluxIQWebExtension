@@ -2,6 +2,9 @@ export * from "../constants";
 export { webRecordedRecordValueMatches } from "../element-fingerprint/record";
 export { webAutomationExtractionRejectedMarksValue, webAutomationExtractionRejectedObservationsValue, type WebAutomationExtractionItemMark, type WebAutomationExtractionRejectedMarks, type WebAutomationExtractionRejectionObservation } from "../actions/extraction";
 export * from "../actions/types";
+export { webAutomationReadSample } from "../actions/extraction";
+export { webAutomationExtractListSelectionIssue } from "../actions/extraction";
+export type { WebAutomationReadPreview } from "../actions/extraction";
 export * from "../actions/schemas";
 export * from "../actions/scroll-request-issues";
 export * from "../actions/capabilities";
@@ -33,3 +36,4 @@ export * from "./reconcile";
 export { webActionabilityProperty } from "../actions/actionability";
 
 export { createWebElementMatcher, WEB_ELEMENT_FINGERPRINT_WEIGHTS, type WebElementFingerprint, type WebElementFingerprintScore } from "../element-fingerprint";
+export * from "../actions/extract-hierarchy";

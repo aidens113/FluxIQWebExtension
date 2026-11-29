@@ -56,6 +56,7 @@ import {
   type RuntimeStatusTracker
 } from "./runtime-status";
 import { compactObject } from "./value-readers";
+import { DatasetCaptureCommands } from "./dataset-capture";
 
 type SessionReadyMessage = Extract<ClientGatewayServerMessage, { type: "server.session_ready" }>;
 
@@ -126,13 +127,19 @@ export class ServerCommandChannel {
   private readonly traced = new TracedCommands();
   /** The running commands whose waits are told to Core, until each one's result is sent (t1099, `action-progress/`). */
   private readonly progress = new CommandProgressBook({ send: (progress) => this.sendProgress(progress) });
+  private readonly captures = new DatasetCaptureCommands({ sessionId: () => this.deps.session().sessionId, send: (request) => this.deps.gateway.sendLive("client.dataset_capture", request) });
 
   constructor(private readonly deps: ServerCommandChannelDeps) {
     this.reconciliation = deps.reconciliation ?? ownReconciliation(deps);
     this.hostLeases = deps.hostLeases ?? sessionHostLeaseLedger();
+    deps.gateway.on?.("close", () => this.captures.disconnect());
   }
 
   async handleMessage(message: ClientGatewayServerMessage): Promise<void> {
+    if (message.type === "server.dataset_capture_ack") {
+      this.captures.acknowledged(message.payload);
+      return;
+    }
     this.deps.gateway.noteMessageReceived();
     // Synchronously, before the socket dispatches the command itself: the
     // action mapping drops `metadata`, where Core asks for a trace.
@@ -203,6 +210,7 @@ export class ServerCommandChannel {
       return;
     }
     if (message.type === "server.disconnect") {
+      this.captures.disconnect();
       this.deps.disconnect();
     }
   }
@@ -239,6 +247,7 @@ export class ServerCommandChannel {
       return;
     }
     if (payload.command === "disconnect") {
+      this.captures.disconnect();
       this.deps.disconnect();
       return;
     }
@@ -325,6 +334,7 @@ export class ServerCommandChannel {
       // What the command waits on is told to Core while it runs, and never after its result (t1099).
       const progress = this.progress.begin(commandId);
       try {
+        if (payload.datasetCapture !== undefined) this.captures.begin(commandId, payload.datasetCapture);
         this.applyStart(this.deps.runtimeStatus.startAction(payload.action));
         await this.deps.captureActionBoundary("before", payload.action);
         // The evidence observer brings the target page forward. Re-read Chrome's
@@ -333,8 +343,10 @@ export class ServerCommandChannel {
         await this.deps.page.refresh();
         // A leased command that names no tab runs on the automation tab, the
         // resource its lease grants, never on whichever tab is in front.
-        await this.runtimeRouter().executeAction(payload.action, { leased: payload.lease !== undefined, progress });
+        const datasetCapture = this.captures.context(commandId);
+        await this.runtimeRouter().executeAction(payload.action, { leased: payload.lease !== undefined, progress, ...(datasetCapture ? { datasetCapture } : {}) });
       } finally {
+        this.captures.end(commandId);
         this.progress.end(commandId);
         this.reconciliation.release(commandId);
       }
@@ -374,7 +386,8 @@ export class ServerCommandChannel {
   /** Names the tab, and the document its frame holds when the browser says, that a command is being sent to, just before it is. */
   private async noteDispatch(commandId: string, tabId: number, frameId: number): Promise<void> {
     const documentId = await frameDocumentId(tabId, frameId);
-    await this.reconciliation.placed(commandId, documentId === undefined ? { tabId } : { tabId, documentId });
+    this.captures.dispatched(commandId, { tabId, frameId, ...(documentId !== undefined ? { documentId } : {}) });
+    await this.reconciliation.placed(commandId, documentId === undefined ? { tabId } : { tabId, documentId }).catch((error: unknown) => this.inFlightRecordFailed(error));
   }
 
   /**
@@ -398,7 +411,7 @@ export class ServerCommandChannel {
       sendActionResult: (result, tabId, frameId) => this.sendActionResult(result, tabId, frameId),
       sendGatewayResult: (result) => this.sendGatewayResult(result),
       noteDispatch: async (commandId, tabId, frameId) => {
-        await this.noteDispatch(commandId, tabId, frameId).catch((error: unknown) => this.inFlightRecordFailed(error));
+        await this.noteDispatch(commandId, tabId, frameId);
       },
       // The look takes in every frame (t200), merged exactly as a recorded
       // event's snapshot is, around the top frame's own capture.

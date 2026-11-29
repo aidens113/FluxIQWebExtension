@@ -98,6 +98,7 @@ import { captureSnapshotAction } from "./capture-snapshot";
 import { waitForSelectorAction } from "./wait-for-selector";
 import { waitForTextAction } from "./wait-for-text";
 import { extractAction } from "./extract";
+import { extractHierarchyAction } from "./extract";
 import { clickAction } from "./click";
 import { hoverAction } from "./hover";
 import { typeAction } from "./type";
@@ -107,7 +108,7 @@ import { scrollAction } from "./scroll";
 import { keypressAction } from "./keypress";
 import { checkAction } from "./check";
 import { assertAction } from "./assert";
-import { extractListAction } from "./extract-list";
+import { extractListAction } from "./extract";
 import { nextPageAction } from "./next-page";
 import { uploadAction } from "./upload";
 import { dialogAction } from "./dialog";
@@ -325,6 +326,9 @@ async function routeContentAction(action: BrowserActionCommand, deps: ContentAct
     }
     if (action.actionType === "web.dom.extract") {
       return await extractAction(action, deps, startedAt);
+    }
+    if (action.actionType === "web.dom.extract_hierarchy") {
+      return await extractHierarchyAction(action, deps, startedAt);
     }
     if (action.actionType === "web.dom.click") {
       return await clickAction(action, deps, startedAt);

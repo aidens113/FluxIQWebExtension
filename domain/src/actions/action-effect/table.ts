@@ -32,6 +32,7 @@ export const WEB_AUTOMATION_NODE_ACTION_EFFECT: Readonly<Record<WebAutomationAct
   "web.dom.wait_for_text": Object.freeze({ effectClass: "observe" }),
   "web.dom.extract": Object.freeze({ effectClass: "observe" }),
   "web.dom.extract_list": Object.freeze({ effectClass: "observe" }),
+  "web.dom.extract_hierarchy": Object.freeze({ effectClass: "observe" }),
   "web.dom.next_page": Object.freeze({ effectClass: "commit" }),
   "web.dom.capture_snapshot": Object.freeze({ effectClass: "observe" }),
   "web.dom.assert": Object.freeze({ effectClass: "observe" })

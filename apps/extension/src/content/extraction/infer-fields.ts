@@ -133,7 +133,7 @@ import { testIdFor } from "../describe-element";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
 import { badgeNaming, constantBadgeName } from "./badge-name";
 import { composesValue, isComposedPiece } from "./composed-value";
-import { readField } from "./field-reader";
+import { readField } from "./field";
 import { fieldElement } from "./field-element";
 import { itemAttributeSources } from "./item-attributes";
 import { offersOwnLink } from "./item-link";

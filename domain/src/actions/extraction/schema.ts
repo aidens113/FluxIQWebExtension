@@ -26,7 +26,6 @@ import {
   WEB_AUTOMATION_EXTRACT_FIELD_KINDS,
   WEB_AUTOMATION_EXTRACT_FIELD_MARKS,
   WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT,
-  WEB_AUTOMATION_EXTRACT_MAX_ITEMS,
   WEB_AUTOMATION_EXTRACT_MAX_PAGES,
   WEB_AUTOMATION_EXTRACT_PAGINATION_MODES,
   WEB_AUTOMATION_EXTRACT_SORT_ORDERS,
@@ -141,7 +140,7 @@ export function webAutomationExtractListSchema(elementFingerprintSchema: JsonObj
       dedupe: {
         type: "object",
         label: "Keep each row once",
-        description: "`by`: the field keys whose values together identify a row. The first occurrence is kept, over every row the read collects in the run.",
+        description: "`by`: the field keys whose values together identify a row. The first occurrence in this read is kept after full source capture.",
         properties: { by: { type: "array", label: "Same row when these match", items: { type: "string" } } }
       },
       sort: {
@@ -159,17 +158,17 @@ export function webAutomationExtractListSchema(elementFingerprintSchema: JsonObj
           }
         }
       },
-      maxItems: { type: "integer", label: "Maximum items", minimum: 1, maximum: WEB_AUTOMATION_EXTRACT_MAX_ITEMS },
+      maxItems: { type: "integer", label: "Legacy explicit read limit", minimum: 1 },
+      selection: { type: "object", label: "Explicit read selection", required: ["version", "limit"], additionalProperties: false, properties: { version: { type: "integer", enum: [1] }, limit: { type: "integer", minimum: 1 } } },
       // Default 1 where absent, so an empty list fails unless the Flow says empty
       // is an answer; above the item bound no page could satisfy it.
-      minItems: { type: "integer", label: "Minimum items", minimum: 0, maximum: WEB_AUTOMATION_EXTRACT_MAX_ITEMS },
+      minItems: { type: "integer", label: "Minimum items", minimum: 0 },
       // Set by the domain on a Flow's dispatch and replay, never by an author
       // (`./request.ts`); declared so the dispatched request is one this schema
       // describes.
       answer: { type: "string", label: "Answer", enum: [WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT] },
-      // Press each kept row's own "Read more" before reading its text, the
-      // default; `false` stops it (`./request.ts`).
-      discloseText: { type: "boolean", label: "Open each kept row's collapsed text" },
+      // Preserve saved permission without implying an automatic source change.
+      discloseText: { type: "boolean", label: "Legacy disclosure permission", description: "Loaded readable text is captured. Opening collapsed text requires an explicit Flow action." },
       // The run's instant for relative dates, set by the domain's dispatch,
       // never by an author (`./request.ts`).
       now: { type: "integer", label: "Relative dates judged at", minimum: 0 },

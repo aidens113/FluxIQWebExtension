@@ -36,21 +36,25 @@
 import { isSensitiveFormControl } from "../element-traits";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
 import type { JsonObject, JsonValue } from "../types";
+import type { WebHierarchySourceWatch } from "../extraction/hierarchy";
+import { readCaptureSourceText } from "../extraction/field";
 
 /** A read that happened, or the reason it was refused. */
 export type ExtractedElementValue =
   | { ok: true; value: JsonValue }
   | { ok: false; refusal: "sensitive_value" };
 
-export function extractElement(element: Element, options?: JsonObject): ExtractedElementValue {
-  if (isWithinSensitiveControl(element)) return { ok: false, refusal: "sensitive_value" };
+export function extractElement(element: Element, options?: JsonObject, source?: WebHierarchySourceWatch): ExtractedElementValue {
+  source?.check();
+  if (source?.excluded(element) || isWithinSensitiveControl(element) || element.localName === "input" && (element as HTMLInputElement).type === "file") return { ok: false, refusal: "sensitive_value" };
   const mode = options?.mode;
-  if (mode === "html") return { ok: true, value: htmlWithoutSensitiveContent(element) };
-  if (mode === "attribute" && typeof options?.attribute === "string") return { ok: true, value: element.getAttribute(options.attribute) ?? "" };
-  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement) {
-    return { ok: true, value: element.value };
+  if (mode === "html") return { ok: true, value: htmlWithoutSensitiveContent(element, source) };
+  if (mode === "attribute" && typeof options?.attribute === "string") return source?.attributeBlocked(element, options.attribute) ? { ok: false, refusal: "sensitive_value" } : { ok: true, value: element.getAttribute(options.attribute) ?? "" };
+  if (["input", "textarea", "select"].includes(element.localName ?? element.tagName.toLowerCase())) {
+    if (source?.stateBlocked(element)) return { ok: false, refusal: "sensitive_value" };
+    return { ok: true, value: (element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value };
   }
-  return { ok: true, value: readableText(element) };
+  return { ok: true, value: source ? readCaptureSourceText(element, source, () => readableText(element)).replace(/\s+/gu, " ").trim() : readableText(element) };
 }
 
 /**
@@ -78,13 +82,19 @@ function hasSensitiveDescendant(root: Element): boolean {
  * in it loads, runs, or upgrades while it is filtered, and the live page is
  * never touched.
  */
-function htmlWithoutSensitiveContent(element: Element): string {
-  if (!hasSensitiveDescendant(element)) return element.innerHTML;
-  const copy = document.implementation.createHTMLDocument("").importNode(element, true);
-  for (const descendant of copy.querySelectorAll("*")) {
-    if (!isSensitiveFormControl(descendant)) continue;
-    descendant.removeAttribute("value");
-    descendant.replaceChildren();
+function htmlWithoutSensitiveContent(element: Element, source?: WebHierarchySourceWatch): string {
+  const originals = Array.from(element.querySelectorAll("*"));
+  const excluded = originals.map((descendant) => source?.excluded(descendant) || isSensitiveFormControl(descendant));
+  if (!excluded.some(Boolean) && !source && !hasSensitiveDescendant(element)) return element.innerHTML;
+  const copy = element.ownerDocument.implementation.createHTMLDocument("").importNode(element, true);
+  const copies = Array.from(copy.querySelectorAll("*"));
+  for (const [index, descendant] of copies.entries()) {
+    const original = originals[index]!;
+    for (const attribute of Array.from(descendant.attributes)) if (source?.attributeBlocked(original, attribute.localName)) descendant.removeAttributeNS(attribute.namespaceURI, attribute.localName);
+    if (excluded[index] || original.localName === "input" && (original as HTMLInputElement).type === "file") {
+      descendant.removeAttribute("value");
+      descendant.replaceChildren();
+    }
   }
   return copy.innerHTML;
 }
