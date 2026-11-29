@@ -127,7 +127,7 @@ test("read dedupe/sort/limit stay explicit and are sealed separately from answer
 
 test("reconciled output keeps the same separation", () => {
   const { extractList, recordOutput, payload } = sent({ extractList: ordered, recordOutput: authored });
-  assert.equal(extractList.maxItems, 25); 
+  assert.equal(extractList.maxItems, 25);
   assert.equal(recordOutput.datasetId, "roles");
   assert.deepEqual(recordOutput.process, { minRows: 3 });
   assert.deepEqual(payload.recordSelection, { limit: 25, dedupe: ordered.dedupe, sort: ordered.sort });

@@ -1,12 +1,15 @@
 import type { JsonObject } from "fluxiq/core";
+import { webAutomationReadMetadataPayload } from "./metadata-payload";
 
 /** The server-settled top level grants capture provenance; legacy nested client claims grant none. */
 export function webAutomationCanonicalCapturePayload(payload: JsonObject): JsonObject {
   const captured = Object.hasOwn(payload, "recordsCapture") && Array.isArray(payload.datasetCaptures);
-  const top = without(payload, captured ? ["recordSelection", "extracted"] : ["recordSelection"]);
+  const original = without(payload, captured ? ["recordSelection", "extracted"] : ["recordSelection"]);
+  const top = captured ? webAutomationReadMetadataPayload(original) : original;
   const nested = payload.result;
   if (typeof nested !== "object" || nested === null || Array.isArray(nested)) return top;
-  const result = without(nested, captured ? ["datasetCaptures", "recordsCapture", "recordSelection", "extracted"] : ["datasetCaptures", "recordsCapture", "recordSelection"]);
+  const retained = without(nested, captured ? ["datasetCaptures", "recordsCapture", "recordSelection", "extracted"] : ["datasetCaptures", "recordsCapture", "recordSelection"]);
+  const result = captured ? webAutomationReadMetadataPayload(retained) : retained;
   if (result === nested) return top;
   const output = without(top, ["result"]);
   Object.defineProperty(output, "result", { value: result, enumerable: true, configurable: true, writable: true });

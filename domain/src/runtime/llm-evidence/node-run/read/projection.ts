@@ -1,5 +1,5 @@
 import type { JsonObject, JsonValue } from "fluxiq/core";
-import { webAutomationCaptureReceipts, webAutomationRecordsCaptureRef, webAutomationReadPreviewValue } from "../../../../actions/extraction";
+import { webAutomationCaptureReceipts, webAutomationRecordsCaptureRef, webAutomationReadPreviewValue, webAutomationExtractionPlaceValue } from "../../../../actions/extraction";
 
 /** Select public receipt/sample fields before any recursive model scanner can touch private graph keys. */
 export function webNodeReadProjection(payload: JsonValue): JsonValue {
@@ -17,6 +17,8 @@ export function webNodeReadProjection(payload: JsonValue): JsonValue {
     for (const key of ["recordCount", "pagesRead", "itemsSeen", "notRenderedItems"]) if (count(account[key])) counts[key] = account[key];
     const conditions = account.conditions;
     if (typeof conditions === "object" && conditions !== null && !Array.isArray(conditions) && count(conditions.applied) && count(conditions.kept) && Array.isArray(conditions.rejected) && conditions.rejected.every(count)) counts.conditions = { applied: conditions.applied, kept: conditions.kept, rejected: conditions.rejected, unfiltered: conditions.unfiltered === true };
+    const place = webAutomationExtractionPlaceValue(account.place);
+    if (place !== undefined) counts.place = place as unknown as JsonValue;
     projected.readCounts = counts;
   }
   return projected;

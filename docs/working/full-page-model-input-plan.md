@@ -11,6 +11,8 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
+- **Final capture verification:** lead independently passed 211 extension and 227 domain tests after the final privacy/control and replay fixes, plus 19 contracts and 37 Core post-integration tests. Typed page metadata survives exploration and saved replay; raw hints and getters never enter model projection, while exact private records remain available. Core package check and both audits passed. Final normal extension check passed after public browser-entry registration and a test-only return-type annotation; paired integration is next. Canonical graph execution (t1110), authenticated original review (t1111) and reviewed real-site runtime (t1109) remain active dependent units. No live acceptance is claimed.
+
 - **Current integration:** t1108 kernels are merged and pushed in both repositories (Core dad1d0588, downstream1143204f9). t1106 integrates latest dev before further tests. Capture70/domain397 and normal domain typecheck passed; the wider wrapper suite found26 outdated fixture expectations, now migrated but awaiting rerun. No fallback to uncaptured successful reads or raw model rows was introduced. Final hierarchy status label, paired outputs/types/audits and replay tests remain acceptance gates. Older pending entries below are historical checkpoints.
 
 - **Latest capture boundary review:** external group-field sources outside list items must be retained and observed alongside item roots; original source occurrence counts remain distinct from derived item counts. Saved versioned read selection, canonical receipt-only projection and sealed read/processed presentation stages are under final verification.
@@ -317,6 +319,13 @@ Their key metric is total tokens per correctly completed workflow, including ret
 - **Phase 7:** real-site runs reviewed by the lead, with the runs, costs and model inputs recorded here.
 
 ## Work Ledger
+
+### 2026-11-28 - Final complete-data integration checks
+- Validation: `node scripts/test-extension.mjs` with the exact 11 owning paths in reports/t1106-storage-integration.md -> 211/211 passed, 37.50s. `node scripts/test-domain.mjs` with the exact five capture/list/replay owners there -> 227/227 passed, 91.98s.
+- Validation: post-kernel Core owning Vitest commands recorded in that report -> 19 contracts and 37 Core tests passed. `pnpm.cmd --filter fluxiq check` -> passed, 33.321s after the test-only catalog correction.
+- Failure and correction: required prompt gate reached 69/70; only the catalog byte budget rejected the intended 111-byte no-truncation guidance (5,805 bytes). The owning test now explicitly checks that guidance and allows 5,820 bytes; its five tests passed. The full merge gate remains required.
+- Limitations: complete capture means all safe loaded targeted source data; inaccessible or changing sources report incomplete/failure. No live browser acceptance or overall capture speedup is claimed; control checks across asynchronous writes still incur cost.
+- Follow-up: final browser package and structure gates, paired merge and lane synchronization, then canonical graph tools/save/replay and reviewed real-site proof.
 
 ### 2026-11-28 - Final capture source and structure checks
 - Validation: lead contracts owning matrix ->218passed11files; SQL capture/source/gateway matrix ->35passed7files; service/source/evidence matrix ->60passed9files. Exact commands/results are in the downstream storage-integration report.

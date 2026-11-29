@@ -5,18 +5,18 @@ export function* captureJsonTokens(value: unknown): Generator<string> {
   while (pending.length) {
     const step = pending.pop()!;
     if (step.kind === "array") {
-      if (step.index === step.value.length) { 
-        yield "]"; 
-        continue; 
+      if (step.index === step.value.length) {
+        yield "]";
+        continue;
       }
       if (step.index > 0) yield ",";
       pending.push({ ...step, index: step.index + 1 }, { kind: "value", value: step.value[step.index] });
       continue;
     }
     if (step.kind === "object") {
-      if (step.index === step.keys.length) { 
-        yield "}"; 
-        continue; 
+      if (step.index === step.keys.length) {
+        yield "}";
+        continue;
       }
       if (step.index > 0) yield ",";
       const key = step.keys[step.index]!;
@@ -26,27 +26,27 @@ export function* captureJsonTokens(value: unknown): Generator<string> {
       continue;
     }
     const current = step.value;
-    if (current === null || typeof current === "boolean") { 
-      yield String(current); 
-      continue; 
+    if (current === null || typeof current === "boolean") {
+      yield String(current);
+      continue;
     }
-    if (typeof current === "number" && Number.isFinite(current)) { 
-      yield String(current); 
-      continue; 
+    if (typeof current === "number" && Number.isFinite(current)) {
+      yield String(current);
+      continue;
     }
-    if (typeof current === "string") { 
-      yield* stringTokens(current); 
-      continue; 
+    if (typeof current === "string") {
+      yield* stringTokens(current);
+      continue;
     }
-    if (Array.isArray(current)) { 
-      yield "["; 
-      pending.push({ kind: "array", value: current, index: 0 }); 
-      continue; 
+    if (Array.isArray(current)) {
+      yield "[";
+      pending.push({ kind: "array", value: current, index: 0 });
+      continue;
     }
-    if (typeof current === "object" && current !== null) { 
-      yield "{"; 
-      pending.push({ kind: "object", value: current as Record<string, unknown>, keys: Object.keys(current), index: 0 }); 
-      continue; 
+    if (typeof current === "object" && current !== null) {
+      yield "{";
+      pending.push({ kind: "object", value: current as Record<string, unknown>, keys: Object.keys(current), index: 0 });
+      continue;
     }
     throw new Error("source.invalid_serialization");
   }

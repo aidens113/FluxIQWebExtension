@@ -122,8 +122,14 @@ stays unchanged. A separate document observer invalidates that resolution on
 attribute, child or text changes; pending records are drained synchronously.
 Phase boundaries re-resolve the full source. Pseudo-selector requests also
 re-resolve after every asynchronous yield because live properties can change
-membership without a mutation record. Every check still verifies the complete
-frame, control-state and privacy baseline before further writes.
+membership without a mutation record. Each check drains mutation records and
+encountered inputs revalidate their current privacy protection. Global frame,
+control-state and privacy scans coalesce within synchronous work and are forced
+at actual writes, asynchronous yields and phase boundaries. A post-finish source
+change fails the read without rewriting its already immutable finished receipt.
+This bounds redundant synchronous field-phase scans; full verification still
+costs controls multiplied by asynchronous writes, so it is not a claim of linear
+whole-capture scaling or an overall speedup.
 
 Capture covers currently loaded roots, not unvisited pages or unloaded content.
 Unknown closed-shadow capability is labelled not observable; actual inaccessible
@@ -143,6 +149,12 @@ kind, total and omitted counts, and selected count where applicable. No fixed
 first-eight rows, character cap or depth cap substitutes for the model's token
 allowance. Later processed-output inspection belongs to central token-based
 presentation; it must remain separate from full computational inputs.
+
+Captured payloads remove obsolete rejected-row and kept-value hints before
+summary readers inspect them. Model projection admits only canonical references,
+receipts, counts, coverage, preview metadata and a validated pager place. Unknown
+client fields and getters cannot supply model evidence; complete private values
+remain available to execution and authorized processing.
 
 The hierarchy action is registered and exposes complete graphs for saved/replayed
 execution. Legacy list authoring remains available until generic array expansion,

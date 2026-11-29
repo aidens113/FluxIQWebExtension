@@ -1,6 +1,7 @@
 import { createAutomationStudioDatasetCaptureDigest } from "@fluxiq/contracts/records";
 import type { AutomationStudioDatasetCaptureWriter } from "fluxiq/automation";
 import { captureBytesBase64 } from "./base64";
+import type { CaptureSourceCheck } from "./check";
 
 /** Acknowledged framed parts; boundaries constrain transient work, never the captured data. */
 export class CaptureStream {
@@ -10,13 +11,13 @@ export class CaptureStream {
   private readonly digest = createAutomationStudioDatasetCaptureDigest();
   private readonly encoder = new TextEncoder();
 
-  constructor(private readonly writer: AutomationStudioDatasetCaptureWriter, private readonly captureId: string, private readonly chunkBytes: number, private readonly check: () => void) {}
+  constructor(private readonly writer: AutomationStudioDatasetCaptureWriter, private readonly captureId: string, private readonly chunkBytes: number, private readonly check: CaptureSourceCheck) {}
 
   async record(tokens: Iterable<string>): Promise<void> {
     const buffer = new Uint8Array(this.chunkBytes);
     let used = 0, partIndex = 0;
     const send = async (finalPart: boolean): Promise<void> => {
-      this.check();
+      this.check("write");
       const bytes = buffer.subarray(0, used);
       const digest = createAutomationStudioDatasetCaptureDigest();
       digest.update(bytes);
@@ -28,7 +29,7 @@ export class CaptureStream {
       this.sequence += 1;
       partIndex += 1;
       used = 0;
-      this.check();
+      this.check("write");
     };
     for (const token of tokens) {
       const encoded = this.encoder.encode(token);

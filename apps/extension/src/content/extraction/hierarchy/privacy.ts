@@ -28,6 +28,8 @@ export class HierarchyPrivacy {
       if (this.subtrees.has(ancestor)) return "policy";
       if (ancestor.nodeType !== 1) continue;
       const element = ancestor as Element;
+      const protectedBefore = this.inputProtection.get(element);
+      if (protectedBefore !== undefined && hierarchySensitiveElement(element) !== protectedBefore) throw new Error("source.changed");
       let sensitive = this.sensitive.get(element);
       if (sensitive === undefined) {
         sensitive = hierarchySensitiveElement(element);

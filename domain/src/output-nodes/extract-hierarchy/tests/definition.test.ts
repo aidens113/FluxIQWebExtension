@@ -8,7 +8,7 @@ import { WEB_AUTOMATION_EXTRACT_VALUE_PORT } from "../../extract";
 
 test("registered hierarchy node names a published target and exposes complete private root graphs on stable records port", () => {
   const definition = webAutomationOutputNodeDefinitions.find((node) => node.id === webAutomationOutputNodeId("web.dom.extract_hierarchy"))!;
-  assert.ok(definition); 
+  assert.ok(definition);
   assert.equal(WEB_AUTOMATION_ACTION_SAFETY["web.dom.extract_hierarchy"], "safe");
   assert.ok(definition.parameters.some((parameter) => parameter.id === "target"));
   assert.equal(definition.parameters.find((parameter) => parameter.id === "selector")?.shownToModel, false);
@@ -17,6 +17,6 @@ test("registered hierarchy node names a published target and exposes complete pr
   assert.equal(definition.metadata?.countKind, "root_occurrences");
   assert.ok(webAutomationActionDefinitions.some((action) => action.actionType === "web.dom.extract_list"), "legacy authoring remains until generic graph expansion is runnable");
   assert.ok(createWebAutomationOutputNodeImplementationBundle().implementations["web.dom.extract_hierarchy"]);
-  assert.equal(WEB_AUTOMATION_EXTRACT_VALUE_PORT.id, "value"); 
+  assert.equal(WEB_AUTOMATION_EXTRACT_VALUE_PORT.id, "value");
   assert.equal(WEB_AUTOMATION_EXTRACT_VALUE_PORT.resultPath, "records.0.value");
 });

@@ -1,6 +1,7 @@
 import type { WebAutomationExtractListRequest } from "../../types";
 import type { WebHierarchySourceWatch } from "../hierarchy";
 import { listCaptureSourceRoots } from "./source-roots";
+import type { CaptureSourceCheck } from "../capture-stream";
 
 /** Cache DOM-defined membership; retain full privacy/control checks at every read and write boundary. */
 export function watchWebListCapture(items: readonly Element[], roots: readonly Element[], request: WebAutomationExtractListRequest, watched: WebHierarchySourceWatch): WebHierarchySourceWatch {
@@ -12,11 +13,10 @@ export function watchWebListCapture(items: readonly Element[], roots: readonly E
     if (typeof Constructor !== "function") throw new Error("source.observer_unavailable");
     observer = new Constructor((records) => { if (records.length) dirty = true; });
     observer.observe(document, { subtree: true, attributes: true, childList: true, characterData: true });
-    const check = (boundary = false): void => {
-      // This remains a complete control/frame/privacy check even when selectors need no new scan.
-      watched.check();
+    const check: CaptureSourceCheck = (boundary) => {
+      watched.check(boundary);
       if (observer!.takeRecords().length) dirty = true;
-      if (boundary || dirty || dynamic && !checkedThisTurn) {
+      if (boundary === "phase" || dirty || dynamic && (boundary === "write" || !checkedThisTurn)) {
         const current = Array.from(document.querySelectorAll(request.item));
         if (current.length !== items.length || current.some((element, index) => element !== items[index])) throw new Error("source.changed");
         const sources = listCaptureSourceRoots(current, request);

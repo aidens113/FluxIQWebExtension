@@ -234,7 +234,7 @@ test("a replayed list read answers the rows the Flow's extract_list would produc
     value: { replay: "step", node: EXTRACT_LIST, parameters: { extractList: { item: "li.request", fields: { name: ".name", mutual: ".mutual" } } }, consequences: [] }
   });
   assert.equal(read.resultCode, "core.replay.replayed");
-  assert.deepEqual(read.outputs, { records: [{ name: "Amara Osei", mutual: "23 mutual friends" }, { name: "Jon Park", mutual: "4 mutual friends" }] });
+  assert.deepEqual(read.outputs?.records, [{ name: "Amara Osei", mutual: "23 mutual friends" }, { name: "Jon Park", mutual: "4 mutual friends" }]);
   assert.deepEqual(automationStudioDatasetCaptureData.of(read)?.records, [{ name: "Amara Osei", mutual: "23 mutual friends", stray: "x" }, { name: "Jon Park", mutual: "4 mutual friends" }]);
   assert.equal(automationStudioDatasetCaptureData.stageOf(read), "read");
   assert.doesNotMatch(JSON.stringify(read), /Amara Osei|Jon Park|mutual friends/u);
@@ -251,7 +251,7 @@ test("a replayed single-value read answers the value it read on outputs.value, a
     ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value: read
   });
   assert.equal(answered.resultCode, "core.replay.replayed");
-  assert.deepEqual(answered.outputs, { value: "Order 4471" });
+  assert.equal(answered.outputs?.value, "Order 4471");
   assert.deepEqual(automationStudioDatasetCaptureData.of(answered)?.records, [{ value: "Order 4471" }]);
   assert.doesNotMatch(JSON.stringify(answered), /Order 4471/u);
   assert.deepEqual(stubbed.commands.find((command) => command.actionType === "web.dom.extract")?.parameters.extract, { mode: "text" });

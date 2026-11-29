@@ -10,8 +10,8 @@ export function captureFixture(records: JsonObject[], captureId = "capture.synth
   const chunks: AutomationStudioDatasetCaptureChunk[] = [], all = createHash("sha256");
   let byteCount = 0;
   for (const [recordIndex, record] of records.entries()) {
-    const bytes = Buffer.from(JSON.stringify(record)); 
-    all.update(bytes); 
+    const bytes = Buffer.from(JSON.stringify(record));
+    all.update(bytes);
     byteCount += bytes.length;
     let partIndex = 0;
     for (let offset = 0; offset < bytes.length; offset += 4_096) {
@@ -20,12 +20,12 @@ export function captureFixture(records: JsonObject[], captureId = "capture.synth
     }
   }
   const receipt: AutomationStudioDatasetCaptureReceipt = { ...ref, state: "complete", recordCount: records.length, byteCount, chunkCount: chunks.length, digest: all.digest("hex"), exclusions: { count: 0, reasons: [] }, issues: [] };
-  const reader: AutomationStudioDatasetCaptureReader = { getReceipt: async (captureId) => { 
-    if (captureId !== ref.captureId) throw new Error("capture.not_authorized"); 
-    return receipt; 
-  }, chunks: async function* (input) { 
-    if (input.captureId !== ref.captureId) throw new Error("capture.not_authorized"); 
-    for (const chunk of chunks) if (chunk.sequence > (input.afterSequence ?? -1)) yield chunk; 
+  const reader: AutomationStudioDatasetCaptureReader = { getReceipt: async (captureId) => {
+    if (captureId !== ref.captureId) throw new Error("capture.not_authorized");
+    return receipt;
+  }, chunks: async function* (input) {
+    if (input.captureId !== ref.captureId) throw new Error("capture.not_authorized");
+    for (const chunk of chunks) if (chunk.sequence > (input.afterSequence ?? -1)) yield chunk;
   } };
   return { ref, receipt, reader, payload: { recordsCapture: ref, datasetCaptures: [receipt], readPreview: { kind: "read_sample", countKind: "logical_rows", totalCount: records.length, sampledCount: 0, omittedCount: records.length, values: [] } } as unknown as JsonObject };
 }
@@ -43,8 +43,11 @@ export function createCapturedRuntimeFixture(gateway: WebLlmEvidenceGateway) {
       const value = payload.extracted;
       const rows = actionType === "web.dom.extract" ? value === undefined ? [] : [{ value }] : Array.isArray(value) ? value.filter((row): row is JsonObject => row !== null && typeof row === "object" && !Array.isArray(row)) : [];
       const fixture = captureFixture(rows, `capture.fixture.${captures.size}`);
+      if (actionType === "web.dom.extract") fixture.payload.readPreview = { kind: "read_sample", countKind: "scalar_values", totalCount: rows.length, sampledCount: 0, omittedCount: rows.length, values: [] };
       captures.set(fixture.ref.captureId, fixture);
-      return { ...result, payload: { ...payload, ...fixture.payload } };
+      const descriptors = Object.getOwnPropertyDescriptors(payload);
+      Object.assign(descriptors, Object.getOwnPropertyDescriptors(fixture.payload));
+      return { ...result, payload: Object.defineProperties({}, descriptors) as JsonObject };
     },
     readDatasetCaptureRecords: async (input) => {
       const fixture = captures.get(input.recordsCapture.captureId);

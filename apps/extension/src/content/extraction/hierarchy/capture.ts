@@ -18,23 +18,33 @@ export async function captureWebElementHierarchy(options: WebHierarchyCaptureOpt
   const snapshot = new HierarchySnapshot(roots, privacy);
   let captureId: string | undefined;
   let beginAttempted = false;
+  let finished = false;
   try {
     registerHierarchySources(roots, privacy, snapshot);
+    snapshot.check(true);
     beginAttempted = true;
     const ref = await options.writer.begin({ ...options.begin });
     captureId = ref.captureId;
     if (ref.version !== 1 || typeof captureId !== "string" || !captureId || ref.datasetId !== options.begin.datasetId) throw new Error("source.invalid_acknowledgement");
     snapshot.check(true);
-    const stream = new CaptureStream(options.writer, captureId, chunkBytes, () => snapshot.check());
+    const stream = new CaptureStream(options.writer, captureId, chunkBytes, (boundary) => snapshot.check(boundary !== undefined));
     const issues = new Set<string>();
-    for (const [ordinal, root] of roots.entries()) await stream.record(hierarchyRecordTokens(root, ordinal, provenance, privacy, snapshot, issues));
+    for (const [ordinal, root] of roots.entries()) {
+      await stream.record(hierarchyRecordTokens(root, ordinal, provenance, privacy, snapshot, issues));
+      snapshot.check(true);
+    }
     snapshot.check(true);
     snapshot.check();
     for (const issue of snapshot.issues) issues.add(issue);
-    return await options.writer.finish({ captureId, ...stream.totals(), state: issues.size ? "incomplete" : "complete", exclusions: privacy.account(), issues: [...issues].sort() });
+    const receipt = await options.writer.finish({ captureId, ...stream.totals(), state: issues.size ? "incomplete" : "complete", exclusions: privacy.account(), issues: [...issues].sort() });
+    finished = true;
+    snapshot.check(true);
+    return receipt;
   } catch (error) {
     const issue = error instanceof Error && /^source\.[a-z_]+$/u.test(error.message) ? error.message : "source.capture_failed";
     if (captureId === undefined) throw new Error(beginAttempted ? "source.storage_unavailable" : issue);
+    // A committed receipt stays immutable; a later source change fails the read, not the finished capture.
+    if (finished) throw new Error(issue, { cause: error });
     try { return await options.writer.fail({ captureId, issue }); }
     catch { throw new Error("source.storage_failed"); }
   } finally { snapshot.close(); }

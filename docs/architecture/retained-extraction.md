@@ -77,6 +77,12 @@ their resolved versioned selection, while a saved legacy binding never converts
 an ambiguous1000 into new intent. Raw presentation stays metadata-only under a
 trusted private `read` stage; JSON cannot grant processed disclosure.
 
+Captured exploration and saved replay preserve typed pager location metadata,
+including page numbers, while omitting raw rejected samples and kept condition
+values from model evidence. Canonical receipts and private computational values
+survive that projection unchanged. Unknown client fields are not admitted as
+additional evidence.
+
 A browser client that does not declare the semantic-definition capability still
 gets ordinary reads (`definition-fields/admission.ts`, t991). A definition column
 that the read only retains is left out of what that client is sent, and the

@@ -5,3 +5,4 @@ export { webAutomationCaptureReceipts } from "./receipts";
 export { webAutomationRecordsCaptureRef } from "./records-ref";
 export { webAutomationReadRequiresCapture } from "./required";
 export { webAutomationCanonicalCapturePayload } from "./canonical-payload";
+export { webAutomationReadMetadataPayload } from "./metadata-payload";

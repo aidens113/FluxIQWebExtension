@@ -9,11 +9,11 @@ export function actionReadCapture() {
   const port: WebReadCapture = {
     watch: () => ({ check: () => undefined, close: () => undefined, excluded: () => false, attributeBlocked: () => false, stateBlocked: () => false }),
     hierarchy: async () => original,
-    records: async (rows, check) => { 
-    check(); 
-    const captured = [...rows]; 
-    records.push(captured); 
-    return { ...original, captureId: `capture.rows.${records.length}`, recordCount: captured.length }; 
+    records: async (rows, check) => {
+    check();
+    const captured = [...rows];
+    records.push(captured);
+    return { ...original, captureId: `capture.rows.${records.length}`, recordCount: captured.length };
   }
   };
   return { port, original, records };

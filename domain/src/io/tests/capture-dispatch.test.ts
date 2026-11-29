@@ -11,14 +11,14 @@ import { captureFixture } from "../../runtime/llm-evidence/node-run/tests/captur
 test("saved dispatch lifts only settled top-level canonical capture receipts and always requires capture", async () => {
   const current = captureFixture([{ name: "current" }], "capture.current"), prior = captureFixture([{ name: "prior" }], "capture.prior");
   const commands: JsonObject[] = [];
-  const fluxiq = { programs: { automationStudio: { runDatasets: { datasetCaptureReader: () => current.reader } }, clientGateway: { snapshot: () => ({ sessions: [{ sessionId: "session", status: "ready", clientType: "extension", capabilities: [{ id: "web.actions", metadata: { domainId: "web-automation" } }] }] }) }, automationStudioClientGateway: { executeAction: async (_session: string, command: JsonObject) => { 
-    commands.push(command); 
-    return { commandId: "command", status: "succeeded", payload: { ...current.payload, extracted: ["legacy-inline-sentinel"], result: { recordsCapture: prior.ref, datasetCaptures: [prior.receipt], extracted: ["legacy-inline-sentinel"] } } }; 
+  const fluxiq = { programs: { automationStudio: { runDatasets: { datasetCaptureReader: () => current.reader } }, clientGateway: { snapshot: () => ({ sessions: [{ sessionId: "session", status: "ready", clientType: "extension", capabilities: [{ id: "web.actions", metadata: { domainId: "web-automation" } }] }] }) }, automationStudioClientGateway: { executeAction: async (_session: string, command: JsonObject) => {
+    commands.push(command);
+    return { commandId: "command", status: "succeeded", payload: { ...current.payload, extracted: ["legacy-inline-sentinel"], result: { recordsCapture: prior.ref, datasetCaptures: [prior.receipt], extracted: ["legacy-inline-sentinel"] } } };
   } } } } as unknown as FluxIQ;
   for (const outputId of ["web.dom.extract", "web.dom.extract_list", "web.dom.extract_hierarchy"]) {
     const result = await runWithAutomationStudioEvidenceBuildScope({ projectId: "project", flowId: "flow", buildId: "build" }, () => dispatchWebAutomationOutput(fluxiq, { domainId: "web-automation", outputId, payload: outputId === "web.dom.extract_list" ? { extractList: { item: ".row", fields: { name: "@data-name" } } } : {} }));
     assert.equal(result.ok, true, result.error);
-    assert.deepEqual(result.payload?.recordsCapture, current.ref); 
+    assert.deepEqual(result.payload?.recordsCapture, current.ref);
     assert.deepEqual(result.payload?.datasetCaptures, [current.receipt]);
     const nested = (result.payload?.result as JsonObject).result as JsonObject;
     assert.deepEqual(nested, {});
@@ -43,13 +43,13 @@ test("actual Core attempt holder hydrates complete saved scalar and hierarchy da
       nativeNodeExecutor: async ({ node, inputs }) => {
         if (node.id === "consume") {
           if (kind === "scalar") assert.equal(node.parameterValues?.value, long);
-          else { 
-          const rows = node.parameterValues?.value as JsonObject[]; 
-          assert.equal(rows.length, 1); 
-          assert.equal((rows[0]!.nodes as JsonObject[]).length, 1_503); 
-          assert.equal((rows[0]!.nodes as JsonObject[]).at(-1)?.value, "late-graph-sentinel"); 
+          else {
+          const rows = node.parameterValues?.value as JsonObject[];
+          assert.equal(rows.length, 1);
+          assert.equal((rows[0]!.nodes as JsonObject[]).length, 1_503);
+          assert.equal((rows[0]!.nodes as JsonObject[]).at(-1)?.value, "late-graph-sentinel");
         }
-          consumed = true; 
+          consumed = true;
         return { result: { status: "success", route: "success", outputs: {} } };
         }
         const implementation = bundle.implementations[outputId]!;
@@ -60,12 +60,12 @@ test("actual Core attempt holder hydrates complete saved scalar and hierarchy da
         const dispatched = await dispatchWebAutomationOutput(fluxiq, { domainId: "web-automation", outputId: payload.outputId as string, payload: payload.parameters as JsonObject });
         return { status: dispatched.ok ? "success" : "failed", route: dispatched.ok ? "success" : "failed", outputs: { result: dispatched.payload! } };
       }
-    }, (executed) => { 
-      const result = executed.attempts[0]?.outputs.result as JsonObject; 
-      holder = (result.recordsCapture as JsonObject)?.captureId === fixture.ref.captureId; 
+    }, (executed) => {
+      const result = executed.attempts[0]?.outputs.result as JsonObject;
+      holder = (result.recordsCapture as JsonObject)?.captureId === fixture.ref.captureId;
     }));
-    assert.equal(trace.status, "succeeded", trace.message); 
-    assert.equal(consumed, true); 
+    assert.equal(trace.status, "succeeded", trace.message);
+    assert.equal(consumed, true);
     assert.equal(holder, true);
     assert.doesNotMatch(JSON.stringify(trace), /complete-scalar-sentinel|late-graph-sentinel|legacy-inline-sentinel/u);
   }
@@ -74,18 +74,18 @@ test("actual Core attempt holder hydrates complete saved scalar and hierarchy da
 test("missing/foreign trusted scope is refused and client-selected project fields grant nothing", async () => {
   const fixture = captureFixture([{ name: "project-owned" }]);
   const projects: string[] = [];
-  const fluxiq = { programs: { automationStudio: { runDatasets: { datasetCaptureReader: (projectId: string) => { 
-    projects.push(projectId); 
-    return projectId === "project.owner" ? fixture.reader : { getReceipt: async () => { throw new Error("capture.not_authorized"); }, chunks: async function* () { throw new Error("capture.not_authorized"); } }; 
+  const fluxiq = { programs: { automationStudio: { runDatasets: { datasetCaptureReader: (projectId: string) => {
+    projects.push(projectId);
+    return projectId === "project.owner" ? fixture.reader : { getReceipt: async () => { throw new Error("capture.not_authorized"); }, chunks: async function* () { throw new Error("capture.not_authorized"); } };
   } } }, clientGateway: { snapshot: () => ({ sessions: [{ sessionId: "session", status: "ready", clientType: "extension", capabilities: [{ id: "web.actions", metadata: { domainId: "web-automation" } }] }] }) }, automationStudioClientGateway: { executeAction: async () => ({ commandId: "command", status: "succeeded", payload: fixture.payload }) } } } as unknown as FluxIQ;
   const request = { domainId: "web-automation", outputId: "web.dom.extract_hierarchy", payload: { projectId: "project.owner" }, metadata: { projectId: "project.owner" } };
-  const missing = await dispatchWebAutomationOutput(fluxiq, request); 
-  assert.equal(missing.ok, false); 
-  assert.match(missing.error!, /capture.trusted_scope_required/u); 
+  const missing = await dispatchWebAutomationOutput(fluxiq, request);
+  assert.equal(missing.ok, false);
+  assert.match(missing.error!, /capture.trusted_scope_required/u);
   assert.deepEqual(projects, []);
   const foreign = await runWithAutomationStudioEvidenceBuildScope({ projectId: "project.foreign", flowId: "flow", buildId: "build" }, () => dispatchWebAutomationOutput(fluxiq, request));
-  assert.equal(foreign.ok, false); 
-  assert.equal(foreign.error, "capture.storage_failed"); 
+  assert.equal(foreign.ok, false);
+  assert.equal(foreign.error, "capture.storage_failed");
   assert.deepEqual(projects, ["project.foreign"]);
 });
 
@@ -106,7 +106,7 @@ test("actual generic saved action seals read selection for loop ports while answ
       nativeNodeExecutor: async ({ node }) => {
         assert.equal(node.id, "consume", "the saved read must execute Core's real builtin.policy.action");
         assert.deepEqual(node.parameterValues?.records, selection === undefined ? [{ name: "private c" }, { name: "private a" }, { name: "private a" }, { name: "private b" }] : [{ name: "private a" }, { name: "private b" }]);
-        consumed = true; 
+        consumed = true;
       return { result: { status: "success", route: "success", outputs: {} } };
       },
       effectDispatcher: async (effect) => {
@@ -124,7 +124,7 @@ test("actual generic saved action seals read selection for loop ports while answ
         return { runId: "run.synthetic", datasetId: batch.datasetId, nodeIds: [batch.nodeId], schemaDigest: "fixture", recordCount: batch.rows.length, truncated: false, invalidCount: 0, updatedAt: 1 };
       }
     }));
-    assert.equal(trace.status, "succeeded", JSON.stringify(trace)); 
+    assert.equal(trace.status, "succeeded", JSON.stringify(trace));
     assert.equal(consumed, true);
     assert.equal(capturedCount, selection === undefined ? 4 : 2);
     assert.doesNotMatch(JSON.stringify(trace), /private [abc]/u);
@@ -137,7 +137,7 @@ test("failed reads preserve authoritative complete-original/failed-derived recei
   const canonical = [fixture.receipt, failed];
   const fluxiq = { programs: { clientGateway: { snapshot: () => ({ sessions: [{ sessionId: "session", status: "ready", clientType: "extension", capabilities: [{ id: "web.actions", metadata: { domainId: "web-automation" } }] }] }) }, automationStudioClientGateway: { executeAction: async () => ({ commandId: "command", status: "failed", message: "source.changed", payload: { datasetCaptures: canonical, result: { datasetCaptures: [fixture.receipt], recordsCapture: fixture.ref } } }) } } } as unknown as FluxIQ;
   const result = await dispatchWebAutomationOutput(fluxiq, { domainId: "web-automation", outputId: "web.dom.extract_list", payload: { extractList: { item: ".row", fields: { name: "@data-name" } } } });
-  assert.equal(result.ok, false); 
+  assert.equal(result.ok, false);
   assert.deepEqual(result.payload?.datasetCaptures, canonical);
   assert.deepEqual(((result.payload?.result as JsonObject).result as JsonObject), {});
   assert.equal(automationStudioDatasetCaptureData.of(result.payload), undefined);

@@ -16,12 +16,12 @@ test("common exploration and saved draft dispatch require capture and preserve c
   const fixture = captureFixture(rows), sent: JsonObject[] = [], abort = new AbortController();
   const gateway: WebLlmEvidenceGateway = {
     eligibleSessionIds: () => ["session.synthetic"],
-    executeAction: async (_session, command) => { 
-    sent.push(command.metadata); 
-    return { status: "succeeded", payload: fixture.payload }; 
+    executeAction: async (_session, command) => {
+    sent.push(command.metadata);
+    return { status: "succeeded", payload: fixture.payload };
   },
     readDatasetCaptureRecords: async (input) => {
-      assert.equal(input.projectId, "project.synthetic"); 
+      assert.equal(input.projectId, "project.synthetic");
     assert.equal(input.signal, abort.signal);
       return await readAutomationStudioDatasetCaptureRecords({ reader: fixture.reader, recordsCapture: input.recordsCapture, datasetCaptures: input.datasetCaptures, signal: input.signal });
     }
@@ -33,7 +33,7 @@ test("common exploration and saved draft dispatch require capture and preserve c
   assert.equal(automationStudioDatasetCaptureData.of(result.result)?.records.length, 1_003);
   assert.equal(automationStudioDatasetCaptureData.of(result.result.payload)?.records.at(-1)?.name, "private-late-row-sentinel");
   const loop = webNodeReplayFlowRows({ extractList: { item: ".row", fields: { name: "@data-name" } } }, result.result.payload);
-  assert.equal((loop?.records as JsonObject[]).length, 1_003); 
+  assert.equal((loop?.records as JsonObject[]).length, 1_003);
   assert.equal((loop?.records as JsonObject[]).at(-1)?.name, "private-late-row-sentinel");
   assert.doesNotMatch(JSON.stringify(result), /private-late-row-sentinel/u);
   assert.doesNotMatch(JSON.stringify(webNodeReadResult(result.result.payload)), /private-late-row-sentinel/u);
@@ -43,9 +43,9 @@ test("receipt projection precedes denied-key screening and never touches private
   const fixture = captureFixture([{ value: "synthetic" }]);
   const payload = Object.defineProperties({ ...fixture.payload }, { extracted: { enumerable: true, get() { throw new Error("private extracted was inspected"); } }, graph: { enumerable: true, get() { throw new Error("private graph was inspected"); } }, selector: { enumerable: true, get() { throw new Error("private selector was inspected"); } } });
   const projected = webNodeReadResult(payload) as JsonObject;
-  assert.equal(projected.kind, "captured_read"); 
+  assert.equal(projected.kind, "captured_read");
   assert.deepEqual(projected.recordsCapture, fixture.ref);
-  assert.equal((projected.preview as JsonObject).sampledCount, 0); 
+  assert.equal((projected.preview as JsonObject).sampledCount, 0);
   assert.equal((projected.preview as JsonObject).totalCount, 1);
   assert.equal(webNodeReplayReadRows(payload, undefined), undefined, "legacy inline getters never enter captured replay presentation");
 });
@@ -63,7 +63,7 @@ test("new hierarchy read hydrates every node in its root graph without inferring
   const run = { gateway: { eligibleSessionIds: () => [], executeAction: async () => ({ status: "succeeded", payload: fixture.payload }), readDatasetCaptureRecords: () => readAutomationStudioDatasetCaptureRecords({ reader: fixture.reader, recordsCapture: fixture.ref, datasetCaptures: [fixture.receipt] }) }, sessionId: "session.synthetic", request: { callId: "call.synthetic", toolId: "web.run_node", value: {}, projectId: "project.synthetic", flowId: "flow.synthetic" } } as Parameters<typeof webNodeDispatchWithRetries>[0];
   const result = await webNodeDispatchWithRetries(run, { definitionId: "web.output.dom-extract_hierarchy", effect: "observe" }, { actionType: "web.dom.extract_hierarchy", parameters: {}, metadata: {} });
   const data = automationStudioDatasetCaptureData.of(result.result)!;
-  assert.equal(data.records.length, 1); 
+  assert.equal(data.records.length, 1);
   assert.equal((data.records[0]!.nodes as JsonObject[]).length, 1_505);
   assert.equal((data.records[0]!.nodes as JsonObject[]).at(-1)?.value, "collapsed-late-only-match");
   assert.doesNotMatch(JSON.stringify(webNodeReadResult(result.result.payload)), /collapsed-late-only-match/u);
@@ -73,9 +73,9 @@ test("nested prior-command claims cannot replace current command authority, even
   const current = captureFixture([{ name: "current-command-row" }], "capture.current");
   const prior = captureFixture([{ name: "prior-command-row" }], "capture.prior");
   const read: string[] = [];
-  const reader = { getReceipt: async (id: string) => { 
-    read.push(id); 
-    return await (id === prior.ref.captureId ? prior.reader : current.reader).getReceipt(id); 
+  const reader = { getReceipt: async (id: string) => {
+    read.push(id);
+    return await (id === prior.ref.captureId ? prior.reader : current.reader).getReceipt(id);
   }, chunks: async function* (input: { captureId: string; afterSequence?: number }) { yield* (input.captureId === prior.ref.captureId ? prior.reader : current.reader).chunks(input); } };
   const nested = { recordsCapture: prior.ref, datasetCaptures: [prior.receipt] } as unknown as JsonObject;
   let payload: JsonObject = { ...current.payload, recordsCapture: prior.ref as unknown as JsonObject, result: nested };
@@ -114,9 +114,9 @@ test("an opaque private capability cannot be transplanted onto conflicting autho
   const data = await readAutomationStudioDatasetCaptureRecords({ reader: prior.reader, recordsCapture: prior.ref, datasetCaptures: [prior.receipt] });
   const payload = automationStudioDatasetCaptureData.attach({ ...current.payload }, data);
   let readerCalls = 0;
-  const run = { gateway: { eligibleSessionIds: () => [], executeAction: async () => ({ status: "succeeded", payload }), readDatasetCaptureRecords: async () => { 
-    readerCalls += 1; 
-    return data; 
+  const run = { gateway: { eligibleSessionIds: () => [], executeAction: async () => ({ status: "succeeded", payload }), readDatasetCaptureRecords: async () => {
+    readerCalls += 1;
+    return data;
   } }, sessionId: "session.synthetic", request: { callId: "call.synthetic", toolId: "web.run_node", value: {}, projectId: "project.synthetic", flowId: "flow.synthetic" } } as Parameters<typeof webNodeDispatchWithRetries>[0];
   await assert.rejects(webNodeDispatchWithRetries(run, { definitionId: "web.output.dom-extract_list", effect: "observe" }, { actionType: "web.dom.extract_list", parameters: {}, metadata: {} }), /capture.private_source_conflict/u);
   assert.equal(readerCalls, 0);
@@ -129,7 +129,7 @@ test("the only matching late row remains a computational input despite a metadat
   const data = automationStudioDatasetCaptureData.of(result.result)!;
   const matched = data.records.filter((record) => automationStudioRecordConditionHolds({ field: "status", equals: ["wanted"] }, record.status as string, 1));
   assert.deepEqual(matched, [{ name: "late only match", status: "wanted" }]);
-  assert.equal(data.records.length, 1_005); 
+  assert.equal(data.records.length, 1_005);
   assert.equal((webNodeReadResult(result.result.payload) as JsonObject).kind, "captured_read");
   assert.equal(((webNodeReadResult(result.result.payload) as JsonObject).preview as JsonObject).sampledCount, 0);
   assert.doesNotMatch(JSON.stringify(result), /late only match/u);

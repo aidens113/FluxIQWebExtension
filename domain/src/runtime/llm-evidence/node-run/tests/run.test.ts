@@ -43,16 +43,16 @@ test("the runnable library is derived from the domain's own node definitions", (
   assert.equal(webRunnableNode("builtin.logic.and"), undefined);
 });
 
-test("the runtime offers detection beside Core's library verb, and says it runs nodes", () => {
+test("the runtime offers retained-view expansion beside Core's library verb, and says it runs nodes", () => {
   const runtime = createCapturedRuntimeFixture(stub().gateway);
-  assert.deepEqual(runtime.tools.map((tool) => tool.toolId), ["web.detect_repeating_structure"]);
+  assert.deepEqual(runtime.tools.map((tool) => tool.toolId), ["web.show_more"]);
   // `runnable` is said beside the first look, because Core narrows the library
   // it offers to it and a refusal names it back (`../../tools.ts`).
   assert.deepEqual(runtime.runsNodes, {
     initial: { node: SNAPSHOT, parameters: {}, consequences: [] },
     // The node Core runs with the start location as the build's opening call.
     arrival: { node: "web.output.browser-navigate", parameter: "url" },
-    runnable: webRunnableNodeIds()
+    runnable: webRunnableNodeIds().filter((id) => id !== SNAPSHOT)
   });
 });
 
@@ -222,7 +222,7 @@ test("a press that would move money still stops and asks, under that same gate",
 const NAVIGATE = "web.output.browser-navigate";
 const START = "https://example.test/start";
 
-async function lookedHandle(runtime: ReturnType<typeof createWebAutomationLlmEvidenceRuntime>): Promise<string> {
+async function lookedHandle(runtime: ReturnType<typeof createCapturedRuntimeFixture>): Promise<string> {
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   return shownPageLines(looked.evidence)[0]!.target;
 }
@@ -546,12 +546,60 @@ test("a captured list read retains condition counts and full private rows withou
   const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
   const result = await runtime.executeTool({ ...PROJECT, callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: { handle } }, consequences: [] } });
   assert.equal(result.effectApplied, true, JSON.stringify(result.evidence).slice(0, 400));
-  assert.deepEqual(result.draft?.conditions, [{ kept: 3, rejected: 0 }, { kept: 2, rejected: 1 }]);
+  assert.deepEqual(result.draft?.conditions, [{ kept: 3, rejected: 0, keptValues: [] }, { kept: 2, rejected: 1, keptValues: [] }]);
   assert.deepEqual(automationStudioDatasetCaptureData.of(result)?.records, [{ name: "The Long Shore", status: "On loan" }, { name: "Tidewater", status: "Available" }, { name: "Salt Marsh", status: "On loan" }]);
   const shown = JSON.stringify(result.evidence);
   for (const value of ["On loan", "Available", "1998"]) assert.equal(shown.includes(JSON.stringify(value)), false, value);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   assert.equal(looked.draft !== undefined && "conditions" in looked.draft, false);
+});
+
+test("captured exploration and saved replay admit only metadata without reading raw hints or unknown getters", async () => {
+  for (const mode of ["sentinel", "getter"] as const) {
+    const sentinel = "client-private-metadata-sentinel";
+    const rows = [{ name: "complete-private-source-sentinel", product: "complete", category: "public", price: "1", stock: "1" }];
+    const conditions: JsonObject = { applied: 1, kept: 1, rejected: [0], unfiltered: false };
+    const extraction: JsonObject = { recordCount: 1, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: ["name"], missingFields: [], conditions };
+    let getterReads = 0;
+    const hint = (value: JsonValue): PropertyDescriptor => mode === "sentinel" ? { enumerable: true, value } : { enumerable: true, get: () => {
+      getterReads += 1;
+      throw new Error("raw captured hint must not be inspected");
+    } };
+    Object.defineProperty(conditions, "keptValues", hint([[sentinel]]));
+    Object.defineProperty(extraction, "rejectedSamples", hint([[{ name: sentinel }]]));
+    Object.defineProperty(extraction, "unknownNestedSource", hint({ nested: [sentinel] }));
+    const place: JsonObject = { kind: "page", value: 4 };
+    Object.defineProperty(place, "unknownGetter", hint(sentinel));
+    extraction.place = place;
+    const nested: JsonObject = { unknownClientTree: { nested: [sentinel] } };
+    Object.defineProperty(nested, "unknownGetter", hint(sentinel));
+    const payload = { extracted: rows, extraction, result: nested, unknownClientTree: { nested: [sentinel] } };
+    Object.defineProperty(payload, "unknownGetter", hint(sentinel));
+    const runtime = createCapturedRuntimeFixture({
+      eligibleSessionIds: () => ["session.one"],
+      structureDetectionSessionIds: () => ["session.one"],
+      executeAction: async (_sessionId, command) => command.actionType === "web.dom.capture_snapshot"
+        ? { status: "succeeded", payload: { snapshot: page("Metadata fixture", 0), structure: structuredClone(ROWS) } }
+        : { status: "succeeded", payload }
+    });
+    const detected = await runtime.executeTool({ ...PROJECT, callId: `detect.${mode}`, toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
+    const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
+    const explored = await runtime.executeTool({ ...PROJECT, callId: `explore.${mode}`, toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
+      value: { node: EXTRACT, parameters: { extractList: { handle } }, consequences: [] } });
+    const saved = explored.draft?.ranWith?.parameters;
+    if (typeof saved !== "object" || saved === null || Array.isArray(saved)) assert.fail("the actual read must retain its executable saved binding");
+    const replayed = await runtime.executeTool({ ...PROJECT, callId: `replay.${mode}`, toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
+      value: { replay: "step", node: EXTRACT, parameters: saved, consequences: [] } });
+    assert.equal(explored.resultCode, "web.inspect.succeeded");
+    assert.equal(replayed.resultCode, "core.replay.replayed", JSON.stringify(replayed.evidence));
+    for (const result of [explored, replayed]) {
+      assert.deepEqual(automationStudioDatasetCaptureData.of(result)?.records, rows);
+      assert.equal(automationStudioDatasetCaptureData.stageOf(result), "read");
+      assert.doesNotMatch(JSON.stringify(result), /client-private-metadata-sentinel|complete-private-source-sentinel/u);
+      assert.match(JSON.stringify(result), /recordsCapture/u);
+    }
+    assert.equal(getterReads, 0, mode);
+  }
 });
 
 // I3: the model's own read of a list names the list by the site's structure and the place its pager said, beside the rows.

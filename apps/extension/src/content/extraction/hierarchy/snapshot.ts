@@ -86,8 +86,8 @@ export class HierarchySnapshot {
   check(final = false): void {
     for (const observer of this.observers.values()) if (observer?.takeRecords().some((record) => this.affected(record))) this.changed = true;
     if (this.changed) throw new Error("source.changed");
-    this.privacy.verifyInputProtection();
     if (final) {
+      this.privacy.verifyInputProtection();
       for (const [document, element] of this.documents) if (document.documentElement !== element) throw new Error("source.changed");
       for (const [frame, document] of this.frames) {
         let current: Document | null = null;
@@ -95,6 +95,7 @@ export class HierarchySnapshot {
         if (current !== document) throw new Error("source.changed");
       }
       for (const [element, before] of this.controls) if (stamp(hierarchyLiveState(element, this.privacy)) !== before) throw new Error("source.changed");
+      for (const observer of this.observers.values()) if (observer?.takeRecords().some((record) => this.affected(record))) throw new Error("source.changed");
     }
   }
 

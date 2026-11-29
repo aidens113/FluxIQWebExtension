@@ -82,7 +82,7 @@ test("a refused read is rejected as sensitive_value and carries no extracted", a
   assert.equal(call.actual, "the target is a sensitive control, so its value is never read");
   // The element is described and the resolution rides, so a Flow still learns
   // what was refused and how it was found -- but nothing was read.
-  assert.equal(call.evidence?.element, DESCRIPTOR); 
+  assert.equal(call.evidence?.element, DESCRIPTOR);
   assert.deepEqual(call.evidence?.resolution, TARGET.resolution);
   assert.equal(call.evidence?.datasetCaptures?.[0]?.state, "complete");
   assert.equal(call.evidence !== undefined && "extracted" in call.evidence, false);

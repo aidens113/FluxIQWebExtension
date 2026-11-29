@@ -8,7 +8,7 @@ test("fresh explicit1000 persists as resolved versioned selection alongside its 
   const ran = { extractList: { item: ".row", fields: { name: "@data-name" }, selection: { version: 1, limit: 1_000 } } };
   const kept = webNodeFlowParameters(written, ran).extractList as JsonObject;
   assert.deepEqual(kept.selection, { version: 1, limit: 1_000 });
-  assert.equal(kept.maxItems, undefined); 
+  assert.equal(kept.maxItems, undefined);
   assert.equal(kept.handle, "extraction.1");
   assert.deepEqual(kept.extractionBinding, written.extractList.extractionBinding);
   assert.equal(written.extractList.maxItems, 1_000);

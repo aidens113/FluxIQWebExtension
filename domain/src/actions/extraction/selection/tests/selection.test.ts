@@ -24,7 +24,7 @@ test("omitted runtime limits stay absent; only fresh authoring gives an explicit
   assert.equal(legacy.maxItems, 1_000, "fresh conversion never rewrites the persisted object");
   for (const maxItems of [1, 25, 1_001, 50_000]) {
     const read = webAutomationExtractListRequestValue({ ...base, maxItems })!;
-    assert.equal(read.maxItems, maxItems); 
+    assert.equal(read.maxItems, maxItems);
     assert.equal(webAutomationExtractListSelectionIssue(read), undefined);
     assert.deepEqual(webAutomationExtractListReadSelection(read), { limit: maxItems });
   }
@@ -41,19 +41,19 @@ test("saved host bindings never fresh-convert ambiguous1000, while fresh and alr
   const binding = { handle: "extraction.1", location: "https://example.test", extractList: base, itemCount: 1_002 };
   handles.retain(scope, binding);
   const fresh = resolveWebExtractionSlot({ handle: binding.handle, maxItems: 1_000 }, scope, handles);
-  assert.equal(fresh.status, "resolved"); 
+  assert.equal(fresh.status, "resolved");
   if (fresh.status !== "resolved") return;
   assert.deepEqual(fresh.request.selection, { version: 1, limit: 1_000 });
   const saved = webPlanWithExtractionBinding({ extractList: { handle: binding.handle, maxItems: 1_000 } }, scope, handles);
   const legacy = resolveWebExtractionSlot(saved.extractList, scope, handles, true);
-  assert.equal(legacy.status, "resolved"); 
+  assert.equal(legacy.status, "resolved");
   if (legacy.status !== "resolved") return;
-  assert.equal(legacy.request.selection, undefined); 
+  assert.equal(legacy.request.selection, undefined);
   assert.equal(legacy.request.maxItems, 1_000);
   assert.match(webAutomationExtractListSelectionIssue(webAutomationExtractListRequestValue(legacy.request)!)!, /selection_rebuild_required/u);
   const versioned = webPlanWithExtractionBinding({ extractList: { handle: binding.handle, selection: { version: 1, limit: 1_000 } } }, scope, handles);
   const current = resolveWebExtractionSlot(versioned.extractList, scope, handles, true);
-  assert.equal(current.status, "resolved"); 
+  assert.equal(current.status, "resolved");
   if (current.status === "resolved") assert.deepEqual(current.request.selection, { version: 1, limit: 1_000 });
   for (const selection of [null, {}, { version: 1, limit: 0 }, { version: 1, limit: 2, extra: true }]) {
     const rejected = resolveWebExtractionSlot({ handle: binding.handle, selection }, scope, handles);
@@ -65,7 +65,7 @@ test("saved host bindings never fresh-convert ambiguous1000, while fresh and alr
 
 test("host read selection and authored answer limit occupy separate effect fields", () => {
   const dispatch = webAutomationExtractListDispatch({ extractList: { ...base, selection: { version: 1, limit: 2 }, dedupe: { by: ["name"] }, sort: [{ field: "name", order: "asc", as: "text" }] }, recordOutput: { datasetId: "rows", schema, writeMode: "append", process: { limit: 1 }, maxRecords: 1 } });
-  assert.equal(dispatch.ok, true, JSON.stringify(dispatch)); 
+  assert.equal(dispatch.ok, true, JSON.stringify(dispatch));
   if (!dispatch.ok) return;
   assert.deepEqual(dispatch.payload.recordSelection, { limit: 2, dedupe: { by: ["name"] }, sort: [{ field: "name", order: "asc", as: "text" }] });
   assert.deepEqual((dispatch.payload.recordOutput as { process: unknown }).process, { limit: 1 });
@@ -79,7 +79,7 @@ test("complete captured rows precede explicit dedupe/sort/limit and safe omitted
   const data = await readAutomationStudioDatasetCaptureRecords({ reader: fixture.reader, recordsCapture: fixture.ref, datasetCaptures: [fixture.receipt] });
   const read = webAutomationExtractListRequestValue({ ...base, selection: { version: 1, limit: 2 }, dedupe: { by: ["name"] }, sort: [{ field: "name", order: "asc", as: "text" }] })!;
   const selected = webAutomationSelectCapturedRead(data, read, { ...schema, fields: [...schema.fields, { id: "extra", label: "Extra", valueType: "string" }] });
-  assert.equal(selected.data.records.length, 4); 
+  assert.equal(selected.data.records.length, 4);
   assert.equal(data.records.length, 4);
   assert.deepEqual(selected.rows, [{ name: "a", extra: "private a" }, { name: "b", extra: "private b" }]);
   assert.deepEqual(selected.data.selection, { limit: 2, dedupe: { by: ["name"] }, sort: [{ field: "name", order: "asc", as: "text" }] });

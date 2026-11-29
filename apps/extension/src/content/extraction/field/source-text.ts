@@ -10,13 +10,13 @@ export function readCaptureSourceText(element: Element, source: Pick<WebHierarch
     const node = pending.pop()!;
     if (visited.has(node)) continue;
     visited.add(node);
-    if (source.excluded(node)) { 
-      protectedPart = true; 
-      continue; 
+    if (source.excluded(node)) {
+      protectedPart = true;
+      continue;
     }
-    if (node.nodeType === 3) { 
-      pieces.push(node.nodeValue ?? ""); 
-      continue; 
+    if (node.nodeType === 3) {
+      pieces.push(node.nodeValue ?? "");
+      continue;
     }
     if (node.nodeType !== 1 && node.nodeType !== 11) continue;
     const current = node as Element;

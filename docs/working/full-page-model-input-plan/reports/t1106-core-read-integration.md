@@ -53,3 +53,20 @@ Outcome: Done for this Core worker's owned implementation and checks on the curr
 No worker compiler/test/artifact writer remains active. Downstream owns its remaining standard package checks after its local fixture fixes. The lead will coordinate any later t1108 dev sync/version update at a drained check boundary and recheck affected narrow gates before integration. No unresolved fixture type, finite-completion or private-source propagation defect remains from the previously recorded diagnostic runs. Worker changes remain uncommitted for the lead, as required by worker role.
 
 No browser/Lab/paid calls, panel management, real user data, full suites, git mutations or publication were run by this worker.
+
+## Post-sync validation appendix
+
+Scope: brief t1106-post-sync-validation.md, after Core dev sync to 2d129bbea and version updates FluxIQ 0.61.0/contracts 0.29.0. No product or test source edits are authorized in this pass. Lead's offline frozen install and normal contracts build already passed (42.436 s); neither was repeated.
+
+- `pnpm.cmd --filter @fluxiq/sdk build` -> exit 0, fresh matching stamp/shared artifacts stored (14.534 s).
+- `pnpm.cmd --filter @fluxiq/client-gateway-websocket build` -> exit 0, fresh matching stamp/shared artifacts stored (13.253 s).
+- `pnpm.cmd --filter fluxiq build` -> exit 0, fresh matching stamp and 21,247 artifacts stored (256.884 s).
+- `pnpm.cmd --filter @fluxiq/ui-components build` -> exit 0, fresh matching stamp/artifacts stored (34.655 s).
+- From packages/contracts: `pnpm.cmd exec vitest run src/record-sets/json/tests src/record-sets/selection/tests src/fluxnode/json/tests --maxWorkers 2 --minWorkers 1` -> 19/19 passed, 5 files, 12.50 s. Covers deep/large JSON, complete encoding/equality/validation and explicit selection boundaries after the merged kernel changes.
+- `pnpm.cmd --filter @fluxiq/contracts check` -> exit 0, fresh matching stamp/shared pass stored (41.483 s).
+- From packages/fluxiq: `pnpm.cmd exec vitest run src/components/automation/data/processing/tests/execute.test.ts src/engine/automation/tests/dataset-capture-source.test.ts src/engine/automation/records/source/tests/read-records.test.ts src/engine/automation/records/source/tests/private-data.test.ts src/engine/automation/records/source/tests/lineage.test.ts src/framework/automation-service/service/answer-first/rows/tests/source-data.test.ts src/framework/automation-service/service/datasets/tests/source-reader.test.ts src/framework/persistence/automation/project/tests/source-retention.test.ts --maxWorkers 2 --minWorkers 1` -> 37/37 passed, 8 files, 102.11 s. Merged pure kernels and complete private computation, wrapper/stage preservation, authorized lease closure and SQL receipt integrity/retention/coverage/deep JSON all passed.
+- `pnpm.cmd --filter fluxiq check` -> exit 0, fresh matching stamp/shared pass stored (115.654 s), including owning test types against the merged source.
+- All owning library output writers have exited; lead and full_data_capture were explicitly released for normal guarded downstream checks against FluxIQ 0.61.0/contracts 0.29.0. No worker test/compiler/artifact writer remains active.
+- Lead independently passed the same post-sync 19 contracts and 37 Core integration cases (Core matrix 63.31 s), plus a matching structure-audit cache exit 0. This is recorded as lead verification, not another worker run.
+- No failure or source change in this post-sync pass. The lead's final finite/capture/feed matrices were not duplicated.
+- Outcome: Done. This appendix supersedes earlier references to a future t1108 sync; that sync and the affected output/type/integration checks are complete. No additional t1106 checks were started after the lead's final-check-only instruction. Changes in this pass are confined to this report appendix and ignored build/test artifacts.

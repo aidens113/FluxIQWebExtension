@@ -14,17 +14,17 @@ export class ReadCaptureWriter implements AutomationStudioDatasetCaptureWriter {
     return { version: 1 as const, captureId, datasetId: "dataset.fixture" };
   }
   append(input: AutomationStudioDatasetCaptureChunk) { return this.captures.get(input.captureId)!.writer.append(input); }
-  async finish(input: AutomationStudioDatasetCaptureFinish) { 
-    const capture = this.captures.get(input.captureId)!; 
-    const receipt = await capture.writer.finish(input); 
-    capture.receipt = receipt; 
-    return receipt; 
+  async finish(input: AutomationStudioDatasetCaptureFinish) {
+    const capture = this.captures.get(input.captureId)!;
+    const receipt = await capture.writer.finish(input);
+    capture.receipt = receipt;
+    return receipt;
   }
-  async fail(input: { captureId: string; issue: string }) { 
-    const capture = this.captures.get(input.captureId)!; 
-    const receipt = await capture.writer.fail(input); 
-    capture.receipt = receipt; 
-    return receipt; 
+  async fail(input: { captureId: string; issue: string }) {
+    const capture = this.captures.get(input.captureId)!;
+    const receipt = await capture.writer.fail(input);
+    capture.receipt = receipt;
+    return receipt;
   }
   records(captureId: string): unknown[] { return this.captures.get(captureId)!.writer.recordsValue(); }
 }

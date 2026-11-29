@@ -30,10 +30,10 @@ export async function extractAction(action: BrowserActionCommand, deps: ContentA
   try {
   const original = await capture.hierarchy([element]);
   datasetCaptures.push(original);
-  source.check();
+  source.check("phase");
   if (original.state !== "complete") return deps.success(action, startedAt, "Original capture is incomplete.", { status: "failed", expected: "complete durable original capture", actual: original.state }, { datasetCaptures: [original], resolution });
   const read = deps.extractElement(element, readRequest(action), source);
-  source.check();
+  source.check("phase");
   if (!read.ok) {
     return deps.rejected(
       action,
@@ -46,7 +46,7 @@ export async function extractAction(action: BrowserActionCommand, deps: ContentA
   }
   const records = await capture.records([{ value: read.value }], source.check);
   datasetCaptures.push(records);
-  source.check();
+  source.check("phase");
   if (records.state !== "complete") return deps.success(action, startedAt, "Value capture is incomplete.", { status: "failed", expected: "complete durable value capture", actual: records.state }, { datasetCaptures, resolution });
   return deps.success(action, startedAt, "Value extracted.", { status: "none", reason: "evidence-only" }, {
     element: deps.describeElement(element),

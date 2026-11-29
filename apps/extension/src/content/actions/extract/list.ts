@@ -24,7 +24,7 @@ export async function extractListAction(action: BrowserActionCommand, deps: Cont
     source = outcome.sourceWatch;
     datasetCaptures = [...(outcome.datasetCaptures ?? [])];
     if (!source) throw new Error("source.guard_missing");
-    source.check(true);
+    source.check("phase");
     const minItems = minimumItems(request.minItems);
     const fieldNames = includedFieldNames(request);
     const onPage = countsItemsSeen(request);
@@ -38,7 +38,7 @@ export async function extractListAction(action: BrowserActionCommand, deps: Cont
     const gaps = outcome.timedOut || (outcome.itemFaults ?? 0) > 0 || outcome.pageFault ? ["source.derived_incomplete"] : [];
     const rows = await capture.records(outcome.sourceRecords, source.check, gaps);
     datasetCaptures.push(rows);
-    source.check(true);
+    source.check("phase");
     const recordsCapture = { version: 1 as const, captureId: rows.captureId, datasetId: rows.datasetId };
     if (outcome.timedOut) {
       return deps.timedOut(action, startedAt, `Timed out extracting the list after ${count(outcome.pagesRead, "page")}.`, {

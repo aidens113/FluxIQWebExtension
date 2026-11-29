@@ -462,11 +462,11 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       const masks = listCapturePrivacyMasks(shown, request);
       const watched = options.readCapture.watch(roots, masks);
       sourceWatch = watchWebListCapture(shown, roots, request, watched);
-      sourceWatch.check(true);
+      sourceWatch.check("phase");
       const receipt = await options.readCapture.hierarchy(roots, masks);
       captures.push(receipt);
-      sourceWatch.check(true);
-      if (receipt.state !== "complete") { captureFailed = true; 
+      sourceWatch.check("phase");
+      if (receipt.state !== "complete") { captureFailed = true;
           return outcome({ timedOut: false }); }
       compatibilityIssue = webAutomationExtractListSelectionIssue(request);
       if (compatibilityIssue !== undefined) return outcome({ timedOut: false });
@@ -631,9 +631,9 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
     listContinues = listContinuesPast(run, stillGrowing);
     place = readPlace({ item, run, listContinues: listContinues?.kind, itemsAtStart, firstReturned, whole: !resume && order?.sorts !== true });
   }
-  sourceWatch?.check(true);
+  sourceWatch?.check("phase");
   return outcome({ timedOut });
-  } catch (error) { sourceWatch?.close(); 
+  } catch (error) { sourceWatch?.close();
     throw error; }
 }
 
