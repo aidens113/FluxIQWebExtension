@@ -11,7 +11,12 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
+- **Known-ID source readback independently verified:** lead contracts6/6 and Core16/16 passed (46.47s), including10,002 records,80KiB/3,000-depth values, oversized Unicode chunks, zero parts/rows, authenticated cookie continuation, cursor restart/scope/refusal and leases. Worker package check passed85.735s; corrected structural rules passed. Public run summaries drop source refs, so t1111 now adds a signed metadata-inventory checkpoint over existing stored heads for complete isolated-project before/after discovery. No raw model tool, SQL workaround, new storage or live acceptance is introduced.
+
+- **Complete capture integrated:** t1106 merged downstream a768b8a78 and Core0240c6dcd after independent211 extension/227 domain post-fix checks, contracts19/Core37 post-sync checks, both package checks/audits and70 merge prompt contracts. All four idle test lanes and t1109/t1110/t1111 now contain latest dev. Shared Core install/output refresh and all four lane extension builds completed successfully; no live run has started. t1111 implements approved authenticated byte-fragment original readback, hidden from model tools; t1110 canonical graph and t1109 real-site review remain active.
+
 - **Final capture verification:** lead independently passed 211 extension and 227 domain tests after the final privacy/control and replay fixes, plus 19 contracts and 37 Core post-integration tests. Typed page metadata survives exploration and saved replay; raw hints and getters never enter model projection, while exact private records remain available. Core package check and both audits passed. Final normal extension check passed after public browser-entry registration and a test-only return-type annotation; paired integration is next. Canonical graph execution (t1110), authenticated original review (t1111) and reviewed real-site runtime (t1109) remain active dependent units. No live acceptance is claimed.
+- **Original-source review bridge prepared:** t1111 will add the smallest authenticated, domain/project-scoped receipt/chunk readback seam for t1109 review. It remains hidden from model assistant tools and preserves complete framing/values. Existing public dataset APIs expose typed answers, so they cannot substitute for original-source verification. This dependency is prepared but not implemented; t1106 Core must be merged before edits.
 
 - **Current integration:** t1108 kernels are merged and pushed in both repositories (Core dad1d0588, downstream1143204f9). t1106 integrates latest dev before further tests. Capture70/domain397 and normal domain typecheck passed; the wider wrapper suite found26 outdated fixture expectations, now migrated but awaiting rerun. No fallback to uncaptured successful reads or raw model rows was introduced. Final hierarchy status label, paired outputs/types/audits and replay tests remain acceptance gates. Older pending entries below are historical checkpoints.
 
@@ -319,6 +324,20 @@ Their key metric is total tokens per correctly completed workflow, including ret
 - **Phase 7:** real-site runs reviewed by the lead, with the runs, costs and model inputs recorded here.
 
 ## Work Ledger
+
+### 2026-11-28 - Original readback checkpoint and discovery gap
+- Validation: lead `pnpm.cmd --filter @fluxiq/contracts exec vitest run src/dataset-captures/readback/tests/parse.test.ts` ->6/6 passed,1.14s.
+- Validation: lead Core command selecting service capture-readback/readback+leases, persistence dataset-capture-readback/page and API capture-readback/register+channel tests ->16/16 passed,46.47s. Actual API deep fixture is3,000 nested objects;12,000-depth persistence proof belongs to earlier t1106, not this test.
+- Validation: worker `pnpm.cmd --filter fluxiq check` ->exit0,85.735s; first full audit found11 issues, corrected by coherent sibling pager placement, public imports, unpacked tests and explicit parser refusal; corrected rules ->0findings. Lead full audit precedes checkpoint.
+- Finding: public runDetail projects away capture refs; internal last outputs can overwrite earlier dispatches. Known-ID readback alone cannot establish run-wide originals discovery.
+- Decision: scoped t1111 metadata inventory over existing heads, hidden/authenticated like byte readback, with signed stable-snapshot checkpoints rather than timestamps or Lab SQL. Preserve writing/failed/unbound originals; inventory exhaustion is not source completeness. Exact contract approval precedes edits.
+
+### 2026-11-28 - Complete capture integrated and dependent work synchronized
+- Integration: t1106 merged and pushed downstream a768b8a78 / Core0240c6dcd; both merged task remotes removed after ancestry verification. Required Core prompt gate ->70/70 passed,20.84s.
+- Validation: lead normal extension check -> current Core and matching successful domain/browser-host/extension stamps,exit0. Prior final211 extension/227 domain behavioral checks and both full audits passed.
+- Synchronization: four idle test lanes and t1109/t1110/t1111 contain latest dev. Both paired API/graph trees preserve all authored work; only working-document conflicts combined histories.
+- Validation: t1111 normal Core build refresh -> exit0,FluxIQ290.509s/UI25.365s; shared Core web build -> exit0,404.956s; all four lane domain/browser-host/Chrome/Firefox/e2e builds -> exit0. Some concurrent optional cache stores reported ENOTEMPTY/EPERM and skipped shared storage; local compilation and stamps succeeded. Existing Node/Edge instrumentation and placeholder Firefox add-on-id warnings remain; these are not live acceptance.
+- Next: t1111 approved hidden authenticated original readback; t1110 canonical runner correction/tests; t1109 reviewed real-site runtime. No live provider/browser acceptance or main promotion claimed.
 
 ### 2026-11-28 - Final complete-data integration checks
 - Validation: `node scripts/test-extension.mjs` with the exact 11 owning paths in reports/t1106-storage-integration.md -> 211/211 passed, 37.50s. `node scripts/test-domain.mjs` with the exact five capture/list/replay owners there -> 227/227 passed, 91.98s.
