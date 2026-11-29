@@ -1,6 +1,6 @@
 # Capture review API
 
-Outcome: In progress. Known-ID readback is authored, frozen and verified: contracts6/6, Core16/16, both owning typechecks and structure checks pass, including lead independent tests/full audit. The lead approved metadata inventory in this same unit because public run detail cannot discover all capture IDs. Inventory implementation waits for the known-ID checkpoint commit/release; versions and final normal output/public-import proof follow it. This unit adds no Lab, browser, provider or model tools.
+Outcome: Done. Both byte readback and required metadata inventory are implemented and frozen. Final contracts8/8, Core24/24, both owning typechecks, structure checks, normal affected outputs and public Node/type/browser import proofs pass; the lead independently repeated both test matrices and both full audits. Versions are fluxiq0.62.0/contracts0.30.0. Integration/commits remain lead-owned. This unit adds no Lab, browser, provider or model tools.
 
 ## Accepted contract
 
@@ -56,7 +56,7 @@ Core architecture is authored in `docs/architecture/automation-studio/dataset-ca
 
 No live real-site review acceptance is claimed. t1106 implementation and final standard package checks are complete in the separate task tree; its finalized worker report remains `t1106-read-adapters.md` there.
 
-## Approved inventory addition, not yet implemented
+## Implemented inventory addition
 
 The final trace/provenance owner confirmed a concrete discovery gap: public `get-flow-run-detail` returns projected action attempts without `attempt.outputs`, `datasetCaptures` or `recordsCapture`. Internal trace and a private source hook are not a durable public inventory. Known-ID readback alone cannot establish that every retained source was reviewed. The lead therefore approved this scoped addition before final t1111 integration/versioning.
 
@@ -66,6 +66,34 @@ The existing service-held `captureReadback.inventory()` shares the same in-memor
 
 Ordering uses private stored row positions and capture identity, never timestamps. Each signed high-watermark includes a streamed global prefix membership digest. Its immutable identity includes capture id, stored owner/creation/source identity; mutable writing counts/state are excluded. Reuse validates the prefix and anchor, explicitly expiring after deletion/recreation, row-position reuse or reordering instead of silently moving the boundary. New heads above the fence and ordinary writing progress do not change earlier membership. The opaque token reveals no SQL or session information. Bounded SQL groups and incremental hashes avoid a full inventory/source buffer; revalidation costs O(heads times inventory pages) metadata work, independent of captured row/byte volume. No total head/page cap is introduced.
 
-Per-page head receipts are their actual committed values; inventory exhaustion describes membership, not source completeness. Writing/failed and null-run hierarchy/logical sources remain included. Tests will cover before/after/empty checkpoints, all run-filter states, late multi-page heads, deletion/reuse/reordering, foreign/tampered/restart tokens, bounded encoded responses, unchanged byte readback and actual cookie/IAM/assistant denial. No writer, migration, credential/paired allowlist or new persistence store change is approved or planned.
+Per-page head receipts are their actual committed values; inventory exhaustion describes membership, not source completeness. Writing/failed and null-run hierarchy/logical sources remain included. Owning tests cover before/after/empty checkpoints, all run-filter states, late multi-page heads, deletion/reuse/reordering, foreign/tampered/restart tokens, bounded encoded responses, unchanged byte readback and actual cookie/IAM/assistant denial. No writer, migration, credential/paired allowlist or new persistence store change was made.
 
-Additional owners remain within the approved capability: contracts readback capture/inventory/metadata/parser files and barrel; API inventory request/endpoint/named export; service inventory request/page and shared signer; project Reader and sibling readback inventory/fence collaborators; new thin inventory controller and adjacent tests; this report and approved architecture section. Source stays frozen until the lead releases the checkpoint.
+Additional owners remain within the approved capability: contracts readback capture/inventory/metadata/parser files and barrel; API inventory request/endpoint/named export; service inventory request/page and shared signer; project Reader and focused sibling `project/dataset-capture-inventory/{fence,snapshot,slice,page,index}.ts`; new thin inventory controller and adjacent tests; this report and approved architecture section. The lead approved that sibling owner to respect source-depth/shared-prefix rules without duplicated conversion or a broader reorganization.
+
+Inventory is implemented. Public portable `parseAutomationStudioDatasetCaptureInventoryPage` returns `{ok:true,page}` or `{ok:false,issues:["capture.invalid_inventory_page"]}` and shares the byte-page metadata parser. Byte/inventory/checkpoint tokens have explicit distinct kinds and version checks, using one service-held key. The payload carries generic positions, public capture ids and private identity digests. HMAC authenticates an opaque protocol; it does not claim encryption. Cursor continuations repeat exact run-filter presence/value; the lower checkpoint can repeat or inherit from the cursor.
+
+Final observed inventory gates:
+
+- `pnpm.cmd --filter @fluxiq/contracts exec vitest run src/dataset-captures/readback/tests` ->8/8,1.22s; lead independent8/8,1.90s.
+- `pnpm.cmd --filter @fluxiq/contracts check` ->exit0,12.004s. Serialized normal contracts build ->exit0,32.224s, exposing all inventory exports before Core readers resumed.
+- `node scripts/structure-audit.mjs --rule imports --rule naming --rule statement-packing --rule swallowed-failure --rule import-cycles --rule file-lines --rule directory-files --json` ->exit0, zero failures,463 advisory warnings; no baseline changes.
+- `pnpm.cmd --filter fluxiq check` ->exit0,132.543s.
+- Final seven-file command below ->24/24,78.85s. Lead independently passed24/24 in78.88s, including actual cookie channel552ms. No product defects appeared in the inventory gate.
+
+`pnpm.cmd --filter fluxiq exec vitest run src/framework/persistence/automation/project/dataset-capture-readback/tests/page.test.ts src/framework/automation-service/service/datasets/capture-readback/tests/readback.test.ts src/framework/automation-service/service/datasets/capture-readback/tests/leases.test.ts src/framework/automation-service/service/datasets/capture-readback/tests/inventory.test.ts src/framework/automation-service/service/datasets/capture-readback/tests/cursor.test.ts src/programs/automation-studio/api/handlers/capture-readback/tests/register.test.ts src/programs/automation-studio/api/handlers/capture-readback/tests/channel.test.ts`
+
+The new durable inventory case lists exactly1,002 new heads after its before-attempt checkpoint in2.886s, including the late head, hierarchy/logical schemas and complete/failed/writing states with truthful null-run ownership. Earlier writer progress does not move the checkpoint. Empty project, omitted/null/actual-run filtering, unknown run, foreign/tampered/restart/cross-kind/version tokens, deletion, replacement identity, stable-order changes, lease failures and actual cookie before/after inventory all pass. VACUUM behavior is asserted against actual ordered identities: unchanged identities keep the fence; renumbering/reordering expires it. The separate explicit reordering regression always exercises expiry. This is not a claim of historical discovery after authorized deletion before a snapshot.
+
+Known-ID behavior remains covered: exactly10,002 full logical records,80KiB-plus values,3,000-level data, a late-only match, huge Unicode single chunks, zero-byte parts and zero-row captures. Full-record byte/hash/framing checks and current committed receipt truth are unchanged. Source/test files are frozen. Final versions/install were lead-owned (`pnpm.cmd install --offline --ignore-scripts` passed1.8s, no lock resolution change). No duplicate SQL suite was run after the version-only step.
+
+## Final outputs and handoff
+
+`node scripts/build-cache/cli.mjs contracts:build sdk:build client-gateway-websocket:build fluxiq:build ui-components:build` passed exit0 through the normal serial cache-aware commands: contracts18.718s, SDK7.296s, websocket6.228s, FluxIQ200.701s and UI13.829s. FluxIQ's owning build included production/runtime-import emit, declaration rewriting and runtime identity generation. All output writers exited before public proof.
+
+Public proof command, cwd Core `packages/fluxiq`: `Get-Content -LiteralPath 'node_modules/.cache/t1111-public-proof.mjs' -Raw | node --input-type=module` ->exit0 in6.85s, `Public Node exports, built declaration types and browser bundle verified (103 portable inputs).` The ignored probe imports actual bare package exports, resolves virtual NodeNext request/response type imports through built public declarations without tsconfig aliases or mutable Core source, and bundles/exercises the public records parsers/comparator/digest for a browser platform. No heavyweight Core runtime enters the browser proof. It prints no raw source or credentials.
+
+Lead final full audits independently passed both exit0: Core590 advisory warnings/1747 baselined findings; downstream267/579. No baseline grew and no audit rule/guard was suppressed. Final source, documentation and report are frozen for lead integration; no worker compiler/test/output job remains.
+
+Final read-only `git diff --check` passed exit0 in both repositories; Git printed only existing line-ending normalization notices. No git mutation was performed by this worker.
+
+Not verified: actual live panel/HTTP deployment, real-site/browser/Lab runs, provider calls, or full repository suites. Those remain separate acceptance. Inventory reports retained membership, not historical deleted captures or site completeness. Prefix revalidation has the documented metadata scanning cost; oversized response metadata, changed snapshots/checkpoints and unavailable storage fail explicitly instead of clipping or claiming completeness.
