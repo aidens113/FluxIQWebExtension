@@ -11,7 +11,9 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
-- **t1110 canonical result data graph verified and integrating (2026-11-30, Claude lead):** final gates passed on the frozen sources (worker report `reports/t1110-final-gates.md`), and the lead reran them: 68/68 canonical cases, 12/12 shared selection/JSON cases, the emitted public smoke (complete undeclared text in private nested output, none in the serialized result) and both full structure audits without baseline growth. Versions fluxiq 0.63.0 / contracts 0.30.1. Next in this plan: model edit/run/inspect tools and save/replay over the graph, t1112 presentation (API proposal in progress), then t1109 real-site runtime. The Core contamination work moves to `environment-definition-plan.md` (user, 2026-11-30: no web concept in Core's logical parts).
+- **Lanes synchronized after t1110 (2026-11-30):** the four idle test lanes (t1015, t1059, t1060, t1061), t1109 and t1112 hold the latest dev; the shared Core is on Core dev 687ca4150 with fresh outputs. The four idle lanes' domain, host, browser-host, extension and test-runner builds pass. t1109's test-runner build fails only on its own uncommitted, unfinished work (its new `domain/src/client` barrel and test-runner edits); it continues as its own unit. t1112 is implementing the approved presenter.
+
+- **t1110 canonical result data graph integrated (2026-11-30, Claude lead; merged and pushed in both repositories):** final gates passed on the frozen sources (worker report `reports/t1110-final-gates.md`), and the lead reran them: 68/68 canonical cases, 12/12 shared selection/JSON cases, the emitted public smoke (complete undeclared text in private nested output, none in the serialized result) and both full structure audits without baseline growth. Versions fluxiq 0.63.0 / contracts 0.30.1. Next in this plan: model edit/run/inspect tools and save/replay over the graph, t1112 presentation (API proposal in progress), then t1109 real-site runtime. The Core contamination work moves to `environment-definition-plan.md` (user, 2026-11-30: no web concept in Core's logical parts).
 
 - **Selection correction independently verified:** lead12/12 contracts cases passed7.89s and68/68 canonical cases passed158.69s after t1111 synchronization. Row selection now preserves all safe fields regardless of comparator-schema completeness; explicit excluded fields remain absent from computed output even with no selection, while immutable originals remain intact. Final types, normal0.63.0/0.30.1 outputs and corrected public-entry smoke precede graph integration. t1112 separately owns the neutral presentation module; host/tools/save/replay and actual public bound-input evidence remain pending.
 
@@ -343,6 +345,12 @@ Their key metric is total tokens per correctly completed workflow, including ret
 - **Phase 7:** real-site runs reviewed by the lead, with the runs, costs and model inputs recorded here.
 
 ## Work Ledger
+
+### 2026-11-30 - t1110 integrated; lanes synchronized and rebuilt
+- Integration: `pnpm.cmd task finish t1110` here -> structure audit passed, merged; in Core (with its checks) -> prompt contracts and package checks passed, `Merge task t1110: pure-result-graph` (687ca4150). Both dev branches pushed; both remote task branches deleted after `git merge-base --is-ancestor` held.
+- Synchronization: four idle lanes fast-forwarded to dev; t1112 and t1109 merged around their own work (working-document conflicts kept both sides). `pnpm.cmd task sync-core` -> shared Core c07da86d1 to 687ca4150, outputs rebuilt, exit 0.
+- Validation: worker-light ran the domain build, domain host:build, browser-host, extension and test-runner builds in five lanes (`reports/lane-rebuild-2026-11-30.md`) -> t1015, t1059, t1060, t1061 all exit 0; t1109 steps 1-4 exit 0, test-runner exit 2 on TS2834/TS2835 in `domain/src/client/index.ts` and missing exports from that barrel, all in t1109's uncommitted files (lead checked `git status` there).
+- Follow-up: t1109 finishes its own build; no live run is authorized by this sync.
 
 ### 2026-11-30 - Canonical result data graph final gates independently verified
 - Validation: `pnpm.cmd exec vitest run src/engine/automation/data-graph src/engine/automation/source-capture src/flows/executable/result-data-graph/tests src/engine/automation/node-execution/tests/execution-policy.test.ts src/engine/automation/node-execution/tests/result-path-outputs.test.ts src/engine/automation/tests/dataset-capture-source.test.ts src/engine/automation/tests/effect-check/tests/required-outcome.test.ts --maxWorkers 2 --minWorkers 1` (Core packages/fluxiq) -> lead observed 68 passed, 17 files, 48.19s.
