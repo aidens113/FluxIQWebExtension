@@ -197,6 +197,18 @@ the package's ports, and rendering, stream models and styles change in Core. The
 automation runtime is imported as `fluxiq/automation`; `fluxiq/automation-studio` is only
 Core's panel controller.
 
+**Core automates any environment, and knows nothing of the web (user, 2026-11-30):** "we
+need to completely remove ALL mentions of web related stuff from core. Remember this will
+be used on many platforms such as mobile, pc, and other custom clients" and "Core should
+really be able to autoamte ANY environment! Given simply the input environment data (eg.
+the web page text we currently feed in + instructions), available output actions, results
+from actions, and input->output mappings for the recording". Every web concept (page,
+site, address, tab, browser, DOM, selector, click, scroll, web model guidance and wording)
+lives in this repository's domain and reaches Core through ports; nothing web-specific is
+added to Core, and what is there moves out (the phase 0 audit in
+`docs/working/full-page-model-input-plan.md`). Lead's reading, not the user's words: Core's
+own panel and HTTP API are Core's own surface, not an automated environment, and stay.
+
 **The panel owns configuration and projects; clients show what is happening** (user, 2026-11-27): "my suggestion
 with unifiying UI is having large majority of config and adding keys and all that in the panel. This would go for
 all clients. Managing projects, creating new ones, all that in the panel NOT the client. The client is just for
