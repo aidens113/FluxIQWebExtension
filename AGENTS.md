@@ -498,7 +498,11 @@ These actions still require explicit user approval every time:
 - force-pushing anything;
 - rewriting history, including `filter-repo`, `rebase -i`, and amends to
   already-pushed commits;
-- deleting branches or tags on the remote.
+- deleting branches or tags on the remote, except a task branch already fully
+  merged into `dev` (`git merge-base --is-ancestor` holds) and no longer an
+  active lane, which the supervisor deletes locally and on the remote after it
+  lands (lead's decision, 2026-11-10, when the user asked for one: the `--no-ff`
+  merge commit keeps the history, and stale branches only hide live ones).
 
 Never commit secrets, `.fluxiq` contents, recorded page data, browser
 profiles, or run artifacts. Never use `--no-verify`.
@@ -689,6 +693,10 @@ being contaiminated into the core fluxiq repo." Tracked in the full-page plan, p
 **Extraction keeps every column; the model collects broadly; the framework does the heavy lifting** (user, 2026-11-20): "we should simply keep all columns data during extraction and have the data processing layer filter out what it needs to. This way we always have the data available. And encourage model to grab results for stuff that we may use, and tell it the data processing layer can remove bad results later. and yes obviously the framework should be doing as much heavy lifting as possible." A read stores every field it finds on each item, and the asked columns are a view over those rows; the build's guidance says over-collecting is fine because the data layer removes bad and repeated rows (in generic words that never mirror a realistic scenario). The plan and the lead's suggestions are in [the data-first simplification plan](docs/working/data-first-simplification-plan.md). Not yet built (2026-11-20).
 
 **No PIN on normal actions, and never mid-Flow** (user, 2026-11-03): "NO PIN FOR ANY NORMAL ACTIONS. Maybe just a pin to do dangerous actions ONLY THE FIRST TIME A USER DOES IT, AND NEVER IN THE MIDDLE OF A FLOW, ONLY WHEN FIRST STARTING A FLOW/CHAT."
+For the MVP there is no PIN at all (lead's decision, 2026-11-10, when the user
+asked for one): a dangerous act (moving money, deleting, sending or posting)
+asks a plain permission question once when a Flow or chat starts, never a PIN
+and never mid-Flow.
 
 **A connected client has model access (user, 2026-11-14 and 2026-11-16):** "if a client is connected, they are CONNECTED, meaning they have access to the basic feature of the fluxiq framework (llm)". No unlock step, unlock key, password re-entry, unlock ticket, PIN or "key locked" wait stands between an authenticated client (panel session, paired extension, SDK session) and the workspace's configured model key, after a restart, a reconnect or a logout included, and that covers standing authorizations such as a Flow's result check. Fix the backend and the client together; hiding a locked UI is not a fix. A missing key is a setup step, not a lock. Tenant and IAM isolation, revoking or disabling a client or key, and IAM denial still apply. This supersedes the locked-by-default designs in the hosted-platform and custody plans.
 
