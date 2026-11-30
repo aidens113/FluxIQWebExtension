@@ -81,6 +81,15 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
     - testing with no device and no model calls;
     - defining an environment, with weights and `showToModel`.
   - Plain words, no internal codes. Every example matches the code as built: its imports and calls are checked against the exported API before the pass is done.
+- **Replay and the offline build engine are the headline feature** (user, 2026-11-30): "in readme and docs please also go over the replay & offline build engine. this needs to be a KEY AND CORE FEATURE THAT IS PROMINITELY DISPLAYED!"
+  - Both root READMEs present it near the top:
+    - the first run explores live with the model and saves a Flow;
+    - the build tests and repairs that Flow offline against the recorded state, with the exploration's exact inputs and no model calls;
+    - later runs replay the saved Flow with zero model calls;
+    - a run that breaks repairs itself and saves the repair.
+  - A worked example shows the model-call count falling to zero.
+  - Core's docs get a dedicated page on replay and offline building.
+  - The claim waits on proof: B10 connects the offline simulation (today wired into no live path), and phase C must show it running inside a real build with zero provider calls before the docs say so.
 
 ### Phase C: Verification
 - Provider-free: an extension chat request builds and replays through a FluxNode run on a fixture harness (the ten-scenario rule still binds provider-free harness checks); the panel shows the Flow in the person's project; the rule fails on a second caller.
