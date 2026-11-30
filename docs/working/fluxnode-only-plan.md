@@ -84,7 +84,7 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 - **Replay and the offline build engine are the headline feature** (user, 2026-11-30): "in readme and docs please also go over the replay & offline build engine. this needs to be a KEY AND CORE FEATURE THAT IS PROMINITELY DISPLAYED!"
   - Both root READMEs present it near the top:
     - the first run explores live with the model and saves a Flow;
-    - the build tests and repairs that Flow offline against the recorded state, with the exploration's exact inputs and no model calls;
+    - the build tests that Flow offline: Core's state engine plays back the recorded exploration and feeds each step exactly the inputs the real exploration got, with no live actions and no model calls of its own; the model fixes what the simulation reports and re-runs it offline, paying only for its own calls and never acting on the live environment;
     - later runs replay the saved Flow with zero model calls;
     - a run that breaks repairs itself and saves the repair.
   - A worked example shows the model-call count falling to zero.
