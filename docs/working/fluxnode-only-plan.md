@@ -48,7 +48,12 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 3. **A chat request is a FluxNode run.** Its spec is written from the message: the goal from the person's words, the start at the current view, the scope from the read acts and target, the runtime from the environment, and outputs only when asked. Its Flow is saved in the person's project. Its runs persist. The thread, "run again", "carry on" and the permission card follow the run's events. A stable name from the words keeps "the same request runs with zero calls".
 4. **Runtime selection.** A FluxNode's `runtime` picks its environment through the runtime-bundle registry, which t1113's `registerEnvironment` fills.
 5. **Simulation.** Trace whether the default Answer First attempt runs the offline simulation and the framework-drafted Flow the user's rules require (2026-11-03, 2026-11-25). If it does not, bring them in, the same for every client.
-6. **Enforcement.** A structure-audit rule lets only the FluxNode service call the engine entry, with an empty baseline once the doors are gone.
+6. **One client library that reaches any server** (user, 2026-11-30: "regardless of what client is connecting to (local or hosted server or cloud server), the client uses the fluxnode sdk which should take in params for connecting to any type of server").
+   - `@fluxiq/sdk` takes `FluxIQServerConnection` (`packages/contracts/src/connection/`): `{ url?: string; credential?: { kind: "api-key"; key: string } | { kind: "paired-client"; token: string } | { kind: "panel-session" } }`. Omitted url means the local engine.
+   - Its client entry runs in a browser. The Node-only key sources stay in a Node entry.
+   - The chat wrapper, the panel chat and the extension reach Core only through it.
+   - t1113's environment client takes the same type, and the SDK re-exports it after both tasks merge (lane B11).
+7. **Enforcement.** A structure-audit rule lets only the FluxNode service call the engine entry, with an empty baseline once the doors are gone.
 
 ## Phases
 
