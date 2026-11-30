@@ -11,6 +11,8 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
+- **t1112 presenter verified and integrating (2026-11-30, Claude lead):** the resumable JSON walker (`walk.ts`, with `fragments.ts` on it, proved fragment-identical against a frozen copy of the old generator) and the token-bounded presenter (`runtime/model-presentation/`, reusing the UTF-8 bytes / 3 estimator) are built; the lead reran 452 contracts record-set and 45 presenter, real-graph and data-graph tests, fresh package checks and both audits. Versions contracts 0.31.0 / fluxiq 0.64.0. Not yet wired to model tools, completion feedback, the judges or transport: that is the next dependent unit. Report `reports/phase5-output-presentation.md`.
+
 - **t1112 API approved (2026-11-30, Claude lead), proposal `reports/phase5-output-presentation-proposal.md`:** (1) `fragments.ts` is rebuilt on the resumable walker in `walk.ts`, proved byte-identical by an oracle test against a frozen copy of today's generator; no second traversal. (2) `runtime/model-presentation/` is final. (3) The presenter returns finished response text plus its embedded-string byte count. (4) Cursors are re-readable within a generation. (5) No ledger shared with t1113: the environment view's show-more is authorized by its own node ids; both reuse the ceil(UTF-8 bytes / 3) estimator in `runtime/models/limits/token-estimation.ts` and the `{ startIndex, endIndexExclusive }` range shape, and neither adds an estimator. (6) It may update `pure-data-processing.md`; the lead sets contracts 0.31.0 / fluxiq 0.64.0 at integration. Source writes start after the lead merges dev (with t1110) into both t1112 trees.
 
 - **t1112 processed-output presentation:** isolated paired task assigned to full_data_capture via downstream brief phase5-output-presentation.md. It owns a neutral token-bounded retained JSON presenter and, if needed, bounded scalar encoding in the existing portable JSON traversal. Host collection/publication, model tools, both judge adapters and persistence remain dependent owners. t1111 is integrated (Corec07da86d1/downstream8e3b35755); t1110 graph foundation remains under final selection/privacy regression verification. This unit must not claim canonical integration until that dependency reaches dev.
@@ -346,6 +348,13 @@ Their key metric is total tokens per correctly completed workflow, including ret
 - **Phase 7:** real-site runs reviewed by the lead, with the runs, costs and model inputs recorded here.
 
 ## Work Ledger
+
+### 2026-11-30 - Token-bounded presenter and resumable JSON walker independently verified
+- Validation: `pnpm.cmd exec vitest run src/record-sets --maxWorkers 2 --minWorkers 1` (Core packages/contracts) -> lead observed 452 passed, 37 files.
+- Validation: `pnpm.cmd exec vitest run src/runtime/model-presentation src/tests/model-presentation-canonical-output.test.ts src/engine/automation/data-graph --maxWorkers 2 --minWorkers 1` (Core packages/fluxiq) -> lead observed 45 passed, 13 files, including 10,002 records and real t1110 output drained exactly at low and high allowances.
+- Validation: lead checked `tests/fragments.test.ts` compares every fragment with `tests/historical-fragments.ts` in every formatting mode, and `budget.ts` imports the existing estimator. `node scripts/build-cache/cli.mjs contracts:check fluxiq:check` -> both rebuilt (inputs changed) and passed; `node scripts/structure-audit.mjs` -> Core passed (590 warnings, 1747 baselined), downstream passed (267, 579).
+- Changed by the lead: contracts 0.31.0, fluxiq 0.64.0 (`pnpm.cmd install --offline --ignore-scripts` -> lockfile unchanged); Core architecture index links `model-presentation.md`.
+- Follow-up: wire the presenter into model tools, completion feedback, both judges and transport.
 
 ### 2026-11-30 - Canonical result data graph final gates independently verified
 - Validation: `pnpm.cmd exec vitest run src/engine/automation/data-graph src/engine/automation/source-capture src/flows/executable/result-data-graph/tests src/engine/automation/node-execution/tests/execution-policy.test.ts src/engine/automation/node-execution/tests/result-path-outputs.test.ts src/engine/automation/tests/dataset-capture-source.test.ts src/engine/automation/tests/effect-check/tests/required-outcome.test.ts --maxWorkers 2 --minWorkers 1` (Core packages/fluxiq) -> lead observed 68 passed, 17 files, 48.19s.
