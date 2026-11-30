@@ -17,7 +17,29 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - The two doors differ in goal, scope, result check, task key, where the Flow is saved and whether runs persist.
   - `AutomationStudioRuntimeBundles` has no production caller, so one process serves one environment.
   - Offline simulation and the framework draft appear only in non-default authoring modes.
-- **Running:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
+- **Phase A done (report `fluxnode-only-plan/reports/phase-a.md` in the t1114 tree); phase B approved and running (2026-11-30).**
+  - **Findings beyond the path map:**
+    - Nine other production doors into the engine.
+    - The FluxNode API is loopback-only, acts as a fixed owner and is not mounted in the panel, so the extension cannot reach it yet.
+    - The framework-drafted Flow already runs in every default round, but no offline simulation does (`offline-trial/state/run.ts` is wired into no live path).
+    - The runtime registry has no instance.
+  - **Decisions approved by the lead:**
+    - D1: a message becomes a spec on the server, and the conversation service calls `FluxNodeService.start`.
+    - D2: message-made FluxNodes keep today's words-plus-origin key, so saved Flows replay with zero calls. The origin part moves behind the environment later.
+    - D3: Flows live in the person's project.
+    - D4: runs persist in the home project's database.
+    - D5: the panel session and paired-client tokens act as the person on an `apps/web` mount, with CSRF, IAM, tenant isolation and revocation tests. Open mode stays loopback-only.
+    - D6: run control on the FluxNode API.
+    - D7: improve becomes a FluxNode run; the candidate, project and legacy modes are deleted after their callers move.
+    - D8: simulation fed from the attempt's trail.
+    - D9: Lab builds and runs onto SDK FluxNode runs.
+    - D10: `run-project-part` removed.
+  - **Coordination:**
+    - t1113 creates the one registry as `fluxiq.runtimeBundles`, and t1114 only reads it.
+    - t1114 owns `service.ts`, the native-nodes target-hooks type, `programs/_shared/runtime.ts`, the FluxNode service, the conversations and the chat package.
+    - The public-barrel narrowing waits for t1113's merge.
+    - The Lab lane stays off t1109's half-written files.
+- **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
 ## Target (all of it today)
 
