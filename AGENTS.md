@@ -240,7 +240,12 @@ fluxnodes in general right?" So the extension builds, runs, tests and repairs au
 only by running FluxNodes, through Core's `@fluxiq/ui-components` chat wrapper; the Lab,
 which drives builds through that chat, does too; building, testing, offline simulation,
 saving and replay behave the same for the web as for any other environment. This
-repository never calls any other entry into Core's build or run engine. Plan:
+repository never calls any other entry into Core's build or run engine. And (user, the
+same day): "regardless of what client is connecting to (local or hosted server or cloud
+server), the client uses the fluxnode sdk which should take in params for connecting to any
+type of server". So the extension reaches Core only through `@fluxiq/sdk`, configured for
+whichever server the person connects to (local, hosted, self-hosted or cloud), and never
+through a connection of its own. Plan:
 [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md).
 
 **The panel owns configuration and projects; clients show what is happening** (user, 2026-11-27): "my suggestion
