@@ -19,6 +19,8 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   5. "teh android client is just an exaple for now, but later we will": no Android host is built now; it appears as a documented example only.
   6. The same day: "the point scoring matching algo is in core BUT the client is repsonsible for defining envrionmentnodes and the llm DOES NOT see the raw data, but rather just IDs & available actions to interact with envrionment nodes". Each node therefore carries the actions that apply to it, and the model view shows id, what a person sees and those actions, never the identity attributes (sent to the t1113 supervisor 2026-11-30).
   7. Then: "when defining the environment, the CLIENT should determinie which envrionmentnode attributes a model sees. For instance web client would want visibleText visible to LLM." All node data is now attributes; the definition's `attributes` table gives each one a matching weight and an opt-in `showToModel` (with `modelFormat`), replacing the fixed role/text/value fields (sent to the t1113 supervisor the same day).
+  8. Then, asked: "when building flows automatically and all that, the state based engine for automated iteration of flow building and testing works with fluxnodes in the exact same way on web as any otehr client right?" Lead's answer: that is the requirement and not yet true. The build loop parses web addresses for task keys and scope, the offline simulation finds targets through the web domain's resolver, the build and repair guidance teaches web, and a FluxNode's runtime-to-environment selection is untraced. Phase 1 acceptance 7 now proves parity on the made-up environment, and phases 2 to 4 remove the web-only pieces.
+  9. And: "in fact the web client should just be using fluxnodes in general right?" Lead's answer: yes. A chat request becomes a FluxNode run (goal from the message, start at the current view, scope the current target, outputs only when asked), so every client has one path for build, test, simulation, save and replay. A read-only map of today's chat path against the FluxNode path was dispatched 2026-11-30, and phase 2 carries the change.
 - **Phase 1 is today's unit:** Core's `defineEnvironment`, the identity system, the view and the wiring, proven provider-free with a made-up environment, plus a downstream equivalence test against the web scorer. The web domain does not move in phase 1 (phase 2).
 - **Running beside it:** the data graph's final gates (t1110), which touch none of these files.
 - **Assigned:** phase 1 to one sub-supervisor on paired task t1113 (`fxwork/t1113/`), brief `environment-definition-plan/briefs/phase1-supervisor.md`; t1110's final gates to one worker, brief `full-page-model-input-plan/briefs/t1110-final-gates.md` in the t1110 tree.
@@ -154,8 +156,10 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 - W7 developer experience: `createEnvironmentClient` and `createTestEnvironmentClient` in `@fluxiq/client-gateway-websocket`, the default-export host module, `compare` inference and fail-closed scope. W5's proof uses the test client, and its docs walk from setup to running FluxNodes.
 - Order: W1, then W2 and W3 together, then W4, then W7, then W5; W6 after W2.
 
-### Phase 2: The web domain onto `defineEnvironment`
+### Phase 2: The web domain onto `defineEnvironment`, and every client onto FluxNodes
 - Capture produces environment node trees with identity attributes; Core mints the ids and renders the view; `tN` handles, the web scorer and the domain's renderer go.
+- The extension's chat creates FluxNode runs: one path for every client, and the chat-only build entry goes (its shape follows the read-only path map).
+- The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver; a FluxNode's `runtime` selects its environment through `registerEnvironment`.
 - Proof: the eight recorded real pages render with no lost text or controls and comparable estimated tokens; the extension and domain suites; one reviewed live run.
 
 ### Phase 3: Words and public contracts
@@ -176,6 +180,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 4. View tests: ids on every shown node; no attribute or ref shown; folding; collapse only past the allowance with explicit counts; show-more ranges; stale ids refused.
 5. End to end with the made-up environment and a scripted model: a FluxNode on its runtime runs to `achieved`; a lasting action takes the permission path; a recorded act maps to the right action; a replay after the target moves finds it by identity with zero model calls.
 6. The new areas add no web term (`web-vocabulary`), and both structure audits pass without baseline growth; typecheck of each touched package.
+7. Parity: the made-up environment's FluxNode goes through Core's real build engine, the same one the web uses (exploration, the framework-drafted Flow, a judged whole run, later attempts with zero model calls), not a test-only path. Every place that engine needed a web-only piece to do so is listed in the report with file and line. Those are phase 2 to 4 work, not worked around.
 
 ## Risks
 
