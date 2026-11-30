@@ -1,0 +1,60 @@
+# FluxNode-Only Plan
+
+Status: Active
+Status detail: Hard rule recorded 2026-11-30; phase A (audit and design) dispatched the same day, implementation to follow on approval, all due today.
+Created: 2026-11-30
+Last updated: 2026-11-30
+Owner: Senior supervisor agent
+Scope: Make FluxNode runs the only way any client uses FluxIQ Core: the chat UI package becomes a FluxNode wrapper every client uses, the extension's chat creates FluxNode runs, every other entry into the build and run engine goes, runtime selection picks the environment, and a structure rule keeps it that way.
+Paired document: ../!FluxIQ/docs/working/fluxnode-only-plan.md (t1114)
+Related: [environment-definition-plan.md](./environment-definition-plan.md) (phase 2 carried this before the hard rule; its path map is the starting point), [full-page-model-input-plan.md](./full-page-model-input-plan.md)
+
+## Current State
+
+- **The user's hard rule (2026-11-30), in both AGENTS.md files and the FluxIQ family lessons:** "FLUXNODES ARE THE ONLY WAY TO USE FLUXIQ CORE PERIOD. Clients simply wrap that, there is NO alternative pathway." "All clients share the same unified sdk core system which is fluxnodes. Doestn matter what type of client." "Regarding the chat widget stuff, that should be a WRAPPER for fluxnodes that also has all the UI components for chat in ts so other clients can use that same ui componenets package wrapper thing. Check out where we are with that, you might need to audit it." And on the path map's findings: "yeah ok that needs to get sorted today then."
+- **Starting point (path map, verified by the lead; detail in environment-definition-plan Current State):**
+  - The chat (`flow-bootstrap-requests/generate.ts:132`) and the FluxNode runner (`fluxnode/run-fluxnode.ts`) are the only two production callers of `generateFlowBootstrapAdaptation`, the default Answer First entry.
+  - The two doors differ in goal, scope, result check, task key, where the Flow is saved and whether runs persist.
+  - `AutomationStudioRuntimeBundles` has no production caller, so one process serves one environment.
+  - Offline simulation and the framework draft appear only in non-default authoring modes.
+- **Running:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
+
+## Target (all of it today)
+
+1. **One entry.** The FluxNode service is the only caller of the build and run engine. The chat's own door (`flow-bootstrap-requests/generate.ts`) goes, and so does any other door phase A finds (Studio run endpoints, candidate or trial endpoints, run-flow commands, Lab shortcuts, panel buttons).
+2. **The chat package is a FluxNode wrapper.** `@fluxiq/ui-components` carries the chat UI and a TypeScript binding that turns a person's message into a FluxNode run and renders that run's events. Every client (extension, panel, future clients) uses it and supplies only its transport and host ports.
+3. **A chat request is a FluxNode run.** Its spec is written from the message: the goal from the person's words, the start at the current view, the scope from the read acts and target, the runtime from the environment, and outputs only when asked. Its Flow is saved in the person's project. Its runs persist. The thread, "run again", "carry on" and the permission card follow the run's events. A stable name from the words keeps "the same request runs with zero calls".
+4. **Runtime selection.** A FluxNode's `runtime` picks its environment through the runtime-bundle registry, which t1113's `registerEnvironment` fills.
+5. **Simulation.** Trace whether the default Answer First attempt runs the offline simulation and the framework-drafted Flow the user's rules require (2026-11-03, 2026-11-25). If it does not, bring them in, the same for every client.
+6. **Enforcement.** A structure-audit rule lets only the FluxNode service call the engine entry, with an empty baseline once the doors are gone.
+
+## Phases
+
+### Phase A: Audit and design (first; the lead approves before code)
+- The chat package today: components, stream models, ports, its transport (the conversation API), how the extension adapter and the panel use it, and what makes it a FluxNode wrapper.
+- Every production entry into the build and run engine other than the FluxNode service, with file and line.
+- The simulation trace (target 5).
+- The design: the wrapper's TypeScript API, spec synthesis, persistence and project placement, thread and permission mapping, task-key continuity for Flows the chat already saved, runtime selection, the enforcement rule, and the migration order.
+
+### Phase B: Implementation (today, after approval)
+- Core: the wrapper, the chat's move onto FluxNode runs, run persistence, runtime selection, the doors' removal, the rule.
+- Downstream: the extension's chat adapter supplies only ports; nothing here calls another engine entry.
+
+### Phase C: Verification
+- Provider-free: an extension chat request builds and replays through a FluxNode run on a fixture harness (the ten-scenario rule still binds provider-free harness checks); the panel shows the Flow in the person's project; the rule fails on a second caller.
+- Live: one reviewed run once t1109's real-site Lab is ready; not before.
+
+## Coordination
+
+- t1113 (environment definition, phase 1) is running. It registers runtime bundles through `registerEnvironment`; this work consumes the registry through its existing interface (`AutomationStudioRuntimeBundles.register` / `forRuntime`). This work must not touch t1113's areas: `packages/contracts/src/environment-nodes*`, `packages/fluxiq/src/runtime/environment-nodes/`, the environments area, `runtime/target-matching/`, and the environment client helpers in `packages/client-gateway-websocket`.
+
+## Risks
+
+- **Chat features regress** (the known-task shortcut, the one permission question, run again, carry on). Phase A maps each one to its FluxNode equivalent before anything is removed.
+- **Flows the chat already saved** are keyed by words plus origin. Phase A decides how they keep running with zero calls.
+
+## Work Ledger
+
+### 2026-11-30 - Hard rule recorded and work planned
+- Changed: both AGENTS.md files (the hard rule in the user's words); MeritPrompts `lessons/fluxiq/fluxnodes-only-way-to-use-core.md`; this document.
+- Validation: `node C:/Users/osrs_/MeritClaude/install.mjs --check` -> passed. No code yet.
