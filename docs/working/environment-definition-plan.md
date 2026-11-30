@@ -1,0 +1,165 @@
+# Environment Definition Plan
+
+Status: Active
+Status detail: Phase 1 (Core API, environment-node identity, view, wiring, provider-free proof) dispatched 2026-11-30; phases 2-5 planned.
+Created: 2026-11-30
+Last updated: 2026-11-30
+Owner: Senior supervisor agent
+Scope: One `defineEnvironment` through which any environment (web, Android, desktop, custom) plugs into FluxIQ Core; a Core-owned, weight-declared identity system for environment nodes; Core-minted ids as the only identifier the model sees; then the web domain's move onto it and the removal of every web concept from Core's logical parts.
+Paired document: ../!FluxIQ/docs/working/environment-definition-plan.md (t1113)
+Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase 0 audit: the move list; current view, previews and batches this builds on)
+
+## Current State
+
+- **The user's direction (2026-11-30), recorded in both AGENTS.md files:**
+  1. "we need to completely remove ALL mentions of web related stuff from core ... this will be used on many platforms such as mobile, pc, and other custom clients"; "Core should really be able to autoamte ANY environment! Given simply the input environment data ..., available output actions, results from actions, and input->output mappings for the recording".
+  2. Scope: "when i said any mention of web i meant in the logical core parts obviously not the control panel".
+  3. "I want you to 100% implement the define environment shape today."
+  4. "a GENERALIZED point scoring system for environmental nodes (elements, data pieces, etc), where the client inputs the attributes (such as text, xpath, or whatever else) and the core generates a hash id ... clients will need to be able to define all of the weights for each attribute type, and the model should ONLY see an id next to each environmental node. Also i want to standardize this language of node rather than element."
+  5. "teh android client is just an exaple for now, but later we will": no Android host is built now; it appears as a documented example only.
+- **Phase 1 is today's unit:** Core's `defineEnvironment`, the identity system, the view and the wiring, proven provider-free with a made-up environment, plus a downstream equivalence test against the web scorer. The web domain does not move in phase 1 (phase 2).
+- **Running beside it:** the data graph's final gates (t1110), which touch none of these files.
+- **Assigned:** phase 1 to one sub-supervisor on paired task t1113 (`fxwork/t1113/`), brief `environment-definition-plan/briefs/phase1-supervisor.md`; t1110's final gates to one worker, brief `full-page-model-input-plan/briefs/t1110-final-gates.md` in the t1110 tree.
+
+## Why The Web Domain Moves In Phase 2, Not Today
+
+Today the web domain mints the ids the model sees (`tN`, `domain/src/runtime/llm-evidence/stable-handles.ts`) inside a 35,000-line page pipeline (`domain/src/runtime/llm-evidence/`), and tool rejection, plan resolution, retained-list ranges and Core's published-handle check all read that spelling. Moving it changes what the model receives on every web run, so it needs the offline replay on the eight recorded real pages (`fxwork/recorded-evidence/t1102-phase1b/`) and a reviewed live run before it can be accepted. Phase 1 builds and proves the destination; phase 2 moves web onto it whole, with no second path left behind.
+
+## Design (frozen for phase 1; changes go through the lead)
+
+### Words
+
+- **Environment node** is anything in an environment the model can see, act on or read: a control, a text, a list row, a data piece. Code says `EnvironmentNode`; docs say "environment node".
+- Never bare "node" for it: FluxIQ already uses node for a Flow's steps (action, data and native nodes) and for FluxNode. New code and text never say "element" for it.
+
+### Public API (Core, exported from `fluxiq/automation`)
+
+```ts
+export function defineEnvironment<A extends EnvironmentActions>(definition: EnvironmentDefinition<A>): Environment<A>;
+export function registerEnvironment(fluxiq: FluxIQ, environment: Environment): void;
+export function environmentNodeId(): ZodType<string>;   // marks an action parameter as an environment node id
+
+export type EnvironmentDefinition<A extends EnvironmentActions> = {
+  id: string;                         // also the domain id, e.g. "android"
+  title: string;
+  runtimes: readonly string[];        // FluxNode runtime ids it serves, e.g. ["android"]
+  identity: EnvironmentNodeIdentity;  // which attributes identify a node, and how much each counts
+  actions: A;                         // what can be done
+  recording?: Record<string, EnvironmentRecordingMapper>; // a person's recorded act -> an action call
+  result?: (reply: EnvironmentActionReply) => EnvironmentActionResult; // default reads payload.view / payload.data
+  lastingAct?: (call: EnvironmentActionCall) => FluxNodeActClass | undefined; // per call: a tap on "Send" is "send"
+  scope?: {
+    start?: (start: string) => true | string;                       // validates a FluxNode's start
+    allows?: (view: EnvironmentView, scope: FluxNodeScope) => boolean; // is this view inside the node's scope
+  };
+  guidance: { instructions: string; examples?: readonly string[] }; // the environment's own model guidance
+  words: { view: string; node: string };  // nouns for Core's own text with no model call: "screen", "control"
+};
+
+export type EnvironmentActions = Record<string, EnvironmentAction>;
+export type EnvironmentAction = {
+  description: string;                 // what the model reads
+  params: ZodObject<ZodRawShape>;      // node-id parameters use environmentNodeId()
+  returns?: "view" | "data";           // default "view"
+  lasting?: FluxNodeActClass;          // when the action itself is lasting, whatever it targets
+};
+export type EnvironmentRecordingMapper = (event: EnvironmentRecordingEvent) =>
+  { action: string; params: Record<string, JsonValue | EnvironmentNode> } | null;
+export type EnvironmentActionCall = { action: string; params: JsonObject; nodes: Record<string, EnvironmentNodeShown> };
+```
+
+### On the wire (contracts, portable)
+
+```ts
+export type EnvironmentNode = {
+  ref: string;                 // the client's own pointer; never shown, never part of identity
+  role?: string;               // shown
+  text?: string;               // shown
+  value?: string;              // shown unless secret
+  secret?: boolean;            // value never shown, hashed or stored
+  attributes?: Record<string, EnvironmentNodeAttributeValue>; // identity clues; never shown
+  children?: EnvironmentNode[];
+};
+export type EnvironmentNodeAttributeValue =
+  | string | number | boolean | readonly string[] | Readonly<Record<string, string>>
+  | { x: number; y: number; width: number; height: number };
+export type EnvironmentView = { nodes: EnvironmentNode[]; settled: boolean; context?: Record<string, string> };
+```
+
+- Client to Core: `client.state_update { state: { view }, metadata: { domainId, inputId: "<id>.view" } }`; `client.action_result { commandId, status, payload: { view?, data? } }`; `client.recording_event { domainId, eventType, payload }`.
+- Core to client: `server.execute_action { actionType: "<id>.<action>", target: { ref }, parameters }`. Node-id parameters arrive as the client's own refs, so a client never handles Core's ids.
+- Settling is the client's report (`settled`), never a fixed wait in Core.
+
+### Identity
+
+```ts
+export type EnvironmentNodeIdentity = {
+  attributes: Record<string, { weight: number; compare: EnvironmentNodeCompare }>; // may also name role, text, value
+  idFrom: readonly string[];      // attributes hashed into a node's id, in this order
+  sameNodeAt?: number;            // least normalized score for "the same node"
+  ambiguousWithin?: number;       // a runner-up this close means ambiguous: refuse, never guess
+};
+export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set" | "pairs" | "bounds";
+```
+
+- **Comparisons** generalize the web scorer (`domain/src/element-fingerprint/matcher.ts`): `exact` (stable ids; a mismatch contradicts), `loose` (kinds and roles), `text` (normalized; containment; word overlap; low similarity counts against), `path` (structural path similarity), `set` (overlap of lists), `pairs` (share of matching key/value pairs), `bounds` (position and size closeness). An attribute missing on either side adds nothing. Exact constants are carried over from the web scorer so phase 2 reproduces today's decisions.
+- **Ids.** `n` plus lowercase base32 of a portable hash of the environment id, role and the `idFrom` values; at least four characters, lengthened on a collision within the run. Identical identity keys in one view are told apart by occurrence order.
+- **The same node across views in one run.** An unchanged key keeps its id. Otherwise the new node is scored against the previous view's unmatched nodes, and an unambiguous match at or above `sameNodeAt` inherits the id, so a changed counter or label keeps its id. A node that is gone retires its id for the rest of the run, and a call naming a retired id is refused as gone.
+- **Replay.** A saved step stores the target's full identity attributes (never secret values), not its id. Replay scores the view and acts on the unambiguous best match, with no model call; otherwise the step fails into the existing recovery (re-find from the source step).
+- **One scorer.** Core's existing neutral `createElementMatcher` is rebuilt on this engine (its tests unchanged), so Core has one scoring implementation. Its rename to environment-node words is phase 3.
+
+### What the model sees
+
+- One line per environment node with something to show: `[n4f2] button "Send"`, `[n8q1] text field "Message" = "On my way"`, with nesting by indentation. A node with nothing to show and one child is folded into it. Identity attributes and refs never appear.
+- A long run of repeated siblings is shown whole while the view fits the model-view token allowance; past it, the first records, an explicit captured/shown count, and a `core.show_more` range request. Captured data is never cut (full-page plan rule).
+- Each action becomes a model tool `<id>.<action>`; a node-id parameter accepts only an id shown in the current view. Batches (full-page plan D8), permissions and retries work unchanged.
+
+### What `registerEnvironment` compiles into (internal; the six registrations stay Core's plumbing)
+
+`registerDomain` (view input with role "state", recording inputs with role "action" mapped to outputs, outputs with safety from `lasting`), `registerDomainIo` (view stream; action outputs dispatched through the client gateway), `registerRecordingDomain` (events from `recording`), the native node runtime bundle (one implementation per action; `elementMatcher` from `identity`), the runtime adapter, `bindLlmEvidenceRuntime` (tools, the view, `guidance`), and a runtime bundle for each id in `runtimes`.
+
+## Phases
+
+### Phase 1: The destination, proven provider-free (today)
+- W1 contracts: the wire types and identity declaration in `packages/contracts`.
+- W2 identity engine: comparisons, ids, continuity, ambiguity, secrets; `createElementMatcher` rebuilt on it.
+- W3 view: node tree to model text, folding, ids, previews and show-more, stale-id refusal.
+- W4 `defineEnvironment` and `registerEnvironment`: the compile step above.
+- W5 proof and docs: a made-up environment in Core tests and `docs/architecture/environments.md`, plus an Android example in `docs/fluxnodes/` marked as an example.
+- W6 downstream: an equivalence test scoring the web scorer's own fixtures through Core's engine with a web identity declaration.
+- Order: W1, then W2 and W3 together, then W4, then W5; W6 after W2.
+
+### Phase 2: The web domain onto `defineEnvironment`
+- Capture produces environment node trees with identity attributes; Core mints the ids and renders the view; `tN` handles, the web scorer and the domain's renderer go.
+- Proof: the eight recorded real pages render with no lost text or controls and comparable estimated tokens; the extension and domain suites; one reviewed live run.
+
+### Phase 3: Words and public contracts
+- Element to environment node across Core (`ElementFingerprint`, `elementMatcher`, `StateElementKind`, the `selector` kind to an opaque locator), with a converter so saved Flows keep working.
+- Public contracts (compatibility note and version bumps): FluxNode scope and start owned by the environment (`sites` and `checkWebStart` leave Core; `apps` is enforced), task results without `{site, pages}`, no `server.set_active_tab`, open client types.
+
+### Phase 4: The rest of the phase 0 audit
+- The 24 logic moves and 27 renames; Core's model guidance becomes neutral, with the web guidance moved into the web environment's `guidance`, proved by the web model input staying the same on recorded runs; Core test fixtures recorded from web runs replaced by the made-up environment; `web-vocabulary` ratcheted to zero.
+
+### Phase 5: Environments without a node tree
+- Image views (screenshots) and coordinate targets, for apps that expose no accessibility tree.
+
+## Phase 1 Acceptance (provider-free)
+
+1. Identity tests: every comparison kind; ids stable across runs; collisions; a changed label keeps its id; a removed node's id is retired and refused; reordering; ambiguity refused; secrets never hashed or shown.
+2. Core's existing target-matching tests pass unchanged on the rebuilt scorer.
+3. W6: the web scorer's fixtures pick the same best candidate through Core's engine; any difference is reported with its cause.
+4. View tests: ids on every shown node; no attribute or ref shown; folding; collapse only past the allowance with explicit counts; show-more ranges; stale ids refused.
+5. End to end with the made-up environment and a scripted model: a FluxNode on its runtime runs to `achieved`; a lasting action takes the permission path; a recorded act maps to the right action; a replay after the target moves finds it by identity with zero model calls.
+6. The new areas add no web term (`web-vocabulary`), and both structure audits pass without baseline growth; typecheck of each touched package.
+
+## Risks
+
+- **A generic scorer could change web matching.** W6 measures it before phase 2 relies on it.
+- **Two ways to plug in until phase 2.** The six registrations are Core's internal plumbing that `registerEnvironment` compiles into; only the web domain still calls them directly, and phase 2 ends that.
+- **Hash ids for look-alike nodes.** Ten identical "Add" buttons share a key; occurrence order separates them in a view, and continuity scoring with `path` or `bounds` keeps each id attached across views.
+
+## Work Ledger
+
+### 2026-11-30 - Planned on the user's instruction
+- Changed: AGENTS.md in both repositories (the user's rules, in their words); this document.
+- Validation: not validated: plan only. Phase 1 dispatched the same day.
