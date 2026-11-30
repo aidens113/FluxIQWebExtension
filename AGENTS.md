@@ -660,11 +660,17 @@ deleted"), with the reason noted on the Flow.
 extremely clear that there is no situation where the offline engine should be silently
 excluded from fluxnodes. Since fluxnodes are the ONLY way to utilize fluxiq from now on
 regardless of client, every single test run will use that offline engine unless its just
-running a already created flow successfully with no required repairs/exploration." So every
-FluxNode run that explores or repairs, the web included, runs its Flow through the offline
-engine; only a saved Flow that runs to its end successfully with no repair or exploration
-skips it. Nothing turns it off, and when it cannot run, the run reports that as a failure
-with its cause, never quietly. Plan: [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md).
+running a already created flow successfully with no required repairs/exploration." And:
+"a run shouldnt fail just because agent couldnt use the offline engine, unless it should
+have been able to of course, like if it just did exploration, tries offline engine runs, and
+cant then that IS a failure. Also users SHOULD be able to turn off both exploration/repair
+recordings & the offline engine if they want, but its ON by default, and ALL test runs that
+we do live will use it". So both are on by default, the web included; a person may turn
+either off in the panel (or a FluxNode's options). While on, every run that explores or
+repairs goes through the engine, and a run that has its recordings but cannot run them fails
+with the cause; while off, or with nothing to run it on, the run says so plainly and carries
+on. Every live Lab run keeps it on: the Lab refuses a live run with it off. Plan:
+[fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md).
 
 **An agent repeating itself is caught and steered** (user, 2026-11-03): "i want built in agent call loop detection. If an agent keeps doing the same thing over and over that needs to be detected and steered/stopped". Built into Core's evidence loop for every agent role, as
 [Answer First](docs/working/answer-first-plan.md), "Loop Detection", describes.
