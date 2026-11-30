@@ -258,6 +258,17 @@ words: the client keeps its chat, since the extension is chat-first (2026-09-29)
 for work, and that chat is the same conversation the panel shows. Being built as t1095
 (`docs/working/ui-unification-plan.md`).
 
+**Any setting can be overridden; self-hosters set global values in a file** (user,
+2026-11-30): "clients/individual fluxnodes should be able to override any config setting"
+and "people who self-host their panel should be able to change all config values via a
+file", "global values that is". So the panel holds the settings (2026-11-27 above), and
+every setting resolves through one order, lowest first: Core's default, the self-hoster's
+config file (global values), the panel (workspace, then project), the client, the FluxNode,
+the single run. Each run records the value it used and where it came from. Lead's reading,
+not the user's words: overrides change behaviour, never permissions; sign-in, IAM, tenant
+isolation and which keys and servers exist are not settings a client or FluxNode can
+change. Plan: [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md), phase E.
+
 Workspace packages link to FluxIQ Core in the sibling `!FluxIQ` checkout
 (`C:\Users\osrs_\FluxStuff\!FluxIQ` on this machine; the copies under `F:\` are stale).
 Changes there are allowed when needed to complete work here. Before the first

@@ -100,6 +100,23 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 - **HARD RULE: the offline engine is never left out** (user, 2026-11-30): "there is no situation where the offline engine should be silently excluded from fluxnodes. Since fluxnodes are the ONLY way to utilize fluxiq from now on regardless of client, every single test run will use that offline engine unless its just running a already created flow successfully with no required repairs/exploration." Every build, repair or improve route runs it; only a saved Flow that runs to its end successfully with nothing to repair skips it. Refined the same day: "a run shouldnt fail just because agent couldnt use the offline engine, unless it should have been able to" and "users SHOULD be able to turn off both exploration/repair recordings & the offline engine if they want, but its ON by default, and ALL test runs that we do live will use it". So both are on by default; a person turns either off only through a panel setting or a FluxNode's options; a run that has its recordings and still cannot run the engine fails with the cause; a run with it off, or with nothing to run it on, says so and goes on; the Lab refuses a live run with it off. Phase C tests every route, the setting and the Lab refusal.
   - Phase C proves a two-recording fix with zero provider calls inside the engine.
 
+### Phase E: One settings system with overrides at every layer (after t1114)
+- The user (2026-11-30): "clients/individual fluxnodes should be able to override any config setting"; "people who self-host their panel should be able to change all config values via a file"; "global values that is".
+- **One registry in Core.** Every setting is declared once: key, schema, default, description, and where it can be set. Nothing reads a setting any other way.
+- **One resolution order, lowest first:**
+  1. Core's default;
+  2. the self-hoster's config file (global values);
+  3. the panel (workspace, then project);
+  4. the client;
+  5. the FluxNode;
+  6. the single run.
+- **The self-host file** is hand-editable, read at start from a path given on the command line or in an environment variable, and validated with plain errors naming the key and the problem. The panel shows which values came from the file.
+- **Overrides on both client paths.** The SDK's connection and run options (the client and run layers) and a FluxNode's `options` and `overrides` (the FluxNode layer) accept any registered setting. Today's fixed sets (`retries`, `judge`, `budgetUsd`, `model`, `mode`, `timeoutMs`; `prompts`, `judgeCriteria`, `tools`, `models`, `deadlines`, `retryWaits`, `pace`) become registry entries.
+- **Provenance.** Every run records each setting's effective value and the layer it came from, shown in the run's details.
+- **Lead's reading, not the user's words:** overrides change behaviour, never permissions. Sign-in, IAM, tenant isolation and which keys and servers exist are not settings.
+- **Sequencing.** Phase E follows t1114, which owns the SDK and the FluxNode contracts. t1114 resolves its two offline settings (recordings, the offline engine) through this same order in one small function that phase E absorbs.
+- **Docs:** the README shows the config file and an override at each layer.
+
 ### Phase C: Verification
 - Provider-free: an extension chat request builds and replays through a FluxNode run on a fixture harness (the ten-scenario rule still binds provider-free harness checks); the panel shows the Flow in the person's project; the rule fails on a second caller.
 - Live: one reviewed run once t1109's real-site Lab is ready; not before.
