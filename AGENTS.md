@@ -652,9 +652,19 @@ results, fix problems seen in offline engine, and try agian till it works or som
 else stops model." So a Flow keeps every recording of its exploration and repair runs; the
 offline engine runs the Flow against all of them, the model fixes what fails and runs them
 again, until every recording passes or the purse, the person or loop detection stops it.
-Lead's reading, not the user's words: a recording the model marks as replaced by a newer
-one of the same place (a redesign) stops counting against the Flow, with the reason saved;
-it is kept, never deleted. Plan: [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md).
+A recording the model marks as replaced by a newer one of the same place (a redesign; the
+marking is the lead's reading) is deleted (user, 2026-11-30: "replaced recordings should be
+deleted"), with the reason noted on the Flow.
+
+**HARD RULE: the offline engine is never left out (user, 2026-11-30):** "I want to be
+extremely clear that there is no situation where the offline engine should be silently
+excluded from fluxnodes. Since fluxnodes are the ONLY way to utilize fluxiq from now on
+regardless of client, every single test run will use that offline engine unless its just
+running a already created flow successfully with no required repairs/exploration." So every
+FluxNode run that explores or repairs, the web included, runs its Flow through the offline
+engine; only a saved Flow that runs to its end successfully with no repair or exploration
+skips it. Nothing turns it off, and when it cannot run, the run reports that as a failure
+with its cause, never quietly. Plan: [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md).
 
 **An agent repeating itself is caught and steered** (user, 2026-11-03): "i want built in agent call loop detection. If an agent keeps doing the same thing over and over that needs to be detected and steered/stopped". Built into Core's evidence loop for every agent role, as
 [Answer First](docs/working/answer-first-plan.md), "Loop Detection", describes.
