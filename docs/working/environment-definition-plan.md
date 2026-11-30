@@ -118,6 +118,17 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 - A long run of repeated siblings is shown whole while the view fits the model-view token allowance; past it, the first records, an explicit captured/shown count, and a `core.show_more` range request. Captured data is never cut (full-page plan rule).
 - Each action becomes a model tool `<id>.<action>`; a node-id parameter accepts only an id shown in the current view. Batches (full-page plan D8), permissions and retries work unchanged.
 
+### Developer experience (user, 2026-11-30)
+
+"Programmers should be able to easily define their envrionments, automate specific tasks, etc". So an environment is one package with three short parts, and the defaults carry the rest:
+
+- **The definition** (`defineEnvironment`) is shared by the host and the client.
+- **The host module** default-exports it: a package's `fluxiqHostModule` may `export default` an `Environment`, and Core registers it. No hand-written registration. `registerEnvironment(fluxiq, env)` stays for programs that build their own host.
+- **The client** uses `createEnvironmentClient(environment, { url, pairingToken, capture, perform, record? })` from `@fluxiq/client-gateway-websocket`. It handles hello, pairing, reconnects, view updates, executing actions on refs, results and recording events, and checks nodes against the definition (declared actions only, secrets never sent as shown values).
+- **Testing without a device:** `createTestEnvironmentClient(environment, { screens, on })` is an in-memory client driven by recorded views and transition rules. It is the phase 1 proof's client and a public helper for testing FluxNodes provider-free.
+- **Defaults.** `compare` may be omitted and is inferred from the attribute's value: a string is `text`, a list `set`, a map `pairs`, a box `bounds`, a number or boolean `exact`. `weight` is always required, because the client decides importance. `result` and `words` have defaults.
+- **Scope fails closed.** A FluxNode whose scope restricts where it may run only runs on an environment that declares `scope.allows`.
+
 ### What `registerEnvironment` compiles into (internal; the six registrations stay Core's plumbing)
 
 `registerDomain` (view input with role "state", recording inputs with role "action" mapped to outputs, outputs with safety from `lasting`), `registerDomainIo` (view stream; action outputs dispatched through the client gateway), `registerRecordingDomain` (events from `recording`), the native node runtime bundle (one implementation per action; `elementMatcher` from `identity`), the runtime adapter, `bindLlmEvidenceRuntime` (tools, the view, `guidance`), and a runtime bundle for each id in `runtimes`.
@@ -131,7 +142,8 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 - W4 `defineEnvironment` and `registerEnvironment`: the compile step above.
 - W5 proof and docs: a made-up environment in Core tests and `docs/architecture/environments.md`, plus an Android example in `docs/fluxnodes/` marked as an example.
 - W6 downstream: an equivalence test scoring the web scorer's own fixtures through Core's engine with a web identity declaration.
-- Order: W1, then W2 and W3 together, then W4, then W5; W6 after W2.
+- W7 developer experience: `createEnvironmentClient` and `createTestEnvironmentClient` in `@fluxiq/client-gateway-websocket`, the default-export host module, `compare` inference and fail-closed scope. W5's proof uses the test client, and its docs walk from setup to running FluxNodes.
+- Order: W1, then W2 and W3 together, then W4, then W7, then W5; W6 after W2.
 
 ### Phase 2: The web domain onto `defineEnvironment`
 - Capture produces environment node trees with identity attributes; Core mints the ids and renders the view; `tN` handles, the web scorer and the domain's renderer go.
