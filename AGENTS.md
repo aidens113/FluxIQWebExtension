@@ -206,8 +206,21 @@ from actions, and input->output mappings for the recording". Every web concept (
 site, address, tab, browser, DOM, selector, click, scroll, web model guidance and wording)
 lives in this repository's domain and reaches Core through ports; nothing web-specific is
 added to Core, and what is there moves out (the phase 0 audit in
-`docs/working/full-page-model-input-plan.md`). Lead's reading, not the user's words: Core's
-own panel and HTTP API are Core's own surface, not an automated environment, and stay.
+`docs/working/full-page-model-input-plan.md`). The user confirmed the scope the same day:
+"when i said any mention of web i meant in the logical core parts obviously not the control
+panel", so Core's own panel and HTTP API stay. An environment plugs in through one
+`defineEnvironment` (user: "100% implement the define environment shape").
+
+**Environment nodes are identified by Core, from attributes the client sends (user,
+2026-11-30):** "a GENERALIZED point scoring system for environmental nodes (elements, data
+pieces, etc), where the client inputs the attributes (such as text, xpath, or whatever
+else) and the core generates a hash id for that element. That way each client doesnt need
+to have its own logic for that ... clients will need to be able to define all of the
+weights for each attribute type, and the model should ONLY see an id next to each
+environmental node. Also i want to standardize this language of node rather than element."
+This domain therefore declares attributes and weights and stops minting its own handles
+and scoring its own matches, once its migration lands. Plan:
+[environment-definition-plan.md](docs/working/environment-definition-plan.md).
 
 **The panel owns configuration and projects; clients show what is happening** (user, 2026-11-27): "my suggestion
 with unifiying UI is having large majority of config and adding keys and all that in the panel. This would go for
