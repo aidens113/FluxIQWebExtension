@@ -90,6 +90,10 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - A worked example shows the model-call count falling to zero.
   - Core's docs get a dedicated page on replay and offline building.
   - The claim waits on proof: B10 connects the offline simulation (today wired into no live path), and phase C must show it running inside a real build with zero provider calls before the docs say so.
+- **The model can use the offline engine directly, and the chat shows when it runs** (user, 2026-11-30): "for ui/ux when we get to that regarding chat. it needs to be clear when the offline testing/flow build engine (that llm should be able to access and test on easily) is being run, it should show that on the chat widget with a different primary color like blue or something".
+  - Now, in B10: the model gets a simple tool that runs its Flow, or part of it, offline against the recorded state and returns what happened, as well as the automatic run after a draft is saved. It costs no provider calls beyond the call that asks for it.
+  - Now, in B3: run events mark the start and end of offline work distinctly from live work, so any client can tell which is happening.
+  - Later, the chat UI/UX phase: while offline testing or building runs, the chat widget switches to a different primary color (blue, or similar) so a person can see at a glance that nothing is happening on the live page. Recorded here so the UI work picks it up.
 
 ### Phase C: Verification
 - Provider-free: an extension chat request builds and replays through a FluxNode run on a fixture harness (the ten-scenario rule still binds provider-free harness checks); the panel shows the Flow in the person's project; the rule fails on a second caller.
