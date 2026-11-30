@@ -1,7 +1,7 @@
 # FluxNode-Only Plan
 
 Status: Active
-Status detail: Hard rule recorded 2026-11-30; phase A (audit and design) dispatched the same day, implementation to follow on approval, all due today.
+Status detail: Phase A done; phase B and C running under one sub-supervisor (t1114). The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
 Created: 2026-11-30
 Last updated: 2026-11-30
 Owner: Senior supervisor agent
@@ -41,7 +41,7 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
     - The Lab lane stays off t1109's half-written files.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
-## Target (all of it today)
+## Target (all of it, done properly: the user put completeness before the clock, 2026-11-30)
 
 1. **One entry.** The FluxNode service is the only caller of the build and run engine. The chat's own door (`flow-bootstrap-requests/generate.ts`) goes, and so does any other door phase A finds (Studio run endpoints, candidate or trial endpoints, run-flow commands, Lab shortcuts, panel buttons).
 2. **The chat package is a FluxNode wrapper.** `@fluxiq/ui-components` carries the chat UI and a TypeScript binding that turns a person's message into a FluxNode run and renders that run's events. Every client (extension, panel, future clients) uses it and supplies only its transport and host ports.
