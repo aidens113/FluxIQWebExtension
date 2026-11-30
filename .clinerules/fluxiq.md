@@ -21,9 +21,14 @@ the sibling checkout `C:\Users\osrs_\FluxStuff\!FluxIQ`. Before any work:
 How to work in Cline:
 
 - `AGENTS.md` describes a supervisor that dispatches worker and lead
-  subagents. Cline has none: do that work yourself, one unit of work at a
-  time, on its own task branch (`pnpm task start <slug> --worktree --core`,
-  then `pnpm task finish <id>` in this repository and again in Core).
+  subagents that edit code. Cline's own subagents (`use_subagents`,
+  experimental) are read-only: use them for discovery, reading many files and
+  returning conclusions, as AGENTS.md says to route discovery. Do the writing
+  yourself, one unit of work at a time, on its own task branch
+  (`pnpm task start <slug> --worktree --core`, then `pnpm task finish <id>` in
+  this repository and again in Core). For parallel writing work, separate
+  Cline CLI instances in separate task worktrees are the equivalent of
+  workers; keep them partitioned by file.
 - Record findings, decisions and validation (the exact command and what it
   printed) in the working document as they happen, not at the end.
 - Validate each change narrowly: the tests beside the changed files, each
