@@ -20,7 +20,20 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   6. The same day: "the point scoring matching algo is in core BUT the client is repsonsible for defining envrionmentnodes and the llm DOES NOT see the raw data, but rather just IDs & available actions to interact with envrionment nodes". Each node therefore carries the actions that apply to it, and the model view shows id, what a person sees and those actions, never the identity attributes (sent to the t1113 supervisor 2026-11-30).
   7. Then: "when defining the environment, the CLIENT should determinie which envrionmentnode attributes a model sees. For instance web client would want visibleText visible to LLM." All node data is now attributes; the definition's `attributes` table gives each one a matching weight and an opt-in `showToModel` (with `modelFormat`), replacing the fixed role/text/value fields (sent to the t1113 supervisor the same day).
   8. Then, asked: "when building flows automatically and all that, the state based engine for automated iteration of flow building and testing works with fluxnodes in the exact same way on web as any otehr client right?" Lead's answer: that is the requirement and not yet true. The build loop parses web addresses for task keys and scope, the offline simulation finds targets through the web domain's resolver, the build and repair guidance teaches web, and a FluxNode's runtime-to-environment selection is untraced. Phase 1 acceptance 7 now proves parity on the made-up environment, and phases 2 to 4 remove the web-only pieces.
-  9. And: "in fact the web client should just be using fluxnodes in general right?" Lead's answer: yes. A chat request becomes a FluxNode run (goal from the message, start at the current view, scope the current target, outputs only when asked), so every client has one path for build, test, simulation, save and replay. A read-only map of today's chat path against the FluxNode path was dispatched 2026-11-30, and phase 2 carries the change.
+  9. And: "in fact the web client should just be using fluxnodes in general right?" Lead's answer: yes. A chat request becomes a FluxNode run (goal from the message, start at the current view, scope the current target, outputs only when asked), so every client has one path for build, test, simulation, save and replay. Phase 2 carries the change.
+- **Path map (read-only agent, 2026-11-30; the lead verified the three load-bearing claims):**
+  - **One engine already, two doors.** The chat (`flow-bootstrap-requests/generate.ts:132`) and the FluxNode runner (`fluxnode/run-fluxnode.ts`) are the only production callers of `generateFlowBootstrapAdaptation`, the Answer First entry, which has been the default authoring mode since 2026-11-27 (`authoring-mode.ts:52`).
+  - **What differs between the doors:**
+    - goal: the person's words, or the spec's goal with its inputs filled in;
+    - start;
+    - scope: the chat's `taskActs` plus its one permission question, or the spec's `acts` and `sites`;
+    - outputs and check: the judge alone for chat, or a typed check plus the judge for a FluxNode;
+    - task key: words plus origin, or name plus spec hash;
+    - where the Flow is saved: the person's project, or the FluxNodes owner project.
+  - **Chat only:** message interpretation, the known-task shortcut, thread read-back, run again and carry on, the chat permission question.
+  - **FluxNode only:** spec registration, idempotency, act scope, secrets, run events, pins and managed hosts; FluxNode runs are kept in memory only.
+  - **Runtime selection:** `AutomationStudioRuntimeBundles` has no production caller (lead checked). A FluxNode's `runtime` is only compared with the process's single bound domain, so one process serves one environment today.
+  - **Simulation and drafting:** offline simulation, trials and the framework-drafted Flow run only in older non-default modes (`offline-first`, `offline-trial`, `candidate-trial`, `project`), per the map, which did not trace them in detail. The default Answer First attempt does exploration, repair, replay and zero-call reuse inside itself. Read against the user's rules "One live exploration, then simulation" (2026-11-03) and "The framework drafts the Flow" (2026-11-25, recorded as not built), this is a gap, to be traced before phase 2 relies on simulation.
 - **Phase 1 is today's unit:** Core's `defineEnvironment`, the identity system, the view and the wiring, proven provider-free with a made-up environment, plus a downstream equivalence test against the web scorer. The web domain does not move in phase 1 (phase 2).
 - **Running beside it:** the data graph's final gates (t1110), which touch none of these files.
 - **Assigned:** phase 1 to one sub-supervisor on paired task t1113 (`fxwork/t1113/`), brief `environment-definition-plan/briefs/phase1-supervisor.md`; t1110's final gates to one worker, brief `full-page-model-input-plan/briefs/t1110-final-gates.md` in the t1110 tree.
@@ -158,8 +171,14 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 
 ### Phase 2: The web domain onto `defineEnvironment`, and every client onto FluxNodes
 - Capture produces environment node trees with identity attributes; Core mints the ids and renders the view; `tN` handles, the web scorer and the domain's renderer go.
-- The extension's chat creates FluxNode runs: one path for every client, and the chat-only build entry goes (its shape follows the read-only path map).
-- The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver; a FluxNode's `runtime` selects its environment through `registerEnvironment`.
+- The extension's chat creates FluxNode runs: one path for every client, and the chat's own call into the build entry goes. From the path map, that takes:
+  1. a spec the chat writes from its reading of the message: the goal from the person's words, the start at the current view, the scope from `taskActs`, the runtime from the environment, and outputs only when asked (with none, the run is judged alone, as chat is today);
+  2. FluxNode Flows saved in the project they are run for (the person's own, shown in the panel), not only in the FluxNodes owner project (lead's decision);
+  3. thread read-back, run again, carry on and the person-needed card pointed at the FluxNode's Flow and its `person_needed` events, with the chat answering them;
+  4. FluxNode runs persisted, not held only in memory, so the chat's history survives a restart;
+  5. a stable canonical name from the person's words, so "the same request runs with zero calls" holds under name plus spec hash.
+- The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver. A FluxNode's `runtime` selects its environment through `registerEnvironment`, which is what `AutomationStudioRuntimeBundles` was built for and never got, so one process can serve several environments.
+- Before any of this relies on simulation: trace whether the default Answer First attempt runs the offline simulation and the framework draft the user's rules call for, and if not, bring them into it.
 - Proof: the eight recorded real pages render with no lost text or controls and comparable estimated tokens; the extension and domain suites; one reviewed live run.
 
 ### Phase 3: Words and public contracts
