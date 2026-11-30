@@ -18,6 +18,7 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   4. "a GENERALIZED point scoring system for environmental nodes (elements, data pieces, etc), where the client inputs the attributes (such as text, xpath, or whatever else) and the core generates a hash id ... clients will need to be able to define all of the weights for each attribute type, and the model should ONLY see an id next to each environmental node. Also i want to standardize this language of node rather than element."
   5. "teh android client is just an exaple for now, but later we will": no Android host is built now; it appears as a documented example only.
   6. The same day: "the point scoring matching algo is in core BUT the client is repsonsible for defining envrionmentnodes and the llm DOES NOT see the raw data, but rather just IDs & available actions to interact with envrionment nodes". Each node therefore carries the actions that apply to it, and the model view shows id, what a person sees and those actions, never the identity attributes (sent to the t1113 supervisor 2026-11-30).
+  7. Then: "when defining the environment, the CLIENT should determinie which envrionmentnode attributes a model sees. For instance web client would want visibleText visible to LLM." All node data is now attributes; the definition's `attributes` table gives each one a matching weight and an opt-in `show`, replacing the fixed role/text/value fields (sent to the t1113 supervisor the same day).
 - **Phase 1 is today's unit:** Core's `defineEnvironment`, the identity system, the view and the wiring, proven provider-free with a made-up environment, plus a downstream equivalence test against the web scorer. The web domain does not move in phase 1 (phase 2).
 - **Running beside it:** the data graph's final gates (t1110), which touch none of these files.
 - **Assigned:** phase 1 to one sub-supervisor on paired task t1113 (`fxwork/t1113/`), brief `environment-definition-plan/briefs/phase1-supervisor.md`; t1110's final gates to one worker, brief `full-page-model-input-plan/briefs/t1110-final-gates.md` in the t1110 tree.
@@ -44,7 +45,8 @@ export type EnvironmentDefinition<A extends EnvironmentActions> = {
   id: string;                         // also the domain id, e.g. "android"
   title: string;
   runtimes: readonly string[];        // FluxNode runtime ids it serves, e.g. ["android"]
-  identity: EnvironmentNodeIdentity;  // which attributes identify a node, and how much each counts
+  attributes: EnvironmentNodeAttributes; // every attribute: its matching weight and whether the model sees it
+  identity: EnvironmentNodeIdentity;  // which attributes form the id, and the match thresholds
   actions: A;                         // what can be done
   recording?: Record<string, EnvironmentRecordingMapper>; // a person's recorded act -> an action call
   result?: (reply: EnvironmentActionReply) => EnvironmentActionResult; // default reads payload.view / payload.data
@@ -66,20 +68,26 @@ export type EnvironmentAction = {
 };
 export type EnvironmentRecordingMapper = (event: EnvironmentRecordingEvent) =>
   { action: string; params: Record<string, JsonValue | EnvironmentNode> } | null;
-export type EnvironmentActionCall = { action: string; params: JsonObject; nodes: Record<string, EnvironmentNodeShown> };
+export type EnvironmentActionCall = { action: string; params: JsonObject; nodes: Record<string, EnvironmentNodeAttributeMap> };
+// nodes: each node-id parameter's full non-secret attributes (environment code, never the model)
+
+export type EnvironmentNodeAttributes = Record<string, {
+  weight?: number;                    // how much it counts toward "the same node"; absent or 0 = not used for matching
+  compare?: EnvironmentNodeCompare;   // inferred from the value when omitted
+  show?: true | "bare" | "quoted";    // the model sees it: name="value", the value alone, or "value"; absent = never
+}>;
 ```
+
+The client decides what the model sees (user, 2026-11-30: "when defining the environment, the CLIENT should determinie which envrionmentnode attributes a model sees. For instance web client would want visibleText visible to LLM."). Visibility is opt-in: an attribute without `show`, and every undeclared attribute, never reaches the model.
 
 ### On the wire (contracts, portable)
 
 ```ts
 export type EnvironmentNode = {
   ref: string;                 // the client's own pointer; never shown, never part of identity
-  role?: string;               // shown
-  text?: string;               // shown
-  value?: string;              // shown unless secret
-  secret?: boolean;            // value never shown, hashed or stored
-  attributes?: Record<string, EnvironmentNodeAttributeValue>; // identity clues; never shown
-  actions?: readonly string[]; // which declared actions apply to this node; shown
+  attributes: Record<string, EnvironmentNodeAttributeValue>; // all node data; the definition says what each is for
+  secret?: readonly string[];  // attribute names secret on this node: never shown, hashed or stored
+  actions?: readonly string[]; // which declared actions apply to this node; always shown
   children?: EnvironmentNode[];
 };
 export type EnvironmentNodeAttributeValue =
@@ -96,7 +104,6 @@ export type EnvironmentView = { nodes: EnvironmentNode[]; settled: boolean; cont
 
 ```ts
 export type EnvironmentNodeIdentity = {
-  attributes: Record<string, { weight: number; compare: EnvironmentNodeCompare }>; // may also name role, text, value
   idFrom: readonly string[];      // attributes hashed into a node's id, in this order
   sameNodeAt?: number;            // least normalized score for "the same node"
   ambiguousWithin?: number;       // a runner-up this close means ambiguous: refuse, never guess
@@ -105,16 +112,17 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 ```
 
 - **Comparisons** generalize the web scorer (`domain/src/element-fingerprint/matcher.ts`): `exact` (stable ids; a mismatch contradicts), `loose` (kinds and roles), `text` (normalized; containment; word overlap; low similarity counts against), `path` (structural path similarity), `set` (overlap of lists), `pairs` (share of matching key/value pairs), `bounds` (position and size closeness). An attribute missing on either side adds nothing. Exact constants are carried over from the web scorer so phase 2 reproduces today's decisions.
-- **Ids.** `n` plus lowercase base32 of a portable hash of the environment id, role and the `idFrom` values; at least four characters, lengthened on a collision within the run. Identical identity keys in one view are told apart by occurrence order.
+- **Weights.** The score is the sum of weight times similarity over the attributes with a weight that both sides have, divided by the sum of those weights.
+- **Ids.** `n` plus lowercase base32 of a portable hash of the environment id and the `idFrom` values; at least four characters, lengthened on a collision within the run. Identical identity keys in one view are told apart by occurrence order.
 - **The same node across views in one run.** An unchanged key keeps its id. Otherwise the new node is scored against the previous view's unmatched nodes, and an unambiguous match at or above `sameNodeAt` inherits the id, so a changed counter or label keeps its id. A node that is gone retires its id for the rest of the run, and a call naming a retired id is refused as gone.
 - **Replay.** A saved step stores the target's full identity attributes (never secret values), not its id. Replay scores the view and acts on the unambiguous best match, with no model call; otherwise the step fails into the existing recovery (re-find from the source step).
 - **One scorer.** Core's existing neutral `createElementMatcher` is rebuilt on this engine (its tests unchanged), so Core has one scoring implementation. Its rename to environment-node words is phase 3.
 
 ### What the model sees
 
-- One line per environment node with something to show: its id, what a person sees, and the actions that apply to it, e.g. `[n4f2] button "Send" · tap`, `[n8q1] text field "Message" = "On my way" · type, tap`, with nesting by indentation. A node with nothing to show and one child is folded into it. Identity attributes and refs never appear.
+- One line per environment node with something to show: its id, each shown attribute present on it in the definition's declared order, then its actions, e.g. `[n4f2] button "Send" · tap` and `[n9fa] text field "Message" value="" · type, tap` for `role: { show: "bare" }`, `text: { show: "quoted" }`, `value: { show: true }`. Nesting by indentation; a node with nothing to show and one child is folded into it. Attributes without `show`, secret attributes and refs never appear.
 - A call naming a node that does not list that action is refused before anything reaches the client, and the model is told why.
-- Attributes a node sends that `identity.attributes` does not declare are kept with its fingerprint at weight 0, so weights can change without recapture; secret values are never stored, hashed or shown.
+- Attributes a node sends that the definition does not declare are kept with its fingerprint at weight 0 and never shown, so weights and visibility can change without recapture; secret attributes are never stored, hashed or shown.
 - A long run of repeated siblings is shown whole while the view fits the model-view token allowance; past it, the first records, an explicit captured/shown count, and a `core.show_more` range request. Captured data is never cut (full-page plan rule).
 - Each action becomes a model tool `<id>.<action>`; a node-id parameter accepts only an id shown in the current view. Batches (full-page plan D8), permissions and retries work unchanged.
 
@@ -126,7 +134,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 - **The host module** default-exports it: a package's `fluxiqHostModule` may `export default` an `Environment`, and Core registers it. No hand-written registration. `registerEnvironment(fluxiq, env)` stays for programs that build their own host.
 - **The client** uses `createEnvironmentClient(environment, { url, pairingToken, capture, perform, record? })` from `@fluxiq/client-gateway-websocket`. It handles hello, pairing, reconnects, view updates, executing actions on refs, results and recording events, and checks nodes against the definition (declared actions only, secrets never sent as shown values).
 - **Testing without a device:** `createTestEnvironmentClient(environment, { screens, on })` is an in-memory client driven by recorded views and transition rules. It is the phase 1 proof's client and a public helper for testing FluxNodes provider-free.
-- **Defaults.** `compare` may be omitted and is inferred from the attribute's value: a string is `text`, a list `set`, a map `pairs`, a box `bounds`, a number or boolean `exact`. `weight` is always required, because the client decides importance. `result` and `words` have defaults.
+- **Defaults.** `compare` may be omitted and is inferred from the attribute's value: a string is `text`, a list `set`, a map `pairs`, a box `bounds`, a number or boolean `exact`. `weight` is the client's own call (absent means the attribute is not used for matching), and so is `show` (absent means the model never sees it). `result` and `words` have defaults.
 - **Scope fails closed.** A FluxNode whose scope restricts where it may run only runs on an environment that declares `scope.allows`.
 
 ### What `registerEnvironment` compiles into (internal; the six registrations stay Core's plumbing)
