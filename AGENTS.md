@@ -224,17 +224,24 @@ actions to interact with envrionment nodes"; "when defining the environment, the
 should determinie which envrionmentnode attributes a model sees. For instance web client
 would want visibleText visible to LLM." So an environment declares each attribute's
 matching weight and whether the model sees it (opt-in); Core never shows anything else.
-
-**One engine and one path for every client: FluxNodes (user, 2026-11-30):** "the state
-based engine for automated iteration of flow building and testing works with fluxnodes in
-the exact same way on web as any otehr client right?" and "in fact the web client should
-just be using fluxnodes in general right?" So the extension's chat creates FluxNode runs,
-and building, testing, offline simulation, saving and replay behave the same for the web as
-for any other environment. Phase 2 of
-[environment-definition-plan.md](docs/working/environment-definition-plan.md) carries it.
 This domain therefore declares attributes and weights and stops minting its own handles
 and scoring its own matches, once its migration lands. Plan:
 [environment-definition-plan.md](docs/working/environment-definition-plan.md).
+
+**HARD RULE: FluxNodes are the only way to use FluxIQ Core (user, 2026-11-30):** "FLUXNODES
+ARE THE ONLY WAY TO USE FLUXIQ CORE PERIOD. Clients simply wrap that, there is NO
+alternative pathway." And: "All clients share the same unified sdk core system which is
+fluxnodes. Doestn matter what type of client." The chat widget "should be a WRAPPER for
+fluxnodes that also has all the UI components for chat in ts so other clients can use that
+same ui componenets package wrapper thing." Earlier the same day: "the state based engine
+for automated iteration of flow building and testing works with fluxnodes in the exact same
+way on web as any otehr client right?" and "in fact the web client should just be using
+fluxnodes in general right?" So the extension builds, runs, tests and repairs automation
+only by running FluxNodes, through Core's `@fluxiq/ui-components` chat wrapper; the Lab,
+which drives builds through that chat, does too; building, testing, offline simulation,
+saving and replay behave the same for the web as for any other environment. This
+repository never calls any other entry into Core's build or run engine. Plan:
+[fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md).
 
 **The panel owns configuration and projects; clients show what is happening** (user, 2026-11-27): "my suggestion
 with unifiying UI is having large majority of config and adding keys and all that in the panel. This would go for
