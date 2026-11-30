@@ -17,6 +17,7 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   3. "I want you to 100% implement the define environment shape today."
   4. "a GENERALIZED point scoring system for environmental nodes (elements, data pieces, etc), where the client inputs the attributes (such as text, xpath, or whatever else) and the core generates a hash id ... clients will need to be able to define all of the weights for each attribute type, and the model should ONLY see an id next to each environmental node. Also i want to standardize this language of node rather than element."
   5. "teh android client is just an exaple for now, but later we will": no Android host is built now; it appears as a documented example only.
+  6. The same day: "the point scoring matching algo is in core BUT the client is repsonsible for defining envrionmentnodes and the llm DOES NOT see the raw data, but rather just IDs & available actions to interact with envrionment nodes". Each node therefore carries the actions that apply to it, and the model view shows id, what a person sees and those actions, never the identity attributes (sent to the t1113 supervisor 2026-11-30).
 - **Phase 1 is today's unit:** Core's `defineEnvironment`, the identity system, the view and the wiring, proven provider-free with a made-up environment, plus a downstream equivalence test against the web scorer. The web domain does not move in phase 1 (phase 2).
 - **Running beside it:** the data graph's final gates (t1110), which touch none of these files.
 - **Assigned:** phase 1 to one sub-supervisor on paired task t1113 (`fxwork/t1113/`), brief `environment-definition-plan/briefs/phase1-supervisor.md`; t1110's final gates to one worker, brief `full-page-model-input-plan/briefs/t1110-final-gates.md` in the t1110 tree.
@@ -78,6 +79,7 @@ export type EnvironmentNode = {
   value?: string;              // shown unless secret
   secret?: boolean;            // value never shown, hashed or stored
   attributes?: Record<string, EnvironmentNodeAttributeValue>; // identity clues; never shown
+  actions?: readonly string[]; // which declared actions apply to this node; shown
   children?: EnvironmentNode[];
 };
 export type EnvironmentNodeAttributeValue =
@@ -110,7 +112,9 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 
 ### What the model sees
 
-- One line per environment node with something to show: `[n4f2] button "Send"`, `[n8q1] text field "Message" = "On my way"`, with nesting by indentation. A node with nothing to show and one child is folded into it. Identity attributes and refs never appear.
+- One line per environment node with something to show: its id, what a person sees, and the actions that apply to it, e.g. `[n4f2] button "Send" · tap`, `[n8q1] text field "Message" = "On my way" · type, tap`, with nesting by indentation. A node with nothing to show and one child is folded into it. Identity attributes and refs never appear.
+- A call naming a node that does not list that action is refused before anything reaches the client, and the model is told why.
+- Attributes a node sends that `identity.attributes` does not declare are kept with its fingerprint at weight 0, so weights can change without recapture; secret values are never stored, hashed or shown.
 - A long run of repeated siblings is shown whole while the view fits the model-view token allowance; past it, the first records, an explicit captured/shown count, and a `core.show_more` range request. Captured data is never cut (full-page plan rule).
 - Each action becomes a model tool `<id>.<action>`; a node-id parameter accepts only an id shown in the current view. Batches (full-page plan D8), permissions and retries work unchanged.
 
