@@ -67,6 +67,21 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 - Core: the wrapper, the chat's move onto FluxNode runs, run persistence, runtime selection, the doors' removal, the rule.
 - Downstream: the extension's chat adapter supplies only ports; nothing here calls another engine entry.
 
+### Phase D: Authored docs and READMEs, by hand (user, 2026-11-30)
+- "update normal docs and readme manually to properly reflect new directions, how fluxnodes and entire sdk works, etc".
+- Each task writes the docs for what it built: t1114 the FluxNode service and API, the SDK and its connection settings, the chat wrapper's README; t1113 the environment docs and the Android example.
+- After t1113 and t1114 merge, the lead runs one pass over both repositories' READMEs and authored docs (not generated output, not working documents). It works from the inventory in `reports/docs-inventory.md` so the whole set tells one story: FluxNodes are the only way in, the SDK connects to any server, environments plug in through `defineEnvironment`, the chat is a FluxNode wrapper, and the panel owns configuration.
+- **READMEs are written for developers** (user, 2026-11-30): "there should be good examples for setup, using fluxnodes, etc written in a easy to understand way on the readme. Remember this needs to be dev freiendly".
+  - Each root README opens with a short quick start a developer can follow top to bottom: install, start a local engine or point at a hosted one, write a first FluxNode, run it, read the result.
+  - Then examples, each small and complete:
+    - inputs, outputs and a check;
+    - permissions (`acts`);
+    - connecting to local, hosted and cloud servers with each credential;
+    - learning and pinning a Flow;
+    - testing with no device and no model calls;
+    - defining an environment, with weights and `showToModel`.
+  - Plain words, no internal codes. Every example matches the code as built: its imports and calls are checked against the exported API before the pass is done.
+
 ### Phase C: Verification
 - Provider-free: an extension chat request builds and replays through a FluxNode run on a fixture harness (the ten-scenario rule still binds provider-free harness checks); the panel shows the Flow in the person's project; the rule fails on a second caller.
 - Live: one reviewed run once t1109's real-site Lab is ready; not before.
