@@ -1,4 +1,3 @@
-import { webAutomationExtractionRejectedMarksValue, webAutomationExtractionRejectedObservationsValue, type WebAutomationExtractionItemMark, type WebAutomationExtractionRejectionObservation } from "@fluxiq-web-extension/domain/client";
 // Legacy content-reader checkpoint contracts, retained until its serial S7
 // cleanup removes the remaining consumers. Production worker transport no
 // longer carries read checkpoints. Next-page movement marks below remain live.
@@ -73,27 +72,8 @@ export type ExtractionCheckpoint = {
    * build that did not carry them.
    */
   conditions?: ExtractionCheckpointConditions | undefined;
-  /**
-   * Every row each condition rejected so far, one list per condition, for a
-   * read the exploring model's node run asked to keep them
-   * (`content/extraction/rejected-samples.ts`). They travel for the reason the
-   * counts do: a multi-page read would otherwise show only its last document's
-   * rows, and a condition that rejected true answers on page one would look as
-   * if it had rejected nothing. Nothing caps them.
-   *
-   * Absent for a read that was not asked for samples.
-   */
-  rejectedSamples?: ExtractionCheckpointRecord[][] | undefined;
-  /**
-   * Per condition, how many leading rows of its `rejectedSamples` list that
-   * condition removed by itself (`content/extraction/rejected-samples.ts`).
-   * Beside `rejectedSamples` only; absent from a page build that did not order
-   * them, whose rows then go on as rows another condition also rejected.
-   */
-  rejectedSamplesAlone?: number[] | undefined;
-  rejectedObservations?: Array<Array<WebAutomationExtractionRejectionObservation | null>> | undefined;
-  /** The marks each rejected item carries, aligned with `rejectedSamples` (`content/extraction/item-offer/`, t810); unreadable ones are dropped, never the checkpoint. */
-  rejectedMarks?: Array<Array<WebAutomationExtractionItemMark[] | null>> | undefined;
+  // Rejected-row samples, their alone counts, observations and marks travelled here until t1122. The browser has not
+  // collected them since t1106, so a checkpoint carries none, and one that still names them is read without them.
   /**
    * What the read has spent on pages the server refused: the reloads it made,
    * and the refusals as too fast (429) it met, an unexplained empty page
@@ -172,7 +152,7 @@ export type ExtractionCheckpointMessage = {
  */
 export function readExtractionCheckpoint(value: unknown): ExtractionCheckpoint | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { records, pagesRead, scrolls, missingFields, filtered, itemsSeen, conditions, rejectedSamples, rejectedSamplesAlone, rejectedObservations, rejectedMarks, refusals, earlierPageRepeats } = value as Record<string, unknown>;
+  const { records, pagesRead, scrolls, missingFields, filtered, itemsSeen, conditions, refusals, earlierPageRepeats } = value as Record<string, unknown>;
   if (!Array.isArray(records) || !records.every(isRecord)) return undefined;
   if (!isCount(pagesRead) || !isCount(scrolls)) return undefined;
   if (!Array.isArray(missingFields) || !missingFields.every((name) => typeof name === "string")) return undefined;
@@ -191,14 +171,6 @@ export function readExtractionCheckpoint(value: unknown): ExtractionCheckpoint |
   // refusing page for ever, so unreadable counts refuse rather than reset.
   const refusalCounts = refusals === undefined ? undefined : refusalCountsValue(refusals);
   if (refusals !== undefined && refusalCounts === undefined) return undefined;
-  // And the samples: one list of records per condition, or the checkpoint is refused.
-  if (rejectedSamples !== undefined && !(Array.isArray(rejectedSamples) && rejectedSamples.every((rows) => Array.isArray(rows) && rows.every(isRecord)))) return undefined;
-  // How many of each list lead as rows its condition removed alone: only beside the lists, one count per list, never more than the list holds.
-  if (rejectedSamplesAlone !== undefined && !aloneLeadsValid(rejectedSamplesAlone, rejectedSamples)) return undefined;
-  const observations = rejectedObservations === undefined || !Array.isArray(rejectedSamples) ? undefined : webAutomationExtractionRejectedObservationsValue(rejectedObservations, rejectedSamples);
-  if (rejectedObservations !== undefined && observations === undefined) return undefined;
-  if (observations !== undefined && (conditionCounts === undefined || observations.length !== conditionCounts.rejected.length)) return undefined;
-  const marks = rejectedMarks === undefined || !Array.isArray(rejectedSamples) ? undefined : webAutomationExtractionRejectedMarksValue(rejectedMarks, rejectedSamples);
   return {
     records: records.map((record) => ({ ...record })),
     pagesRead,
@@ -207,10 +179,6 @@ export function readExtractionCheckpoint(value: unknown): ExtractionCheckpoint |
     ...(filtered === undefined ? {} : { filtered }),
     ...(itemsSeen === undefined ? {} : { itemsSeen }),
     ...(conditionCounts === undefined ? {} : { conditions: conditionCounts }),
-    ...(rejectedSamples === undefined ? {} : { rejectedSamples: (rejectedSamples as ExtractionCheckpointRecord[][]).map((rows) => rows.map((row) => ({ ...row }))) }),
-    ...(rejectedSamplesAlone === undefined ? {} : { rejectedSamplesAlone: [...rejectedSamplesAlone as number[]] }),
-    ...(observations === undefined ? {} : { rejectedObservations: observations }),
-    ...(marks === undefined ? {} : { rejectedMarks: marks }),
     ...(refusalCounts === undefined ? {} : { refusals: refusalCounts }),
     ...(earlierPageRepeats === undefined ? {} : { earlierPageRepeats })
   };
@@ -240,12 +208,6 @@ function conditionCountsValue(value: unknown): ExtractionCheckpointConditions | 
     ...(seen === undefined ? {} : { seen: [...seen as (string | null)[]] }),
     ...(alone === undefined ? {} : { alone: [...alone as number[]] })
   };
-}
-
-/** Whether `alone` is one count per list of `lists`, none above its list's length. */
-function aloneLeadsValid(alone: unknown, lists: unknown): boolean {
-  return Array.isArray(alone) && Array.isArray(lists) && alone.length === lists.length
-    && alone.every((entry, index) => isCount(entry) && entry <= (lists[index] as unknown[]).length);
 }
 
 function isRecord(value: unknown): value is ExtractionCheckpointRecord {

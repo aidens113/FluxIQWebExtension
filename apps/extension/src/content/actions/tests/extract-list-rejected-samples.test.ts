@@ -26,21 +26,28 @@ const COMMAND: BrowserActionCommand = {
 /** The row a condition rejected, carrying a value that must never leave the capture. */
 const REJECTED = { name: `Pro Earbuds Wireless Charging Case ${"x".repeat(200)}` };
 
-/** What a read that sampled its rejected rows answers with: one kept row, one rejected, and the samples, marks and observations beside them. */
+/**
+ * What a reader that still sampled its rejected rows answered with: one kept row, one rejected, and the samples,
+ * marks and observations beside them. The reader collects none since t1122, so these members are no part of its
+ * outcome's type; they are added here so a stray one is still proven never to leave the verb.
+ */
 function outcome(): ListExtractionOutcome {
-  return {
+  const read: ListExtractionOutcome = {
     records: [{ name: "Basic Earbuds" }],
     pagesRead: 1,
     truncated: false,
     timedOut: false,
     missingFields: [],
     filtered: 1,
-    conditions: { applied: 2, kept: 1, rejected: [1], alone: [1], unfiltered: false },
+    conditions: { applied: 2, kept: 1, rejected: [1], alone: [1], unfiltered: false }
+  };
+  const stray = {
     rejectedSamples: [[REJECTED]],
     rejectedSamplesAlone: [1],
     rejectedObservations: [[{ conditionIndex: 0, state: "present", value: "charging case", source: "field", page: 1, item: 2 }]],
     rejectedMarks: [[[{ kind: "outside", said: "Join club", entity: "Chess Circle" }]]]
   };
+  return Object.assign(read, stray);
 }
 
 /** Runs the verb, recording the options the read was given and the evidence the result was built from. */
@@ -73,7 +80,7 @@ const ASKS: Array<[string, BrowserActionCommand["options"]]> = [
 for (const [label, options] of ASKS) {
   test(`a read asked for ${label} sends the condition counts and no rejected row, observation or mark, through the wire copy`, async () => {
     const { options: given, evidence } = await run({ ...COMMAND, ...(options === undefined ? {} : { options }) });
-    assert.equal(given?.sampleRejected, undefined, "the read is never asked to collect samples");
+    assert.equal(Object.hasOwn(given ?? {}, "sampleRejected"), false, "the read is never asked to collect samples");
     const wire = webAutomationActionResultPayload({
       commandId: COMMAND.commandId,
       actionType: COMMAND.actionType,

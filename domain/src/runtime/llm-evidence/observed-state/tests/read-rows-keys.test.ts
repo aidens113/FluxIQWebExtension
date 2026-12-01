@@ -11,8 +11,8 @@ import { createWebAutomationLlmEvidenceRuntime } from "../../tools";
 /** Core's rule for a declared key (`AS/runtime/llm/harness-options/registry.ts`): a property name, or one member of one. */
 const CORE_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,63}(?:\.[A-Za-z_][A-Za-z0-9_]{0,63})?$/u;
 
-test("names a read's kept rows, its rejected rows and their note, each inside the read", () => {
-  assert.deepEqual([...WEB_LLM_READ_ROWS_KEYS], ["read.extracted", "read.rejectedRows", "read.rejectedRowsNote"]);
+test("names a read's kept rows, its rejected rows and their note, and a captured read's row preview, each inside the read", () => {
+  assert.deepEqual([...WEB_LLM_READ_ROWS_KEYS], ["read.extracted", "read.rejectedRows", "read.rejectedRowsNote", "read.preview"]);
   // What stays of a replaced read is its account: counts, pages, the first rows, where the rest are.
   for (const kept of ["read.extraction", "read.validation", "read.firstRows", "read.restOfRows", "read.origin", "read", "extracted"]) {
     assert.equal(WEB_LLM_READ_ROWS_KEYS.includes(kept), false, kept);

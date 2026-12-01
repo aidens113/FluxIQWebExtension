@@ -12,7 +12,7 @@ import test from "node:test";
 import { parseAutomationStudioRecordOutput } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS, webAutomationExtractListRequestValue } from "../../../actions/extraction";
-import { webAutomationExtractListAloneRowsAsked, webAutomationExtractListDispatch } from "../dispatch";
+import { webAutomationExtractListKeptRowsAsked, webAutomationExtractListDispatch } from "../dispatch";
 
 const read = {
   item: "li.job",
@@ -204,10 +204,10 @@ test("a Flow's read asks the page for the rows it kept, possibly none", () => {
 
 test("the replay asks the same way, and leaves a value that is not a read alone", () => {
   const node = { extractList: read };
-  const asked = webAutomationExtractListAloneRowsAsked(node);
+  const asked = webAutomationExtractListKeptRowsAsked(node);
   assert.equal((asked.extractList as JsonObject).answer, "kept");
   assert.equal(Object.hasOwn(node.extractList, "answer"), false);
   const unfiltered = { extractList: { item: "li.job", fields: { title: ".title" } } };
-  assert.deepEqual(webAutomationExtractListAloneRowsAsked(unfiltered), { extractList: { ...unfiltered.extractList, answer: "kept" } });
-  assert.deepEqual(webAutomationExtractListAloneRowsAsked({ extractList: "not a read" }), { extractList: "not a read" });
+  assert.deepEqual(webAutomationExtractListKeptRowsAsked(unfiltered), { extractList: { ...unfiltered.extractList, answer: "kept" } });
+  assert.deepEqual(webAutomationExtractListKeptRowsAsked({ extractList: "not a read" }), { extractList: "not a read" });
 });

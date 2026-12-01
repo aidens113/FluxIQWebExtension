@@ -12,7 +12,9 @@ import { webNodeFinalGateway } from "../frozen-execution";
 import { captureFixture } from "./capture-fixture";
 
 test("common exploration and saved draft dispatch require capture and preserve complete private rows through wrappers", async () => {
-  const rows = Array.from({ length: 1_003 }, (_, ordinal) => ({ name: ordinal === 1_002 ? "private-late-row-sentinel" : `row ${ordinal}` }));
+  // Rows long enough that all of them pass the model-view token allowance: the model is shown the leading rows that
+  // fit (t1122), and the late sentinel stays private to the capture while the Flow still carries it.
+  const rows = Array.from({ length: 1_003 }, (_, ordinal) => ({ name: ordinal === 1_002 ? "private-late-row-sentinel" : `row ${ordinal} ${"long words ".repeat(10)}` }));
   const fixture = captureFixture(rows), sent: JsonObject[] = [], abort = new AbortController();
   const gateway: WebLlmEvidenceGateway = {
     eligibleSessionIds: () => ["session.synthetic"],
@@ -36,6 +38,9 @@ test("common exploration and saved draft dispatch require capture and preserve c
   assert.equal((loop?.records as JsonObject[]).length, 1_003);
   assert.equal((loop?.records as JsonObject[]).at(-1)?.name, "private-late-row-sentinel");
   assert.doesNotMatch(JSON.stringify(result), /private-late-row-sentinel/u);
+  const preview = (webNodeReadResult(result.result.payload) as JsonObject).preview as JsonObject;
+  assert.ok((preview.sampledCount as number) > 0 && (preview.sampledCount as number) < 1_003, "the leading rows that fit, not all");
+  assert.equal(preview.omittedCount, 1_003 - (preview.sampledCount as number));
   assert.doesNotMatch(JSON.stringify(webNodeReadResult(result.result.payload)), /private-late-row-sentinel/u);
 });
 
@@ -122,8 +127,9 @@ test("an opaque private capability cannot be transplanted onto conflicting autho
   assert.equal(readerCalls, 0);
 });
 
-test("the only matching late row remains a computational input despite a metadata-only preview", async () => {
-  const fixture = captureFixture(Array.from({ length: 1_005 }, (_, ordinal) => ({ name: ordinal === 1_004 ? "late only match" : "ordinary", status: ordinal === 1_004 ? "wanted" : "other" })));
+test("the only matching late row remains a computational input though the model's preview stops before it", async () => {
+  // Rows long enough that the model-view token allowance ends the preview before the late row (t1122).
+  const fixture = captureFixture(Array.from({ length: 1_005 }, (_, ordinal) => ({ name: ordinal === 1_004 ? "late only match" : `ordinary ${"long words ".repeat(10)}`, status: ordinal === 1_004 ? "wanted" : "other" })));
   const run = { gateway: { eligibleSessionIds: () => [], executeAction: async () => ({ status: "succeeded", payload: fixture.payload }), readDatasetCaptureRecords: () => readAutomationStudioDatasetCaptureRecords({ reader: fixture.reader, recordsCapture: fixture.ref, datasetCaptures: [fixture.receipt] }) }, sessionId: "session.synthetic", request: { callId: "call.synthetic", toolId: "web.run_node", value: {}, projectId: "project.synthetic", flowId: "flow.synthetic" } } as Parameters<typeof webNodeDispatchWithRetries>[0];
   const result = await webNodeDispatchWithRetries(run, { definitionId: "web.output.dom-extract_list", effect: "observe" }, { actionType: "web.dom.extract_list", parameters: { extractList: { item: ".row", fields: { name: "@data-name", status: "@data-status" } } }, metadata: {} });
   const data = automationStudioDatasetCaptureData.of(result.result)!;
@@ -131,7 +137,10 @@ test("the only matching late row remains a computational input despite a metadat
   assert.deepEqual(matched, [{ name: "late only match", status: "wanted" }]);
   assert.equal(data.records.length, 1_005);
   assert.equal((webNodeReadResult(result.result.payload) as JsonObject).kind, "captured_read");
-  assert.equal(((webNodeReadResult(result.result.payload) as JsonObject).preview as JsonObject).sampledCount, 0);
+  const preview = (webNodeReadResult(result.result.payload) as JsonObject).preview as JsonObject;
+  assert.ok((preview.sampledCount as number) < 1_005);
+  assert.equal(preview.omittedCount, 1_005 - (preview.sampledCount as number));
+  assert.doesNotMatch(JSON.stringify(webNodeReadResult(result.result.payload)), /late only match/u);
   assert.doesNotMatch(JSON.stringify(result), /late only match/u);
 });
 

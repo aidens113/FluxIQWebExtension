@@ -166,9 +166,12 @@ test("a click whose payload carries the raw snapshot returns no snapshot, elemen
 });
 
 // Since t1106 (`62042abc4`) a read answers the model with its complete
-// capture's receipt and counts; the rows stay in the private capture
-// (`../read/capture-data.ts`, `actions/extraction/capture/sample.ts`).
-test("a read node's answer is its capture's receipt and counts, without the page record it came with or its rows", async () => {
+// capture's receipt and counts, and the rows stay in the private capture
+// (`../read/capture-data.ts`). Since t1122 the model is also shown the rows the
+// read returns, as many as fit the model-view token allowance (user,
+// 2026-11-28: "show a full list while it fits"), read from that private capture
+// and never from the page record the client sent beside it.
+test("a read node's answer is its capture's receipt, counts and returned rows, without the page record it came with", async () => {
   const site = store();
   const arrived = await arrive(site);
   const read = await call(site, "call.read", EXTRACT, { target: { handle: handleOf(arrived, "Deals") } });
@@ -177,14 +180,16 @@ test("a read node's answer is its capture's receipt and counts, without the page
   const packet = read.evidence as Packet;
   assert.deepEqual(Object.keys(packet.read!).sort(), ["coverage", "datasetCaptures", "kind", "preview", "recordsCapture"]);
   assert.equal(packet.read?.kind, "captured_read");
-  assert.deepEqual(packet.read?.preview, { kind: "read_sample", countKind: "scalar_values", totalCount: 1, sampledCount: 0, omittedCount: 1, values: [] });
+  const { estimate, ...preview } = packet.read?.preview as JsonObject;
+  assert.deepEqual(preview, { kind: "read_sample", countKind: "scalar_values", totalCount: 1, sampledCount: 1, omittedCount: 0, values: [{ value: { name: "Deals", url: "/deals/today" } }] });
+  assert.equal((estimate as JsonObject).allowanceEstimatedTokens, 20_000);
+  assert.equal((estimate as JsonObject).method, "core:utf8-bytes/3 (estimate)", "the token count is named as an estimate");
   const shown = JSON.stringify(read.evidence);
   assert.equal(shown.includes(RAW_CLASS), false, "no raw class name");
   assert.equal(shown.includes(RAW_XPATH), false, "no raw xpath");
-  assert.equal(shown.includes("/deals/today"), false, "no row the read captured");
 
-  // The model was shown the read's counts, never its rows, so an address only a row holds is not one it was shown.
-  assert.equal((await call(site, "call.follow", NAVIGATE, { url: `${ORIGIN}/deals/today` })).resultCode, "web.action.rejected.address_not_shown");
+  // The model was shown the row, so an address only that row holds is one it was shown (t1122).
+  assert.equal((await call(site, "call.follow", NAVIGATE, { url: `${ORIGIN}/deals/today` })).resultCode, "web.action.succeeded");
 });
 
 test("the shown-address rule counts what the model was shown after a press, and nothing only the raw copy held", async () => {

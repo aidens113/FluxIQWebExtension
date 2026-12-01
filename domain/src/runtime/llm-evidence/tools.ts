@@ -6,7 +6,6 @@ import type { FluxIQ } from "fluxiq";
 import type { WebAutomationLlmEvidenceRuntime } from "./runtime-contract";
 import { AUTOMATION_STUDIO_ACTION_CONSEQUENCES, automationStudioEvidenceBuildScope, readAutomationStudioDatasetCaptureRecords } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
-import { estimateAutomationStudioLlmTokensFromUtf8Bytes } from "fluxiq/runtime/models";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
 import { isEligibleWebSession, leasedWebSessionId } from "../web-sessions";
 import { WEB_AUTOMATION_STRUCTURE_DETECTION_CAPABILITY_ID } from "../capabilities";
@@ -42,7 +41,7 @@ import {
   webLlmPrintedTargetHandles,
   WEB_LLM_ROW_CONTEXT_KEYS
 } from "./plan-resolution";
-import { publishedWebLlmPage, webLlmPageRetentionKey, webLlmResultRetentionKey } from "./page-view";
+import { publishedWebLlmPage, webLlmPageRetentionKey, webLlmResultRetentionKey, WEB_LLM_MODEL_VIEW_ALLOWANCE } from "./page-view";
 import { createWebLlmRetainedViews } from "./page-view/retained";
 import { present } from "./present";
 import { webLlmFullPage } from "./full-page";
@@ -51,6 +50,7 @@ import { observeWebStartState } from "./start-state";
 import { webLlmClearedControlHandles } from "./way-out-handles";
 import { createWebAutomationClearedWayOuts, webAutomationBuildStateSource, webAutomationClearedWayOutsOf, type WebAutomationClearedWayOuts } from "../../cleared-way-outs";
 import { createWebNodeBuildStatePersistence, webNodeBuildOf, webNodeBuildSlot, type WebNodeBuildStateSource } from "./node-run/build-state";
+import { createWebNodePrintedHandles } from "./node-run/printed-handles";
 import { webFailureRepairParameters } from "./repairable-parameters";
 import { webLlmTargetsUnchanged } from "./target";
 import { canonicalWebLlmTargetHandle } from "./handle-spelling";
@@ -127,10 +127,12 @@ export function createWebAutomationLlmEvidenceRuntime(
   const observationNode = webObservationNodeId();
   const arrivalNode = webRunnableNodeIds().find((id) => webRunnableNode(id)?.actionType === WEB_NAVIGATION_ACTION);
   const returnedEvidence = new Map<string, WebLlmSnapshotBinding>();
-  const retainedViews = createWebLlmRetainedViews({
-    tokenAllowance: viewOptions.tokenAllowance ?? 20_000,
-    estimateTokens: viewOptions.estimateTokens ?? ((text) => ({ estimatedTokens: estimateAutomationStudioLlmTokensFromUtf8Bytes(new TextEncoder().encode(text).length), method: "core:utf8-bytes/3 (estimate)" }))
-  });
+  // One model-view allowance for the page view's lists and a read's rows (`./page-view/lean/allowance.ts`, t1122).
+  const viewAllowance = {
+    tokenAllowance: viewOptions.tokenAllowance ?? WEB_LLM_MODEL_VIEW_ALLOWANCE.tokenAllowance,
+    estimateTokens: viewOptions.estimateTokens ?? WEB_LLM_MODEL_VIEW_ALLOWANCE.estimateTokens
+  };
+  const retainedViews = createWebLlmRetainedViews(viewAllowance);
   const extractionHandles = createWebLlmExtractionHandles();
   // Every capture and act it records also feeds what the run sees a page change by itself (`./node-run/press-effect/self-change/`, t1043).
   const targetPackets = webPressSelfChangeWatch(createWebLlmTargetPackets({ publication: "explicit" }));
@@ -145,6 +147,9 @@ export function createWebAutomationLlmEvidenceRuntime(
   // Each build is the one Core frames the call with (`./node-run/build-state/`),
   // and every memory below is written through to Core's store as it changes.
   const persistence = createWebNodeBuildStatePersistence(buildState);
+  // The handles each build's model was shown, with their numbering, so a restarted host neither refuses one nor
+  // lets one name another control (`./node-run/printed-handles/`, t1122).
+  const printedHandles = createWebNodePrintedHandles(persistence, { stable: stableHandles, targets: targetPackets });
   // Whether each build told a start location has navigated there yet, so a tab
   // that was already open does not count as arrival (`./node-run/arrival.ts`).
   const arrivals = createWebNodeArrivals(persistence);
@@ -311,7 +316,7 @@ export function createWebAutomationLlmEvidenceRuntime(
       // Every round opens with Core's opening call, fresh or continuing, scoped or not.
       if (opening !== undefined) repeatedRefusals.startedOver(webNodeBuildSlot(build));
       // A host restarted mid-build reads the build's memories back before any of them is consulted.
-      await Promise.all([arrivals.restore(build), addresses.restore(build), layers.restore(build), held.restore(build), choices.restore(build)]);
+      await Promise.all([arrivals.restore(build), addresses.restore(build), layers.restore(build), held.restore(build), choices.restore(build), printedHandles.restore(build, { projectId: input.projectId, flowId: input.flowId })]);
       // Every way out of this call goes through here, because a refusal is
       // returned on one path and thrown on another: `node-run/run.ts` catches
       // its own and answers with it, while a detection and the resolver throw
@@ -370,7 +375,8 @@ export function createWebAutomationLlmEvidenceRuntime(
             layers,
             held,
             choices,
-            frozenExecution
+            frozenExecution,
+            viewAllowance
           }));
         }
         if (input.toolId === WEB_LLM_DETECT_STRUCTURE_TOOL_ID) {
@@ -407,6 +413,7 @@ export function createWebAutomationLlmEvidenceRuntime(
         }
         throw error;
       } finally {
+        printedHandles.saw(build, { projectId: input.projectId, flowId: input.flowId });
         // What this call changed in the build's memories is in Core's store before its answer is (never rejects).
         await persistence.settled();
       }

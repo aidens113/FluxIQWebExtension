@@ -4,8 +4,9 @@
 // The case is `run-munq5s8x-6d620cdf`'s: an accessory rule written as `name not
 // contains ["ear tips", "charging case"]` rejected true earbuds named "...
 // Wireless Charging Case ...", and the model saw only the count. The page is a
-// stub here that answers with samples exactly when the command asks for them,
-// which is what `content/actions/extract-list.ts` does.
+// stub here that would answer with samples were the command to ask for them, as
+// the list verb did before t1106. Since t1122 no command asks: a live read is a
+// complete capture, and only a recorded pre-t1106 answer still carries samples.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -80,9 +81,10 @@ async function explore() {
 test("an exploring list read tells the model how many rows each condition rejected, and shows it no row: the rows are private to the capture", async () => {
   const { ran, stubbed } = await explore();
   assert.equal(ran.resultCode, "web.inspect.succeeded", JSON.stringify(ran.evidence).slice(0, 400));
-  // The one command that went out asked for the samples.
+  // The one command that went out asked for no samples: nothing answers that request since t1106 (t1122).
   const dispatched = stubbed.commands.find((command) => command.actionType === "web.dom.extract_list");
-  assert.equal(dispatched?.parameters.rejectedSamples, true);
+  assert.ok(dispatched, "the read was dispatched");
+  assert.equal(Object.hasOwn(dispatched.parameters, "rejectedSamples"), false);
   // An exploration read asks for every row, never the kept rows alone a replay asks for (`./replay.test.ts`).
   assert.equal(Object.hasOwn((dispatched?.parameters.extractList as JsonObject | undefined) ?? {}, "answer"), false);
   const read = (ran.evidence as JsonObject).read as JsonObject;
@@ -99,8 +101,8 @@ test("an exploring list read tells the model how many rows each condition reject
 
 test("the samples are never in what the Flow keeps, and a playback of it never asks for every rejected row", async () => {
   const { ran, runtime, stubbed } = await explore();
-  // The exploring read's command asked for the samples, and neither the model's view of it...
-  assert.equal(stubbed.commands.find((command) => command.actionType === "web.dom.extract_list")?.parameters.rejectedSamples, true);
+  // The exploring read's command asked for no samples (t1122), and neither the model's view of it...
+  assert.equal(Object.hasOwn(stubbed.commands.find((command) => command.actionType === "web.dom.extract_list")?.parameters ?? {}, "rejectedSamples"), false);
   assert.equal(JSON.stringify(ran.evidence).includes(TRUE_EARBUDS), false);
   // ...nor anything else holds them. Not the draft statement: not its
   // parameters, not its replay record.

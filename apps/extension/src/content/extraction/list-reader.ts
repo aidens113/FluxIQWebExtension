@@ -5,7 +5,7 @@
 // Captured reads never scroll, page or click to materialize more content.
 // The direct non-command picker/legacy harness reader retains its own explicit
 // materialization options; it cannot be an uncaptured Flow fallback.
-import { type WebAutomationExtractionItemMark, type WebAutomationExtractionRejectionObservation, webAutomationExtractListSelectionIssue } from "@fluxiq-web-extension/domain/client";
+import { webAutomationExtractListSelectionIssue } from "@fluxiq-web-extension/domain/client";
 import type { AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
 import { listCapturePrivacyMasks, listCaptureSourceRoots, watchWebListCapture, type WebReadCapture } from "./read-capture";
 import type { WebHierarchySourceWatch } from "./hierarchy";
@@ -19,8 +19,6 @@ import { carriedConditionCounts, carriedCount, readCheckpoint } from "./continue
 import { listRowOrderFor, type ListExtractionOrderReport } from "./order-rows";
 import { readPlace, type ExtractionPlace } from "./list-place";
 import { listContinuesPast, type ListContinues } from "./read-coverage";
-import { itemOfferMarks } from "./item-offer";
-import { rejectedSamplesFor } from "./rejected-samples";
 import { readDisclosing } from "./text-disclosure";
 import { awaitListPresent, awaitPageRendered, type ListPresence, type ListWait } from "./page-render";
 import {
@@ -135,13 +133,6 @@ export type ListExtractionOutcome = {
   filtered: number;
   /** What the request's conditions did, in counts alone, or absent for a request that named none. */
   conditions?: ListExtractionConditionReport | undefined;
-  /** Every row each condition rejected, one list per condition, only for a read asked for them (`rejected-samples.ts`). */
-  rejectedSamples?: ExtractedListRecord[][] | undefined;
-  /** Per condition, how many leading rows of its `rejectedSamples` list it removed alone; beside `rejectedSamples` only. */
-  rejectedSamplesAlone?: number[] | undefined;
-  rejectedObservations?: Array<Array<WebAutomationExtractionRejectionObservation | null>> | undefined;
-  /** The marks each rejected item carries, aligned with `rejectedSamples` (`item-offer/`, t810). */
-  rejectedMarks?: Array<Array<WebAutomationExtractionItemMark[] | null>> | undefined;
   /**
    * Why a read that pages stopped paging, or absent for a read that did not page.
    *
@@ -184,8 +175,6 @@ export type ListExtractionOptions = {
   checkpoint?: ((progress: ExtractionCheckpoint) => Promise<void>) | undefined;
   /** How the document says how it was served, and is waited on and reloaded: the browser's own unless a test stands it in. */
   pageHost?: RefusedPageHost | undefined;
-  /** Keep every row each condition rejected, for the exploring model's own node run only (`rejected-samples.ts`). */
-  sampleRejected?: boolean | undefined;
 };
 
 export async function extractList(request: WebAutomationExtractListRequest, options: ListExtractionOptions = {}): Promise<ListExtractionOutcome> {
@@ -260,7 +249,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
     progress.beforeFollow = () => checkpoint(readCheckpoint({
       records, pagesRead: progress.pagesRead, scrolls: progress.scrolls, missing, filtered, itemsSeen: itemsSeen(),
       conditions: rejects === undefined ? undefined : { applied, kept, rejected: rejectedEach, seen: seenEach, alone: aloneEach },
-      samples, refusals: spent, earlierPageRepeats: repeatsSoFar()
+      refusals: spent, earlierPageRepeats: repeatsSoFar()
     }));
   }
   let truncated = false;
@@ -300,12 +289,10 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
   let kept = carried.kept;
   const rejectedEach = [...carried.rejected];
   const seenEach = [...carried.seen]; // what each condition's own read found (`item-filter.ts`), carried like the counts
-  // Per condition, the items only it rejected, which say whether it is right (`rejected-samples.ts`); carried like the counts.
+  // Per condition, how many items only it rejected, which say whether it is right; carried like the counts.
   const aloneEach = [...carried.alone];
   // Per condition, a few values it read on rows every condition kept (`item-filter.ts`); this document's own, never carried.
   const keptValuesEach: string[][] = carried.rejected.map(() => []);
-  // Every row each condition rejected, its alone rows first, carried across documents like the counts.
-  const samples = rejectedSamplesFor(options.sampleRejected === true, rejects === undefined ? 0 : rejectedEach.length, resume?.rejectedSamples, resume?.rejectedSamplesAlone, resume?.rejectedObservations, resume?.rejectedMarks);
 
   // Items the selector named, counted once each, whichever page or scroll named
   // them: a set rather than a running sum, because a `loadMore` or `scroll` read
@@ -356,7 +343,6 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       ...(listPresence === undefined ? {} : { listPresence }),
       ...(listWait === undefined ? {} : { listWait }),
       ...(rejects === undefined ? {} : { conditions: { applied, kept, rejected: [...rejectedEach], unfiltered: answer.unfiltered, seen: [...seenEach], alone: [...aloneEach], keptValues: keptValuesEach.map((values) => [...values]) } }),
-      ...(samples === undefined ? {} : { rejectedSamples: samples.rows(), rejectedSamplesAlone: samples.alone(), ...(samples.observations() === undefined ? {} : { rejectedObservations: samples.observations() }), ...(samples.marks() === undefined ? {} : { rejectedMarks: samples.marks() }) }),
       ...(paginate === undefined || paginationStop === undefined ? {} : { paginationStop }),
       ...(spent.retries === 0 ? {} : { pageRetries: spent.retries }),
       ...(refusedStatus === undefined ? {} : { refusedStatus }),
@@ -504,16 +490,15 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
           const itemRead = readRecord(element, fields, rejects ? "visible" : "complete", whole, sourceWatch);
           const key = keyOf(itemRead);
           if (seen === key) return undefined;
-          const observations: WebAutomationExtractionRejectionObservation[] = [];
-          const rejectedBy = rejects?.(element, itemRead.record, seenEach, samples ? { observations, page: progress.pagesRead, item: itemOrdinal + 1 } : undefined, keptValuesEach) ?? [];
+          const rejectedBy = rejects?.(element, itemRead.record, seenEach, keptValuesEach) ?? [];
           if (rejects) assertDisclosed(element, fields, rejectedBy.length > 0 ? rejectedBy.map((index) => request.where?.[index]?.field) : undefined, whole, sourceWatch);
-          return { itemRead, key, observations, rejectedBy };
+          return { itemRead, key, rejectedBy };
         };
         // Captured reads never change the source. Existing explicit/default true
         // remains compatible when judge succeeds without opening anything.
         const judged = disclose && options.readCapture === undefined ? await readDisclosing(element, judge, progress.deadline, conditionNotes(seenEach, keptValuesEach)) : { value: judge(), pressed: 0 };
         if (judged.value === undefined) continue;
-        const { itemRead, key, observations, rejectedBy } = judged.value;
+        const { itemRead, key, rejectedBy } = judged.value;
         if (judged.pressed > 0 && seen === undefined) disclosedRows += 1;
         if (shownOnEarlierPages) shownThisPage.push(contentKey(itemRead.record, fields));
         // An item a condition rejects is not a record: it is remembered as read
@@ -531,7 +516,6 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
               for (const index of rejectedBy) rejectedEach[index] = (rejectedEach[index] ?? 0) + 1;
               const only = rejectedBy.length === 1 ? rejectedBy[0] : undefined;
               if (only !== undefined) aloneEach[only] = (aloneEach[only] ?? 0) + 1;
-              samples?.note(rejectedBy, itemRead.record, observations, itemOfferMarks(element));
               rememberRejected(rejectedRows, itemRead, fields, earlierPages !== undefined);
             }
             read.set(element, key);

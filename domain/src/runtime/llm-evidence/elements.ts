@@ -156,8 +156,8 @@ export type WebLlmEvidenceElement = {
    * On a list or table holding at least one item: how the capture saw it go on
    * past what it shows -- a Next, a Load more, a declared feed, or `none`
    * (`apps/extension/src/content/extraction/read-coverage/list-way-on.ts`,
-   * l1 D1). A closed word, never page text. Never printed: the page view and
-   * `web.describe_element` leave it out, and only `./control-spot/collection.ts`
+   * l1 D1). A closed word, never page text. Never printed: the page view
+   * leaves it out, and only `./control-spot/collection.ts`
    * reads it, where `none` lets a list with no ARIA set sizes vouch that it is
    * whole. Absent says nothing, which is read as "may go on".
    */

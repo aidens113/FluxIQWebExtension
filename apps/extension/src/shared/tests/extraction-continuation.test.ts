@@ -109,31 +109,23 @@ test("what a read spent on refused pages crosses the document boundary, and unre
   }
 });
 
-test("the rows each condition rejected cross the document boundary, and unreadable samples refuse the checkpoint", () => {
-  // A multi-page read would otherwise show only its last document's samples
-  // (`content/extraction/rejected-samples.ts`).
-  const sampled = { ...CHECKPOINT, rejectedSamples: [[{ name: "Pro Earbuds Wireless Charging Case", price: null }], []] };
-  const read = readExtractionCheckpoint(sampled);
-  assert.deepEqual(read, sampled);
-  assert.notEqual(read?.rejectedSamples?.[0]?.[0], sampled.rejectedSamples[0]?.[0]);
-  assert.equal("rejectedSamples" in (readExtractionCheckpoint(CHECKPOINT) ?? {}), false);
-  for (const rejectedSamples of [null, "rows", [{ name: "a" }], [[{ name: 3 }]], [["a"]]]) {
-    assert.equal(readExtractionCheckpoint({ ...CHECKPOINT, rejectedSamples }), undefined, JSON.stringify(rejectedSamples));
-  }
+// Until t1122 the rows each condition rejected crossed the document boundary here, with their alone leads,
+// observations and marks. The browser has not collected them since t1106, so a checkpoint carries none: one a
+// page build of before still sends them on is read without them, and they never reach the next document.
+test("rejected rows a checkpoint still names are not carried on, and its other members are read as ever", () => {
+  const stray = { ...CHECKPOINT, rejectedSamples: [[{ name: "Pro Earbuds Wireless Charging Case", price: null }], []], rejectedSamplesAlone: [1, 0], rejectedObservations: [[null], []], rejectedMarks: [[null], []] };
+  const read = readExtractionCheckpoint(stray);
+  assert.deepEqual(read, readExtractionCheckpoint(CHECKPOINT));
+  for (const member of ["rejectedSamples", "rejectedSamplesAlone", "rejectedObservations", "rejectedMarks"]) assert.equal(member in (read ?? {}), false, member);
 });
 
-test("the rows each condition removed alone cross the document boundary, as counts and as the lead of each list, and malformed ones refuse the checkpoint", () => {
+test("the rows each condition removed alone cross the document boundary as counts, and malformed ones refuse the checkpoint", () => {
   const conditions = { applied: 4, kept: 1, rejected: [2, 2], alone: [1, 1] };
-  const carried = { ...CHECKPOINT, conditions, rejectedSamples: [[{ name: "Sponsored earbuds", price: null }], [{ name: "Pro Earbuds Wireless Charging Case", price: null }, { name: "Sponsored charging case", price: null }]], rejectedSamplesAlone: [1, 1] };
+  const carried = { ...CHECKPOINT, conditions };
   assert.deepEqual(readExtractionCheckpoint(carried), carried);
   // Absent is a page build that did not count them.
   assert.equal("alone" in (readExtractionCheckpoint({ ...CHECKPOINT, conditions: { applied: 4, kept: 1, rejected: [2, 2] } })?.conditions ?? {}), false);
   for (const alone of [[1], [3, 1], [-1, 0], ["1", 0], "1"]) {
     assert.equal(readExtractionCheckpoint({ ...CHECKPOINT, conditions: { ...conditions, alone } }), undefined, JSON.stringify(alone));
   }
-  for (const rejectedSamplesAlone of [[1], [2, 1], [1, 3], "1"]) {
-    assert.equal(readExtractionCheckpoint({ ...carried, rejectedSamplesAlone }), undefined, JSON.stringify(rejectedSamplesAlone));
-  }
-  // Only beside the lists.
-  assert.equal(readExtractionCheckpoint({ ...CHECKPOINT, rejectedSamplesAlone: [0] }), undefined);
 });

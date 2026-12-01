@@ -1,51 +1,42 @@
-// The rows a read's `where` conditions turned down, shown to the model that
-// wrote the conditions while it can still change them.
+// The rows a read's `where` conditions turned down, as a recorded answer carries them.
 //
-// A read the model runs while exploring already comes back with a sample of
-// the rows it kept (`./read-result.ts`) and, per condition, how many rows each
-// rejected. Counts cannot say *which* rows: on `run-munq5s8x-6d620cdf` the
-// accessory rule `name not contains ["charging case", ...]` rejected 16 rows,
-// three of them true earbuds named "... Wireless Charging Case ...", and the
-// build and the re-author both saw only the 16. So the one command an
-// exploring node run dispatches asks the page for a few of each condition's
-// rejected rows (`actions/extraction/rejected-samples.ts`), and this module
-// puts them beside the kept rows in the read the model is shown.
+// **Only a recorded answer carries them now (t1106, t1122).** Until t1106 the one
+// command an exploring node run dispatched asked the page for each condition's
+// rejected rows, and this module put them beside the kept rows in the read the
+// model was shown: on `run-munq5s8x-6d620cdf` the accessory rule `name not
+// contains ["charging case", ...]` rejected three true earbuds, and the count
+// alone could not say so. Since t1106 (`ed147b910`) every live read is a
+// complete private capture, the browser collects no rejected rows, and a captured
+// payload's leftover hints are removed before any reader sees them
+// (`actions/extraction/capture/metadata-payload.ts`); t1122 removed the request
+// and the browser's collector, which nothing answered any more. No user rule or
+// plan entry asks for them on a new read: filtering moves to the node-based data
+// layer over the complete capture (user, 2026-11-20 and 2026-11-28), a live read
+// shows the model the rows it returns (`./read/row-preview.ts`), and each
+// condition's rejected counts still ride on it. What follows renders the samples
+// a pre-t1106 recording holds, as the offline engine replays it
+// (`../../offline-reads/model-result.ts`), which runs every recording a Flow has.
 //
 // **The rows a condition removed by itself are said apart from the rest.** A row
 // that also failed another condition would be gone without this one, so it says
-// nothing about whether this one is right. `run-mup2u8o3-6697c4be` showed the
-// model "rejected 20" for the accessory rule, 17 of which also failed price,
-// rating or Plus; the 5 it removed alone were 2 accessories and the 3 true
-// earbuds "... with Wireless Charging Case", and those 5 show at a glance what
-// the 20 hide. So each condition says `alone` (how many it removed alone) and
-// `rowsAlone`, and the read carries one sentence telling the model which to
-// check (`WEB_NODE_REJECTED_ROWS_NOTE`). A page build that does not order its
-// rows says `rows` per condition as before.
+// nothing about whether this one is right (`run-mup2u8o3-6697c4be`). So each
+// condition says `alone` (how many it removed alone) and `rowsAlone`, and the
+// read carries one sentence telling the model which to check
+// (`WEB_NODE_REJECTED_ROWS_NOTE`). A page build that does not order its rows says
+// `rows` per condition.
 //
-// **Every row is said once** (run 13, `run-muqbzu32-8691a65e`, F40). Until then
-// a row three conditions rejected was listed under each of the three, every
-// field whole, each link a 200-character address: of `rerun.13`'s 74,330
-// characters, 52,201 were `rejectedRows`, and the request grew by a read each
-// decision until the build ran out of money. So `rejectedRows` is one object:
-// `fields`, the column names once; `conditions`, each with its counts and its
-// `rowsAlone`; `rowsWithOthers`, every row more than one condition rejected,
-// once, grouped by the conditions it `failed`. A row is its values in the
-// order of `fields`. No row and no count is left out: only the repetition goes.
+// **Every row is said once** (run 13, `run-muqbzu32-8691a65e`, F40): `rejectedRows`
+// is one object -- `fields`, the column names once; `conditions`, each with its
+// counts and its `rowsAlone`; `rowsWithOthers`, every row more than one
+// condition rejected, once, grouped by the conditions it `failed`.
 //
-// **Links are written from the page's origin, stated once for the read**
-// (t194 w48). F40 wrote them from `~`, as the page view does, with `~` stated
-// inside `rejectedRows`. A read now writes its kept rows and these with one
-// writer (`./shown-rows/links.ts`), as paths from the origin the read states once as
-// its `origin` (`./shown-rows/account.ts`), so a link here is also an address the
-// rule on where a build may navigate can read (`./shown-addresses.ts`).
+// **Links are written from the page's origin, stated once for the read** (t194
+// w48, `./shown-rows/links.ts`), so a link here is also an address the rule on
+// where a build may navigate can read (`./shown-addresses.ts`).
 //
-// **They go nowhere else.** They are asked for on the dispatched command only,
-// never on the parameters the Flow keeps, so a playback asks for none. They are
-// taken out of the payload before it is recorded for the draft's replay
-// (`./replay.ts` counts a payload's longest list, and a sample is not a row of
-// the answer). And they sit inside the read, inside the evidence, never as a
-// member of the execution result: Core reads that against a closed list and
-// refuses the whole call for a key it has not learned
+// **They go nowhere else.** They are taken out of the payload before it is
+// recorded for the draft's replay, and they sit inside the read, inside the
+// evidence, never as a member of the execution result
 // (`WEB_LLM_EVIDENCE_RESULT_KEYS_CORE_READS`).
 
 import type { JsonObject, JsonValue } from "fluxiq/core";
@@ -60,14 +51,12 @@ import {
   type WebAutomationExtractionSummary
 } from "../../../actions/extraction";
 import { webNodeNumericTextFilterSentence } from "./numeric-text-filter";
+import type { WebLlmViewProjectionOptions } from "../page-view";
 import { present } from "../present";
 import { webNodeWithoutPageRecord } from "./page-record";
 import { webNodeReadResult } from "./read-result";
 import { webNodeCapturedReadMetadata } from "./read";
 import { webNodeReadLinks, webNodeReadOutcome, type WebNodeReadLinks } from "./shown-rows";
-
-/** The only verb whose rows a condition decides. */
-const EXTRACT_LIST_ACTION = "web.dom.extract_list";
 
 // The parenthesis is live run `run-muqk713g`'s (C1): told to check each alone row, the model still kept a name
 // condition that removed three asked items sold "with" the part the instruction excluded.
@@ -113,28 +102,6 @@ type WebNodeRejectedRowsBeside = { rejectedRows: JsonValue; rejectedRowsNote?: s
 export type WebNodeReadWithRejectedRows = { read: JsonValue | undefined; recorded: JsonValue | undefined };
 
 /**
- * The parameters the command goes out with: the node's own, and for a list
- * read that belongs in the Flow the request for rejected-row samples. Never the
- * parameters the Flow keeps.
- *
- * The read itself goes out exactly as it resolved: an exploring read names no
- * `answer`, so the page keeps its floor of answering the rows the conditions
- * rejected when they kept none (`content/extraction/filtered-answer.ts`). That
- * answer says so (`extraction.conditions.unfiltered`), its account calls those
- * rows rejected and no result row (`./shown-rows/account.ts`), and Core counts
- * none of them as found (`answer-first/rows/found-rows.ts`). Only a Flow's
- * dispatch and the draft's replay ask for the kept rows alone
- * (`output-nodes/extract-list/dispatch.ts`). t905 phase 1 (D3) added `answer:
- * "kept"` here, and every test that names what an exploring read sends the page
- * (`../tests/reauthor-reruns-own-extraction.test.ts`,
- * `../plan-resolution/extraction/tests/element-record.test.ts`) failed on it.
- */
-export function webNodeDispatchParameters(node: { actionType: string; proposes: boolean }, ran: JsonObject): JsonObject {
-  if (node.actionType !== EXTRACT_LIST_ACTION || !node.proposes) return ran;
-  return { ...ran, [WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_KEY]: true };
-}
-
-/**
  * The read the model is shown -- the kept rows whole, as `./read-result.ts`
  * returns them, with `rejectedRows` beside them when a condition turned rows
  * down, and never the page's own record (`./page-record.ts`) -- and the
@@ -150,9 +117,10 @@ export function webNodeDispatchParameters(node: { actionType: string; proposes: 
  * sentence to the note: a bound reads "Aisha Khan and 4 other mutual friends"
  * as 5, a pattern does not.
  */
-export function webNodeReadWithRejectedRows(payload: JsonValue | undefined, parameters?: JsonObject): WebNodeReadWithRejectedRows {
+export function webNodeReadWithRejectedRows(payload: JsonValue | undefined, parameters?: JsonObject, allowance?: WebLlmViewProjectionOptions): WebNodeReadWithRejectedRows {
   const captured = webNodeCapturedReadMetadata(payload);
-  if (captured !== undefined) return { read: webNodeReadResult(captured), recorded: captured };
+  // A captured read shows its returned rows within the model-view allowance (`./read/row-preview.ts`, t1122).
+  if (captured !== undefined) return { read: webNodeReadResult(captured, allowance), recorded: captured };
   const recorded = withoutSamples(payload);
   // One writer for the whole read, so its kept rows and its rejected rows state one origin (`./shown-rows/links.ts`).
   const links = webNodeReadLinks(objectValue(payload)?.url);

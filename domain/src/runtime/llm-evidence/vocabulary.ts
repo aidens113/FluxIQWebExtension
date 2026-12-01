@@ -27,15 +27,16 @@ export const WEB_LLM_RUN_NODE_TOOL_ID = AUTOMATION_STUDIO_LLM_RUN_NODE_TOOL_ID;
 /**
  * Every tool id this domain puts on the wire.
  *
- * Two are offered today, and `web.describe_element` beside them (page-diff D15: `web.find_on_page` is retired, the
- * whole page being the full-page request's). `core.run_node` runs whichever node of the library the
- * call names -- which is now the whole of how a build acts on a page, because
- * the exploratory verbs and the Flow's nodes were made the same thing on
- * 2026-09-22. `web.detect_repeating_structure` stays beside it because an
- * extraction node cannot be written without the handle it issues, and finding a
- * list is an observation about the page rather than a step of any Flow.
+ * One is offered today: `web.show_more`, which shows another token-sized range
+ * of a list the current view shortened (t1103). The build acts on a page
+ * through Core's `core.run_node`, which runs whichever node of the library the
+ * call names -- the exploratory verbs and the Flow's nodes were made the same
+ * thing on 2026-09-22 -- and a list read detects its own list. Every look is
+ * retired (user, 2026-11-28: "remove the look action entirely"):
+ * `web.detect_repeating_structure`, `web.find_on_page` (page-diff D15) and
+ * `web.describe_element` are answered `web.look.retired` (`./tools.ts`).
  *
- * The four retired ids stay in the list. It is read by `packages/test-runner`
+ * The retired ids stay in the list. It is read by `packages/test-runner`
  * to decide which recorded steps of a run it may show, and a run recorded
  * before this change still names them; dropping them would silently blank those
  * steps, which is the exact defect this list was made exhaustive to prevent.
@@ -66,7 +67,7 @@ export const WEB_LLM_ENTER_FIELD_TOOL_ID = WEB_LLM_EVIDENCE_TOOL_IDS[5];
  * once `./tools.ts` stops registering it. The full-page request shows hidden elements and attributes now.
  */
 export const WEB_LLM_FIND_ON_PAGE_TOOL_ID = WEB_LLM_EVIDENCE_TOOL_IDS[6];
-/** Everything the page holds about one element, named by its handle (t223, `./page-find/`). */
+/** Retired with every look (user, 2026-11-28): one element described in full (t223). Kept so a recorded run still reads. */
 export const WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID = WEB_LLM_EVIDENCE_TOOL_IDS[7];
 
 /** An observation succeeded: evidence was captured and nothing on the page moved. */

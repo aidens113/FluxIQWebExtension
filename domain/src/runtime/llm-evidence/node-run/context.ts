@@ -7,6 +7,7 @@
 // here rather than as another parameter of the run.
 
 import type { WebLlmEvidenceGateway, WebLlmEvidenceToolRequest } from "../capture";
+import type { WebLlmViewProjectionOptions } from "../page-view";
 import type { WebPlanHandleStores } from "../plan-resolution";
 import type { WebLlmSnapshotBinding } from "../sanitize";
 import type { WebNodeArrivals } from "./arrival";
@@ -51,4 +52,9 @@ export type WebNodeRun = {
   held: WebNodeHeldLiterals;
   /** Host-local rerun authority; never a field of a model call or its result. */
   frozenExecution?: WebNodeFrozenExecution;
+  /**
+   * The model-view token allowance the runtime's page view uses, which also bounds the rows a read shows
+   * (`./read/row-preview.ts`, t1122). Absent: the default (`../page-view/lean/allowance.ts`).
+   */
+  viewAllowance?: WebLlmViewProjectionOptions;
 };
