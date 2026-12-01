@@ -7,12 +7,13 @@
 // event as well as a reply -- so the methods that start a command and the
 // methods that report its outcome only make sense beside each other.
 
-import type { ClientGatewayCommandReconciliation, ClientGatewayHostLeaseLedger, ClientGatewayReconcileQuestion } from "@fluxiq/client-gateway-websocket";
+import { clientGatewayMayActUnrecorded, clientGatewayReadDeclaration, type ClientGatewayCommandReconciliation, type ClientGatewayHostLeaseLedger, type ClientGatewayReconcileQuestion } from "@fluxiq/client-gateway-websocket";
 import type { ClientGatewayTraceResultMetadata } from "fluxiq/client-gateway";
 import type { ClientGatewayActionProgress } from "@fluxiq/contracts/client-gateway";
 import {
   createWebAutomationRecordingEvent,
   gatewayActionResultFromBrowserResult,
+  webAutomationRecordNotKeptActionResult,
   webAutomationActionResultPayload,
   webAutomationActionVisualTargetFromElement,
   WEB_AUTOMATION_DOMAIN_ID
@@ -123,6 +124,8 @@ export type ServerCommandChannelDeps = {
 export class ServerCommandChannel {
   private readonly reconciliation: ClientGatewayCommandReconciliation;
   private readonly hostLeases: ClientGatewayHostLeaseLedger;
+  /** The session this channel holds: the one the latest server message came on, until its socket closes. Commands are tagged with it. */
+  private heldSession: string | undefined;
   /** The commands Core asked to trace, noted off the raw message before the command runs. */
   private readonly traced = new TracedCommands();
   /** The running commands whose waits are told to Core, until each one's result is sent (t1099, `action-progress/`). */
@@ -132,7 +135,11 @@ export class ServerCommandChannel {
   constructor(private readonly deps: ServerCommandChannelDeps) {
     this.reconciliation = deps.reconciliation ?? ownReconciliation(deps);
     this.hostLeases = deps.hostLeases ?? sessionHostLeaseLedger();
-    deps.gateway.on?.("close", () => this.captures.disconnect());
+    deps.gateway.on?.("close", () => {
+      this.captures.disconnect();
+      // A close of a socket this connect already replaced arrives while the new one is connected; it ends nothing.
+      if (deps.gateway.state() !== "connected") this.sessionClosed();
+    });
   }
 
   async handleMessage(message: ClientGatewayServerMessage): Promise<void> {
@@ -145,7 +152,7 @@ export class ServerCommandChannel {
     // action mapping drops `metadata`, where Core asks for a trace.
     this.traced.note(message);
     // The session a message came on is this browser's: a command sent on it would have been seen here.
-    if (typeof message.sessionId === "string") this.reconciliation.sessionReady(message.sessionId);
+    if (typeof message.sessionId === "string") await this.holdSession(message.sessionId);
 
     if (message.type === "server.ping") {
       this.deps.gateway.noteMessageReceived();
@@ -215,8 +222,17 @@ export class ServerCommandChannel {
       return;
     }
 
+    // Core declaring every earlier command it may still ask about, as a session became ready: the rest is forgotten.
+    // A payload that cannot be read is ignored, so nothing Core may ask about is let go.
+    if (message.type === "server.outstanding_commands") {
+      const declaration = clientGatewayReadDeclaration(message.payload);
+      // A declaration is for the session it names; one that came on another session's envelope changes nothing.
+      if (declaration !== undefined && declaration.sessionId === message.sessionId) await this.reconciliation.declared(declaration).catch((error: unknown) => this.inFlightRecordFailed(error));
+      return;
+    }
+
     if (message.type === "server.set_active_tab") {
-      await this.handleCommand({ ...message.payload, command: "set_active_tab" }, message.id);
+      await this.handleCommand({ ...message.payload, command: "set_active_tab" }, message.id, message.sessionId);
       return;
     }
     if (message.type === "server.disconnect") {
@@ -226,7 +242,7 @@ export class ServerCommandChannel {
   }
 
   async handleSessionReady(message: SessionReadyMessage): Promise<void> {
-    this.reconciliation.sessionReady(message.payload.sessionId);
+    await this.holdSession(message.payload.sessionId);
     await this.deps.persistSession(compactObject({
       ...this.deps.session(),
       sessionId: message.payload.sessionId,
@@ -251,7 +267,13 @@ export class ServerCommandChannel {
     await this.reconciliation.reportLeftovers().catch((error: unknown) => this.inFlightRecordFailed(error));
   }
 
-  async handleCommand(payload: ServerCommandPayload, messageId: string): Promise<void> {
+  /**
+   * `envelopeSession` is the session of the message the command arrived on,
+   * taken then and kept with the command: the session held later may be a
+   * newer one. Absent, the session held on entry stands in.
+   */
+  async handleCommand(payload: ServerCommandPayload, messageId: string, envelopeSession?: string): Promise<void> {
+    const commandSession = envelopeSession ?? this.heldSession;
     if (payload.command === "ping") {
       this.deps.gateway.noteMessageReceived();
       this.deps.emitStatus();
@@ -338,10 +360,19 @@ export class ServerCommandChannel {
       // The record names the command, whether it commits (decided from its
       // options, which are never kept) and the tab it is meant for.
       const tabId = this.deps.page.tabId();
-      await this.reconciliation.begin(
-        { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined },
-        tabId === undefined ? undefined : { tabId }
-      ).catch((error: unknown) => this.inFlightRecordFailed(error));
+      try {
+        await this.reconciliation.begin(
+          { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined, sessionId: commandSession },
+          tabId === undefined ? undefined : { tabId }
+        );
+      } catch (error) {
+        this.inFlightRecordFailed(error);
+        // A lasting act whose record could not be kept is not carried out: a lost answer could later read as never received and the act be made twice.
+        if (!clientGatewayMayActUnrecorded(error)) {
+          await this.refuseUnrecorded(commandId);
+          return;
+        }
+      }
       // What the command waits on is told to Core while it runs, and never after its result (t1099).
       const progress = this.progress.begin(commandId);
       try {
@@ -378,6 +409,18 @@ export class ServerCommandChannel {
     }
   }
 
+  /** Answers a command that was not carried out because its record could not be kept: a retryable failure that did nothing. */
+  private async refuseUnrecorded(commandId: string): Promise<void> {
+    this.traced.take(commandId);
+    const refusal = webAutomationRecordNotKeptActionResult(commandId, Date.now());
+    try {
+      await this.deps.send("client.action_result", refusal);
+      await this.reconciliation.settled(refusal).catch((error: unknown) => this.inFlightRecordFailed(error));
+    } finally {
+      this.reconciliation.release(commandId);
+    }
+  }
+
   /** The refusal a command's host lease earns (`host-lease/`), or `undefined` when it may run. */
   private async leaseRefusal(commandId: string, lease: unknown): Promise<ClientGatewayActionResult | undefined> {
     const { refusal, fault } = await this.hostLeases.verdict(commandId, lease);
@@ -399,6 +442,26 @@ export class ServerCommandChannel {
     const documentId = await frameDocumentId(tabId, frameId);
     this.captures.dispatched(commandId, { tabId, frameId, ...(documentId !== undefined ? { documentId } : {}) });
     await this.reconciliation.placed(commandId, documentId === undefined ? { tabId } : { tabId, documentId }).catch((error: unknown) => this.inFlightRecordFailed(error));
+  }
+
+  /**
+   * The session now held, recorded in the reconciliation's storage before any
+   * command on it is begun. The session this replaces has ended. The record is
+   * started at once, so messages after this one find it already under way; a
+   * failed write is reported and tried again by the next message, and until it
+   * lands nothing on the session is vouched for.
+   */
+  private async holdSession(sessionId: string): Promise<void> {
+    if (this.heldSession !== undefined && this.heldSession !== sessionId) this.reconciliation.sessionEnded(this.heldSession);
+    this.heldSession = sessionId;
+    await this.reconciliation.sessionReady(sessionId).catch((error: unknown) => this.inFlightRecordFailed(error));
+  }
+
+  /** The socket the held session ran on closed: the session is over, and its record stays until a declaration lets it go. */
+  private sessionClosed(): void {
+    if (this.heldSession === undefined) return;
+    this.reconciliation.sessionEnded(this.heldSession);
+    this.heldSession = undefined;
   }
 
   /**
@@ -573,6 +636,9 @@ function ownReconciliation(deps: ServerCommandChannelDeps): ClientGatewayCommand
   return webCommandReconciliation({
     area: inFlightRecordArea(),
     queuedResult: async (commandId) => await deps.gateway.queuedActionResult(commandId),
-    send: async (result) => await deps.send("client.action_result", result)
+    send: async (result) => await deps.send("client.action_result", result),
+    // Through the outbox, after every result queued before it, so it never overtakes one still being flushed.
+    // A failed send surfaces in the retirement or declaration that asked for it, which reports it.
+    acknowledge: async (ack) => await deps.gateway.sendAfterQueued("client.commands_forgotten", ack)
   });
 }

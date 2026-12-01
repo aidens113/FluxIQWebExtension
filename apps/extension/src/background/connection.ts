@@ -197,7 +197,7 @@ export class FluxIQConnection {
           void this.capturePolicy.refresh();
           void this.commands.handleSessionReady(message);
         },
-        onCommand: (payload, messageId) => void this.commands.handleCommand(payload, messageId),
+        onCommand: (payload, messageId, sessionId) => void this.commands.handleCommand(payload, messageId, sessionId),
         onHeartbeat: () => void this.page.sendBrowserState(),
         onQueueLoss: (loss) => this.addActivity(
           "connection",
