@@ -1,4 +1,4 @@
-﻿# C judge paging evidence â€” worker implementation
+﻿# C judge paging evidence — worker implementation
 
 ## Current State
 

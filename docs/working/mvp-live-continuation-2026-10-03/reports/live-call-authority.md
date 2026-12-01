@@ -38,7 +38,7 @@ domain/src/host.ts creates FluxIQ using supplied options; it does not construct 
 
 Lab environment.ts85-98 already forwards a test-scoped child-process cost ceiling; Core llm/flow-execution-limits/run-cost-ceiling.ts reads its scoped startup configuration. This is the concrete model for a Lab-only call allowance before the extension's Send, without adding a user-visible chat command argument, model restriction or normal UI default. The value must come from the resolved Lab plan/operator setting, not a hardcoded48.
 
-## Minimal implementation brief proposed â€” not released
+## Minimal implementation brief proposed — not released
 
 Partition by owners; run serially where common purse/coordinator ownership requires it.
 
