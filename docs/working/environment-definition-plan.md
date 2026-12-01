@@ -47,12 +47,25 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   - A hidden value needs at least three letters or digits before the model-text value screen holds it. Secret values never reach Core's stores, and the live client-text screen has no floor.
   - Saved records gain no marker key: the closed `{ attributes }` shape is the typed record.
   - A weighted flag or counter that changes gives its node a new id. The docs tell authors to declare `compare` or give it no weight.
-  - Reconcile state across restarts is its own task, t1119 (`fxwork/t1119/`, brief `environment-definition-plan/briefs/t1119-reconcile-lifecycle.md`). Before it, the web's session storage claimed to be durable but empties when the browser closes, so a lasting act in flight then could be made again (this predates t1113). t1119 is built:
+- **Reconcile state is right across restarts (t1119, merged 2026-12-01).** Before it, the web's session storage claimed to be durable but empties when the browser closes, so a lasting act in flight then could be made again (this predates t1113). Now:
+  - **The client side:**
     - a client vouches for `not_seen` only for sessions its own storage recorded;
-    - Core declares at each session start what it may still ask about (`server.outstanding_commands`), so nothing is kept for a client that never returns;
-    - the environment client has the `allowUnencryptedConnection` opt-in.
-
-    A final round is removing the command history's 512-route count limit and untracing the declaration. The lead then reviews it before merge.
+    - a lasting act runs only after its received mark and in-flight record are kept, and is refused as unacted when they cannot be;
+    - each command is tagged with the session it arrived on.
+  - **Core's declaration and acknowledgement:**
+    - Core declares at each session start what it may still ask about (`server.outstanding_commands`);
+    - the client acknowledges what it forgot (`client.commands_forgotten`), through an ordered send that never overtakes a queued result.
+  - **What Core keeps:**
+    - Core keeps a route while its command is open, and a late-result record until the client acknowledges, with no count limit;
+    - an answered command is dropped at once.
+  - **Other changes:**
+    - the `durable` flag is gone;
+    - the environment client has the `allowUnencryptedConnection` opt-in, never with an API key.
+  - **Review:** an independent adversarial review and re-review (held outside the repositories) found four defects, one new defect in the fix round and five nits. All are fixed, and every probe comes out safe.
+  - **Lead's decisions:**
+    - an older client that never acknowledges keeps its timed-out commands while it is registered;
+    - the acknowledgement is untraced;
+    - two installations sharing one client id are not supported.
 - **Earlier phase 1 summary.** Core has `defineEnvironment`, `registerEnvironment`, the identity engine (client weights, `n…` ids kept across views, retired ids refused, ambiguity refused), the view (only `showToModel` attributes plus each node's actions), `fluxiq.runtimeBundles`, `createEnvironmentClient` and `createTestEnvironmentClient`, and default-export host modules in both loaders. A made-up kiosk environment's FluxNode ran through the same FluxNode runner and Answer First path the web uses: explored to `achieved`, then replayed by identity after every control moved with 0 decisions (0 calls with `judge: "off"`). The web scorer's 8 fixtures pick the same candidate through Core's engine. The 16 web-only pieces the parity run passed through are tabled in `environment-definition-plan/reports/phase1/w5a-parity-proof.md` for phases 2 to 4. Supervisor report: `environment-definition-plan/reports/phase1-supervisor.md`.
 - **Lead's answers to phase 1's open questions (2026-11-30), not the user's words:**
   1. A replay with the judge on still pays one judge call, as the web does today. Unchanged here: `judge` becomes an ordinary setting under the fluxnode-only plan's phase E, so a person or a FluxNode can turn it off for a proven Flow.
@@ -275,3 +288,13 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
   - Domain `test-domain.mjs element-fingerprint/tests client/interrupted-action client/reconcile src/client/` -> "# pass 131, # fail 1", the detection-wire count t1118 fixed on dev.
   - Extension `test-extension.mjs background/connection` -> "# pass 410, # fail 0".
   - Downstream audit -> "passed (267 warning(s), 579 baselined)".
+
+### 2026-12-01 - Reconcile state across restarts (t1119)
+
+- Owner: sub-supervisor with worker-heavy and worker lanes over four rounds; an independent adversarial reviewer (two passes); lead (decisions, verification). Brief: `environment-definition-plan/briefs/t1119-reconcile-lifecycle.md`; report `environment-definition-plan/reports/t1119-reconcile-lifecycle.md`. The reviews and their probes stay outside both repositories.
+- Changed: Core contracts (`client-gateway/reconcile/{outstanding,forgotten}.ts`, server and client messages; 0.34.0), client-gateway-websocket (reconcile, storage area, connection ordered send, environment client; 0.7.0), fluxiq client gateway (sessions, command history, reconcile declaration and acknowledgement reading, trace tap; 0.66.0), `docs/architecture/{environments.md,automation-studio/client-gateway.md}`; downstream `apps/extension/src/background/connection/**`, `apps/extension/src/background/connection.ts`, `domain/src/client/reconcile/record-not-kept-result.ts`, `docs/architecture/extension-client.md`.
+- Validation: run by the lead on the branches with both dev branches merged in.
+  - contracts `vitest run` -> "150 passed, 1308 passed"; client-gateway-websocket `vitest run src` -> "46 passed, 353 passed"; fluxiq `vitest run src/client-gateway src/framework/environments` -> "114 passed, 837 passed".
+  - Before the dev merge: extension `test-extension.mjs background/connection` -> "# pass 421, # fail 0"; domain `test-domain.mjs client/reconcile client/interrupted-action` -> "# pass 11, # fail 0".
+  - The reviewer's probes against the final code: every defect assertion now fails (restarted answers `unknown` with `lasting: true`, late results filed as `late`, the acknowledgement names the queued result `reporting: ["C"]`); one prune over 10,000 kept commands and 1,500 sessions takes 0.2 ms (17.3 ms before).
+  - Core `node scripts/structure-audit.mjs` -> "passed (592 warning(s), 1747 baselined)".
