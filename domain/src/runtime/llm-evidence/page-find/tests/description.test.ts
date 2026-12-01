@@ -1,9 +1,11 @@
+// The description of one element (`../description.ts`). The model is no longer
+// offered a tool that asks for it: `web.describe_element` is retired (user,
+// 2026-11-28: "remove the look action entirely"; t1103), and the runtime-level
+// test of that tool went with it (t1120).
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { JsonObject } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../..";
 import type { WebLlmPageEvidence } from "../../sanitize";
-import { shownPageText } from "../../page-view/tests/shown-page-lines";
 import { RecoverableToolRejection } from "../../tool-rejection";
 import { webLlmDescribeElement } from "../description";
 
@@ -43,40 +45,4 @@ test("a hidden element the full page lists, and one with nothing to say, are des
 
 test("a handle not on the page is refused as unobserved", () => {
   assert.throws(() => webLlmDescribeElement(page(), "t9"), (error) => error instanceof RecoverableToolRejection && error.code === "target_unobserved" && error.detail?.reason === "handle_not_in_packet");
-});
-
-/** A page whose account menu is closed: its items are listed only when a capture asks for hidden elements. */
-function site(): { gateway: WebLlmEvidenceGateway; captures: JsonObject[] } {
-  const captures: JsonObject[] = [];
-  const gateway: WebLlmEvidenceGateway = {
-    eligibleSessionIds: () => ["session.one"],
-    executeAction: async (_sessionId, command) => {
-      if (command.actionType !== "web.dom.capture_snapshot") return { status: "succeeded" };
-      captures.push(command.parameters);
-      const visible = [{ tagName: "button", selector: "#account", accessibleName: "Account", attributes: { "aria-expanded": "false" } }];
-      const hidden = [{ tagName: "a", selector: "#orders", accessibleName: "Your orders", attributes: { href: "/orders", "data-testid": "menu-orders" }, hidden: true }];
-      return { status: "succeeded", payload: { snapshot: { url: "https://shop.test/home", title: "Shop", interactiveElements: command.parameters.includeHidden === true ? [...visible, ...hidden] : visible } } };
-    }
-  };
-  return { gateway, captures };
-}
-
-test("describe_element is offered, captures with hidden elements, and describes a hidden element by a handle after an ordinary read kept the visible one's", async () => {
-  const { gateway, captures } = site();
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
-  const tool = runtime.tools.find((candidate) => candidate.toolId === WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID);
-  assert.ok(tool && tool.effect === "observe" && tool.description.length <= 2_000);
-  const read = await runtime.executeTool({ projectId: "p", flowId: "f", callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
-  assert.match(shownPageText(read.evidence), /^t1 button "Account"/mu);
-  const handle = "t2";
-  const described = await runtime.executeTool({ projectId: "p", flowId: "f", callId: "call.describe", toolId: WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID, value: { target: handle } });
-  assert.equal(described.resultCode, "web.inspect.succeeded");
-  const element = (described.evidence as { schemaVersion: string; element: string }).element;
-  assert.match(element, /^t2 <a> link "Your orders"$/mu);
-  assert.match(element, /^attributes: href="https:\/\/shop\.test\/orders" data-testid="menu-orders"$/mu);
-  assert.deepEqual(captures.at(-1), { includeHidden: true, checkWaitMs: 15_000 });
-  assert.equal(JSON.stringify(described.evidence).includes("#orders"), false, "no selector reaches the model");
-
-  const refused = await runtime.executeTool({ projectId: "p", flowId: "f", callId: "call.describe.bad", toolId: WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID, value: { target: "#orders" } });
-  assert.equal((refused.evidence as { detail: { reason: string } }).detail.reason, "malformed_handle");
 });

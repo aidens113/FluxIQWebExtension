@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { automationStudioHarnessOptionRegistry, runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
-import { shownPageText } from "../../page-view/tests/shown-page-lines";
+import { shownHandle, shownPageText } from "../../page-view/tests/shown-page-lines";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../../../constants";
 import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../..";
 import { coreBuildStateStore } from "../build-state/tests/core-store";
@@ -80,18 +80,15 @@ test("the navigation to the start location runs, and is a proposable step carryi
   assert.deepEqual(went.draft?.replay?.from, { location: START });
 });
 
-test("once the build has navigated, a look and a press run as they always did", async () => {
+// The navigation's answer is the page the model reads next: there is no look to
+// ask for it (user, 2026-11-28; `web.look.retired`, t1103).
+test("once the build has navigated, its answer is the page, and a press runs as it always did", async () => {
   const stubbed = openTab();
   const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
   await opening(runtime);
-  await arrive(runtime);
-
-  const looked = await exec(runtime, {
-    ...PROJECT, callId: "call.two", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
-    value: { node: SNAPSHOT, parameters: {}, consequences: [] }
-  });
-  assert.equal(looked.resultCode, "web.inspect.succeeded");
-  assert.equal((looked.evidence as JsonObject & { location: string }).location, START);
+  const went = await arrive(runtime);
+  assert.equal((went.evidence as JsonObject & { location: string }).location, START);
+  assert.match(shownPageText(went.evidence), /Set as my store/u);
 
   const pressed = await exec(runtime, {
     ...PROJECT, callId: "call.three", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
@@ -184,8 +181,10 @@ test("the arrival mark on any call Core did not mark as its opening is refused a
   const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
   const looked = await opening(runtime);
 
-  const claimed = await prepared(runtime, undefined);
+  const claimed = await claim(runtime);
   assert.equal(claimed.resultCode, "web.action.rejected.invalid_input");
+  assert.equal(((claimed.evidence as JsonObject).detail as JsonObject).reason, "unexpected_input_keys");
+  assert.equal(stubbed.commands.some((command) => command.actionType === "web.dom.click"), false);
   const typed = await type(runtime, fieldHandle(looked));
   assert.equal(typed.resultCode, "web.action.rejected.not_at_start_location");
 });
@@ -214,25 +213,25 @@ test("the dry run after arrival resets and replays as before, and the build stay
   const answers = await dryRun(runtime);
   assert.deepEqual(answers, ["core.replay.replayed", "core.replay.replayed", "core.replay.replayed"]);
 
-  const looked = await exec(runtime, {
-    ...PROJECT, callId: "call.after", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
-    value: { node: SNAPSHOT, parameters: {}, consequences: [] }
-  });
-  assert.equal(looked.resultCode, "web.inspect.succeeded");
+  // Arrived: a press runs instead of being refused for where the build is.
+  assert.equal((await press(runtime, "call.after")).resultCode, "web.action.succeeded");
 });
 
 test("a resumed build replays its saved draft from nothing remembered, and its navigation counts as arrival", async () => {
   // A new process: a new runtime, nothing remembered, the tab already open.
-  const runtime = createWebAutomationLlmEvidenceRuntime(openTab().gateway);
+  const stubbed = openTab();
+  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
 
   const answers = await dryRun(runtime);
   assert.deepEqual(answers, ["core.replay.replayed", "core.replay.replayed", "core.replay.replayed"]);
 
-  const looked = await exec(runtime, {
-    ...PROJECT, callId: "call.after", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
-    value: { node: SNAPSHOT, parameters: {}, consequences: [] }
-  });
-  assert.equal(looked.resultCode, "web.inspect.succeeded");
+  // Arrived: a press is not refused for where the build is, and nothing navigates again. This process never
+  // showed the model a page, so a handle is answered with the page as it stands (t1103), whose handle runs.
+  const navigations = stubbed.commands.filter((command) => command.actionType === "web.browser.navigate").length;
+  const unshown = await press(runtime, "call.after");
+  assert.equal(unshown.resultCode, "web.action.rejected.target_unobserved");
+  assert.equal((await pressShown(runtime, "call.after.shown", unshown)).resultCode, "web.action.succeeded");
+  assert.equal(stubbed.commands.filter((command) => command.actionType === "web.browser.navigate").length, navigations);
 });
 
 // t728: arrival is kept in Core's durable build state too, so a host restarted
@@ -244,10 +243,14 @@ test("a host restarted mid-build still knows its build arrived, and a fresh roun
   await opening(before);
   await arrive(before);
 
-  // A new process over the same storage: the press runs without navigating again.
+  // A new process over the same storage: the press runs without navigating again. The handle the model was
+  // shown before the restart is answered with the page as this process stands on it (t1103), not refused for
+  // where the build is, and the handle that page prints runs.
   const restarted = openTab();
   const after = createWebAutomationLlmEvidenceRuntime(restarted.gateway, undefined, () => store);
-  assert.equal((await press(after, "call.after-restart")).resultCode, "web.action.succeeded");
+  const unshown = await press(after, "call.after-restart");
+  assert.equal(unshown.resultCode, "web.action.rejected.target_unobserved");
+  assert.equal((await pressShown(after, "call.after-restart.shown", unshown)).resultCode, "web.action.succeeded");
   assert.equal(restarted.commands.some((command) => command.actionType === "web.browser.navigate"), false);
 
   // A fresh round re-arms it, and a host restarted after that is held to it again.
@@ -353,17 +356,18 @@ test("a builder on its prepared entry has arrived when Core's frame is set by an
   // A model-written call carrying the mark, in the same frame, is still refused.
   const claimed = await framed(undefined, () => runtime.executeTool({
     ...PROJECT, callId: "call.claim", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
-    value: { node: SNAPSHOT, parameters: {}, consequences: [], arrived: true }
+    value: { ...CLAIM, arrived: true }
   }));
   assert.equal(claimed.resultCode, "web.action.rejected.invalid_input");
 });
 
 test("a model-written call carrying the arrival mark, through Core's registry, is refused as an unexpected key", async () => {
-  const loop = bound(createWebAutomationLlmEvidenceRuntime(openTab().gateway), START);
-  const look = loop.tools.find((tool) => tool.toolId === WEB_LLM_RUN_NODE_TOOL_ID)?.initialObservation?.input as JsonObject;
+  const stubbed = openTab();
+  const loop = bound(createWebAutomationLlmEvidenceRuntime(stubbed.gateway), START);
 
-  const claimed = await loop.executeTool({ callId: "call.claim", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { ...look, arrived: true } }) as unknown as Execution;
+  const claimed = await loop.executeTool({ callId: "call.claim", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { ...CLAIM, arrived: true } }) as unknown as Execution;
   assert.equal(claimed.resultCode, "web.action.rejected.invalid_input", JSON.stringify(claimed.evidence));
+  assert.equal(stubbed.commands.some((command) => command.actionType === "web.dom.click"), false);
 });
 
 test("a build told no start location opens, through Core's registry, with the look", () => {
@@ -409,12 +413,24 @@ async function continuing(runtime: Runtime, held: JsonObject[]) {
   }, "continuing");
 }
 
-/** Core's opening look of a builder that starts on its prepared entry, marked so (Core `service/project-build/brief-ports.ts`); or, `undefined`, the mark on a call Core did not open with. */
-async function prepared(runtime: Runtime, marked: "fresh" | undefined) {
+/** Core's opening look of a builder that starts on its prepared entry, marked so (Core `service/project-build/brief-ports.ts`). */
+async function prepared(runtime: Runtime, marked: "fresh") {
   return await exec(runtime, {
-    ...PROJECT, callId: marked ? "call.opening" : "call.claim", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
+    ...PROJECT, callId: "call.opening", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
     value: { node: SNAPSHOT, parameters: {}, consequences: [], arrived: true }
   }, marked);
+}
+
+/**
+ * A call the model may write, a press, to carry the arrival mark on. A look is
+ * no call of the model's at all since t1103 (`web.look.retired`), so the mark
+ * is claimed on what it may still call.
+ */
+const CLAIM: JsonObject = { node: CLICK, parameters: { selector: "#go" }, consequences: [] };
+
+/** The arrival mark on a call Core did not open with. */
+async function claim(runtime: Runtime) {
+  return await exec(runtime, { ...PROJECT, callId: "call.claim", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START, value: { ...CLAIM, arrived: true } });
 }
 
 async function type(runtime: Runtime, handle: string) {
@@ -438,12 +454,21 @@ async function press(runtime: Runtime, callId: string) {
   });
 }
 
-async function arrive(runtime: Runtime): Promise<void> {
+/** A press on the store button by the handle `shown`'s page printed for it. */
+async function pressShown(runtime: Runtime, callId: string, shown: { evidence: unknown }) {
+  return await exec(runtime, {
+    ...PROJECT, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
+    value: { node: CLICK, parameters: { target: { handle: shownHandle(shown.evidence, "Set as my store") } }, consequences: [] }
+  });
+}
+
+async function arrive(runtime: Runtime) {
   const went = await exec(runtime, {
     ...PROJECT, callId: "call.one", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
     value: { node: NAVIGATE, parameters: { url: START }, consequences: [] }
   });
   assert.equal(went.resultCode, "web.action.succeeded");
+  return went;
 }
 
 /** Core's dry run of a draft whose first step is the navigation: reset, then each step. */

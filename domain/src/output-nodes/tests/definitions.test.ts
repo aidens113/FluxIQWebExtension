@@ -24,7 +24,7 @@ import { createWebAutomationOutputNodeDefinition, webAutomationOutputNodeDefinit
 const nodes = webAutomationOutputNodeDefinitions;
 
 test("only canonical shared selector and element descriptors authorize target refresh", () => {
-  const singleControl = new Set(["web.dom.click", "web.dom.hover", "web.dom.type", "web.dom.clear", "web.dom.select", "web.dom.scroll", "web.dom.keypress", "web.dom.wait_for_selector", "web.dom.extract", "web.dom.check", "web.dom.assert", "web.dom.upload"]);
+  const singleControl = new Set(["web.dom.click", "web.dom.hover", "web.dom.type", "web.dom.clear", "web.dom.select", "web.dom.scroll", "web.dom.keypress", "web.dom.wait_for_selector", "web.dom.extract", "web.dom.extract_hierarchy", "web.dom.check", "web.dom.assert", "web.dom.upload"]);
   for (const node of nodes) {
     const output = node.outputAction?.fixedOutputId ?? "";
     assert.deepEqual(node.parameters.filter((parameter) => parameter.targetRefresh === true).map((parameter) => parameter.id).sort(), singleControl.has(output) ? ["element", "selector"] : [], output);
@@ -35,7 +35,7 @@ test("only canonical shared selector and element descriptors authorize target re
 });
 
 /** The outputs with catalog text of their own (`../definitions.ts`, `catalogTextByOutput`). */
-const CATALOG_TEXT_OUTPUTS: readonly WebAutomationActionType[] = ["web.dom.extract_list", "web.dom.next_page", "web.dom.extract", "web.dom.hover"];
+const CATALOG_TEXT_OUTPUTS: readonly WebAutomationActionType[] = ["web.dom.extract_list", "web.dom.next_page", "web.dom.extract", "web.dom.extract_hierarchy", "web.dom.hover"];
 
 // t439: Core reads which saved steps must declare off each node's definition,
 // and must read the same rule the domain's own gate applies.
@@ -195,6 +195,7 @@ test("element targeting is declared by exactly the actions that cannot run witho
     "web.dom.clear",
     "web.dom.click",
     "web.dom.extract",
+    "web.dom.extract_hierarchy",
     "web.dom.hover",
     "web.dom.select",
     "web.dom.type",
@@ -282,7 +283,10 @@ test("the nodes that return records declare a records port for a later node to r
   assert.deepEqual(records, { id: "records", label: "Records", valueType: "array", role: "data" });
   for (const outputId of WEB_AUTOMATION_ACTION_TYPES) {
     const node = nodeFor(outputId);
-    assert.equal(node.outputs.some((port) => port.id === "records"), node.metadata?.recordsPath !== undefined, `${outputId}: a records port follows a records path`);
+    // The hierarchy read hands its private root graphs on through a records port Core fills from the answer's `records`;
+    // it saves no dataset, so it declares no records path.
+    const hasRecordsPort = node.metadata?.recordsPath !== undefined || outputId === "web.dom.extract_hierarchy";
+    assert.equal(node.outputs.some((port) => port.id === "records"), hasRecordsPort, `${outputId}: a records port follows a records path`);
     assert.deepEqual(node.outputs.slice(0, 2).map((port) => port.id), ["success", "failed"]);
   }
 });
@@ -301,6 +305,7 @@ test("catalog tags declare the actual read, paging and secondary operations", ()
   for (const outputId of WEB_AUTOMATION_ACTION_TYPES.filter((candidate) => !CATALOG_TEXT_OUTPUTS.includes(candidate))) {
     assert.deepEqual(nodeFor(outputId).tags, ["web-automation", "output", ...(secondaryTags[outputId] ?? [])], `${outputId} tags`);
   }
+  assert.deepEqual(nodeFor("web.dom.extract_hierarchy").tags, ["web-automation", "output", "extract", "container", "hierarchy", "data"]);
 });
 
 test("the list extraction describes its request for a model to write one", () => {
@@ -337,7 +342,9 @@ test("the list extraction describes its request for a model to write one", () =>
   for (const term of ["is: \"absent\"", "atLeast", "lessThan", "atMost", "greaterThan", "equals", "contains", "startsWith", "endsWith", "matches", "not: true"]) {
     assert.equal(grammar.includes(term), true, `the extractList description does not mention ${term}`);
   }
-  assert.equal(grammar.includes(String(WEB_AUTOMATION_EXTRACT_MAX_ITEMS)), true);
+  // maxItems is an explicit answer limit only; the grammar names no infrastructure ceiling (user, 2026-11-28).
+  assert.equal(grammar.includes("maxItems only for an explicit read limit"), true);
+  assert.equal(grammar.includes(String(WEB_AUTOMATION_EXTRACT_MAX_ITEMS)), false);
   // Its example is the handle form a model writes (t432), which plan resolution
   // makes the request the page runs; it is not itself a literal request.
   assert.equal((extractList?.example as { handle?: unknown } | undefined)?.handle, "t12");
@@ -374,13 +381,14 @@ test("the single read declares a value data port that Core fills from where its 
   assert.deepEqual(node.outputs.map((port) => port.id), ["success", "failed", "value"]);
   // Core copies the value at `resultPath` in the dispatched answer (`outputs.result`) to `outputs.value`, so a later
   // step reads `$step.<label>.value`; the client answers on `extracted`, under the dispatch's own `result`.
-  assert.deepEqual(node.outputs[2], { id: "value", label: "Value", valueType: "any", role: "data", resultPath: "result.extracted" });
+  // The verified private scalar row is hydrated onto the answer's `records` before Core resolves the port (ed147b910).
+  assert.deepEqual(node.outputs[2], { id: "value", label: "Value", valueType: "any", role: "data", resultPath: "records.0.value" });
   const validation = validateAutomationStudioNodeDefinition(node);
   assert.equal(validation.ok, true, validation.issues.map((issue) => issue.code).join(", "));
   // It is a value, not rows: it declares no records path, so Core's record capture never reads it.
   assert.equal(node.metadata?.recordsPath, undefined);
-  // No other node declares a port Core fills from its answer.
-  for (const outputId of WEB_AUTOMATION_ACTION_TYPES.filter((candidate) => candidate !== "web.dom.extract")) {
+  // No other node declares a port Core fills from its answer, except the hierarchy read's private root graphs.
+  for (const outputId of WEB_AUTOMATION_ACTION_TYPES.filter((candidate) => candidate !== "web.dom.extract" && candidate !== "web.dom.extract_hierarchy")) {
     assert.equal(nodeFor(outputId).outputs.some((port) => port.resultPath !== undefined), false, `${outputId} declares a result path`);
   }
   // Every definition gets its own port, so no caller can change another's.

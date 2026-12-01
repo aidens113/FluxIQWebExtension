@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../..";
+import { WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../..";
+import { createCapturedRuntimeFixture } from "../../tests/capture-fixture";
 
 const PROJECT = { projectId: "project.one", flowId: "flow.one" };
 const CLICK = "web.output.dom-click";
@@ -35,7 +36,7 @@ function stub(at: string, permittedToMove = true) {
 }
 
 const ask = (stubbed: ReturnType<typeof stub>, value: JsonObject, permission: () => Promise<{ permitted: boolean }> = PERMITTED) =>
-  createWebAutomationLlmEvidenceRuntime(stubbed.gateway).executeTool({ ...PROJECT, callId: "fw.3.pass.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: permission as typeof PERMITTED, value });
+  createCapturedRuntimeFixture(stubbed.gateway).executeTool({ ...PROJECT, callId: "fw.3.pass.2", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: permission as typeof PERMITTED, value });
 const press = (over: JsonObject = {}): JsonObject => ({ replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [], from: { location: LIST }, ...over });
 const acted = (stubbed: ReturnType<typeof stub>) => stubbed.commands.map((command) => command.actionType).filter((type) => type !== "web.dom.capture_snapshot");
 
@@ -81,7 +82,7 @@ const OUTPUT = { datasetId: "candidates", writeMode: "replace", purpose: "interm
 
 test("a replayed list read a Flow would refuse says so, and reads nothing, instead of answering no rows", async () => {
   const stubbed = stub(LIST);
-  const answer = await ask(stubbed, { replay: "step", node: EXTRACT_LIST, parameters: { extractList: { ...READ, dedupe: true }, recordOutput: OUTPUT }, consequences: [], from: { location: LIST } });
+  const answer = await ask(stubbed, { replay: "step", node: EXTRACT_LIST, parameters: { extractList: READ, recordOutput: { ...OUTPUT, process: { dedupe: { by: ["title"] } } } }, consequences: [], from: { location: LIST } });
   assert.equal(answer.resultCode, "core.replay.failed");
   assert.match(String((answer.evidence as JsonObject).said), /record_output\.intermediate_process_unsupported/u);
   assert.deepEqual(acted(stubbed), []);

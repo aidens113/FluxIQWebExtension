@@ -231,18 +231,18 @@ test("every event of the real build reads in a person's words, and the whole bui
     "Build finished: a Flow is proposed",
     "Building the Flow",
     "Checking the Flow does what you asked",
-    "Checking the Flow does what you asked — done",
-    "Checking the Flow does what you asked — not yet, trying another way",
-    "Looking at the page — done",
+    "Checking the Flow does what you asked: done",
+    "Checking the Flow does what you asked: not yet, trying another way",
+    "Looking at the page: done",
     "Looking for the list of items",
-    "Looking for the list of items — done",
+    "Looking for the list of items: done",
     "Deciding the next step",
     "Trying a step on the page",
-    "Trying a step on the page — done",
+    "Trying a step on the page: done",
     // Both of the build's rejected calls were declined unsent (R2-U-6): `not_at_start_location` says no more,
     // `target_unobserved` says what the step named (Core's words, t277).
-    "Trying a step on the page — not tried",
-    "Trying a step on the page — not tried: the step named something it hadn't seen on the page",
-    "Trying the Flow out — done"
+    "Trying a step on the page: not tried",
+    "Trying a step on the page: not tried: the step named something it hadn't seen on the page",
+    "Trying the Flow out: done"
   ].sort());
 });

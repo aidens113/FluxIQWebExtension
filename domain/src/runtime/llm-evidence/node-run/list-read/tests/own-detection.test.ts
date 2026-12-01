@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { JsonObject, JsonValue } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../..";
+import { WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../..";
+import { createCapturedRuntimeFixture } from "../../tests/capture-fixture";
 import { shownHandle } from "../../../page-view/tests/shown-page-lines";
 
 const PROJECT = { projectId: "project.one", flowId: "flow.one" };
@@ -75,7 +76,7 @@ function listPage(rowCount = 2): WebLlmEvidenceGateway & { sent: Sent[] } {
 /** The page looked at once, as a build does before it reads; `run` then runs one read with the parameters given. */
 async function looked() {
   const gateway = listPage();
-  const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  const runtime = createCapturedRuntimeFixture(gateway);
   const look = await runtime.executeTool({ ...PROJECT, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   const handleOf = (words: string) => shownHandle(look.evidence, words);
   gateway.sent.length = 0;
@@ -102,7 +103,9 @@ test("a read named by a line of the list detects the list there and keeps every 
   // The read tells the model the names it kept.
   const outcome = result.evidence as JsonObject & { read?: JsonObject };
   assert.deepEqual(outcome.read?.columns, ["link", "url", "text"]);
-  assert.deepEqual((outcome.read?.extracted as JsonObject[])[0], { link: "Leek soup", url: "Leek soup", text: "Leek soup" });
+  // The rows are complete in the run's private capture and never in the model's view: it is shown the count read.
+  assert.equal((outcome.read?.preview as JsonObject).totalCount, 2);
+  assert.equal(outcome.read?.extracted, undefined);
   // The step names the list the read issued and holds what it stands for, so it runs again without detecting.
   const ranWith = (result.draft as { ranWith?: { parameters?: JsonObject } }).ranWith!.parameters!.extractList as JsonObject;
   assert.match(String(ranWith.handle), /^extraction\.\d+$/u);
@@ -172,7 +175,7 @@ test("a line outside the list reads the record it sits in, but a heading names t
       if (command.parameters.detectStructure !== undefined) (result.payload as JsonObject).structure = structuredClone(withRecord) as JsonValue;
       return result;
     };
-    const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+    const runtime = createCapturedRuntimeFixture(gateway);
     const look = await runtime.executeTool({ ...PROJECT, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
     const result = await runtime.executeTool({ ...PROJECT, callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: { handle: shownHandle(look.evidence, words) } }, consequences: [] } });
     assert.equal(result.effectApplied, true, JSON.stringify(result.evidence).slice(0, 600));
@@ -184,7 +187,7 @@ test("a line outside the list reads the record it sits in, but a heading names t
 test("view-token allowances never limit complete legacy extraction or its saved-parameter replay", async () => {
   for (const tokenAllowance of [300, 1_000_000]) {
     const gateway = listPage(40);
-    const runtime = createWebAutomationLlmEvidenceRuntime(gateway, undefined, undefined, { tokenAllowance });
+    const runtime = createCapturedRuntimeFixture(gateway, undefined, undefined, { tokenAllowance });
     const looked = await runtime.executeTool({ ...PROJECT, callId: "preview", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
     const view = (looked.evidence as JsonObject).pageView as JsonObject;
     const preview = view.preview as JsonObject;
@@ -194,8 +197,8 @@ test("view-token allowances never limit complete legacy extraction or its saved-
     const result = await runtime.executeTool({ ...PROJECT, callId: "read.complete", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { node: EXTRACT, parameters: { extractList: {} }, consequences: [] } });
     assert.equal(result.effectApplied, true);
     const read = (result.evidence as JsonObject).read as JsonObject;
-    assert.equal((read.extracted as JsonObject[]).length, 40);
-    assert.deepEqual(Object.keys((read.extracted as JsonObject[])[39]!), ["link", "url", "text"]);
+    assert.equal((read.preview as JsonObject).totalCount, 40, "every row is read, whatever the view's token allowance");
+    assert.deepEqual(read.columns, ["link", "url", "text"]);
     const saved = result.draft!.ranWith as JsonObject;
     const replay = await runtime.executeTool({ ...PROJECT, callId: "replay.complete", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED, value: { ...saved, replay: "step", from: (result.draft!.replay as JsonObject).from! } });
     assert.equal((replay.outputs!.records as JsonObject[]).length, 40);

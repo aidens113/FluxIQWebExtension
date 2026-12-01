@@ -21,6 +21,7 @@ import type { JsonObject } from "fluxiq/core";
 import type { WebLlmEvidenceGateway } from "../capture";
 import { createWebAutomationLlmEvidenceRuntime } from "../tools";
 import { WEB_LLM_RUN_NODE_TOOL_ID } from "../vocabulary";
+import { createCapturedRuntimeFixture } from "../node-run/tests/capture-fixture";
 
 const BASE = { projectId: "project.store", flowId: "flow.cart" } as const;
 const EXTRACT_NODE = "web.output.dom-extract_list";
@@ -126,7 +127,9 @@ test("the same answer a second and third time says so, on the packet and on the 
 
 test("an answer that differs, and a call that worked, each start the count again", async () => {
   let reply: Read = { extraction: NEVER_APPEARED, status: "failed", code: "web.validation.output_not_observed" };
-  const runtime = createWebAutomationLlmEvidenceRuntime(cartGateway({ next: () => reply }));
+  // The read that works hands back a complete capture of what it read, read back
+  // through the host's own reader (t1106); the fixture frames it so.
+  const runtime = createCapturedRuntimeFixture(cartGateway({ next: () => reply }));
 
   await runExtraction(runtime, "call.one");
   assert.equal(packet(await runExtraction(runtime, "call.two")).detail?.repeatedAnswer, 2);

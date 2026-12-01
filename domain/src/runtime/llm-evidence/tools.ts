@@ -324,14 +324,19 @@ export function createWebAutomationLlmEvidenceRuntime(
       // (`./plan-resolution/target-packets.ts` `printed`, t378 W13). A refusal
       // hands back the handle the call named, which that does not print.
       const answered = (answer: WebLlmEvidenceToolExecution): WebLlmEvidenceToolExecution => {
+        // A repeat is judged on what the call answered, before its page is
+        // published under the capture's source: every capture has a source of
+        // its own (`./page-view/retained/`), so the same refusal on the same
+        // page would never read the same twice (t1120).
+        const judged = repeatedRefusals.answered(webNodeBuildSlot(build), input.toolId, answer);
         const binding = returnedEvidence.get(evidenceScope(input, sessionId));
-        answer.evidence = retainedViews.project({ projectId: input.projectId, flowId: input.flowId, sessionId }, answer.evidence, binding);
-        const evidence = answer.evidence;
+        judged.evidence = retainedViews.project({ projectId: input.projectId, flowId: input.flowId, sessionId }, judged.evidence, binding);
+        const evidence = judged.evidence;
         if (binding && typeof evidence === "object" && evidence !== null && !Array.isArray(evidence) && evidence.pageView !== null && evidence.pageView !== undefined) {
-          retain(binding, answer.evidence as JsonObject);
+          retain(binding, judged.evidence as JsonObject);
         }
-        targetPackets.printed({ projectId: input.projectId, flowId: input.flowId }, answer.evidence, answer.resultReason === undefined ? undefined : input.value);
-        return repeatedRefusals.answered(webNodeBuildSlot(build), input.toolId, answer);
+        targetPackets.printed({ projectId: input.projectId, flowId: input.flowId }, judged.evidence, judged.resultReason === undefined ? undefined : input.value);
+        return judged;
       };
       // The page a detection read the state in, kept here because a detection
       // refuses by throwing, past the result it would have carried it on. A

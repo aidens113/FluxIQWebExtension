@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmRepeatingStructure } from "../../..";
+import { WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmRepeatingStructure } from "../../..";
+import { createCapturedRuntimeFixture } from "../../tests/capture-fixture";
 
 const scope = { projectId: "project", flowId: "flow" };
 const rows: JsonObject[] = [
@@ -31,7 +32,7 @@ test("live and replay list reads carry the same complete dispatch metadata besid
     { key: "shipping", label: "Shipping", spec: { kind: "text", selector: ":scope > span.shipping", required: true }, coverage: 1 },
     { key: "promoted", label: "Promoted", spec: { kind: "attribute", attribute: "data-promoted", mark: "flag", required: false }, coverage: 1 / 3 }
   ] } };
-  const runtime = createWebAutomationLlmEvidenceRuntime({
+  const runtime = createCapturedRuntimeFixture({
     eligibleSessionIds: () => ["session"],
     structureDetectionSessionIds: () => ["session"],
     executeAction: async (_session, command) => {
@@ -61,7 +62,9 @@ test("live and replay list reads carry the same complete dispatch metadata besid
   assert.equal(live.recordSchema?.fields.find((field) => field.id === "promoted")?.mark, "flag");
   assert.equal(live.recordSchema?.fields.length, 4);
   assert.equal(JSON.stringify(live.recordSchema).includes("$0.00"), false);
-  const observed = ((live.evidence as JsonObject).read as JsonObject).extracted;
-  assert.deepEqual(observed, rows);
-  assert.deepEqual(replay.outputs?.records, observed);
+  // The model's view of the live read names the count; the original rows are complete in the capture, and the replay answers them whole.
+  const seen = ((live.evidence as JsonObject).read as JsonObject);
+  assert.equal((seen.preview as JsonObject).totalCount, rows.length);
+  assert.equal(seen.extracted, undefined);
+  assert.deepEqual(replay.outputs?.records, rows);
 });

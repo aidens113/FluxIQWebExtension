@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractListAction } from "../extract";
+import { capturedRead } from "./captured-read";
 import type { ListExtractionOutcome } from "../../extraction";
 import type { ContentActionDependencies } from "../types";
 import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation, WebAutomationExtractListRequest } from "../../types";
@@ -31,7 +32,7 @@ async function validationOf(command: BrowserActionCommand, outcome: ListExtracti
     finishedAt: 2
   });
   const deps = {
-    extractList: async () => outcome,
+    ...capturedRead(() => outcome),
     captureSnapshot: () => ({ url: "https://example.test/", title: "Example", viewport: { width: 1280, height: 720, scrollX: 0, scrollY: 0 }, interactiveElements: [] }),
     success: (_action: unknown, _startedAt: unknown, _message: unknown, validation: BrowserActionValidation) => {
       seen = validation;
