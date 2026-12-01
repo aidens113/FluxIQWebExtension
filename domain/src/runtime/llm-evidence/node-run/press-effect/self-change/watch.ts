@@ -17,9 +17,9 @@ export function webPressSelfChangeWatch(packets: WebLlmTargetPackets): WebLlmTar
       changes.captured(scope, binding);
       packets.remember(scope, binding);
     },
-    rememberLook(scope, binding) {
+    rememberLook(scope, binding, published) {
       changes.captured(scope, binding);
-      packets.rememberLook(scope, binding);
+      packets.rememberLook(scope, binding, published);
     },
     acting(scope) {
       changes.acting(scope);
