@@ -31,6 +31,8 @@ const ELEMENT_TARGETED_OUTPUTS: readonly WebAutomationActionType[] = [
   "web.dom.clear",
   "web.dom.click",
   "web.dom.extract",
+  // The hierarchy read takes its container by the published handle (27c500aa6).
+  "web.dom.extract_hierarchy",
   // A hover points at its element and cannot run without one (t903).
   "web.dom.hover",
   "web.dom.select",

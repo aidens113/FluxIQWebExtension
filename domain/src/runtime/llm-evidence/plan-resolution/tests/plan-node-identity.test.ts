@@ -192,9 +192,13 @@ test("no value reaches the identity: not a control's contents, not a withheld na
 });
 
 test("a list item and a child frame's element keep their place in the identity", async () => {
+  // A product link with the address a real one has: the view prints a link
+  // without one, or words of its own, as nothing (t1103's view), and a handle
+  // the model was never shown is not one it may name.
   const framed: JsonObject = {
     tagName: "a",
     selector: 'frame[4] >> [data-testid="product-link"]',
+    href: "https://example.test/p/lamp",
     accessibleName: "Lamp",
     attributes: { "data-testid": "product-link", "data-fluxiq-frame-id": "4" },
     context: { listPosition: { index: 2, total: 9 } }

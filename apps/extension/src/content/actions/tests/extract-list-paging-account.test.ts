@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { WEB_AUTOMATION_EXTRACT_MAX_PAGES, webAutomationActionResultPayload } from "@fluxiq-web-extension/domain/client";
 import { extractListAction } from "../extract";
+import { capturedRead } from "./captured-read";
 import type { ActionResultEvidence } from "../../action-runtime";
 import type { ListExtractionOutcome } from "../../extraction";
 import type { ContentActionDependencies } from "../types";
@@ -36,7 +37,7 @@ async function run(outcome: ListExtractionOutcome, command: BrowserActionCommand
     finishedAt: 2
   });
   const deps = {
-    extractList: async () => outcome,
+    ...capturedRead(() => outcome),
     captureSnapshot: () => ({ url: "https://example.test/", title: "Example", viewport: { width: 1280, height: 720, scrollX: 0, scrollY: 0 }, interactiveElements: [] }),
     success: (_action: unknown, _startedAt: unknown, _message: unknown, validation: BrowserActionValidation, evidence: ActionResultEvidence | undefined) => {
       seen = { validation, evidence };

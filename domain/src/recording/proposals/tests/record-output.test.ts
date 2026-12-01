@@ -85,13 +85,13 @@ test("two columns with the same header do not make a schema Core refuses", () =>
   assert.equal(parsed.ok, true, parsed.ok ? "" : parsed.issues.join(", "));
 });
 
-test("one capture keeps Core's default number of rows, whatever the request's maxItems", () => {
-  // `maxItems` bounds every row the run collects, so dispatch declares it as
-  // the output's `process.limit` (`output-nodes/extract-list/one-page-read.ts`,
-  // read-list redesign C3); `maxRecords` bounds one capture, one page's read.
-  assert.equal(webAutomationRecordOutput(definition()).maxRecords, 1_000, "the default when the request names no maximum");
-  assert.equal(webAutomationRecordOutput(definition({ request: { item: "tr", fields: { name: "td" }, maxItems: 200 } })).maxRecords, 1_000);
-  assert.equal(webAutomationRecordOutput(definition({ request: { item: "tr", fields: { name: "td" }, maxItems: 50_000 } })).maxRecords, 1_000);
+test("one capture declares no row bound, whatever the request's maxItems", () => {
+  // A read captures the complete collection (user, 2026-11-28: preview limits never
+  // limit captured data), so the record output declares no `maxRecords`; an explicit
+  // `maxItems` is an answer limit, which dispatch declares as `process.limit`.
+  assert.equal("maxRecords" in webAutomationRecordOutput(definition()), false, "no maximum when the request names none");
+  assert.equal("maxRecords" in webAutomationRecordOutput(definition({ request: { item: "tr", fields: { name: "td" }, maxItems: 200 } })), false);
+  assert.equal("maxRecords" in webAutomationRecordOutput(definition({ request: { item: "tr", fields: { name: "td" }, maxItems: 50_000 } })), false);
   assert.equal("process" in webAutomationRecordOutput(definition({ request: { item: "tr", fields: { name: "td" }, maxItems: 200 } })), false, "the limit is dispatch's to add");
 });
 

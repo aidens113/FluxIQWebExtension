@@ -14,14 +14,12 @@ import type { JsonObject, JsonValue } from "fluxiq/core";
 import { webAutomationExtractListDispatch } from "../../../../output-nodes/extract-list";
 import { webAutomationExtractionSummaryValue, type WebAutomationExtractItemCondition } from "../../../../actions/extraction";
 import {
-  createWebAutomationLlmEvidenceRuntime,
-  WEB_LLM_DETECT_STRUCTURE_TOOL_ID,
   WEB_LLM_RUN_NODE_TOOL_ID,
-  type WebLlmEvidenceGateway,
-  type WebLlmRepeatingStructure
+  type WebLlmEvidenceGateway
 } from "../..";
 import { WEB_LLM_EVIDENCE_RESULT_KEYS_CORE_READS } from "../../capture";
 import { CAPTURED_DETECTIONS } from "../../structure/tests/captured-detections";
+import { createCapturedRuntimeFixture } from "./capture-fixture";
 import { WEB_NODE_REJECTED_ROWS_NOTE, webNodeReadWithRejectedRows } from "../rejected-rows";
 import { WEB_LLM_WITHHELD_TEXT } from "../../withheld";
 
@@ -70,43 +68,41 @@ const WHERE = [{ field: "price", lessThan: 50 }, { field: "name", contains: ["ea
 
 async function explore() {
   const stubbed = stub();
-  const runtime = createWebAutomationLlmEvidenceRuntime(stubbed.gateway);
-  const detected = await runtime.executeTool({ ...PROJECT, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
-  const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
+  const runtime = createCapturedRuntimeFixture(stubbed.gateway);
+  // The read detects its own list (the detection tool is retired, t1103): naming none, it reads the page's largest.
   const ran = await runtime.executeTool({
     ...PROJECT, callId: "call.run", toolId: WEB_LLM_RUN_NODE_TOOL_ID,
-    value: { node: "web.output.dom-extract_list", parameters: { extractList: { handle, fields: { name: "product-name", price: "product-price" }, where: WHERE } }, consequences: [] }
+    value: { node: "web.output.dom-extract_list", parameters: { extractList: { fields: { name: "product-name", price: "product-price" }, where: WHERE } }, consequences: [] }
   });
   return { ran, runtime, stubbed };
 }
 
-test("an exploring list read shows the model the rows each condition rejected, beside the rows it kept", async () => {
+test("an exploring list read tells the model how many rows each condition rejected, and shows it no row: the rows are private to the capture", async () => {
   const { ran, stubbed } = await explore();
-  assert.equal(ran.resultCode, "web.inspect.succeeded");
+  assert.equal(ran.resultCode, "web.inspect.succeeded", JSON.stringify(ran.evidence).slice(0, 400));
   // The one command that went out asked for the samples.
   const dispatched = stubbed.commands.find((command) => command.actionType === "web.dom.extract_list");
   assert.equal(dispatched?.parameters.rejectedSamples, true);
   // An exploration read asks for every row, never the kept rows alone a replay asks for (`./replay.test.ts`).
   assert.equal(Object.hasOwn((dispatched?.parameters.extractList as JsonObject | undefined) ?? {}, "answer"), false);
   const read = (ran.evidence as JsonObject).read as JsonObject;
-  assert.deepEqual(read.extracted, [{ name: "Basic Earbuds", price: "$19" }]);
-  // Only the condition that rejected something, by its position in `where`,
-  // with its count and the rows, each its values in the order of `fields`: the
-  // true earbuds among them.
-  assert.deepEqual(read.rejectedRows, {
-    fields: ["name", "price"],
-    conditions: [{ where: 1, rejected: 3, rows: SAMPLED.map((sampled) => [sampled.name, sampled.price]) }]
-  });
+  // A captured read is shown counts and no values (`docs/architecture/dataset-captures.md`, "Model presentation"): the kept
+  // rows and the rejected samples are removed before the model's view is projected, so it is told how many each
+  // condition rejected (`where` 1 rejected 3) and never which rows.
+  assert.equal(read.extracted, undefined);
+  assert.equal(read.rejectedRows, undefined);
+  assert.deepEqual((read.readCounts as JsonObject).conditions, { applied: 4, kept: 1, rejected: [0, 3], unfiltered: false });
+  assert.equal(JSON.stringify(ran.evidence).includes(TRUE_EARBUDS), false);
   // Inside the evidence, never a new member of the execution result.
   for (const key of Object.keys(ran)) assert.equal(WEB_LLM_EVIDENCE_RESULT_KEYS_CORE_READS.includes(key), true, key);
 });
 
 test("the samples are never in what the Flow keeps, and a playback of it never asks for every rejected row", async () => {
   const { ran, runtime, stubbed } = await explore();
-  // The exploring model saw the true earbuds, on a command that asked for them...
+  // The exploring read's command asked for the samples, and neither the model's view of it...
   assert.equal(stubbed.commands.find((command) => command.actionType === "web.dom.extract_list")?.parameters.rejectedSamples, true);
-  assert.equal(JSON.stringify(ran.evidence).includes(TRUE_EARBUDS), true);
-  // ...and nothing else holds them. Not the draft statement: not its
+  assert.equal(JSON.stringify(ran.evidence).includes(TRUE_EARBUDS), false);
+  // ...nor anything else holds them. Not the draft statement: not its
   // parameters, not its replay record.
   assert.equal(JSON.stringify(ran.draft).includes(TRUE_EARBUDS), false);
   const kept = ran.draft?.ranWith?.parameters as JsonObject;

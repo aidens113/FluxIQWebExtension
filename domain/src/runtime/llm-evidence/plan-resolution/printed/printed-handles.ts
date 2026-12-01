@@ -2,7 +2,7 @@
 //
 // The packet store holds every element of a capture, and the page view prints
 // only some of them: an element with no words of its own and no control is
-// left out (`../page-view/line/choice.ts`). Its handle still sits in the
+// left out (`../../page-view/line/choice.ts`). Its handle still sits in the
 // numbering gap between two printed ones, and a candidate that guessed one --
 // lane B's `t551`, `t560` and `t570`, between a printed `t550` and `t555`
 // (`run-mv0fu9pb-57454dc4`, 0058) -- resolved to a card wrapper it had never
@@ -16,7 +16,7 @@
 // handles in its values (a failure packet's repair candidates). Either way only
 // a handle the capture holds (`held`) counts.
 
-import { canonicalWebLlmTargetHandle } from "../handle-spelling";
+import { canonicalWebLlmTargetHandle } from "../../handle-spelling";
 
 const AT_LINE_START = /^[ \t]*((?:t|target\.)[1-9][0-9]{0,5})(?![\p{L}\p{N}_.])/gmu;
 const ANYWHERE = /(?<![\p{L}\p{N}_.])(?:t|target\.)[1-9][0-9]{0,5}(?![\p{L}\p{N}_])/gu;

@@ -23,11 +23,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { FluxIQ } from "fluxiq";
 import type { AutomationStudioFailureRecord } from "fluxiq/automation";
-import { parseAutomationStudioFailureRecord } from "fluxiq/automation";
+import { automationStudioDatasetCaptureData, parseAutomationStudioFailureRecord } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
 import type { FluxIQRuntimeCommand, FluxIQRuntimeCommandResult } from "fluxiq/runtime";
 import { WEB_AUTOMATION_WITHHELD_COMPARISON_TEXT } from "../../sensitivity";
 import { createWebAutomationRuntimeAdapter } from "../adapter";
+import { captureReaderPrograms, completeCapture, inBuildScope } from "./captured-read";
 
 type GatewayActionResult = {
   commandId: string;
@@ -44,10 +45,16 @@ const typeCommand: FluxIQRuntimeCommand = {
   parameters: { selector: "[data-testid=\"payment\"]" }
 };
 
-/** The adapter driven against a fake FluxIQ, as `adapter.test.ts` drives it. */
-async function runCommand(result: GatewayActionResult, command: FluxIQRuntimeCommand = typeCommand): Promise<FluxIQRuntimeCommandResult> {
+/**
+ * The adapter driven against a fake FluxIQ, as `adapter.test.ts` drives it. A read (`captureRows` given) is answered
+ * beside a complete capture of those rows, as every read must be (ed147b910).
+ */
+async function runCommand(result: GatewayActionResult, command: FluxIQRuntimeCommand = typeCommand, captureRows?: JsonObject[]): Promise<FluxIQRuntimeCommandResult> {
+  const capture = captureRows === undefined ? undefined : completeCapture(captureRows, "scalar");
+  const answered: GatewayActionResult = capture === undefined ? result : { ...result, payload: { ...result.payload, ...capture.payload } };
   const fluxiq = {
     programs: {
+      ...(capture === undefined ? {} : { automationStudio: captureReaderPrograms(capture.reader) }),
       clientGateway: {
         snapshot: () => ({
           sessions: [{
@@ -56,11 +63,11 @@ async function runCommand(result: GatewayActionResult, command: FluxIQRuntimeCom
           }]
         })
       },
-      automationStudioClientGateway: { executeAction: async () => result }
+      automationStudioClientGateway: { executeAction: async () => answered }
     }
   } as unknown as FluxIQ;
   const adapter = createWebAutomationRuntimeAdapter({ fluxiq });
-  return await adapter.execute(command, {});
+  return await inBuildScope(() => adapter.execute(command, {}));
 }
 
 const producerSentinel = "SENTINEL-VALUE-A-PRODUCER-SHOULD-HAVE-WITHHELD";
@@ -338,7 +345,9 @@ for (const [what, validation] of readValidations) {
       status: "succeeded",
       message: "Value extracted.",
       payload: sensitivePayload({ actionType: "web.dom.extract", validation, extracted: producerSentinel })
-    }, extractCommand);
+    }, extractCommand, []);
+    // The page refuses the read, so its capture holds no row; the inline value is what a producer with its redaction removed would add.
+    assert.equal(result.status, "succeeded", result.message);
     assert.equal(JSON.stringify(result).includes(producerSentinel), false, "nothing read off a sensitive control reaches an attempt trace");
     const action = (result.payload as JsonObject).result as JsonObject;
     assert.equal("extracted" in action, false, "the field is absent, not emptied");
@@ -357,6 +366,8 @@ test("an ordinary element's extracted value reaches the runtime result", async (
       validation: { status: "none", reason: "evidence-only" },
       extracted: "synthetic-control-text"
     })
-  }, extractCommand);
-  assert.equal(((result.payload as JsonObject).result as JsonObject).extracted, "synthetic-control-text", "redaction stays targeted, or no read returns anything");
+  }, extractCommand, [{ value: "synthetic-control-text" }]);
+  assert.equal(result.status, "succeeded", result.message);
+  // A read's value arrives as its private capture's row, not as an inline `extracted` (ed147b910).
+  assert.deepEqual(automationStudioDatasetCaptureData.of(result.payload)?.records, [{ value: "synthetic-control-text" }], "redaction stays targeted, or no read returns anything");
 });

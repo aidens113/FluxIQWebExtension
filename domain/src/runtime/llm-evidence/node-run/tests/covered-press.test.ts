@@ -136,11 +136,12 @@ test("a timed popup with no way out the runtime presses opens over the control: 
   assert.equal(evidence.detail.next, `Nothing was done: layer ${evidence.detail.instead[0]} covers ${storeButton}. Press ${closer} first; it closes that layer. `
     + `Do not press ${storeButton} again while ${evidence.detail.instead[0]} covers it: that press is refused the same way. Once the layer is gone, press ${storeButton} again.`);
   assert.equal(evidence.detail.target, storeButton, "the control kept its handle behind the popup (C1)");
-  // The page comes back with the popup in it, and names it (C3, C9).
-  assert.equal(evidence.page.schemaVersion, "web-llm-page.v4");
+  // The page comes back with the popup in it, and names it (C3, C9). Its view is published beside the
+  // refusal as the current view (`../../page-view/retained/`, t1103); the page record keeps the rest.
+  assert.equal(evidence.page.schemaVersion, "web-llm-page.v5");
   const cover = evidence.detail.instead[0]!;
-  assert.match(shownPageText(evidence.page), new RegExp(`^COVERING ${cover} "Get \\$10 off your first pickup order"`, "mu"));
-  assert.match(shownPageText(evidence.page), new RegExp(`^${storeButton} button "Pickup or delivery\\?" covered-by ${cover}$`, "mu"));
+  assert.match(shownPageText(evidence), new RegExp(`^COVERING ${cover} "Get \\$10 off your first pickup order"`, "mu"));
+  assert.match(shownPageText(evidence), new RegExp(`^${storeButton} button "Pickup or delivery\\?" covered-by ${cover}$`, "mu"));
 
   // The popup's own control, from the page the refusal handed back, is pressed next.
   const dismissed = await call(runtime, CLICK, { target: { handle: shownHandle(evidence, "Apply") } });
@@ -172,7 +173,7 @@ test("a modal dialog over the control whose only control confirms refuses the pr
   assert.equal(refused.resultCode, "web.action.rejected.blocked_by_dialog");
   const evidence = refused.evidence as { detail: { reason: string; instead: string[] }; page: { page: string } };
   assert.equal(evidence.detail.reason, "covered_by_layer");
-  assert.match(shownPageText(evidence.page), new RegExp(`^DIALOG ${evidence.detail.instead[0]} "Choose a store" modal`, "mu"));
+  assert.match(shownPageText(evidence), new RegExp(`^DIALOG ${evidence.detail.instead[0]} "Choose a store" modal`, "mu"));
   assert.deepEqual(page.clicks, []);
 });
 
@@ -194,7 +195,7 @@ test("a handle the page no longer has is refused with the page as it now stands,
   assert.equal(refused.resultCode, "web.action.rejected.target_unobserved");
   const evidence = refused.evidence as { detail: { reason: string }; page?: { schemaVersion: string; location: string } };
   assert.equal(evidence.detail.reason, "handle_not_in_packet");
-  assert.equal(evidence.page?.schemaVersion, "web-llm-page.v4");
+  assert.equal(evidence.page?.schemaVersion, "web-llm-page.v5");
   assert.equal(evidence.page?.location, URL);
   const pressed = await call(runtime, CLICK, { target: { handle: shownHandle(evidence, "Wireless earbuds") } });
   assert.equal(pressed.resultCode, "web.action.succeeded");

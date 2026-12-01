@@ -1,7 +1,7 @@
 // The re-author reruns the Flow's own extraction and reads what it reads.
 //
 // End to end over the path `run-munnhi5q-4867dabe` (2026-09-29) broke: the
-// build detects a list and runs its extraction by handle, the Flow is assembled
+// build reads a list, which detects it and issues its handle, the Flow is assembled
 // with the request resolved, and the re-author -- a new evidence loop, handed
 // that Flow as its draft with every `selector` withheld -- reruns the step
 // amended. It was refused `target_unobserved` / `extraction_handle_required`,
@@ -14,10 +14,9 @@ import test from "node:test";
 import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../../output-nodes";
-import type { WebLlmRepeatingStructure } from "../structure";
 import { CAPTURED_DETECTIONS } from "../structure/tests/captured-detections";
-import { createWebAutomationLlmEvidenceRuntime } from "../tools";
-import { WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID } from "../vocabulary";
+import { createCapturedRuntimeFixture } from "../node-run/tests/capture-fixture";
+import { WEB_LLM_RUN_NODE_TOOL_ID } from "../vocabulary";
 
 const SCOPE = { projectId: "project.one", flowId: "flow.one" } as const;
 const CAPTURE = CAPTURED_DETECTIONS["product-catalog-largest"];
@@ -25,7 +24,9 @@ const EXTRACT_NODE = webAutomationOutputNodeId("web.dom.extract_list");
 
 test("an amended rerun of the Flow's own extraction reaches the page with what the draft withheld", async () => {
   const reads: JsonObject[] = [];
-  const runtime = createWebAutomationLlmEvidenceRuntime({
+  // Every read hands back a complete capture of what it read, read back through
+  // the host's own reader (t1106); the fixture frames this page's answer so.
+  const runtime = createCapturedRuntimeFixture({
     eligibleSessionIds: () => ["session.one"],
     structureDetectionSessionIds: () => ["session.one"],
     executeAction: async (_sessionId, command) => {
@@ -40,15 +41,18 @@ test("an amended rerun of the Flow's own extraction reaches the page with what t
   const look = (callId: string) => inBuild(() => runtime.executeTool({ ...SCOPE, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } }), "fresh");
   const extract = (callId: string, extractList: JsonObject) => inBuild(() => runtime.executeTool({ ...SCOPE, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: EXTRACT_NODE, parameters: { extractList }, consequences: [] } }));
 
-  // The build.
+  // The build. A read detects its own list and issues the list's handle on the
+  // step it becomes (t1038); the model has no detection to call (t1103).
   await look("call.opening");
-  const detected = await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} }));
-  const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
-  const byHandle = { handle, fields: { name: "product-name", price: "product-price" }, minItems: 0 };
-  assert.equal((await extract("call.extract", byHandle)).resultCode, "web.inspect.succeeded");
+  const fields = { name: "product-name", price: "product-price" };
+  const read = await extract("call.extract", { fields, minItems: 0 });
+  assert.equal(read.resultCode, "web.inspect.succeeded");
+  const handle = ((read.draft as { ranWith?: { parameters?: { extractList?: JsonObject } } }).ranWith?.parameters?.extractList?.handle);
+  assert.match(String(handle), /^extraction\.\d+$/u);
+  const byHandle = { handle: handle as string, fields, minItems: 0 };
   // The Flow is assembled: the step is kept resolved.
   const assembled = await runtime.resolvePlanNodeParameters({ ...SCOPE, nodeDefinitionId: EXTRACT_NODE, parameters: { extractList: byHandle }, declaredConsequences: [] });
-  assert.equal(assembled.status, "resolved");
+  assert.equal(assembled.status, "resolved", JSON.stringify(assembled));
   const kept = (assembled as { parameters: JsonObject }).parameters.extractList as { item: string; fields: Record<string, JsonObject> };
 
   // The re-author, a new loop, reruns the step as its draft showed it, with a condition added.
