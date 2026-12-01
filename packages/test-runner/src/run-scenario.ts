@@ -93,7 +93,7 @@ export type RunScenarioOptions = { repositoryRoot: string; fluxiqRepositoryRoot:
   demonstration?: Readonly<{ demonstration: ScenarioDemonstration; dryRun: boolean }> };
 /**
  * `observation` carries the `RunEvaluation` fields only the lane that ran can
- * know, and `evaluation` is the run's own `RunEvaluation` built from it â€” the
+ * know, and `evaluation` is the run's own `RunEvaluation` built from it — the
  * same judgement the bench records per corpus row, also persisted in the
  * bundle as `evaluation.json`. Both are absent on the existing and clone
  * targets, which run a pre-existing Flow on no evaluation lane.

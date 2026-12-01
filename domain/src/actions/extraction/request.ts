@@ -129,7 +129,7 @@ export type WebAutomationExtractFieldSpec = {
 export type WebAutomationExtractFieldMark = "badge" | "flag" | "state";
 
 /** What a `lines` field puts between two of its container's lines. */
-export const WEB_AUTOMATION_EXTRACT_LINE_SEPARATOR = " Ã‚Â· ";
+export const WEB_AUTOMATION_EXTRACT_LINE_SEPARATOR = " · ";
 
 /** One field: today's string grammar, or the structured spec. */
 export type WebAutomationExtractField = string | WebAutomationExtractFieldSpec;

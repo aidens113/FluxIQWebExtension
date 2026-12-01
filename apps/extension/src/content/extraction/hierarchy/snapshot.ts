@@ -1,4 +1,4 @@
-import { createAutomationStudioDatasetCaptureDigest } from "@fluxiq/contracts/records";
+import { createAutomationStudioDatasetCaptureDigest } from "@fluxiq/contracts/dataset-capture-digest";
 import type { WebAutomationHierarchyNode } from "@fluxiq-web-extension/domain/client";
 import { captureJsonTokens as hierarchyJsonTokens } from "../capture-stream";
 import { hierarchyLiveState } from "./live-state";
