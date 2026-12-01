@@ -113,8 +113,10 @@ assert.deepEqual(
   { item: "li", fields: { title: "h3" } },
   "a paginate with no next link"
 );
-// The domain's record bound, as the page bound above: a Flow asking for more reads at most this many.
-assert.equal(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, maxItems: 5_000 } }).extractList?.maxItems, WEB_AUTOMATION_EXTRACT_MAX_ITEMS);
+// No record bound (t1106, `ed147b910`; user, 2026-11-28: "Preview limits never limit captured data"): an explicit
+// maxItems is the author's own read limit and arrives as written, past the retired 1,000.
+assert.equal(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, maxItems: 5_000 } }).extractList?.maxItems, 5_000);
+assert.ok(5_000 > WEB_AUTOMATION_EXTRACT_MAX_ITEMS, "the retired bound no longer applies");
 // `minItems` (D4). Absent, the page applies 1, so a list matching nothing fails;
 // 0 is how a Flow says an empty list is an answer, and it must survive the lift.
 assert.deepEqual(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, minItems: 0 } }).extractList, { item: "li", fields: { title: "h3" }, minItems: 0 }, "zero is a declaration, not an absent minimum");
@@ -129,9 +131,10 @@ assert.equal(mapped("web.dom.extract_list", { extractList: { item: "li", fields:
 const droppedMinimums: Array<[why: string, minItems: JsonValue, maxItems?: JsonValue]> = [
   ["a negative minimum", -1],
   ["a minimum sent as a string is not read as a number", "1"],
-  ["a minimum above the maximum", 5, 3],
-  ["a minimum above the bound a request naming no maximum is held to", WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 1]
+  ["a minimum above the maximum", 5, 3]
 ];
+// A request naming no maximum reads unbounded (t1106), so no minimum is above its bound: past the retired 1,000 it stays.
+assert.equal(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, minItems: WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 1 } }).extractList?.minItems, WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 1);
 for (const [why, minItems, maxItems] of droppedMinimums) {
   const lifted = mapped("web.dom.extract_list", {
     extractList: { item: "li", fields: { title: "h3" }, minItems, ...(maxItems === undefined ? {} : { maxItems }) }
@@ -319,8 +322,15 @@ for (const browserFrameUrlPath of ["", "http://127.0.0.1:5174/payment", "/paymen
 assert.deepEqual(mapped("web.dom.select", { selector: "#country", option: { by: "label", label: "Ireland" } }).option, { by: "label", label: "Ireland" });
 assert.deepEqual(mapped("web.dom.select", { selector: "#country", option: { by: "index", index: 0 } }).option, { by: "index", index: 0 }, "the first option is index 0");
 assert.deepEqual(mapped("web.dom.select", { selector: "#country", option: { by: "value", value: "" } }).option, { by: "value", value: "" }, "an option's value may legitimately be empty");
-assert.equal(mapped("web.dom.select", { selector: "#country", option: { by: "label" } }).option, undefined);
-assert.equal(mapped("web.dom.select", { selector: "#country", option: { label: "Ireland" } }).option, undefined, "without `by`, nothing says how to match");
+// An unreadable option is not lifted, and a select left naming no option is refused at once, never dispatched to press on
+// with whatever option stands (t1081, `e765f8bbe`).
+for (const [option, why] of [[{ by: "label" }, "a label match with no label"], [{ label: "Ireland" }, "without `by`, nothing says how to match"]] as const) {
+  const command = webAutomationActionFromGatewayCommand({ commandId: "command.select", actionType: "web.dom.select", parameters: { selector: "#country", option } });
+  assert.equal("status" in command, true, why);
+  const rejection = command as WebAutomationActionRejection;
+  assert.equal(rejection.failure.code, WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, why);
+  assert.equal(rejection.message, "Not dispatched: this select names no option it can choose.", why);
+}
 
 assert.deepEqual(mapped("web.dom.scroll", { scroll: { mode: "by", y: 640 } }).scroll, { mode: "by", y: 640 });
 assert.deepEqual(mapped("web.dom.scroll", { selector: "#row-40", scroll: { mode: "toElement" } }).scroll, { mode: "toElement" });
@@ -371,9 +381,12 @@ assert.deepEqual(webAutomationActionFromGatewayCommand({ commandId: "command.sna
 // type, and the pairs refused whole must be exactly these five, so a schema
 // that starts or stops requiring a lifted field shows up here, not on a page.
 const LIFTED_PARAMETER_NAMES = ["browserTabId", "tabId", "browserFrameId", "frameId", "browserFrameUrlPath", "newTab", "option", "scroll", "wait", "modifiers", "checked", "submit", "assert", "extractList", "upload", "dialog", "tab", "download"];
+// A select is sent a readable option beside the unreadable field, since a select naming no option is refused on its own
+// (t1081, above); its unreadable option is therefore refused too, which is the sixth pair.
+const matrixBase = (actionType: WebAutomationActionType): JsonObject => (actionType === "web.dom.select" ? { option: { by: "index", index: 0 } } : {});
 const refusedPairs = WEB_AUTOMATION_ACTION_TYPES.flatMap((actionType) => LIFTED_PARAMETER_NAMES
-  .filter((name) => "status" in webAutomationActionFromGatewayCommand({ commandId: "command.matrix", actionType, parameters: { [name]: "unreadable" } }))
+  .filter((name) => "status" in webAutomationActionFromGatewayCommand({ commandId: "command.matrix", actionType, parameters: { ...matrixBase(actionType), [name]: "unreadable" } }))
   .map((name) => `${actionType} ${name}`));
-assert.deepEqual(refusedPairs.sort(), ["web.browser.tab tab", "web.dom.assert assert", "web.dom.dialog dialog", "web.dom.extract_list extractList", "web.dom.upload upload"]);
+assert.deepEqual(refusedPairs.sort(), ["web.browser.tab tab", "web.dom.assert assert", "web.dom.dialog dialog", "web.dom.extract_list extractList", "web.dom.select option", "web.dom.upload upload"]);
 
 console.log("Web automation gateway command parameter tests passed.");

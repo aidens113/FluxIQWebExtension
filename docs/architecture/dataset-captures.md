@@ -144,17 +144,40 @@ transport/work unit, never total records, node depth or value length.
 
 ## Model presentation and authoring gate
 
-Raw read previews are metadata-only: `sampledCount: 0`, explicit source/count
-kind, total and omitted counts, and selected count where applicable. No fixed
-first-eight rows, character cap or depth cap substitutes for the model's token
-allowance. Later processed-output inspection belongs to central token-based
-presentation; it must remain separate from full computational inputs.
+The client's read preview on the wire is metadata-only: `sampledCount: 0`,
+explicit source/count kind, total and omitted counts, and selected count where
+applicable. The domain rebuilds it for the model (t1122,
+`domain/src/runtime/llm-evidence/node-run/read/row-preview.ts`): `values` are
+the rows the read returns to the Flow (its selected rows where it selected, else
+every captured row), read from the private capture the domain attached to the
+trusted answer, in order and whole, while their estimated tokens fit the
+model-view allowance the page view uses (20,000 estimated tokens by default,
+`page-view/lean/allowance.ts`; Core's UTF-8 bytes / 3 estimator). A row that
+does not fit ends the preview; nothing is cut inside a row. `sampledCount` and
+`omittedCount` say how many were and were not shown, `estimate` names the
+allowance and the estimate as estimates, and a `note` says, when rows were left
+out, that every row is captured and passed on whole. This is the user's
+2026-11-28 rule: "show a full list while it fits", only in what the model sees.
+Each shown row passes the read screen (denied keys left out, credential-shaped
+strings withheld), and the shown-address rule counts the addresses those rows
+hold, so the model may follow a link only a shown row carries. No fixed
+first-eight rows, character cap or depth cap substitutes for the token
+allowance, and none of it reaches the capture, the Flow's rows, replay or a saved
+result. Processed-output inspection remains Core's token-based presentation,
+separate from full computational inputs.
 
 Captured payloads remove obsolete rejected-row and kept-value hints before
-summary readers inspect them. Model projection admits only canonical references,
-receipts, counts, coverage, preview metadata and a validated pager place. Unknown
-client fields and getters cannot supply model evidence; complete private values
-remain available to execution and authorized processing.
+summary readers inspect them; the browser no longer collects rejected rows
+(t1106), and per-condition rejected counts remain. t1122 removed what was left
+of the request: no command asks for `rejectedSamples` (neither an exploring
+read nor a Flow's `"alone"`), the list reader has no `sampleRejected` option,
+the continued-read checkpoint carries no samples, observations or marks, and the
+item-offer marks module is gone. The domain's readers of those members stay,
+for recordings made before t1106 that the offline engine still replays. Model projection admits only
+canonical references, receipts, counts, coverage, the preview above and a
+validated pager place. Unknown client fields and getters cannot supply model
+evidence; complete private values remain available to execution and authorized
+processing.
 
 The hierarchy action is registered and exposes complete graphs for saved/replayed
 execution. Legacy list authoring remains available until generic array expansion,

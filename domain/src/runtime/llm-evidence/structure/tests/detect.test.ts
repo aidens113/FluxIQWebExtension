@@ -146,8 +146,9 @@ async function detect(runtime: WebAutomationLlmEvidenceRuntime, value: JsonObjec
  */
 /**
  * A stale handle's refusal (t477): the reason and handle, a `next` that says to
- * use the newest view or the whole page -- or the handle in `instead` when one is
- * named -- and the page as this call captured it, at `location`.
+ * use a handle the current view prints -- or the handle in `instead` when one is
+ * named -- and the page as this call captured it, at `location`. The whole-page
+ * capture it once also named is no tool the model has (t1103).
  */
 function assertStale(result: Awaited<ReturnType<typeof detect>>, reason: string, target: string, location: string, instead: string | undefined) {
   assert.equal(result.resultCode, "web.action.rejected.target_unobserved");
@@ -157,7 +158,8 @@ function assertStale(result: Awaited<ReturnType<typeof detect>>, reason: string,
   assert.equal(detail.reason, reason);
   assert.equal(detail.target, target);
   assert.deepEqual(detail.instead, instead === undefined ? undefined : [instead]);
-  assert.match(String(detail.next), instead === undefined ? /core\.full_page captures/u : /handle in instead/u);
+  assert.match(String(detail.next), instead === undefined ? /Use a handle printed in the current view of the page you are on/u : /handle in instead/u);
+  assert.doesNotMatch(String(detail.next), /core\.full_page/u);
   assert.equal((evidence.page as JsonObject).location, location);
 }
 
@@ -540,7 +542,7 @@ test("a page refusal about the target says which way the handle stopped naming o
   page = refusing("target_not_found", { url: LISTING, elements: page.elements! });
   const gone = await detect(runtime, { target });
   assert.deepEqual(gone, rejection("target_unobserved", { reason: "handle_no_longer_on_page", target, next: ((gone.evidence as JsonObject).detail as JsonObject).next! }));
-  assert.match(String(((gone.evidence as JsonObject).detail as JsonObject).next), /core\.full_page captures/u);
+  assert.match(String(((gone.evidence as JsonObject).detail as JsonObject).next), /Use a handle printed in the current view of the page you are on/u);
   page = refusing("ambiguous_target", { url: LISTING, elements: page.elements! });
   assert.deepEqual(await detect(runtime, { target }), rejection("target_unobserved", { reason: "handle_names_several_now", target }));
 
@@ -701,7 +703,10 @@ test("a page the client could not capture is a refusal the model can work around
     structureDetectionSessionIds: () => ["session.one"],
     executeAction: async () => ({ status: "failed" }),
   });
-  assert.deepEqual(await detect(failing), rejection("page_unreadable"));
+  // No page was read, so the answer says the view is unavailable rather than
+  // leaving an earlier view standing as the current one (t1103, `page-view/retained/memory.ts`).
+  const refused = rejection("page_unreadable");
+  assert.deepEqual(await detect(failing), { ...refused, evidence: { ...refused.evidence, pageView: null, judgeState: null, viewStatus: "unavailable" } });
 });
 
 test("the production binding offers detection only to a client that declares it", async () => {
@@ -775,7 +780,10 @@ test("an inferred scroll feed is told as Next page too, and its binding keeps th
   assert.deepEqual(kept.ok && kept.binding.extractList.paginate, { mode: "scroll", maxScrolls: WEB_AUTOMATION_EXTRACT_MAX_PAGES });
 });
 
-/** What a handle no view of this page printed is told (`../rejection-next/next-sentence.ts`, t1034). */
+/**
+ * What a handle no view of this page printed is told (`../rejection-next/next-sentence.ts`, t1034): the current view,
+ * since the whole-page capture is no tool the model has (t1103).
+ */
 function notInPacketNext(handle: string): string {
-  return `Nothing was done: ${handle} is not a handle of this page's views. A handle names an element of the page view that printed it, and one printed on another page names nothing here. Use a handle the newest view of this page prints -- the page every result carries, with its changes applied, or the whole page core.full_page captures; to detect or read a list that another page shows, go to that page first and name the list there by a handle its own view prints.`;
+  return `Nothing was done: ${handle} is not a handle of this page's views. A handle names an element of the page view that printed it, and one printed on another page names nothing here. Use a handle printed in the current view. To read a list that another page shows, go to that page first and name the list there by a handle its own view prints.`;
 }

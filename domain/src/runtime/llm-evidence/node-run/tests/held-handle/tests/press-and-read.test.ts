@@ -11,8 +11,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../../..";
+import { WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../../..";
 import { shownHandle } from "../../../../page-view/tests/shown-page-lines";
+import { createCapturedRuntimeFixture } from "../../capture-fixture";
 
 const PROJECT = { projectId: "project.one", flowId: "flow.one" };
 const SNAPSHOT = "web.output.dom-capture_snapshot";
@@ -26,7 +27,7 @@ const ITEM = "https://hardware.test/item/brass-hinge";
 /** The header's basket link. */
 const BASKET: JsonObject = { tagName: "a", selector: "header > a.basket", visibleText: "Basket (2)", attributes: { href: "/basket" } };
 
-type Shop = { runtime: ReturnType<typeof createWebAutomationLlmEvidenceRuntime>; commands: string[]; go(url: string, document: number, basket: boolean): void };
+type Shop = { runtime: ReturnType<typeof createCapturedRuntimeFixture>; commands: string[]; go(url: string, document: number, basket: boolean): void };
 
 function shop(): Shop {
   let at = { url: RESULTS, document: 1, basket: true };
@@ -42,7 +43,7 @@ function shop(): Shop {
       return { status: "succeeded", payload: { snapshot: { url: at.url, title: "Hardware", interactiveElements: [...(at.basket ? [BASKET] : []), ...own], evidence: { navigation: { timeOrigin: at.document } } } } };
     }
   };
-  return { runtime: createWebAutomationLlmEvidenceRuntime(gateway), commands, go: (url, document, basket) => { at = { url, document, basket }; } };
+  return { runtime: createCapturedRuntimeFixture(gateway), commands, go: (url, document, basket) => { at = { url, document, basket }; } };
 }
 
 /** The basket link's handle as the results page printed it, with the browser then on the sorted results (still showing it) or the item page (not). */

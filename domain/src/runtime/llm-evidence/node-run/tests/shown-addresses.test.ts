@@ -113,8 +113,7 @@ test("a query the build never met is refused, even on a path it was shown", asyn
 
 test("a site search the build performed may be run again with other words, and only that", async () => {
   const site = bigbox();
-  await arrive(site);
-  const looked = await call(site, "call.look", { node: SNAPSHOT, parameters: {} });
+  const looked = await arrive(site);
   const box = handleOf(looked, "Search");
   const go = handleOf(looked, "Go");
   assert.equal((await call(site, "call.type", { node: TYPE, parameters: { target: { handle: box }, text: "paper towels" } })).resultCode, "web.action.succeeded");
@@ -153,8 +152,7 @@ test("a replay of a saved step navigates where the step says, as it always did",
 
 test("a new build of the flow, under another build id, starts with nothing its last build was shown or searched (t743)", async () => {
   const site = bigbox();
-  await arrive(site);
-  const results = await search(site, {});
+  const results = await search(site, {}, await arrive(site));
 
   // The next build re-arms the rule: it has not searched. It opens on a blank
   // tab, because a look reads the page as it stands and the results page would
@@ -171,8 +169,7 @@ test("a new build of the flow, under another build id, starts with nothing its l
 // build had been shown. What a build was shown and typed belongs to the build.
 test("a second brief's fresh opening keeps what the first brief was shown and typed: its search page is admitted (t743)", async () => {
   const site = bigbox();
-  await arrive(site, { callScope: "brief-1" });
-  const results = await search(site, { callScope: "brief-1" });
+  const results = await search(site, { callScope: "brief-1" }, await arrive(site, { callScope: "brief-1" }));
 
   site.blank();
   await arrive(site, { callScope: "brief-2" });
@@ -201,8 +198,7 @@ test("a reset brief may go to a page the first brief stood on, which no page it 
 test("a host restarted mid-build still admits, for a later brief, what an earlier brief was shown and typed (t743)", async () => {
   const store = coreBuildStateStore();
   const site = bigbox({ store });
-  await arrive(site, { callScope: "brief-1" });
-  const results = await search(site, { callScope: "brief-1" });
+  const results = await search(site, { callScope: "brief-1" }, await arrive(site, { callScope: "brief-1" }));
 
   const restarted = bigbox({ store });
   await arrive(restarted, { callScope: "brief-2" });
@@ -250,8 +246,7 @@ test("a round that continues the Flow may go to the Flow's own step address, fro
 
 test("a round that continues the Flow forgets nothing its build was shown and searched", async () => {
   const site = bigbox();
-  await arrive(site);
-  const looked = await call(site, "call.look", { node: SNAPSHOT, parameters: {} });
+  const looked = await arrive(site);
   await call(site, "call.type", { node: TYPE, parameters: { target: { handle: handleOf(looked, "Search") }, text: "paper towels" } });
   await call(site, "call.press", { node: CLICK, parameters: { target: { handle: handleOf(looked, "Go") } } });
   const results = site.location()!;
@@ -268,8 +263,12 @@ test("held calls count only on Core's own opening look, never on a call Core did
   const held = [{ node: NAVIGATE, parameters: { url: FLOW_ITEM } }];
 
   for (const callId of ["call.held", "initial.core.run_node", "initial.model.1"]) {
-    const sent = await exec(site.runtime, { ...PROJECT, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START, value: { node: SNAPSHOT, parameters: {}, consequences: [], held } });
+    // Any call the model may still make carries no `held`; a look is no call of the model's at all (t1103).
+    const sent = await exec(site.runtime, { ...PROJECT, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START, value: { node: NAVIGATE, parameters: { url: START }, consequences: [], held } });
     assert.equal(sent.resultCode, "web.action.rejected.invalid_input", callId);
+    assert.equal((sent.evidence as { detail?: { reason?: string } }).detail?.reason, "unexpected_input_keys", callId);
+    const looked = await exec(site.runtime, { ...PROJECT, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START, value: { node: SNAPSHOT, parameters: {}, consequences: [], held } });
+    assert.equal(looked.resultCode, "web.look.retired", callId);
   }
   const went = await call(site, "call.flow-step", { node: NAVIGATE, parameters: { url: FLOW_ITEM } });
   assert.equal(went.resultCode, "web.action.rejected.address_not_shown");
@@ -279,8 +278,8 @@ test("held calls count only on Core's own opening look, never on a call Core did
 test("a host restarted mid-build may still go where its build was shown before the restart, and nowhere else (t728)", async () => {
   const store = coreBuildStateStore();
   const site = bigbox({ store });
+  // The move's answer showed the build the page and its links.
   await arrive(site);
-  await call(site, "call.look", { node: SNAPSHOT, parameters: {} });
 
   const restarted = bigbox({ store });
   restarted.at(START);
@@ -319,21 +318,23 @@ test("every address a read returned may be followed, however many and however de
 
 /**
  * The build's opening look, then the move to the start location. The look
- * reads the page as it stands, so only the blank tab refuses it.
+ * reads the page as it stands, so only the blank tab refuses it. The move's
+ * answer carries the page the model reads next: there is no look to ask for
+ * it (user, 2026-11-28; `web.look.retired`, t1103).
  */
-async function arrive(site: ReturnType<typeof bigbox>, frame: Frame = {}): Promise<void> {
+async function arrive(site: ReturnType<typeof bigbox>, frame: Frame = {}) {
   const blank = site.location() === undefined;
   const opening = await call(site, "call.opening", { node: SNAPSHOT, parameters: {} }, { ...frame, opening: "fresh" });
   assert.equal(opening.resultCode, blank ? "web.action.rejected.not_at_start_location" : "web.inspect.succeeded");
   const went = await call(site, "call.start", { node: NAVIGATE, parameters: { url: START } }, frame);
   assert.equal(went.resultCode, "web.action.succeeded");
+  return went;
 }
 
-/** A site search typed into the page's own field, under `frame`: the results address it reached. */
-async function search(site: ReturnType<typeof bigbox>, frame: Frame): Promise<string> {
-  const looked = await call(site, "call.look", { node: SNAPSHOT, parameters: {} }, frame);
-  assert.equal((await call(site, "call.type", { node: TYPE, parameters: { target: { handle: handleOf(looked, "Search") }, text: "paper towels" } }, frame)).resultCode, "web.action.succeeded");
-  assert.equal((await call(site, "call.press", { node: CLICK, parameters: { target: { handle: handleOf(looked, "Go") } } }, frame)).resultCode, "web.action.succeeded");
+/** A site search typed into the page's own field, under `frame`, on the page `shown` handed the model: the results address it reached. */
+async function search(site: ReturnType<typeof bigbox>, frame: Frame, shown: { evidence: unknown }): Promise<string> {
+  assert.equal((await call(site, "call.type", { node: TYPE, parameters: { target: { handle: handleOf(shown, "Search") }, text: "paper towels" } }, frame)).resultCode, "web.action.succeeded");
+  assert.equal((await call(site, "call.press", { node: CLICK, parameters: { target: { handle: handleOf(shown, "Go") } } }, frame)).resultCode, "web.action.succeeded");
   return site.location()!;
 }
 
@@ -517,11 +518,12 @@ test("places beside repairs on a repair's opening both count (t648, t743)", asyn
 test("places on any call Core did not mark as its opening are an unexpected key, and count nothing (t743)", async () => {
   const site = library();
   await repairOpening(site, {}, undefined);
-  for (const node of [NAVIGATE, SNAPSHOT]) {
-    const sent = await exec(site.runtime, { ...LIBRARY_BUILD, callId: "call.places", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: LIBRARY_START, value: { node, parameters: node === NAVIGATE ? { url: PLACE_ITEM } : {}, consequences: [], places: [PLACE_ITEM] } });
-    assert.equal(sent.resultCode, "web.action.rejected.invalid_input", node);
-    assert.equal((sent.evidence as { detail?: { reason?: string } }).detail?.reason, "unexpected_input_keys", node);
-  }
+  const sent = await exec(site.runtime, { ...LIBRARY_BUILD, callId: "call.places", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: LIBRARY_START, value: { node: NAVIGATE, parameters: { url: PLACE_ITEM }, consequences: [], places: [PLACE_ITEM] } });
+  assert.equal(sent.resultCode, "web.action.rejected.invalid_input");
+  assert.equal((sent.evidence as { detail?: { reason?: string } }).detail?.reason, "unexpected_input_keys");
+  // A look is no call of the model's at all (t1103), places or none.
+  const looked = await exec(site.runtime, { ...LIBRARY_BUILD, callId: "call.places", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: LIBRARY_START, value: { node: SNAPSHOT, parameters: {}, consequences: [], places: [PLACE_ITEM] } });
+  assert.equal(looked.resultCode, "web.look.retired");
   assert.equal((await libraryCall(site, "call.place", { node: NAVIGATE, parameters: { url: PLACE_ITEM } })).resultCode, "web.action.rejected.address_not_shown");
   assert.deepEqual(site.navigations(), [LIBRARY_START]);
 });

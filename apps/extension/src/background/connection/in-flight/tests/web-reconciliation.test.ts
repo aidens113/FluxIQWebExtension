@@ -70,9 +70,10 @@ test("after a restart, a lost press is reported unknown and a lost typing a fail
 });
 
 test("a late copy of a command answered not_seen is refused as one that never reached the page", async () => {
-  // Session storage outlives the worker, so the browser vouches for what it never received.
-  const w = worker({ ...clientGatewayMemoryArea(), durable: true });
-  assert.deepEqual(await w.reconciliation.reconcile("cmd-press"), { commandId: "cmd-press", state: "not_seen" });
+  // The browser vouches for a session its own storage recorded: nothing on it arrived without being marked.
+  const w = worker(clientGatewayMemoryArea());
+  await w.reconciliation.sessionReady("session-1");
+  assert.deepEqual(await w.reconciliation.reconcile("cmd-press", { sessionId: "session-1" }), { commandId: "cmd-press", state: "not_seen" });
   assert.equal(await w.reconciliation.answerRepeat("cmd-press"), "refused");
   const [refused] = w.sent;
   assert.equal(refused?.status, "failed");

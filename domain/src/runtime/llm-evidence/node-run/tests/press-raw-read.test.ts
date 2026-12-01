@@ -14,8 +14,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../..";
+import { WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../..";
 import { webNodeWithoutPageRecord } from "../page-record";
+import { createCapturedRuntimeFixture } from "./capture-fixture";
 import { shownHandle, shownPageLines } from "../../page-view/tests/shown-page-lines";
 
 const PROJECT = { projectId: "project.privacy", flowId: "flow.privacy" };
@@ -43,7 +44,7 @@ function rawPage(bannerOpen: boolean, rawOnlyLink: boolean): JsonObject {
   if (bannerOpen) {
     elements.push({ tagName: "button", selector: "#privacy-ok", xpath: RAW_XPATH, classNames: [RAW_CLASS], attributes: { "data-testid": "privacy-accept", type: "button" }, visibleText: "Accept", bounds: { x: 1, y: 40, width: 10, height: 10 } });
   }
-  // Present only in the snapshot the click returns, never in a look: an address
+  // Present only in the snapshot the click returns, never in a capture: an address
   // the model is not shown once the raw copy stays out of its read.
   if (rawOnlyLink) elements.push({ tagName: "a", selector: "#hidden", xpath: "/html/body/div[3]/a", classNames: [RAW_CLASS], accessibleName: "Hidden", href: RAW_ONLY_LINK, bounds: { x: 1, y: 80, width: 10, height: 10 } });
   return { url: HOME, title: "Store", viewport: { width: 100, height: 100, scrollX: 0, scrollY: 0 }, interactiveElements: elements, focusedElement: { selector: "#privacy-ok", xpath: RAW_XPATH } };
@@ -100,7 +101,8 @@ function store() {
       return { status: "succeeded" };
     }
   };
-  return { runtime: createWebAutomationLlmEvidenceRuntime(gateway) };
+  // A read runs only on a complete capture of its source (t1106), which the fixture frames for the stub's read.
+  return { runtime: createCapturedRuntimeFixture(gateway) };
 }
 
 /** A call as Core's registry runs it: in the build's frame, marked as Core's opening of a fresh round only where Core would mark it. */
@@ -109,13 +111,18 @@ function call(site: ReturnType<typeof store>, callId: string, node: string, para
     () => site.runtime.executeTool({ ...PROJECT, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: HOME, value: { node, parameters, consequences: [] } }));
 }
 
-/** Arrive at the store and look, returning the look's packet. */
-async function arriveAndLook(site: ReturnType<typeof store>): Promise<Packet> {
+/**
+ * Arrive at the store, returning the navigation's packet. The page arrives on
+ * every result, so the navigation's answer is the page the model reads; there
+ * is no look to ask for it (user, 2026-11-28; `web.look.retired`, t1103).
+ */
+async function arrive(site: ReturnType<typeof store>): Promise<Packet> {
   const opening = await call(site, "call.opening", SNAPSHOT, {}, "fresh");
-  // The tab is blank until the navigation, and a page that cannot be read refuses even a look.
+  // The tab is blank until the navigation, and a page that cannot be read refuses even Core's opening look.
   assert.equal(opening.resultCode, "web.action.rejected.not_at_start_location");
-  assert.equal((await call(site, "call.start", NAVIGATE, { url: HOME })).resultCode, "web.action.succeeded");
-  return (await call(site, "call.look", SNAPSHOT, {})).evidence as Packet;
+  const started = await call(site, "call.start", NAVIGATE, { url: HOME });
+  assert.equal(started.resultCode, "web.action.succeeded");
+  return started.evidence as Packet;
 }
 
 function handleOf(packet: Packet, text: string): string {
@@ -124,8 +131,8 @@ function handleOf(packet: Packet, text: string): string {
 
 test("a click whose payload carries the raw snapshot returns no snapshot, element, resolution or visual target to the model", async () => {
   const site = store();
-  const looked = await arriveAndLook(site);
-  const pressed = await call(site, "call.dismiss", CLICK, { target: { handle: handleOf(looked, "Accept") } });
+  const arrived = await arrive(site);
+  const pressed = await call(site, "call.dismiss", CLICK, { target: { handle: handleOf(arrived, "Accept") } });
 
   assert.equal(pressed.resultCode, "web.action.succeeded");
   const packet = pressed.evidence as Packet;
@@ -146,7 +153,7 @@ test("a click whose payload carries the raw snapshot returns no snapshot, elemen
   assert.deepEqual(packet.read?.validation, VALIDATION);
   assert.equal(packet.read?.url, HOME);
   // And the page, as the compact view (t223), with the banner gone.
-  assert.equal(packet.schemaVersion, "web-llm-page.v4");
+  assert.equal(packet.schemaVersion, "web-llm-page.v5");
   assert.equal(Object.hasOwn(packet, "elements"), false, "no element list");
   const words = shownPageLines(packet).map((line) => line.words);
   assert.equal(words.includes("Accept"), false);
@@ -158,28 +165,37 @@ test("a click whose payload carries the raw snapshot returns no snapshot, elemen
   assert.deepEqual(pressed.draft?.replay?.produced, { records: (rawPage(false, true).interactiveElements as unknown[]).length });
 });
 
-test("a read node's own answer is still shown whole, without the page record it came with", async () => {
+// Since t1106 (`62042abc4`) a read answers the model with its complete
+// capture's receipt and counts, and the rows stay in the private capture
+// (`../read/capture-data.ts`). Since t1122 the model is also shown the rows the
+// read returns, as many as fit the model-view token allowance (user,
+// 2026-11-28: "show a full list while it fits"), read from that private capture
+// and never from the page record the client sent beside it.
+test("a read node's answer is its capture's receipt, counts and returned rows, without the page record it came with", async () => {
   const site = store();
-  const looked = await arriveAndLook(site);
-  const read = await call(site, "call.read", EXTRACT, { target: { handle: handleOf(looked, "Deals") } });
+  const arrived = await arrive(site);
+  const read = await call(site, "call.read", EXTRACT, { target: { handle: handleOf(arrived, "Deals") } });
 
   assert.equal(read.resultCode, "web.inspect.succeeded");
   const packet = read.evidence as Packet;
-  assert.deepEqual(packet.read?.extracted, { name: "Deals", url: "/deals/today" });
-  assert.deepEqual(packet.read?.validation, { status: "passed", expected: "a value is read", actual: "read" });
-  assert.equal(Object.hasOwn(packet.read!, "snapshot"), false);
-  assert.equal(Object.hasOwn(packet.read!, "element"), false);
-  assert.equal(Object.hasOwn(packet.read!, "resolution"), false);
-  assert.equal(JSON.stringify(read.evidence).includes(RAW_CLASS), false);
+  assert.deepEqual(Object.keys(packet.read!).sort(), ["coverage", "datasetCaptures", "kind", "preview", "recordsCapture"]);
+  assert.equal(packet.read?.kind, "captured_read");
+  const { estimate, ...preview } = packet.read?.preview as JsonObject;
+  assert.deepEqual(preview, { kind: "read_sample", countKind: "scalar_values", totalCount: 1, sampledCount: 1, omittedCount: 0, values: [{ value: { name: "Deals", url: "/deals/today" } }] });
+  assert.equal((estimate as JsonObject).allowanceEstimatedTokens, 20_000);
+  assert.equal((estimate as JsonObject).method, "core:utf8-bytes/3 (estimate)", "the token count is named as an estimate");
+  const shown = JSON.stringify(read.evidence);
+  assert.equal(shown.includes(RAW_CLASS), false, "no raw class name");
+  assert.equal(shown.includes(RAW_XPATH), false, "no raw xpath");
 
-  // The address the read returned was shown, so it may be followed.
+  // The model was shown the row, so an address only that row holds is one it was shown (t1122).
   assert.equal((await call(site, "call.follow", NAVIGATE, { url: `${ORIGIN}/deals/today` })).resultCode, "web.action.succeeded");
 });
 
 test("the shown-address rule counts what the model was shown after a press, and nothing only the raw copy held", async () => {
   const site = store();
-  const looked = await arriveAndLook(site);
-  assert.equal((await call(site, "call.dismiss", CLICK, { target: { handle: handleOf(looked, "Accept") } })).resultCode, "web.action.succeeded");
+  const arrived = await arrive(site);
+  assert.equal((await call(site, "call.dismiss", CLICK, { target: { handle: handleOf(arrived, "Accept") } })).resultCode, "web.action.succeeded");
 
   // A link in the packet after the press was shown.
   assert.equal((await call(site, "call.deals", NAVIGATE, { url: `${ORIGIN}/deals` })).resultCode, "web.action.succeeded");

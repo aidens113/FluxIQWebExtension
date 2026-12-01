@@ -30,10 +30,17 @@ export function captureFixture(records: JsonObject[], captureId = "capture.synth
   return { ref, receipt, reader, payload: { recordsCapture: ref, datasetCaptures: [receipt], readPreview: { kind: "read_sample", countKind: "logical_rows", totalCount: records.length, sampledCount: 0, omittedCount: records.length, values: [] } } as unknown as JsonObject };
 }
 
+type DependencyArgs = Parameters<typeof createWebAutomationLlmEvidenceRuntime> extends [unknown, ...infer Rest] ? Rest : never;
+
 /** Migrate historical successful read stubs through real framing and a command-local authorized reader. */
-export function createCapturedRuntimeFixture(gateway: WebLlmEvidenceGateway) {
+export function createCapturedRuntimeFixture(gateway: WebLlmEvidenceGateway, ...rest: DependencyArgs) {
+  return createWebAutomationLlmEvidenceRuntime(capturedGateway(gateway), ...rest);
+}
+
+/** `gateway` with every successful read it answers framed as a complete capture, and the reader that opens it. */
+export function capturedGateway(gateway: WebLlmEvidenceGateway): WebLlmEvidenceGateway {
   const captures = new Map<string, ReturnType<typeof captureFixture>>();
-  const captured: WebLlmEvidenceGateway = {
+  return {
     ...gateway,
     executeAction: async (...args) => {
       const result = await gateway.executeAction(...args);
@@ -55,5 +62,4 @@ export function createCapturedRuntimeFixture(gateway: WebLlmEvidenceGateway) {
       return await readAutomationStudioDatasetCaptureRecords({ reader: fixture.reader, recordsCapture: input.recordsCapture, datasetCaptures: input.datasetCaptures, signal: input.signal });
     }
   };
-  return createWebAutomationLlmEvidenceRuntime(captured);
 }

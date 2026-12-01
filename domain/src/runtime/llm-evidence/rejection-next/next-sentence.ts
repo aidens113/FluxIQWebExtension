@@ -144,11 +144,13 @@ function notAFieldNext(instead: readonly string[] | undefined): string {
 /**
  * What to do about a select asked for an option it does not offer (t509). The
  * options are the page's words, so they are pointed to rather than repeated:
- * the page view prints a select's options after its line, `[a|b|c]`.
+ * the page view prints a select's options after its line, `[a|b|c]`. It named
+ * `describe_element` for an option's value until that look was retired (user,
+ * 2026-11-28; t1122): the visible words choose the option as well.
  */
 const OPTION_NOT_OFFERED_NEXT = "Nothing was chosen: no option of this select has the value or the visible words sent. "
-  + "The page view lists its options by their visible words after the select's own line, in [ | ]; send one of those exactly as value, "
-  + "or the option's value as describe_element shows it for the select. The same value sent again is answered the same way.";
+  + "The page view lists its options by their visible words after the select's own line, in [ | ]; send one of those exactly as value. "
+  + "The same value sent again is answered the same way.";
 
 /**
  * What to do about a Next page step whose Next would leave the filtered list

@@ -10,6 +10,7 @@ import { createWebNodeArrivals, createWebNodeHeldLiterals, createWebNodeOwnLayer
 import type { WebNodeRun } from "../../context";
 import { createWebNodeFrozenExecution, webNodeFinalDispatch } from "..";
 import type { WebNodeFrozenCommand, WebNodeFrozenResult } from "../types";
+import { capturedGateway } from "../../tests/capture-fixture";
 
 export const FLOW = { projectId: "project.one", flowId: "flow.one" };
 export const NOW = 1_800_000_000_000;
@@ -19,7 +20,7 @@ export const SNAPSHOT = "web.output.dom-capture_snapshot";
 export const EXTRACT = "web.output.dom-extract_list";
 
 /** Generic provider-free host fixture; never opens a browser. */
-export function frozenHarness() {
+export function frozenHarness(options: { captured?: boolean } = {}) {
   const snapshots: AutomationStudioLlmRerunCaptureSnapshot[] = [];
   const reports: { capsule: object; dispatch: AutomationStudioLlmRerunCaptureSnapshot["dispatch"] }[] = [];
   const receipts: { command: WebNodeFrozenCommand; result: WebNodeFrozenResult }[] = [];
@@ -61,7 +62,7 @@ export function frozenHarness() {
       });
     }
   });
-  const gateway: WebLlmEvidenceGateway = {
+  const answering: WebLlmEvidenceGateway = {
     eligibleSessionIds: () => ["session.one"],
     async executeAction(sessionId, command) {
       const actual = { ...command, parameters: webAutomationCheckWaitParameters(command.actionType, command.parameters) };
@@ -81,6 +82,8 @@ export function frozenHarness() {
       return result;
     }
   };
+  /** A read is complete only as a capture the run reads back (`capture.source_incomplete` otherwise, t1106): `captured` frames each answered read as one. */
+  const gateway = options.captured === true ? capturedGateway(answering) : answering;
   const remember = (page: WebLlmSnapshotBinding) => stores.targets.remember(FLOW, page);
   const base = {
     gateway, sessionId: "session.one", frozenExecution: binding,

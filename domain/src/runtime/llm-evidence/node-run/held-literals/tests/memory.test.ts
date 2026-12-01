@@ -11,7 +11,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../..";
+import { WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../../..";
+import { createCapturedRuntimeFixture } from "../../tests/capture-fixture";
 import { coreBuildStateStore } from "../../build-state/tests/core-store";
 
 const PROJECT = { projectId: "project.one", flowId: "flow.one" };
@@ -47,7 +48,7 @@ function site(store?: ReturnType<typeof coreBuildStateStore>) {
       return { status: "succeeded", payload: { value: "ok" } };
     }
   };
-  return { runtime: createWebAutomationLlmEvidenceRuntime(gateway, undefined, () => store), commands };
+  return { runtime: createCapturedRuntimeFixture(gateway, undefined, () => store), commands };
 }
 
 type Site = ReturnType<typeof site>;
@@ -119,13 +120,14 @@ test("a host restarted mid-round still knows what the Flow it continues holds (t
   await open(site(store), HELD);
 
   const restarted = site(store);
-  await call(restarted, "call.look", SNAPSHOT, {});
+  // The look is Core's opening of the round it continues (a plain look is retired, t1103); the Flow it holds comes from the store.
+  await exec(restarted, { ...PROJECT, callId: "call.opening", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value: { node: SNAPSHOT, parameters: {}, consequences: [] } }, "continuing");
   const pressed = await call(restarted, "rerun.after-restart", CLICK, { selector: "#renew-saved", element: SAVED_ELEMENT, target: { handle: "t1" } });
   assert.equal(pressed.effectApplied, true, JSON.stringify(pressed.evidence).slice(0, 300));
 
   // Without the store, the restarted host would judge the saved address the model's own.
   const forgetful = site();
-  await call(forgetful, "call.look", SNAPSHOT, {});
+  await exec(forgetful, { ...PROJECT, callId: "call.opening", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value: { node: SNAPSHOT, parameters: {}, consequences: [] } }, "continuing");
   const refused = await call(forgetful, "rerun.after-restart", CLICK, { selector: "#renew-saved", element: SAVED_ELEMENT, target: { handle: "t1" } });
   assert.equal(refused.effectApplied, false);
 });

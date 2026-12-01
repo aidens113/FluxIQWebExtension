@@ -183,7 +183,26 @@ export type WebLlmStableTargetHandles = {
    * in is not changed.
    */
   restamp(scope: WebLlmStableHandleScope, binding: WebLlmSnapshotBinding): WebLlmSnapshotBinding;
+  /**
+   * What this Flow's numbering says of `numbers` -- each one's addresses and how its control last looked -- and the
+   * highest number it has spent, so a restarted host numbers the same controls the same way
+   * (`./node-run/printed-handles/`, t1122). Undefined for a Flow this process has numbered nothing for.
+   */
+  held(scope: WebLlmStableHandleScope, numbers: ReadonlySet<number>): WebLlmStableHandlesHeld | undefined;
+  /**
+   * A restarted host's numbering read back: seeded only into a Flow this process has numbered nothing for, and
+   * otherwise only its spent count raised, so a number already given here is never moved and no number a restarted
+   * host's model was shown is ever given to another control.
+   */
+  restore(scope: WebLlmStableHandleScope, held: WebLlmStableHandlesHeld): void;
 };
+
+/** One number as `held` gives it: the exact addresses filed under it and how its control last looked. */
+export type WebLlmStableHandleEntry = { number: number; addresses: string[]; seen: WebLlmStableHandleSeen };
+/** A Flow's numbering of some of its handles, and the highest number it has spent. */
+export type WebLlmStableHandlesHeld = { spent: number; entries: WebLlmStableHandleEntry[] };
+/** How a number's control last looked (`Seen`, below), as a restarted host reads it back. */
+export type WebLlmStableHandleSeen = Seen;
 
 /**
  * One Flow's assignments: which control has which number, and the last
@@ -228,6 +247,35 @@ function emptyFlow(): FlowHandles {
 export function createWebLlmStableTargetHandles(): WebLlmStableTargetHandles {
   const flows = new Map<string, FlowHandles>();
   return {
+    held(scope, numbers) {
+      const flow = flows.get(`${scope.projectId}\0${scope.flowId}`);
+      if (flow === undefined) return undefined;
+      if (numbers.size === 0) return { spent: flow.spent, entries: [] };
+      const addresses = new Map<number, string[]>();
+      for (const [address, number] of flow.byAddress) if (numbers.has(number)) addresses.set(number, [...(addresses.get(number) ?? []), address]);
+      const entries = [...numbers].flatMap((number) => {
+        const seen = flow.seen.get(number);
+        return seen === undefined ? [] : [{ number, addresses: addresses.get(number) ?? [], seen: { ...seen } }];
+      });
+      return { spent: flow.spent, entries };
+    },
+    restore(scope, held) {
+      const flowKey = `${scope.projectId}\0${scope.flowId}`;
+      const known = flows.get(flowKey);
+      if (known !== undefined) {
+        known.spent = Math.max(known.spent, held.spent);
+        return;
+      }
+      const flow = emptyFlow();
+      flow.spent = held.spent;
+      for (const { number, addresses, seen } of held.entries) {
+        if (!Number.isSafeInteger(number) || number < 1 || number > held.spent) continue;
+        for (const address of addresses) flow.byAddress.set(address, number);
+        flow.seen.set(number, { ...seen });
+        flow.byLoose.set(seen.loose, [...(flow.byLoose.get(seen.loose) ?? []), number]);
+      }
+      flows.set(flowKey, flow);
+    },
     restamp(scope, binding) {
       const flowKey = `${scope.projectId}\0${scope.flowId}`;
       let flow = flows.get(flowKey) ?? emptyFlow();

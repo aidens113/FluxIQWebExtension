@@ -12,8 +12,10 @@ import {
   createWebAutomationLlmEvidenceRuntime,
   webLlmToolRejectionResultCode,
   WEB_LLM_ACTION_RESULT_CODE,
+  WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID,
   WEB_LLM_DETECT_STRUCTURE_TOOL_ID,
   WEB_LLM_ENTER_FIELD_TOOL_ID,
+  WEB_LLM_FIND_ON_PAGE_TOOL_ID,
   WEB_LLM_EVIDENCE_RESULT_CODES,
   WEB_LLM_EVIDENCE_TOOL_IDS,
   WEB_LLM_INSPECT_RESULT_CODE,
@@ -43,15 +45,22 @@ const gatewayFor = (url: string): WebLlmEvidenceGateway => ({
 // this list uses it to decide which recorded steps it may show: dropping them
 // would blank those steps silently, which is the defect the list was made
 // exhaustive to prevent.
+//
+// Since t1103 the one tool this runtime offers is `web.show_more`, which shows
+// more of a shortened list the model was already shown. The look and the
+// description are retired (user, 2026-11-28: "remove the look action
+// entirely"), and detection runs only inside the domain's own reads, so their
+// ids stay in the list for the runs that recorded them and are offered by
+// nothing.
 test("the published tool ids cover what the runtime offers and what a recorded run may still name", () => {
   const runtime = createWebAutomationLlmEvidenceRuntime(gatewayFor("https://example.test/start"));
   const offered = runtime.tools.map((tool) => tool.toolId);
-  assert.deepEqual(offered, [WEB_LLM_DETECT_STRUCTURE_TOOL_ID, "web.describe_element"]);
+  assert.deepEqual(offered, ["web.show_more"]);
   // The library verb is Core's option, not one of this runtime's own tools, and
   // is published here because this domain is what carries out its calls.
   assert.equal(WEB_LLM_EVIDENCE_TOOL_IDS.includes(WEB_LLM_RUN_NODE_TOOL_ID), true);
   for (const id of offered) assert.equal(WEB_LLM_EVIDENCE_TOOL_IDS.includes(id as typeof WEB_LLM_EVIDENCE_TOOL_IDS[number]), true);
-  for (const retired of [WEB_LLM_INSPECT_TOOL_ID, WEB_LLM_NAVIGATE_TOOL_ID, WEB_LLM_PRESS_TOOL_ID, WEB_LLM_ENTER_FIELD_TOOL_ID]) {
+  for (const retired of [WEB_LLM_INSPECT_TOOL_ID, WEB_LLM_NAVIGATE_TOOL_ID, WEB_LLM_PRESS_TOOL_ID, WEB_LLM_ENTER_FIELD_TOOL_ID, WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_FIND_ON_PAGE_TOOL_ID, WEB_LLM_DESCRIBE_ELEMENT_TOOL_ID]) {
     assert.equal(WEB_LLM_EVIDENCE_TOOL_IDS.includes(retired), true);
   }
   assert.equal(new Set(WEB_LLM_EVIDENCE_TOOL_IDS).size, WEB_LLM_EVIDENCE_TOOL_IDS.length);

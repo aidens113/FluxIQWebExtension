@@ -1,9 +1,9 @@
 # FluxNode-Only Plan
 
 Status: Active
-Status detail: Phase A done; phase B and C running under one sub-supervisor (t1114). The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
+Status detail: Phase A done; phase B built and being finished, then phase C (t1114); dev sweeps t1117 (Core, merged) and t1120 (downstream, running). The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
 Created: 2026-11-30
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 Owner: Senior supervisor agent
 Scope: Make FluxNode runs the only way any client uses FluxIQ Core: the chat UI package becomes a FluxNode wrapper every client uses, the extension's chat creates FluxNode runs, every other entry into the build and run engine goes, runtime selection picks the environment, and a structure rule keeps it that way.
 Paired document: ../!FluxIQ/docs/working/fluxnode-only-plan.md (t1114)
@@ -17,7 +17,15 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - The two doors differ in goal, scope, result check, task key, where the Flow is saved and whether runs persist.
   - `AutomationStudioRuntimeBundles` has no production caller, so one process serves one environment.
   - Offline simulation and the framework draft appear only in non-default authoring modes.
-- **Phase A done (report `fluxnode-only-plan/reports/phase-a.md` in the t1114 tree); phase B approved and running (2026-11-30).**
+- **Phase B built, being finished; phase C next (2026-12-01).** Phase B's first supervisor ran out of context with most of the work built. It is committed on the t1114 branches (local only until the environment scope check lands). The lead merged both dev branches in, t1113 and t1117 included.
+  - **Built:** one engine entry, held by an `engine-entry` structure rule; the old endpoints and modes removed; the FluxNode service acting as the person, with runs kept across restarts; an authenticated panel mount; the chat as a FluxNode wrapper reaching Core only through `@fluxiq/sdk`; recordings kept per Flow; the offline engine on by default.
+  - **A second supervisor** (brief `fluxnode-only-plan/briefs/phase-b2-supervisor.md`) is making the merged tree pass and doing the hand-overs (T1 scope check, T2 consequence table, `runtime.ts` wiring). It also has two attempt defects, the downstream `domain:build` break, phase C (provider-free proof with measured model calls) and the replay-and-offline guide.
+  - **Lead's decisions on phase B's questions, not the user's words:**
+    - Members import a Flow into their own home project only.
+    - A long API-key run moves to the person's newer valid session, re-checked at each key release.
+    - Plain `http:`/`ws:` to a non-loopback host only with `allowUnencryptedConnection: true`, never for an API key; the environment client has the same option (t1119).
+    - The SDK docs tell clients to keep tokens out of the start address.
+- **Phase A done (report `fluxnode-only-plan/reports/phase-a.md` in the t1114 tree); phase B approved 2026-11-30.**
   - **Findings beyond the path map:**
     - Nine other production doors into the engine.
     - The FluxNode API is loopback-only, acts as a fixed owner and is not mounted in the panel, so the extension cannot reach it yet.
@@ -45,10 +53,29 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - a drifted IAM catalog;
   - a readback that ran two SQL statements per stored chunk.
 - **Left for t1114:** the panel-assistant `register` and `project-chat` tests, the conversations `panel-assistant` test, FluxNode `managed-hosts`, 12 `ui-components` chat tests (em dashes), and `generated-module.test.ts` (regenerate the assistant tools after its endpoint changes). Phase B reports them fixed in its tree.
-- **Follow-ups (Core):**
-  - The capture readback reopens the project database and writes `automation_schema_state` for every page.
-  - `browser-export`, apps/web `environment-routes` and `web-workspaces` time out, or hit a locked SQLite file, only under the full parallel run. The cause is not yet traced, and no timeout was raised.
-- **Downstream dev is not green either (found 2026-12-01).** A run of the domain's `runtime/llm-evidence`, `io` and `client` tests on dev `3c16fe6c7` failed 96 of 2,057. t1118 fixed seven of them (one product regression from t1103, tests that lagged t1106), leaving 89 there. The day's downstream full sweep and a fix-forward task follow, outside t1113's and t1114's paths.
+- **Core storage follow-ups done (t1121, 2026-12-01):**
+  - **The readback.** A ready project's schema check only reads, and review reads take no write lock. The 10,002-record readback went from 20-35 s to 2-4 s.
+  - **Kept connections.** The commerce ledger and environment store keep one connection (21-52 ms down to about 0.5 ms an operation), and the web server closes them on shutdown.
+  - **apps/web test groups.** apps/web now runs its tests through Core's groups and guard: files that open real SQLite, the cause of the load-only locks, run in the real-sql group.
+  - **Still open:** `browser-export` is deleted by t1114. The apps/web login route's 10 s hook timeout under the full parallel run is not yet traced.
+- **Next in Core:** the domain build state refuses or silently drops state past fixed sizes (`domain-build-state/limits.ts`), found by t1122. It gets its own task.
+- **Downstream dev is green outside t1114's files (t1118, t1120, 2026-12-01).**
+  - **The sweep:** the day's downstream full sweep failed domain 116, extension 41, scenario-lab 6 and test-runner 48. The test-runner count is void: its `domain/dist` was rebuilt mid-run. t1120 fixed every reachable failure at its cause.
+  - **Three product regressions from t1103:**
+    - a random page source broke repeat detection and exact replay;
+    - the repeated-refusal check never fired;
+    - a handle a refused call's page showed stayed refused.
+  - **One extension call** Chrome 116 lacks.
+  - **Lagging tests:** the rest were tests behind complete capture (t1106), explicit handles and the retired look (t1103), and schema v5.
+  - **Left for t1114 (19):** `recovery-selector-hints` (9), `domain/src/tests/{safety,domain}` (4), `web-panel-host` (1), `carried-service-repair` (2), `carried-row-service-repair` (1), and test-runner `current-page` and `live-launch-default-mode` (2).
+  - **The scenario-lab failures** (6, among them a dining fixture with two identical links) did not reproduce on a re-run.
+- **Open questions from the sweep (lead to trace, full-page plan):**
+  - rejected-row samples no longer reach the exploring model;
+  - since t1106 the model never sees a read's rows, so it cannot follow an address only a row holds, and the user's rule wants a token-bounded preview of output;
+  - a restarted host forgets which handles it printed;
+  - the page view prints nothing for a non-control element with only an accessible name ("the model gets the entire page");
+  - `page-find/run-description.ts` is dead, and comments in `vocabulary.ts` and `schema-version.ts` are stale.
+- **The shared Core and the flat lanes still lag dev.** `fxwork/!FluxIQ` is at `da86f5928`, without t1113 or t1117, and the lanes are at downstream dev before t1113. Both are synced together at the first quiet moment, before any further Lab or lane test run.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
 ## Target (all of it, done properly: the user put completeness before the clock, 2026-11-30)
@@ -161,3 +188,35 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - apps/web `vitest run deferred-resources.test.ts build.test.mjs` -> "2 passed, 9 passed".
   - `readback.test.ts` -> "6 passed", the 10,002-record case in 5,936 ms.
   - Core `node scripts/structure-audit.mjs` -> "passed (591 warning(s), 1747 baselined)".
+
+### 2026-12-01 - Downstream dev sweep and fix forward (t1120)
+- Owner: sub-supervisor with four Sonnet and two Opus workers; lead (verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1120-downstream-sweep.md`.
+- Changed: 52 files under `domain/src` and `apps/extension/src`, product in `domain/src/runtime/llm-evidence/{tools.ts,page-view/retained/memory.ts,plan-resolution/target-packets.ts,plan-resolution/printed/**}` and `apps/extension/src/content/identity/destination/verdict.ts`; shared captured-read fixtures; four tests of retired tools removed.
+- Validation: `pnpm test` once (supervisor) -> domain 116, extension 41, scenario-lab 6, test-runner 48 failing (test-runner void, dist rebuilt mid-run). The lead's re-runs on the task branch:
+  - `DOMAIN_TEST_BUILD_LABEL=t1120-lead node scripts/test-domain.mjs <every changed domain test plus plan-resolution, page-view/retained and llm-evidence tests>` -> "# tests 824, # pass 815, # fail 9", the 9 all in t1114's `recovery-selector-hints`.
+  - `EXTENSION_TEST_BUILD_LABEL=t1120-lead node scripts/test-extension.mjs content/actions/tests/extract-list content/actions/tests/execute content/action-runtime/tests/store-chooser-replay background/activity/tests/activity-replay shared/tests/no-url-can-parse content/identity` -> "# tests 250, # pass 250, # fail 0".
+  - Supervisor: domain check exit 0 (fresh build), extension check exit 0, structure audit passed.
+
+### 2026-12-01 - A test file that fails to load counts as a failure (t1123)
+- Owner: worker (both runners), lead (verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1123-load-failures-counted.md`.
+- Why: the day's sweep counted `# fail`, and two domain files that threw while loading (`client/tests/gateway-command-parameters`, `io/tests/input-model`) never appeared in it; the extension runner also stopped at the first such file, so every file after it never ran.
+- Changed: `domain/scripts/test-domain.mjs` and its tests; `apps/extension/scripts/{test-extension.mjs,load-test-entries.mjs}` and `apps/extension/scripts/tests/test-extension.test.mjs`. Both runners load every file and register a failing test `<path> loads` for each one that throws, so it is named and counted.
+- Validation:
+  - `DOMAIN_TEST_BUILD_LABEL=t1123-lf node domain/scripts/test-domain.mjs client/tests/gateway-command-parameters io/tests/input-model` -> "not ok 1 - src/client/tests/gateway-command-parameters.test.ts loads", "not ok 2 - src/io/tests/input-model.test.ts loads", "# fail 2".
+  - Lead: a planted throwing file run with `EXTENSION_TEST_BUILD_LABEL=t1123-lead node scripts/test-extension.mjs shared/tests/zz-planted-load shared/tests/no-url-can-parse` -> "ok 1", "not ok 2 - src/shared/tests/zz-planted-load.test.ts loads", "# fail 1", exit 1 (file removed afterwards).
+  - `node --test domain/scripts/tests/test-domain.test.mjs` -> "# pass 21, # fail 0".
+  - `node scripts/structure-audit.mjs` -> "passed (267 warning(s), 579 baselined)".
+
+### 2026-12-01 - Core storage cost and the tests that failed only under load (t1121)
+- Owner: worker-heavy (three rounds), lead (decisions, the two web markers and the web test script, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1121-core-storage.md`.
+- Changed (Core):
+  - `framework/persistence/automation/{schema-migrations.ts,project/database.ts,project/dataset-captures/reader.ts}` and `framework/persistence/repository/{connection-pool.ts,idle-close.ts}`;
+  - `platform/{commerce,environments}/storage/**`;
+  - apps/web `server/{commerce,environments,provisioning-listener}/**`, `vitest.config.ts`, `vitest-test-groups.ts`, `package.json` (test script), and 17 web test files marked or closing stores;
+  - `docs/architecture/code-structure.md`; fluxiq 0.66.1.
+- Validation: run by the lead unless marked as the worker's.
+  - Core `FLUXIQ_TEST_GROUP=parallel vitest run src/framework/persistence src/platform/commerce src/platform/environments src/framework/automation-service/service/datasets src/client-gateway` on the branch with Core dev (t1119) merged in -> "126 passed | 2 skipped (128)", "885 passed | 4 skipped".
+  - The same with `real-sql` after the merge -> "125 passed, 879 passed".
+  - Before the merge: apps/web `FLUXIQ_TEST_GROUP=real-sql vitest run` -> "25 passed, 158 passed"; the two newly marked web files in `real-sql` -> "2 passed, 64 passed".
+  - Worker: readback "10002" 34828/26110/19930 ms before, 3667/3311/2311 ms after; store operation 21-52 ms before, 0.5-0.6 ms after; `pnpm --filter fluxiq check` and `--filter @fluxiq/web check` -> exit 0.
+  - Core `node scripts/structure-audit.mjs` -> "passed (592 warning(s), 1747 baselined)".

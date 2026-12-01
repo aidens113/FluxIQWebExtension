@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import type { WebLlmSnapshotBinding } from "../../sanitize";
 import { webLlmCapturedLists, webLlmTokenPageView, type WebLlmViewProjectionOptions } from "../lean";
@@ -24,12 +24,16 @@ export function createWebLlmRetainedViews(budget: WebLlmViewProjectionOptions) {
     current.delete(slot(scope));
     previous.delete(slot(scope));
   };
+  // How many captures each scope has published, never reset: it is what makes a replaced capture's source a new one.
+  const published = new Map<string, number>();
   const publish = (scope: Scope, binding: WebLlmSnapshotBinding) => {
     const key = slot(scope);
     let held = current.get(key);
     if (held?.binding !== binding) {
       if (held) previous.set(key, held);
-      held = { source: `view.${randomUUID()}`, binding, starts: new Map(), shown: new Map() };
+      const sequence = (published.get(key) ?? 0) + 1;
+      published.set(key, sequence);
+      held = { source: webLlmViewSource(sequence, binding), binding, starts: new Map(), shown: new Map() };
       current.set(key, held);
     }
     return render(held);
@@ -120,6 +124,19 @@ export function createWebLlmRetainedViews(budget: WebLlmViewProjectionOptions) {
       return { ok: true };
     }
   };
+}
+
+/**
+ * A capture's source, printed on its SOURCE line: its place in its scope's
+ * publications and a digest of what it captured. Never random: the model's
+ * request is the same on every run that published the same captures in the
+ * same order, so a recorded run's requests replay exactly (t1120; a random id
+ * did what the command id did before t986, `9685157f6`). A replaced capture
+ * still gets a new source, and one a restarted host publishes is never taken
+ * for an earlier capture with other content.
+ */
+function webLlmViewSource(sequence: number, binding: WebLlmSnapshotBinding): string {
+  return `view.${createHash("sha256").update(JSON.stringify([sequence, binding.evidence])).digest("hex").slice(0, 32)}`;
 }
 
 /** Opaque result metadata is copied without mutating a previously held receipt. */

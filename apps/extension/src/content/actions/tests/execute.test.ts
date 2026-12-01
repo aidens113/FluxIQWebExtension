@@ -50,6 +50,7 @@ import {
   webAutomationFailureRecord
 } from "@fluxiq-web-extension/domain/client";
 import { executeContentAction } from "../execute";
+import { actionReadCapture } from "../extract/tests/read-capture";
 import type { ContentActionDependencies } from "../types";
 import type { BrowserActionCommand, BrowserActionResult } from "../../types";
 import { withPage } from "../../action-runtime/interference/tests/fake-layer";
@@ -346,6 +347,7 @@ test("a target the page had not drawn yet is waited for, and the verb then reads
   const result = await executeContentAction(
     { commandId: "cmd-extract", actionType: "web.dom.extract", selector: "#save" },
     dependencies({
+      readCapture: actionReadCapture().port,
       resolveTarget: target.resolveTarget as unknown as ContentActionDependencies["resolveTarget"],
       extractElement: () => ({ ok: true, value: "Saved" }) as ReturnType<ContentActionDependencies["extractElement"]>,
       describeElement: () => ({}) as ReturnType<ContentActionDependencies["describeElement"]>,

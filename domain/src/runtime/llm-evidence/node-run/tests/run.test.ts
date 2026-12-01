@@ -382,6 +382,13 @@ function page(title: string, presses: number): JsonObject {
 // cause 3: two kept reads of one list.
 const EXTRACT = "web.output.dom-extract_list";
 const READ_PERMITTED = async () => ({ permitted: true as const });
+
+/** `value` as JSON without any read preview's rows: everything the model is shown besides the rows a read returned (t1122). */
+function withoutRowPreview(value: unknown): string {
+  return JSON.stringify(value, function (this: Record<string, unknown>, key, entry: unknown) {
+    return key === "values" && this.kind === "read_sample" && Array.isArray(entry) ? "(row preview)" : entry;
+  });
+}
 const RESULTS_ONE = "https://shop.test/search?q=earbuds&page=1";
 // Since t432 the model reads a list only by the handle its detection issued; a
 // read it wrote out by hand is refused before it goes out (the last test here).
@@ -548,7 +555,10 @@ test("a captured list read retains condition counts and full private rows withou
   assert.equal(result.effectApplied, true, JSON.stringify(result.evidence).slice(0, 400));
   assert.deepEqual(result.draft?.conditions, [{ kept: 3, rejected: 0, keptValues: [] }, { kept: 2, rejected: 1, keptValues: [] }]);
   assert.deepEqual(automationStudioDatasetCaptureData.of(result)?.records, [{ name: "The Long Shore", status: "On loan" }, { name: "Tidewater", status: "Available" }, { name: "Salt Marsh", status: "On loan" }]);
-  const shown = JSON.stringify(result.evidence);
+  // The rows the read returned reach the model only as its row preview, from the capture (t1122); no kept value rides
+  // anywhere else -- not on the draft's conditions, not as a raw hint.
+  assert.deepEqual((((result.evidence as JsonObject).read as JsonObject).preview as JsonObject).values, automationStudioDatasetCaptureData.of(result)?.records);
+  const shown = withoutRowPreview(result.evidence);
   for (const value of ["On loan", "Available", "1998"]) assert.equal(shown.includes(JSON.stringify(value)), false, value);
   const looked = await runtime.executeTool({ ...PROJECT, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: SNAPSHOT, parameters: {}, consequences: [] } });
   assert.equal(looked.draft !== undefined && "conditions" in looked.draft, false);
@@ -595,7 +605,9 @@ test("captured exploration and saved replay admit only metadata without reading 
     for (const result of [explored, replayed]) {
       assert.deepEqual(automationStudioDatasetCaptureData.of(result)?.records, rows);
       assert.equal(automationStudioDatasetCaptureData.stageOf(result), "read");
-      assert.doesNotMatch(JSON.stringify(result), /client-private-metadata-sentinel|complete-private-source-sentinel/u);
+      // A client's raw hint never reaches the model; the captured row does only as the read's row preview (t1122).
+      assert.doesNotMatch(JSON.stringify(result), /client-private-metadata-sentinel/u);
+      assert.doesNotMatch(withoutRowPreview(result), /complete-private-source-sentinel/u);
       assert.match(JSON.stringify(result), /recordsCapture/u);
     }
     assert.equal(getterReads, 0, mode);

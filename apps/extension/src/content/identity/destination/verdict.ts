@@ -1,5 +1,6 @@
 // What a candidate's own destination says of a marked target (`./index.ts`, t1071 F1).
 
+import { parsedUrl } from "../../../shared/parsed-url";
 import { isActionLink } from "../action-link";
 import { NO_BASE } from "./no-base";
 import { destinationRegion } from "./region";
@@ -35,9 +36,9 @@ function linkDestination(element: Element): string | undefined {
   if ((tag !== "a" && tag !== "area") || isActionLink(element)) return undefined;
   const href = element.getAttribute("href")?.trim();
   const base = (element as { baseURI?: unknown }).baseURI;
-  const page = typeof base === "string" && URL.canParse(base) ? base : NO_BASE;
-  if (!href || !URL.canParse(href, page)) return undefined;
-  const url = new URL(href, page);
+  const page = typeof base === "string" && parsedUrl(base) ? base : NO_BASE;
+  const url = href ? parsedUrl(href, page) : undefined;
+  if (!url) return undefined;
   return url.origin === new URL(page).origin ? `${url.pathname}${url.search}` : undefined;
 }
 

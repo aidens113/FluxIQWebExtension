@@ -154,8 +154,9 @@ test("a look's route state is what observeRouteState answers for the same page",
 
   assert.deepEqual(looked.routeState, answer);
   // What the look returned is the compact view of that page (t223); the route
-  // state is of the structured packet behind it, the one the host reads.
-  assert.equal((looked.evidence as JsonObject).schemaVersion, "web-llm-page.v4");
+  // state is of the structured packet behind it, the one the host reads. `.v5`
+  // since t1103 added the retained view's source and preview to it.
+  assert.equal((looked.evidence as JsonObject).schemaVersion, "web-llm-page.v5");
 });
 
 test("a page with a dialog open and an overlay in front says both, as observeRouteState does", async () => {
@@ -304,8 +305,10 @@ const DECISIONS: Decision[] = [
     name: "dry-run replay step that failed",
     clickFails: true,
     request: () => ({ ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] } }),
-    // t174-w82: a replayed in-place step is read before and after.
-    captures: 2, routeState: true
+    // t174-w82: a replayed in-place step is read before and after. A press
+    // whose outcome is uncertain and that declared no expected state is also
+    // judged by reading the page it left (t1096, `node-run/retries/page-effect.ts`).
+    captures: 3, routeState: true
   }
 ];
 

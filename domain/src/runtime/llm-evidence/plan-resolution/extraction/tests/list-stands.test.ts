@@ -94,7 +94,8 @@ async function readOnHome(runtime: Runtime): Promise<{ handle: string; ranWith: 
   const read = await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: EXTRACT_NODE, parameters: { extractList: { handle, fields: FIELDS, minItems: 0 } }, consequences: [] } }));
   assert.equal(read.resultCode, "web.inspect.succeeded", JSON.stringify(read.evidence).slice(0, 300));
   assert.equal(automationStudioDatasetCaptureData.of(read)?.records[0]?.name, "Seed tray");
-  assert.doesNotMatch(JSON.stringify(read.evidence), /Seed tray/u);
+  // The model is shown the row this read returned, from its capture, within the model-view allowance (t1122).
+  assert.deepEqual((((read.evidence as JsonObject).read as JsonObject).preview as JsonObject).values, automationStudioDatasetCaptureData.of(read)?.records);
   return { handle, ranWith: JSON.parse(JSON.stringify(read.draft?.ranWith)) };
 }
 

@@ -1,6 +1,5 @@
 export * from "../constants";
 export { webRecordedRecordValueMatches } from "../element-fingerprint/record";
-export { webAutomationExtractionRejectedMarksValue, webAutomationExtractionRejectedObservationsValue, type WebAutomationExtractionItemMark, type WebAutomationExtractionRejectedMarks, type WebAutomationExtractionRejectionObservation } from "../actions/extraction";
 export * from "../actions/types";
 export { webAutomationReadSample } from "../actions/extraction";
 export { webAutomationExtractListSelectionIssue } from "../actions/extraction";

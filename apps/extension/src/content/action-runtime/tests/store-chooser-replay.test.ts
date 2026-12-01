@@ -92,10 +92,10 @@ async function recordSteps(t: TestContext): Promise<RecordedSteps> {
       : { status: "succeeded" }
   });
   const shown = await runtime.executeTool({ projectId: "project.one", flowId: "flow.one", callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: webAutomationOutputNodeId("web.dom.capture_snapshot"), parameters: {}, consequences: [] } });
-  // The page as the model reads it: one line per element, in page order.
+  // The page as the model reads it: one line per element, in page order, each naming its kind (`button`, `strong`, ...) before its words.
   const view = webLlmShownPageText(shown.evidence) ?? "";
   const lines = view.split("\n").flatMap((line) => {
-    const parsed = /^(t[1-9][0-9]*) (?:(button) )?"((?:[^"\\]|\\.)*)"/u.exec(line);
+    const parsed = /^(t[1-9][0-9]*) (?:([a-z][a-z0-9-]*) )?"((?:[^"\\]|\\.)*)"/u.exec(line);
     return parsed ? [{ target: parsed[1]!, button: parsed[2] === "button", words: parsed[3]! }] : [];
   });
   const chipHandle = lines.find((line) => line.button && line.words.startsWith("Pickup or delivery?"))?.target;

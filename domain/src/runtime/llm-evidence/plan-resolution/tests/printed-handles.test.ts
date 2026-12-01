@@ -21,7 +21,7 @@ import { sanitizeWebLlmSnapshotWithBindings } from "../../sanitize";
 import { createWebLlmStableTargetHandles } from "../../stable-handles";
 import { createWebLlmExtractionHandles } from "../../structure";
 import { webLlmPageText } from "../../page-view";
-import { webLlmPrintedTargetHandles } from "../printed-handles";
+import { webLlmPrintedTargetHandles } from "../printed";
 import { createWebLlmTargetPackets, resolveWebPlanNodeParameters, type WebPlanNodeResolutionInput } from "..";
 
 const SCOPE = { projectId: "project.printed", flowId: "flow.printed" };

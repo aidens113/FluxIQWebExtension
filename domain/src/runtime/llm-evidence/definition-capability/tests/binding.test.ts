@@ -4,11 +4,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { FluxIQ } from "fluxiq";
-import { parseAutomationStudioFailureRecord, type AutomationStudioActionPermissionCheck } from "fluxiq/automation";
+import { parseAutomationStudioFailureRecord, runWithAutomationStudioEvidenceBuildScope, type AutomationStudioActionPermissionCheck } from "fluxiq/automation";
 import type { ClientGatewayActionCommand, ClientGatewayActionResult, ClientGatewayCapability } from "fluxiq/client-gateway";
 import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID, WEB_AUTOMATION_DEFINITION_FIELDS_CAPABILITY_ID, WEB_AUTOMATION_STRUCTURE_DETECTION_CAPABILITY_ID, WEB_AUTOMATION_FAILURE_CODES } from "../../../../client";
 import { bindWebAutomationLlmEvidenceRuntime, WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID } from "../..";
+import { captureFixture } from "../../node-run/tests/capture-fixture";
 
 const FIELD = { kind: "text", definition: { term: "Edition", part: "value" } };
 type ReadKind = "projected" | "predicate" | "ordinary";
@@ -69,6 +70,9 @@ async function productionRuntime(t: TestContext, version?: string | number) {
     return program;
   };
   t.mock.method(program, "bindLlmEvidenceRuntime", bind);
+  // Reads carry their rows as a complete browser capture (t1106), read back under the build's trusted scope.
+  const capture = captureFixture([{ edition: "Fourth" }]);
+  t.mock.method(fluxiq.programs.automationStudio.runDatasets, "datasetCaptureReader", () => capture.reader);
   const sent: string[] = [];
   const execute = async (_sessionId: string, command: ClientGatewayActionCommand): Promise<ClientGatewayActionResult> => {
     sent.push(command.actionType);
@@ -87,6 +91,7 @@ async function productionRuntime(t: TestContext, version?: string | number) {
       return { commandId: "synthetic.capture", status: "succeeded", payload };
     }
     return { commandId: "synthetic.read", status: "succeeded", payload: {
+      ...capture.payload,
       extracted: [{ edition: "Fourth" }],
       extraction: { recordCount: 1, pagesRead: 1, truncated: false, missingFields: [], fieldNames: ["edition"], itemsSeen: 1, emptyRecords: 0, listPresence: "present" }
     } };
@@ -105,10 +110,10 @@ async function productionRuntime(t: TestContext, version?: string | number) {
     const extractList: JsonObject = { handle, fields: kind === "predicate" ? { title: "title" } : { edition: kind === "ordinary" ? "ordinary_edition" : "edition" } };
     if (kind === "predicate") extractList.where = [{ field: "edition_term", is: "present" }];
     const parameters: JsonObject = { extractList };
-    return execution(await bound.executeTool({
+    return execution(await runWithAutomationStudioEvidenceBuildScope({ projectId: "project.archive", flowId: "flow.archive", buildId: "build.archive" }, () => bound!.executeTool({
       projectId: "project.archive", flowId: "flow.archive", callId: "call.read", toolId: WEB_LLM_RUN_NODE_TOOL_ID,
       value: { node: "web.output.dom-extract_list", parameters, consequences: [] }, permission
-    }));
+    })));
   } };
 }
 

@@ -52,10 +52,8 @@ export type { WebLlmEvidenceBlocker, WebLlmEvidenceDialog, WebLlmEvidenceFrame, 
 // than by moving it (t200, `./layers.ts`).
 export type { WebLlmLayerMarks } from "./layer-marks";
 // The page as a model reads it (t223): the compact view every page leaves the
-// domain as, `web-llm-page.v4` (keyed lines since t1036), and the pieces it is written from.
+// domain as, `web-llm-page.v5` (keyed lines since t1036, published handles since t1103), and the pieces it is written from.
 export * from "./page-view";
-// Searching the whole page: hidden, off-screen and text-less elements, and any attribute (t223).
-export * from "./page-find";
 export { screenWebBuildRefusalDiagnostic, type WebBuildRefusalDiagnostic } from "./refusal-diagnostic";
 // Where a control sits and which items a page lists, as the opaque tokens Core's
 // declaration takes (Core t475): the host runtime's state diff names them too (t609).

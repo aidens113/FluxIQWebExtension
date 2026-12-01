@@ -76,7 +76,7 @@ test("a web attempt gets a sanitized state ref sourced from web.dom.capture_snap
   assert.equal(typeof ref.capturedAt, "number");
   // The page as the model reads every page (t223): Core hands this summary to a
   // recovery model as `core.state_snapshot`, so it carries no element objects.
-  assert.equal(ref.summary?.schemaVersion, "web-llm-page.v4");
+  assert.equal(ref.summary?.schemaVersion, "web-llm-page.v5");
   assert.equal(typeof webLlmShownPageText(ref.summary), "string");
   assert.doesNotMatch(JSON.stringify(ref.summary), /"elements"|"box"|"attributes"|"selector"/u);
   assert.equal(ref.summary?.location, "https://shop.test/cart?token=(withheld)");
@@ -121,7 +121,7 @@ test("a recorded action, Core's policy node naming web.dom.click, gets a state r
   assert.equal(calls[0]?.outputId, "web.dom.capture_snapshot");
   assert.equal(calls[0]?.timeoutMs, 5_000);
   assert.equal(ref.stateRef, "web.state.1@node.1.attempt.1:before_action");
-  assert.equal(ref.summary?.schemaVersion, "web-llm-page.v4");
+  assert.equal(ref.summary?.schemaVersion, "web-llm-page.v5");
   assert.equal(typeof ref.summary?.truncated, "boolean");
 });
 
