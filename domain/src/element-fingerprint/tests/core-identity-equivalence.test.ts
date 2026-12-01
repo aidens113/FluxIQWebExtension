@@ -29,7 +29,7 @@ const WEB_COMPARE: Record<keyof typeof WEB_ELEMENT_FINGERPRINT_WEIGHTS, Compare 
   queryPath: "path",
   xpath: "path",
   // The web scorer compares origin then pathname; no compare kind does that, so
-  // `path` (segments split on "/", ".", ":") is the nearest.
+  // `path` (segments split on the web's separators) is the nearest.
   url: "path",
   classNames: "set",
   bounds: "bounds",
@@ -40,10 +40,22 @@ const WEB_COMPARE: Record<keyof typeof WEB_ELEMENT_FINGERPRINT_WEIGHTS, Compare 
   visibility: null
 };
 
+/**
+ * What separates the segments of a web path, besides whitespace: the web scorer
+ * splits a selector, query path, xpath or URL at `/` and `.` and at the
+ * characters of a CSS selector (`> [ ] ( ) = :`). Core's neutral default is only
+ * whitespace, `/` and `.`, so the web declares its own on each path attribute.
+ */
+const WEB_PATH_SEPARATORS = "/.>[]()=:";
+
 const attributes: Attributes = Object.fromEntries(
   (Object.keys(WEB_ELEMENT_FINGERPRINT_WEIGHTS) as Array<keyof typeof WEB_ELEMENT_FINGERPRINT_WEIGHTS>).map((name) => [
     name,
-    { weight: WEB_ELEMENT_FINGERPRINT_WEIGHTS[name], ...(WEB_COMPARE[name] ? { compare: WEB_COMPARE[name] } : {}) }
+    {
+      weight: WEB_ELEMENT_FINGERPRINT_WEIGHTS[name],
+      ...(WEB_COMPARE[name] ? { compare: WEB_COMPARE[name] } : {}),
+      ...(WEB_COMPARE[name] === "path" ? { separators: WEB_PATH_SEPARATORS } : {})
+    }
   ])
 );
 
@@ -128,6 +140,12 @@ const expected: Record<string, { web: string; core: string; cause?: string }> = 
 test("the web declaration carries every web signal with its web weight", () => {
   for (const [name, weight] of Object.entries(WEB_ELEMENT_FINGERPRINT_WEIGHTS)) assert.equal(attributes[name]?.weight, weight, name);
   assert.equal(Object.keys(attributes).length, Object.keys(WEB_ELEMENT_FINGERPRINT_WEIGHTS).length);
+});
+
+test("every web path attribute declares the web's separators, and no other attribute does", () => {
+  for (const [name, declaration] of Object.entries(attributes)) {
+    assert.equal(declaration.separators, WEB_COMPARE[name as keyof typeof WEB_COMPARE] === "path" ? WEB_PATH_SEPARATORS : undefined, name);
+  }
 });
 
 test("every fixture has an expected row and no row is stale", () => {
