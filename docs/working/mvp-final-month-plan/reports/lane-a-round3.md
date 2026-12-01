@@ -1,4 +1,4 @@
-# Lane A round 3 â€” crossborder hub-to-cart, candidate mode
+# Lane A round 3 — crossborder hub-to-cart, candidate mode
 
 Lead: t342 lane A (lead). Tree `fxwork/t342` (both repos on `task/t342-lane-a-baseline`; downstream 67661406 = dev
 6e07993f plus lane evidence, Core 01621c94 = Core dev). Instance `t342-slot-2`, slot 2, workspace `t342-a`.

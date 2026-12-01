@@ -30,7 +30,7 @@ The second proven reuse run was used as the stable baseline:
   sequence.
 
 The action types and durations were unusually regular: every type/select and
-internal snapshot command occupied about 1.08â€“1.10 seconds; the final click was
+internal snapshot command occupied about 1.08–1.10 seconds; the final click was
 about 1.40 seconds. That regularity initially made the synchronous Lab boundary
 capture the largest plausible avoidable owner.
 
@@ -77,7 +77,7 @@ optimization.
 ## What the rerun proved about the remaining time
 
 Filtering the redundant Lab visuals reduced each durable attempt by roughly
-130â€“150 ms and each between-attempt gap by roughly 140 ms, totaling the measured
+130–150 ms and each between-attempt gap by roughly 140 ms, totaling the measured
 1,016 ms. It did **not** remove the one-second cadence:
 
 - Core run duration: 13,832 ms.

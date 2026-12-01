@@ -226,7 +226,7 @@ header still reads Carden Falls and "Your store" is still on Carden Falls. That
 is correct: the saved step pressed the current store's label, so nothing changed.
 
 All 32 calls were right. One side note: the judge's quoted page text carries
-mojibake ("Â·", "Ã—"), so the evidence text it is sent appears to be
+mojibake ("U+00C2 U+00B7", "U+00C3 U+2014"), so the evidence text it is sent appears to be
 double-decoded somewhere. Not traced.
 
 ## (7) Guards that should have stopped the loop sooner
