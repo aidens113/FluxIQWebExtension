@@ -1,5 +1,6 @@
 import { mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
@@ -148,22 +149,49 @@ async function runDomainTests() {
   // statement -- is reported with its error and the loop moves on, so one broken
   // file cannot hide every entry sorted after it. Any such entry exits 1; a
   // failing `test()` still sets the exit code through node:test.
+  const failedToLoad = await loadTestEntries({
+    entries: entryPoints,
+    relativeOf: (entry) => path.relative(packageRoot, entry).split(path.sep).join("/"),
+    load: (entry) => import(pathToFileURL(path.join(outdir, path.relative(sourceRoot, entry).replace(/\.ts$/, ".mjs"))).href)
+  });
+  if (failedToLoad.length > 0) {
+    console.error(`${failedToLoad.length} of ${entryPoints.length} domain test entries failed to load:\n${failedToLoad.map((relative) => `  ${relative}`).join("\n")}`);
+  }
+}
+
+/**
+ * Load every entry. One that throws while loading is registered as a failing
+ * node:test named `<relative path> loads`, so it is a counted `not ok` in the
+ * TAP output (and in `# fail`) rather than only a stderr line, and the entries
+ * after it still load. Exit code 1 is kept.
+ *
+ * @param {{
+ *   entries: string[],
+ *   relativeOf: (entry: string) => string,
+ *   load: (entry: string) => Promise<unknown>,
+ *   register?: (name: string, error: unknown) => void
+ * }} options register is overridden only by tests
+ * @returns {Promise<string[]>} the relative paths that failed to load
+ */
+export async function loadTestEntries({ entries, relativeOf, load, register = registerLoadFailure }) {
   const failedToLoad = [];
-  for (const entry of entryPoints) {
-    const relative = path.relative(packageRoot, entry).split(path.sep).join("/");
-    const bundle = path.join(outdir, path.relative(sourceRoot, entry).replace(/\.ts$/, ".mjs"));
+  for (const entry of entries) {
+    const relative = relativeOf(entry);
     try {
-      await import(pathToFileURL(bundle).href);
+      await load(entry);
     } catch (error) {
       failedToLoad.push(relative);
       process.exitCode = 1;
       console.error(`Domain test entry failed to load: ${relative}`);
       console.error(error);
+      register(`${relative} loads`, error);
     }
   }
-  if (failedToLoad.length > 0) {
-    console.error(`${failedToLoad.length} of ${entryPoints.length} domain test entries failed to load:\n${failedToLoad.map((relative) => `  ${relative}`).join("\n")}`);
-  }
+  return failedToLoad;
+}
+
+function registerLoadFailure(name, error) {
+  test(name, () => { throw error; });
 }
 
 // Running this file runs the suite. Importing it -- which is how the guard

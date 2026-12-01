@@ -8,8 +8,36 @@ import test from "node:test";
 // Importing the runner must not start a test run; the module refuses to be
 // loaded any other way than as the entry point unless this says so.
 process.env.DOMAIN_TEST_BUILD_IMPORT_ONLY = "1";
-const { assertTestBuildOutdirIsRemovable, cleanTestBuildOutdir, resolveTestBuildOutdir, selectTestEntries } =
+const { assertTestBuildOutdirIsRemovable, cleanTestBuildOutdir, loadTestEntries, resolveTestBuildOutdir, selectTestEntries } =
   await import("../test-domain.mjs");
+
+test("a test file that throws while loading is registered as a failing test and the rest still load", async () => {
+  const loaded = [];
+  const registered = [];
+  const previousExitCode = process.exitCode;
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const failed = await loadTestEntries({
+      entries: ["a", "b", "c"],
+      relativeOf: (entry) => `src/${entry}/tests/${entry}.test.ts`,
+      load: async (entry) => {
+        if (entry === "b") throw new Error("boom");
+        loaded.push(entry);
+      },
+      register: (name, error) => registered.push({ name, error })
+    });
+    assert.deepEqual(loaded, ["a", "c"]);
+    assert.deepEqual(failed, ["src/b/tests/b.test.ts"]);
+    assert.equal(registered.length, 1);
+    assert.equal(registered[0].name, "src/b/tests/b.test.ts loads");
+    assert.equal(registered[0].error.message, "boom");
+    assert.equal(process.exitCode, 1);
+  } finally {
+    console.error = originalError;
+    process.exitCode = previousExitCode;
+  }
+});
 
 // A package root the guards reason about as a path; nothing is written under
 // it. Named per process all the same, so no run can collide with another
