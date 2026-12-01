@@ -242,7 +242,7 @@ export type WebLlmTargetPackets = {
   /** Remember a packet the model was just shown, as the newest view of its page. */
   remember(scope: WebLlmTargetScope, binding: WebLlmSnapshotBinding): void;
   /** Remember a look the model was not shown: as `remember` when it describes the whole page, else its handles only join the page's. */
-  rememberLook(scope: WebLlmTargetScope, binding: WebLlmSnapshotBinding): void;
+  rememberLook(scope: WebLlmTargetScope, binding: WebLlmSnapshotBinding, published?: "told"): void;
   /**
    * A tool's result the model read: each handle it printed at the start of a
    * line -- a page line, a search match, a description, a detection's `at`, an
@@ -353,7 +353,7 @@ export function createWebLlmTargetPackets(options: { publication?: "explicit" } 
       keep(flow, binding.evidence.location, acrossViews(flow.pages.get(binding.evidence.location), targets));
       flow.partial.delete(binding.evidence.location);
     },
-    rememberLook(scope, binding) {
+    rememberLook(scope, binding, published) {
       const flow = flowOf(scope);
       const location = binding.evidence.location;
       const seen = targetsOf(binding);
@@ -361,7 +361,8 @@ export function createWebLlmTargetPackets(options: { publication?: "explicit" } 
       flow.selfChanging.captured(binding);
       flow.stateWords.captured(binding, seen);
       flow.steps.captured(location, dialogsOf(binding), flow.history.record(location, seen), seen, partial);
-      if (options.publication !== "explicit") printedBy(flow, binding);
+      // `told`: the model is handed these handles by name (a pressed way out's, `../way-out-handles/`), so they count as printed.
+      if (options.publication !== "explicit" || published === "told") printedBy(flow, binding);
       // A look that described every control says which have gone, as a shown
       // packet does; one the browser's capture cut short (`captureTruncated`)
       // cannot, so it only adds. Since t200 nothing else cuts a look.
