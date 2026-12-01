@@ -193,3 +193,13 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - `DOMAIN_TEST_BUILD_LABEL=t1120-lead node scripts/test-domain.mjs <every changed domain test plus plan-resolution, page-view/retained and llm-evidence tests>` -> "# tests 824, # pass 815, # fail 9", the 9 all in t1114's `recovery-selector-hints`.
   - `EXTENSION_TEST_BUILD_LABEL=t1120-lead node scripts/test-extension.mjs content/actions/tests/extract-list content/actions/tests/execute content/action-runtime/tests/store-chooser-replay background/activity/tests/activity-replay shared/tests/no-url-can-parse content/identity` -> "# tests 250, # pass 250, # fail 0".
   - Supervisor: domain check exit 0 (fresh build), extension check exit 0, structure audit passed.
+
+### 2026-12-01 - A test file that fails to load counts as a failure (t1123)
+- Owner: worker (both runners), lead (verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1123-load-failures-counted.md`.
+- Why: the day's sweep counted `# fail`, and two domain files that threw while loading (`client/tests/gateway-command-parameters`, `io/tests/input-model`) never appeared in it; the extension runner also stopped at the first such file, so every file after it never ran.
+- Changed: `domain/scripts/test-domain.mjs` and its tests; `apps/extension/scripts/{test-extension.mjs,load-test-entries.mjs}` and `apps/extension/scripts/tests/test-extension.test.mjs`. Both runners load every file and register a failing test `<path> loads` for each one that throws, so it is named and counted.
+- Validation:
+  - `DOMAIN_TEST_BUILD_LABEL=t1123-lf node domain/scripts/test-domain.mjs client/tests/gateway-command-parameters io/tests/input-model` -> "not ok 1 - src/client/tests/gateway-command-parameters.test.ts loads", "not ok 2 - src/io/tests/input-model.test.ts loads", "# fail 2".
+  - Lead: a planted throwing file run with `EXTENSION_TEST_BUILD_LABEL=t1123-lead node scripts/test-extension.mjs shared/tests/zz-planted-load shared/tests/no-url-can-parse` -> "ok 1", "not ok 2 - src/shared/tests/zz-planted-load.test.ts loads", "# fail 1", exit 1 (file removed afterwards).
+  - `node --test domain/scripts/tests/test-domain.test.mjs` -> "# pass 21, # fail 0".
+  - `node scripts/structure-audit.mjs` -> "passed (267 warning(s), 579 baselined)".
