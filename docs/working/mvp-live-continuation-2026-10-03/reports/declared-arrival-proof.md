@@ -1,4 +1,4 @@
-﻿# Declared arrival proof â€” implementation worker
+﻿# Declared arrival proof — implementation worker
 
 ## Current State
 

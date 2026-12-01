@@ -39,6 +39,10 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
     - t1114 owns `service.ts`, the native-nodes target-hooks type, `programs/_shared/runtime.ts`, the FluxNode service, the conversations and the chat package.
     - The public-barrel narrowing waits for t1113's merge.
     - The Lab lane stays off t1109's half-written files.
+- **Core dev is not green (found 2026-12-01; t1117).** A broad run found 55 failing tests in 30 files on Core dev `7552e2f93`. They are real assertion failures left by merges gated only on narrow checks (wording strings, a node registry count, a drifted IAM catalog, JSON serialization).
+  - t1117 (`fxwork/t1117/`, brief `fluxnode-only-plan/briefs/t1117-core-dev-sweep.md`) runs Core's whole test run as the day's first full sweep and fixes every failure at its cause.
+  - Four failing files in t1114's paths go to t1114: the panel-assistant `register` and `project-chat` tests, the conversations `panel-assistant` test, and the FluxNode `managed-hosts` test.
+  - t1113 keeps its own paths, and its second review fix round also owns Core's command reconciliation stores, so t1114 stays off them.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
 ## Target (all of it, done properly: the user put completeness before the clock, 2026-11-30)
