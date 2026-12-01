@@ -53,9 +53,12 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - a drifted IAM catalog;
   - a readback that ran two SQL statements per stored chunk.
 - **Left for t1114:** the panel-assistant `register` and `project-chat` tests, the conversations `panel-assistant` test, FluxNode `managed-hosts`, 12 `ui-components` chat tests (em dashes), and `generated-module.test.ts` (regenerate the assistant tools after its endpoint changes). Phase B reports them fixed in its tree.
-- **Follow-ups (Core):**
-  - The capture readback reopens the project database and writes `automation_schema_state` for every page.
-  - `browser-export`, apps/web `environment-routes` and `web-workspaces` time out, or hit a locked SQLite file, only under the full parallel run. The cause is not yet traced, and no timeout was raised.
+- **Core storage follow-ups done (t1121, 2026-12-01):**
+  - **The readback.** A ready project's schema check only reads, and review reads take no write lock. The 10,002-record readback went from 20-35 s to 2-4 s.
+  - **Kept connections.** The commerce ledger and environment store keep one connection (21-52 ms down to about 0.5 ms an operation), and the web server closes them on shutdown.
+  - **apps/web test groups.** apps/web now runs its tests through Core's groups and guard: files that open real SQLite, the cause of the load-only locks, run in the real-sql group.
+  - **Still open:** `browser-export` is deleted by t1114. The apps/web login route's 10 s hook timeout under the full parallel run is not yet traced.
+- **Next in Core:** the domain build state refuses or silently drops state past fixed sizes (`domain-build-state/limits.ts`), found by t1122. It gets its own task.
 - **Downstream dev is green outside t1114's files (t1118, t1120, 2026-12-01).**
   - **The sweep:** the day's downstream full sweep failed domain 116, extension 41, scenario-lab 6 and test-runner 48. The test-runner count is void: its `domain/dist` was rebuilt mid-run. t1120 fixed every reachable failure at its cause.
   - **Three product regressions from t1103:**
@@ -203,3 +206,17 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - Lead: a planted throwing file run with `EXTENSION_TEST_BUILD_LABEL=t1123-lead node scripts/test-extension.mjs shared/tests/zz-planted-load shared/tests/no-url-can-parse` -> "ok 1", "not ok 2 - src/shared/tests/zz-planted-load.test.ts loads", "# fail 1", exit 1 (file removed afterwards).
   - `node --test domain/scripts/tests/test-domain.test.mjs` -> "# pass 21, # fail 0".
   - `node scripts/structure-audit.mjs` -> "passed (267 warning(s), 579 baselined)".
+
+### 2026-12-01 - Core storage cost and the tests that failed only under load (t1121)
+- Owner: worker-heavy (three rounds), lead (decisions, the two web markers and the web test script, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1121-core-storage.md`.
+- Changed (Core):
+  - `framework/persistence/automation/{schema-migrations.ts,project/database.ts,project/dataset-captures/reader.ts}` and `framework/persistence/repository/{connection-pool.ts,idle-close.ts}`;
+  - `platform/{commerce,environments}/storage/**`;
+  - apps/web `server/{commerce,environments,provisioning-listener}/**`, `vitest.config.ts`, `vitest-test-groups.ts`, `package.json` (test script), and 17 web test files marked or closing stores;
+  - `docs/architecture/code-structure.md`; fluxiq 0.66.1.
+- Validation: run by the lead unless marked as the worker's.
+  - Core `FLUXIQ_TEST_GROUP=parallel vitest run src/framework/persistence src/platform/commerce src/platform/environments src/framework/automation-service/service/datasets src/client-gateway` on the branch with Core dev (t1119) merged in -> "126 passed | 2 skipped (128)", "885 passed | 4 skipped".
+  - The same with `real-sql` after the merge -> "125 passed, 879 passed".
+  - Before the merge: apps/web `FLUXIQ_TEST_GROUP=real-sql vitest run` -> "25 passed, 158 passed"; the two newly marked web files in `real-sql` -> "2 passed, 64 passed".
+  - Worker: readback "10002" 34828/26110/19930 ms before, 3667/3311/2311 ms after; store operation 21-52 ms before, 0.5-0.6 ms after; `pnpm --filter fluxiq check` and `--filter @fluxiq/web check` -> exit 0.
+  - Core `node scripts/structure-audit.mjs` -> "passed (592 warning(s), 1747 baselined)".
