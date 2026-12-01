@@ -206,7 +206,7 @@ export function createWebAutomationLlmEvidenceRuntime(
     observeResult: (input) => observeWebLlmResult(
       (request) => captureEvidence(passiveGateway, selectSession(gateway.eligibleSessionIds()),
         { ...request, toolId: "web.result_observation", value: {} }, request.signal, undefined, { includeHidden: true }), input),
-    clearedControlHandles: webLlmClearedControlHandles({ wayOuts: clearedWayOuts, stable: (scope, binding) => stableHandles.restamp(scope, binding), remember: (scope, binding) => targetPackets.rememberLook(scope, binding) }),
+    clearedControlHandles: webLlmClearedControlHandles({ wayOuts: clearedWayOuts, stable: (scope, binding) => stableHandles.restamp(scope, binding), remember: (scope, binding) => targetPackets.rememberLook(scope, binding, "told") }),
     // The page a build began on and what differs from it now (t462): the same
     // passive capture, so nothing is restamped, retained or shown.
     startState: (input) => observeWebStartState(

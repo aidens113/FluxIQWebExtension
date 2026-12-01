@@ -43,6 +43,7 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - t1117 (`fxwork/t1117/`, brief `fluxnode-only-plan/briefs/t1117-core-dev-sweep.md`) runs Core's whole test run as the day's first full sweep and fixes every failure at its cause.
   - Four failing files in t1114's paths go to t1114: the panel-assistant `register` and `project-chat` tests, the conversations `panel-assistant` test, and the FluxNode `managed-hosts` test.
   - t1113 keeps its own paths, and its second review fix round also owns Core's command reconciliation stores, so t1114 stays off them.
+- **Downstream dev is not green either (found 2026-12-01).** A run of the domain's `runtime/llm-evidence`, `io` and `client` tests on dev `3c16fe6c7` failed 96 of 2,057. t1118 fixed seven of them (one product regression from t1103, tests that lagged t1106), leaving 89 there. The day's downstream full sweep and a fix-forward task follow, outside t1113's and t1114's paths.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
 ## Target (all of it, done properly: the user put completeness before the clock, 2026-11-30)
@@ -139,3 +140,8 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 ### 2026-11-30 - Hard rule recorded and work planned
 - Changed: both AGENTS.md files (the hard rule in the user's words); MeritPrompts `lessons/fluxiq/fluxnodes-only-way-to-use-core.md`; this document.
 - Validation: `node C:/Users/osrs_/MeritClaude/install.mjs --check` -> passed. No code yet.
+
+### 2026-12-01 - Five domain tests that failed on dev (t1118)
+- Owner: worker (causes and fixes), lead (verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1118-domain-dev-red.md`.
+- Changed: `domain/src/client/tests/structure-detection-wire.test.ts` (21 action types since t1106 added `web.dom.extract_hierarchy`); `domain/src/io/tests/gateway-output-dispatcher-definition.test.ts` (reads now need a complete capture under a build scope, since t1106); `domain/src/runtime/llm-evidence/{plan-resolution/target-packets.ts,tools.ts,node-run/press-effect/self-change/watch.ts}`: a product regression from t1103, where the cleared way-out handles the model is told by name were never marked shown, so a saved step naming one was refused. Only those handles count as shown; every other path keeps the rule that a handle the model never saw is refused.
+- Validation: `DOMAIN_TEST_BUILD_LABEL=t1118 node scripts/test-domain.mjs client/tests/structure-detection-wire io/tests/gateway-output-dispatcher` -> "# tests 60, # pass 60, # fail 0" (55 of 60 before); lead's side-by-side run of `runtime/llm-evidence/ io/ client/` -> dev "# tests 2057, # pass 1961, # fail 96", t1118 "# pass 1968, # fail 89", no failure only on t1118; `pnpm --filter @fluxiq-web-extension/domain check` -> exit 0; `node scripts/structure-audit.mjs` -> "passed (267 warning(s), 579 baselined)".

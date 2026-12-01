@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { FluxIQ } from "fluxiq";
 import { CLIENT_GATEWAY_PROTOCOL_VERSION, ClientGatewayCommandContext, ClientGatewayRequiredCommandContext } from "fluxiq/client-gateway";
+import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
 import { WEB_AUTOMATION_DEFINITION_FIELDS_CAPABILITY_ID } from "../../client";
@@ -12,6 +13,7 @@ import { WEB_AUTOMATION_FAILURE_CODES } from "../../runtime/failure";
 import { createWebAutomationRuntimeAdapter } from "../../runtime";
 import { dispatchWebAutomationOutput } from "../gateway-output-dispatcher";
 import { createWebAutomationDomainIo } from "../web-automation-io";
+import { captureFixture } from "../../runtime/llm-evidence/node-run/tests/capture-fixture";
 
 const FIELD = { kind: "text", definition: { term: "Edition", part: "value" } };
 const PARAMETERS = { extractList: { item: "article", fields: { edition: FIELD } } } satisfies JsonObject;
@@ -22,17 +24,20 @@ const ready = (sessionId: string, version?: unknown) => ({
 });
 
 function host(sessions: unknown[]) {
-  const sent: Array<{ sessionId: string; actionType: string; parameters: JsonObject }> = [];
+  const sent: Array<{ sessionId: string; actionType: string; parameters: JsonObject; metadata?: JsonObject }> = [];
+  // Reads now carry their rows as a complete browser capture (t1106), read back under the build's trusted scope.
+  const capture = captureFixture([{ name: "Atlas", edition: "Fourth" }]);
   const fluxiq = { programs: {
+    automationStudio: { runDatasets: { datasetCaptureReader: () => capture.reader } },
     clientGateway: { snapshot: () => ({ sessions }) },
     automationStudioClientGateway: { executeAction: async (sessionId: string, command: { actionType: string; parameters: JsonObject }) => {
       sent.push({ sessionId, ...command });
-      return { commandId: "synthetic.read", status: "succeeded", payload: { extracted: [{ edition: "Fourth" }] } };
+      return { commandId: "synthetic.read", status: "succeeded", payload: { ...capture.payload, extracted: [{ edition: "Fourth" }] } };
     } }
   } } as unknown as FluxIQ;
-  return { sent, dispatch: (payload: JsonObject, sessionId?: string, outputId = "web.dom.extract_list") => dispatchWebAutomationOutput(fluxiq, {
+  return { sent, dispatch: (payload: JsonObject, sessionId?: string, outputId = "web.dom.extract_list") => runWithAutomationStudioEvidenceBuildScope({ projectId: "project.definition", flowId: "flow.definition", buildId: "build.definition" }, () => dispatchWebAutomationOutput(fluxiq, {
     domainId: WEB_AUTOMATION_DOMAIN_ID, outputId, payload, ...(sessionId === undefined ? {} : { metadata: { sessionId } })
-  }) };
+  })) };
 }
 
 test("canonical dispatch refuses the actual unsupported selected client without an alternate-client fallback", async () => {
@@ -56,7 +61,7 @@ test("canonical dispatch gates projected and predicate-only anchors and sends su
     assert.equal(old.sent.length, 0);
     const current = host([ready("selected", 1)]);
     assert.equal((await current.dispatch(parameters)).ok, true);
-    assert.deepEqual(current.sent, [{ sessionId: "selected", actionType: "web.dom.extract_list", parameters }]);
+    assert.deepEqual(current.sent, [{ sessionId: "selected", actionType: "web.dom.extract_list", metadata: { datasetCaptureRequired: true }, parameters }]);
   }
 });
 
@@ -74,7 +79,7 @@ test("an ordinary read reaches an old client without the definition column it on
   assert.deepEqual(Object.keys((old.sent[0]!.parameters.extractList as { fields: JsonObject }).fields), ["name"]);
   const current = host([ready("selected", 1)]);
   assert.equal((await current.dispatch(payload)).ok, true);
-  assert.deepEqual(current.sent, [{ sessionId: "selected", actionType: "web.dom.extract_list", parameters: payload }]);
+  assert.deepEqual(current.sent, [{ sessionId: "selected", actionType: "web.dom.extract_list", metadata: { datasetCaptureRequired: true }, parameters: payload }]);
 });
 
 test("ordinary reads, excluded columns and other actions do not require the new feature", async () => {
