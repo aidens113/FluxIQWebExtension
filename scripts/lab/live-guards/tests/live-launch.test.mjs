@@ -8,12 +8,12 @@ const identity = ["--live-llm", "--llm-profile", "production", "--llm-provider",
 
 test("a live create-flow run is guarded under its instance and instruction task", () => {
   const args = ["run", "bigbox-retail", "--variant", "sale", ...identity, "--llm-task", "create-flow", "--instruction-task", "bigbox-retail-pickup-cart"];
-  assert.deepEqual(describeLiveLaunch(args, { FLUXIQ_LAB_INSTANCE: "t174-slot-1" }), { instance: "t174-slot-1", scenarioId: "bigbox-retail", task: "bigbox-retail/bigbox-retail-pickup-cart/variant=sale", authoringMode: "project", provider: "deepseek", model: "deepseek-flash" });
+  assert.deepEqual(describeLiveLaunch(args, { FLUXIQ_LAB_INSTANCE: "t174-slot-1" }), { instance: "t174-slot-1", scenarioId: "bigbox-retail", task: "bigbox-retail/bigbox-retail-pickup-cart/variant=sale", authoringMode: "answer-first", provider: "deepseek", model: "deepseek-flash" });
 });
 
 test("a live repair run is named by its llm task and workflow; no instance is 'default'", () => {
   const args = ["run", "job-board", "--workflow", "apply", "--flow", ...identity, "--llm-task", "repair"];
-  assert.deepEqual(describeLiveLaunch(args, {}), { instance: "default", scenarioId: "job-board", task: "job-board/repair/workflow=apply", authoringMode: "project", provider: "deepseek", model: "deepseek-flash" });
+  assert.deepEqual(describeLiveLaunch(args, {}), { instance: "default", scenarioId: "job-board", task: "job-board/repair/workflow=apply", authoringMode: "answer-first", provider: "deepseek", model: "deepseek-flash" });
 });
 
 test("a live matrix names its one scenario", () => {
@@ -21,12 +21,12 @@ test("a live matrix names its one scenario", () => {
   assert.equal(describeLiveLaunch(args, {})?.task, "photo-social/adapt");
 });
 
-test("a launch names its --authoring-mode, and the product's default (project) when it names none", () => {
+test("a launch names its --authoring-mode, and the product's only mode (answer-first) when it names none", () => {
   const args = ["run", "everything-store", ...identity, "--llm-task", "create-flow", "--instruction-task", "earbuds"];
-  assert.equal(describeLiveLaunch(args, {})?.authoringMode, "project");
-  for (const mode of ["legacy", "candidate", "project"]) assert.equal(describeLiveLaunch([...args, "--authoring-mode", mode], {})?.authoringMode, mode);
+  assert.equal(describeLiveLaunch(args, {})?.authoringMode, "answer-first");
+  for (const mode of ["legacy", "candidate", "project", "answer-first"]) assert.equal(describeLiveLaunch([...args, "--authoring-mode", mode], {})?.authoringMode, mode);
   // The mode is not part of the task: the same task in two modes is told apart by the mode alone.
-  assert.equal(describeLiveLaunch([...args, "--authoring-mode", "project"], {})?.task, describeLiveLaunch(args, {})?.task);
+  assert.equal(describeLiveLaunch([...args, "--authoring-mode", "answer-first"], {})?.task, describeLiveLaunch(args, {})?.task);
 });
 
 test("provider-free invocations are not guarded: no --live-llm, or a --dry-run", () => {

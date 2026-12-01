@@ -345,14 +345,20 @@ export function persistedFlowRunOutcomeOf(evidence: LabRunEvidence, reading: Per
   if (!evidence.result) throw new RunnerFailure("runtime.behavior", `FluxNode run ${evidence.runId} has not ended, so it has no outcome to judge`);
   const attempt = evidence.attempts.find((candidate) => candidate.attemptId === evidence.result?.attemptId) ?? evidence.attempts.at(-1);
   if (!attempt) throw new RunnerFailure("runtime.behavior", `FluxNode run ${evidence.runId} kept no attempt to judge${gaps.length ? `: ${gaps.join("; ")}` : ""}`, { details: { runId: evidence.runId, gaps } });
-  const runId = attempt.sessionRunId ?? evidence.runId;
   const projectId = evidence.projectId ?? evidence.result.projectId;
   const actionTypes = reading.actionTypes ?? new Map<string, string>();
-  const detail = attempt.runDetail === undefined ? undefined : readRunDetail(attempt.runDetail, runId, actionTypes);
+  // The saved Flow's recorded run inside the attempt (the newest, preferring the attempt's own session) is read first;
+  // the attempt's single run detail is the fallback where Core recorded no Flow run.
+  const flowRuns = attempt.flowRuns ?? [];
+  const flowRun = [...flowRuns].reverse().find((candidate) => candidate.sessionRunId === attempt.sessionRunId) ?? flowRuns.at(-1);
+  const flowRunDetail = flowRun === undefined ? undefined : readRunDetail(flowRun.runDetail, flowRun.sessionRunId, actionTypes);
+  const useFlowRun = flowRunDetail !== undefined && flowRunDetail.actions.length > 0;
+  const runId = (useFlowRun ? flowRun?.sessionRunId : undefined) ?? attempt.sessionRunId ?? evidence.runId;
+  const detail = useFlowRun ? flowRunDetail : attempt.runDetail === undefined ? flowRunDetail : readRunDetail(attempt.runDetail, runId, actionTypes);
   const fromSession = detail !== undefined && detail.actions.length > 0;
   const actions = fromSession ? detail.actions : trailActionsOf(attempt.trail, attempt.startedAt);
   if (!actions.length) throw new RunnerFailure("action.dispatch", `FluxNode run ${evidence.runId} kept no action record and no trail step, so nothing says what its Flow did${gaps.length ? `: ${gaps.join("; ")}` : ""}`, { details: { runId: evidence.runId, gaps } });
-  const runDetail = attempt.runDetail ?? {};
+  const runDetail = detail?.runDetail ?? attempt.runDetail ?? {};
   const harnessRecovery = harnessRecoveryOf(runDetail, () => {
     if (projectId === undefined) throw new RunnerFailure("runtime.behavior", `FluxNode run ${evidence.runId} recorded a recovery but names no project to read it in`);
     return parseExistingRunDetail(runDetail, { projectId, runId });

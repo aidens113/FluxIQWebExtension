@@ -1,7 +1,7 @@
 import { DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_PROVIDER, defaultLlmModelForProvider, isLlmProvider, assertLlmExecutionProfile, llmActionConsequences, type LlmActionConsequence, type LlmExecutionProfile, type LlmTaskKind } from "@fluxiq-web-extension/test-contracts";
 import { requireSafePersistentWorkspaceName, type FluxIQTargetMode } from "./target-config.js";
 import { LAB_ANSWER_FIRST_AUTHORING_MODE, LAB_AUTHORING_MODE_FLAG, labAuthoringModeValue, labAuthorsAnswerFirst } from "./live-llm/index.js";
-import { parseRecoveryMatrixCommand, type RecoveryMatrixCommand } from "./recovery-matrix/command.js";
+import { parseRecoveryMatrixCommand, type RecoveryMatrixCommand } from "./recovery-matrix/index.js";
 import { refuseRecordingOnlyFlow } from "./flow-lane/recording-only/index.js";
 import { demonstrationOptions } from "./flow-lane/creation/recorded-evidence/demonstration/index.js";
 import { parseFluxNodeHostProofCommand, type FluxNodeHostProofCommand } from "./fluxnode-host-proof/index.js";

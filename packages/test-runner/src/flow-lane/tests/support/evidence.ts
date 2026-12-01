@@ -13,6 +13,8 @@ export type EvidenceOptions = {
   datasets?: Array<{ datasetId: string; runId?: string; recordCount: number; summary?: Record<string, unknown>; rows: unknown[] }>;
   gaps?: Array<{ part: string; reason: string }>;
   verdict?: "confirmed" | "refuted" | "unverified";
+  /** The saved Flow's recorded runs inside the attempt (`attempts[].flowRuns`), oldest first. */
+  flowRuns?: Array<{ sessionRunId: string; segmentRunId?: string; runDetail: Record<string, unknown> }>;
   /** No attempt at all, as Core reports a run stopped before its attempt began. */
   noAttempt?: boolean;
 };
@@ -30,6 +32,7 @@ export function evidenceOf(runDetail: Record<string, unknown> | undefined, optio
     attemptId: "attempt.lab", flowId: "flow.new", ordinal: 1, route: options.route ?? "run_flow", path: "replayed", status: ATTEMPT_STATUS[status],
     spend: { calls: options.calls ?? 0, inputTokens: 0, outputTokens: 0, usd: 0, ms: 0 }, budgetUsd: 1, liveSteps: 0, loopsCaught: [], startedAt: 1_000, sessionRunId,
     trail: options.trail ?? [], steps: [], actions: [], runtimeEvents: [],
+    flowRuns: (options.flowRuns ?? []).map((run) => ({ segmentRunId: "segment.one", actions: [], runtimeEvents: [], ...run })),
     datasets: (options.datasets ?? []).map((dataset) => ({ runId: sessionRunId, summary: {}, ...dataset })),
     ...(runDetail ? { runDetail } : {}),
   };

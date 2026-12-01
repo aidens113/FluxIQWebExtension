@@ -132,3 +132,21 @@ test("the run's start is the recording position of its first attempt on a record
   assert.equal(outcome.startCandidateIndex, 1);
   assert.equal(Object.hasOwn(await outcomeOfDetail(detail()), "startCandidateIndex"), false);
 });
+
+test("the Flow run recorded inside the attempt is read first, ahead of the attempt's own run detail", async () => {
+  const inner = { ...detail([attempt({ nodeId: "node.inner", definitionId: "builtin.policy.action" })]), summary: { runId: "run.inner", projectId: "project.web", flowId: "flow.new", status: "succeeded", routeDecisionCount: 0, subflowEntryCount: 0, actionAttemptCount: 1, updatedAt: 2_000 } };
+  const outcome = await outcomeOfDetail(detail([attempt({ nodeId: "node.outer" })]), { actionTypes: new Map([["node.inner", "web.dom.click"]]) }, { flowRuns: [{ sessionRunId: "run.inner", runDetail: inner }] });
+  assert.equal(outcome.runId, "run.inner");
+  assert.deepEqual(outcome.actions.map((action) => [action.actionType, action.nodeId]), [["web.dom.click", "node.inner"]]);
+  assert.equal(outcome.fluxNode.actionsFrom, "session");
+});
+
+test("the newest Flow run is the one read, and a Flow run with no action attempts falls back to the attempt's run detail", async () => {
+  const run = (id: string, node: string) => ({ ...detail([attempt({ nodeId: node })]), summary: { runId: id, status: "succeeded" } });
+  const newest = await outcomeOfDetail(detail(), {}, { flowRuns: [{ sessionRunId: "run.a", runDetail: run("run.a", "node.a") }, { sessionRunId: "run.b", runDetail: run("run.b", "node.b") }] });
+  assert.deepEqual(newest.actions.map((action) => action.nodeId), ["node.b"]);
+  const empty = { summary: { runId: "run.empty", status: "succeeded" }, actionAttempts: [], interventions: [] };
+  const fallback = await outcomeOfDetail(detail([attempt({ nodeId: "node.outer" })]), {}, { flowRuns: [{ sessionRunId: "run.empty", runDetail: empty }] });
+  assert.equal(fallback.runId, "run.one");
+  assert.deepEqual(fallback.actions.map((action) => action.nodeId), ["node.outer"]);
+});

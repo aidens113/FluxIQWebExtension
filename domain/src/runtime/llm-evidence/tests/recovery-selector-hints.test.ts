@@ -25,9 +25,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   automationStudioHarnessOptionRegistry,
-  type AutomationStudioAdaptationPolicy,
-  type AutomationStudioRuntimeTargetOverrideEvidenceValidation
+  type AutomationStudioAdaptationPolicy
 } from "fluxiq/automation";
+import type { WebTargetCheckValidation as AutomationStudioRuntimeTargetOverrideEvidenceValidation } from "../runtime-contract";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../../constants";
 import { createWebAutomationLlmEvidenceRuntime, type WebAutomationLlmEvidenceRuntime, type WebLlmEvidenceGateway } from "..";

@@ -60,13 +60,13 @@ import type { WebAutomationElementContext, WebAutomationElementFingerprint } fro
 import { adaptedTargetSupersedesRecording, elementFingerprint, objectValue } from "../../../output-nodes/targets";
 import { type WebLlmEvidenceElement } from "../elements";
 import { elementFillsRepairableParameter, type WebRepairableParameterRole } from "../repairable-parameters";
-import type { AutomationStudioRuntimeTargetOverrideFailedAction } from "fluxiq/automation";
+import type { WebTargetCheckFailedAction } from "../runtime-contract";
 import { evidenceNames, NAME_CONJUNCTIONS, nameWords, namesAgree, recordedNames } from "./control-names";
 import { webControlPlace } from "./control-place";
 import { webRenamedControlVerdict } from "./renamed-control";
 
 /** What the failed node addressed, as Core carries it: the recorded element, the target, or both. */
-export type WebRecordedActionTarget = AutomationStudioRuntimeTargetOverrideFailedAction["recordedTarget"];
+export type WebRecordedActionTarget = WebTargetCheckFailedAction["recordedTarget"];
 
 /** The refusals this check gives, each one of Core's own words. */
 export type WebRepairEquivalenceRefusal = "target_indistinguishable" | "target_not_equivalent" | "target_unanchored" | "recorded_target_unknown";
