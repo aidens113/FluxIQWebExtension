@@ -130,7 +130,7 @@ type Explored = { evidenceId: string; toolId: string; packet: JsonObject };
  * Core's registry at `gather`, under a policy. Every packet an option returns
  * is labelled and cloned the way Core carries it to the patch.
  */
-function exploration(runtime: WebAutomationLlmEvidenceRuntime): { explored: Explored[]; call(toolId: string, value: JsonObject): Promise<JsonObject> } {
+function exploration(runtime: WebAutomationLlmEvidenceRuntime): { explored: Explored[]; call(toolId: string, value: JsonObject): Promise<JsonObject>; opening(): Promise<JsonObject> } {
   const loop = automationStudioHarnessOptionRegistry({ binding: runtime }).evidenceLoopBinding(SCOPE, { scope: DOMAIN, stage: "gather", policy: POLICY });
   const explored: Explored[] = [];
   let calls = 0;
@@ -138,13 +138,22 @@ function exploration(runtime: WebAutomationLlmEvidenceRuntime): { explored: Expl
     explored,
     async call(toolId, value) {
       calls += 1;
-      const execution = await loop.executeTool({ callId: `call.${calls}`, toolId, value });
-      const evidence = (execution as { evidence: JsonObject }).evidence;
-      assert.notEqual(evidence.ok, false, `${toolId} was refused: ${JSON.stringify(evidence)}`);
-      explored.push({ evidenceId: `explored.${explored.length + 1}`, toolId, packet: JSON.parse(JSON.stringify(evidence)) as JsonObject });
-      return evidence;
+      return run(`call.${calls}`, toolId, value);
+    },
+    // Core's own first call of a round: the navigate option with no address, under
+    // the opening call id (`initial.<toolId>`). It is how the page reaches the
+    // model first, since a model-written call with no address is refused.
+    async opening() {
+      return run("initial.web.recovery.navigate_in_scope", "web.recovery.navigate_in_scope", {});
     }
   };
+  async function run(callId: string, toolId: string, value: JsonObject): Promise<JsonObject> {
+    const execution = await loop.executeTool({ callId, toolId, value });
+    const evidence = (execution as { evidence: JsonObject }).evidence;
+    assert.notEqual(evidence.ok, false, `${toolId} was refused: ${JSON.stringify(evidence)}`);
+    explored.push({ evidenceId: `explored.${explored.length + 1}`, toolId, packet: JSON.parse(JSON.stringify(evidence)) as JsonObject });
+    return evidence;
+  }
 }
 
 /** The failure packet as Core holds it for the target check: a JSON clone of the capture. */
@@ -189,7 +198,7 @@ async function dismissedDialog(): Promise<{ runtime: WebAutomationLlmEvidenceRun
   const { runtime } = site(COVERED);
   const failure = await failurePacket(runtime);
   const recovery = exploration(runtime);
-  const inspected = await recovery.call("web.recovery.navigate_in_scope", {});
+  const inspected = await recovery.opening();
   await recovery.call("web.recovery.press", { target: handleNamed(inspected, "Close"), consequences: [] });
   return { runtime, failure, explored: recovery.explored };
 }
@@ -258,40 +267,33 @@ test("an exploration of more than twenty-four pages never evicts the failure pag
   }
 });
 
-test("a recovery's structure detection is offered while exploring and kept where the runtime resolves extraction handles", async () => {
+test("a recovery's structure detection and element description are retired: neither is offered, and a packet this runtime never kept is not one it can check", async () => {
   const { runtime, commands } = site(COVERED);
   const registry = automationStudioHarnessOptionRegistry({ binding: runtime });
   for (const stage of ["gather", "iterate"] as const) {
-    assert.equal(registry.list({ scope: DOMAIN, stage, policy: { ...POLICY, allowExternalSideEffects: false } }).some((option) => option.toolId === "web.recovery.detect_repeating_structure"), true, stage);
+    const offered = registry.list({ scope: DOMAIN, stage, policy: { ...POLICY, allowExternalSideEffects: false } }).map((option) => option.toolId);
+    for (const retired of ["web.recovery.detect_repeating_structure", "web.recovery.describe_element"]) assert.equal(offered.includes(retired), false, `${stage} offers ${retired}`);
   }
   const recovery = exploration(runtime);
 
-  const detected = await recovery.call("web.recovery.detect_repeating_structure", {});
-
-  assert.equal(commands.at(-1), "web.dom.capture_snapshot");
-  const resolved = runtime.resolveExtractionHandle({ projectId: SCOPE.projectId, flowId: SCOPE.flowId, handle: String(detected.extraction) });
-  assert.equal(resolved.ok, true);
-  assert.deepEqual(runtime.resolveExtractionHandle({ projectId: SCOPE.projectId, flowId: "flow.other", handle: String(detected.extraction) }), { ok: false, code: "unknown_handle" });
-  // A structure packet names no element a click could be re-pointed at, so a
-  // repair that names it is not one this domain issued a target for.
-  assert.deepEqual(runtime.validateTargetOverrideEvidence(recovery.explored[0]!.packet, { handles: { element: "t1" } }, CLICK), { status: "absent", reason: "evidence_unrecognized" });
+  await assert.rejects(recovery.call("web.recovery.detect_repeating_structure", {}), /not offered/u);
+  await assert.rejects(recovery.call("web.recovery.describe_element", { target: "t1" }), /not offered/u);
+  assert.deepEqual(commands, []);
+  // A packet that names no page this runtime retained is refused outright.
+  assert.deepEqual(runtime.validateTargetOverrideEvidence({ schemaVersion: "web-llm-structure.v1", location: "https://example.test/settings" }, { handles: { element: "t1" } }, CLICK), { status: "absent", reason: "evidence_unrecognized" });
 });
 
-test("a repair naming a handle a recovery description printed resolves with the selector behind it", async () => {
+test("a repair naming a handle the recovery's current view printed resolves with the selector behind it", async () => {
   const { runtime } = site(UNCOVERED);
   const recovery = exploration(runtime);
-  const inspected = await recovery.call("web.recovery.navigate_in_scope", {});
+  const inspected = await recovery.opening();
   const handle = handleNamed(inspected, "Discard changes");
-  const described = await recovery.call("web.recovery.describe_element", { target: handle });
-  assert.equal(described.schemaVersion, "web-llm-describe.v1");
-  assert.match(String(described.element), new RegExp(`^${handle} <button>`, "u"));
   const explored = recovery.explored.at(-1)!;
   const recorded = { ...CLICK, recordedTarget: { element: { tagName: "button", role: "button", accessibleName: "Discard changes" } } };
   const target = resolvedTarget(runtime.validateTargetOverrideEvidence(explored.packet, { handles: { element: handle } }, recorded));
   assert.equal(target.selector, "#discard");
-  // An edited description is not one this runtime kept.
-  const edited = { ...explored.packet, element: `${String(explored.packet.element)}
-(edited)` };
+  // An edited view is not one this runtime kept.
+  const edited = editedView(explored.packet, (lines) => lines.map((line) => ({ ...line, text: line.text.replace("Discard changes", "Discard changes (edited)") })));
   assert.deepEqual(runtime.validateTargetOverrideEvidence(edited, { handles: { element: handle } }, recorded), { status: "absent", reason: "evidence_unrecognized" });
 });
 
@@ -345,8 +347,8 @@ test("a repair's step naming an explored handle resolves from that packet alone,
   // Asked of the failure packet, the same handle never reaches the explored control: that packet's numbers are its own
   // (since t1042 a recovery's captures carry the run's stable handles, so the number may name nothing there).
   assert.equal(JSON.stringify(await askStep(runtime, failure, handle)).includes("#apply"), false);
-  // Without its packet the step is a build's, and this build was shown nothing.
-  assert.deepEqual(await askStep(runtime, undefined, handle), { status: "refused", issueCodes: ["web.handle.unknown", "web.handle.unknown:target"] });
+  // Without its packet the step is a build's, and a build that was shown nothing (a fresh runtime) has no such handle.
+  assert.deepEqual(await askStep(site(COVERED).runtime, undefined, handle), { status: "refused", issueCodes: ["web.handle.unknown", "web.handle.unknown:target"] });
 });
 
 test("a repair's step naming a handle its packet never gave, or a packet this runtime never kept, is refused", async () => {
