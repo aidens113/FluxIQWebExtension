@@ -42,6 +42,7 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   - An interrupted act that cannot be lasting is a retryable failure that did nothing; a lasting one stays unknown.
   - `server.retire_commands` replaces the reconcile count limits.
   - The saved-Flow dispatcher shares the live consequence function, and replay refuses a re-find that lands anywhere but the approved target.
+- **The attribute flag stays `showToModel` (user, 2026-12-01):** "Yes keep showto model", answering whether to rename it `showToLLM`.
 - **Lead's decisions on round 2's open points (2026-12-01), not the user's words:**
   - A hidden value needs at least three letters or digits before the model-text value screen holds it. Secret values never reach Core's stores, and the live client-text screen has no floor.
   - Saved records gain no marker key: the closed `{ attributes }` shape is the typed record.
