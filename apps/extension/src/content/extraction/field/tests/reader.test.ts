@@ -92,8 +92,8 @@ test("definition reads leave hidden and sensitive fields unread without accessin
 });
 
 test("a selected text field with a disclosure refuses partial text, while a sibling control does not", () => {
-  const partial = dom.el("p", {}, "Partial textâ€¦ ", dom.el("button", {}, "Read more"));
-  assert.equal(readField(partial, "description", TEXT), "Partial textâ€¦ Read more");
+  const partial = dom.el("p", {}, "Partial text… ", dom.el("button", {}, "Read more"));
+  assert.equal(readField(partial, "description", TEXT), "Partial text… Read more");
   assert.throws(() => readField(partial, "description", TEXT, "complete"), /incomplete_text/u);
   const complete = dom.el("p", {}, "Whole text");
   dom.el("article", {}, complete, dom.el("button", {}, "Read more"));
@@ -182,7 +182,7 @@ const HEADERS = ["Service", "What is included", "Price"] as const;
 const VALUES: Record<(typeof HEADERS)[number], string> = {
   Service: "Annual boiler service (combi)",
   "What is included": "Full service, flue gas analysis and a written report.",
-  Price: "Â£95.00"
+  Price: "£95.00"
 };
 
 /** A table whose header row lists `order`, and its one body row with each value under its own header. */

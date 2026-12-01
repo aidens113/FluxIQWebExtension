@@ -1,9 +1,9 @@
 # Environment Definition Plan
 
 Status: Active
-Status detail: Phase 1 (Core API, environment-node identity, view, wiring, provider-free proof) dispatched 2026-11-30; phases 2-5 planned.
+Status detail: Phase 1 (Core API, environment-node identity, view, wiring, provider-free proof) built 2026-11-30 and merged 2026-12-01 after two review fix rounds (t1113); reconcile state across restarts follows as its own task; phases 2-5 planned.
 Created: 2026-11-30
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 Owner: Senior supervisor agent
 Scope: One `defineEnvironment` through which any environment (web, Android, desktop, custom) plugs into FluxIQ Core; a Core-owned, weight-declared identity system for environment nodes; Core-minted ids as the only identifier the model sees; then the web domain's move onto it and the removal of every web concept from Core's logical parts.
 Paired document: ../!FluxIQ/docs/working/environment-definition-plan.md (t1113)
@@ -34,9 +34,30 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   - **FluxNode only:** spec registration, idempotency, act scope, secrets, run events, pins and managed hosts; FluxNode runs are kept in memory only.
   - **Runtime selection:** `AutomationStudioRuntimeBundles` has no production caller (lead checked). A FluxNode's `runtime` is only compared with the process's single bound domain, so one process serves one environment today.
   - **Simulation and drafting:** offline simulation, trials and the framework-drafted Flow run only in older non-default modes (`offline-first`, `offline-trial`, `candidate-trial`, `project`), per the map, which did not trace them in detail. The default Answer First attempt does exploration, repair, replay and zero-call reuse inside itself. Read against the user's rules "One live exploration, then simulation" (2026-11-03) and "The framework drafts the Flow" (2026-11-25, recorded as not built), this is a gap, to be traced before phase 2 relies on simulation.
-- **Phase 1 is today's unit:** Core's `defineEnvironment`, the identity system, the view and the wiring, proven provider-free with a made-up environment, plus a downstream equivalence test against the web scorer. The web domain does not move in phase 1 (phase 2).
-- **Running beside it:** the data graph's final gates (t1110), which touch none of these files.
-- **Assigned:** phase 1 to one sub-supervisor on paired task t1113 (`fxwork/t1113/`), brief `environment-definition-plan/briefs/phase1-supervisor.md`; t1110's final gates to one worker, brief `full-page-model-input-plan/briefs/t1110-final-gates.md` in the t1110 tree.
+- **Phase 1 is built and merged (t1113, 2026-12-01).** The lead's independent review found defects in id continuity, secret handling, what reaches the model, and permission checks; two fix rounds fixed each at its root, from a failing test, and the lead re-ran every review probe against the result (all safe). As built:
+  - An id is kept only while no exact weighted attribute or weightless `idFrom` value differs between views.
+  - One whole-token text screen (`@fluxiq/contracts/environment-nodes`) withholds whole any text that names a value the model is not shown, on live, replay, the dispatcher and failure records; the client screens its own result text the same way.
+  - Model text from identity records comes only from Core's typed records; anything record-like is withheld whole.
+  - The environment client sends to `wss:`/`https:` anywhere and `ws:`/`http:` only to loopback.
+  - An interrupted act that cannot be lasting is a retryable failure that did nothing; a lasting one stays unknown.
+  - `server.retire_commands` replaces the reconcile count limits.
+  - The saved-Flow dispatcher shares the live consequence function, and replay refuses a re-find that lands anywhere but the approved target.
+- **Lead's decisions on round 2's open points (2026-12-01), not the user's words:**
+  - A hidden value needs at least three letters or digits before the model-text value screen holds it. Secret values never reach Core's stores, and the live client-text screen has no floor.
+  - Saved records gain no marker key: the closed `{ attributes }` shape is the typed record.
+  - A weighted flag or counter that changes gives its node a new id. The docs tell authors to declare `compare` or give it no weight.
+  - Reconcile state across restarts follows as its own task. A client must vouch for `not_seen` only for sessions its own storage recorded: today the web's session storage claims to be durable but empties when the browser closes, so a lasting act in flight then could be made again (this predates t1113). Core should also declare at each session start what it may still ask about, so a Core restart or a client that never returns leaves nothing kept forever.
+- **Earlier phase 1 summary.** Core has `defineEnvironment`, `registerEnvironment`, the identity engine (client weights, `n…` ids kept across views, retired ids refused, ambiguity refused), the view (only `showToModel` attributes plus each node's actions), `fluxiq.runtimeBundles`, `createEnvironmentClient` and `createTestEnvironmentClient`, and default-export host modules in both loaders. A made-up kiosk environment's FluxNode ran through the same FluxNode runner and Answer First path the web uses: explored to `achieved`, then replayed by identity after every control moved with 0 decisions (0 calls with `judge: "off"`). The web scorer's 8 fixtures pick the same candidate through Core's engine. The 16 web-only pieces the parity run passed through are tabled in `environment-definition-plan/reports/phase1/w5a-parity-proof.md` for phases 2 to 4. Supervisor report: `environment-definition-plan/reports/phase1-supervisor.md`.
+- **Lead's answers to phase 1's open questions (2026-11-30), not the user's words:**
+  1. A replay with the judge on still pays one judge call, as the web does today. Unchanged here: `judge` becomes an ordinary setting under the fluxnode-only plan's phase E, so a person or a FluxNode can turn it off for a proven Flow.
+  2. An act-only task must call `core.set_result_processing` with `process: null` before Core accepts its completion. Moved to phase 2: a task that asks for no data finishes without that call, since chat requests become FluxNode runs and most of them only act.
+  3. Kept: a candidate that shares no weighted attribute with the saved node is never that node, nor its rival.
+  4. Kept: `compare` is inferred from each value, so an author whose values can change kind (3 and "3") declares `compare`. The phase D docs pass says so.
+  5. Kept: a short changing label keeps its id only when stable attributes carry enough weight (`"Total 12.50"` to `"Total 14.00"` scores 0.324 against 0.35 under the kiosk weights). The docs advise giving stable attributes weight.
+  6. Done in t1113: `z` is re-exported from `@fluxiq/contracts/environment-nodes` (and already from `fluxiq/automation`), the examples import it from FluxIQ, and the client fixture no longer reaches into contracts' `node_modules`. An author's own zod 4 cannot then break action parameters.
+  7. A node parameter bound to `$row` is refused for now. Phase 2 needs it (the web's row-bound steps), so it is a phase 2 requirement.
+- **Hand-overs to t1114 (sent 2026-11-30):** delete t1113's temporary `framework/environments/permission/act-consequences.ts` for t1114's exported table (T2); replace the local `FluxIQServerConnection` in `client-gateway-websocket/src/environment-client/` with the contracts type; call `environmentScopeAllows` and the `scope.start` check at FluxNode start, failing closed (T1).
+- **Core dev defect found while verifying (not t1113's):** `packages/contracts/src/tests/runtime.test.ts` "independently importable boundary" fails on Core dev since t1106 (`f506cae45`), because `records.ts` re-exports `dataset-captures/digest.ts`, which imports `@noble/hashes`. Fixed as its own change, t1115, which lands before t1113: the digest moves to its own entry, `@fluxiq/contracts/dataset-capture-digest`, and the dependency-free JSON helpers the records entry needs move to `fluxnode/json-portable/` (contracts 0.32.0). t1113 takes the next contracts minor when it merges.
 
 ## Why The Web Domain Moves In Phase 2, Not Today
 
@@ -59,7 +80,7 @@ export function environmentNodeId(): ZodType<string>;   // marks an action param
 export type EnvironmentDefinition<A extends EnvironmentActions> = {
   id: string;                         // also the domain id, e.g. "android"
   title: string;
-  runtimes: readonly string[];        // FluxNode runtime ids it serves, e.g. ["android"]
+  runtime: string;                    // the FluxNode runtime id it serves, e.g. "android" (one per environment; lead, 2026-11-30)
   attributes: EnvironmentNodeAttributes; // every attribute: its matching weight and whether the model sees it
   identity: EnvironmentNodeIdentity;  // which attributes form the id, and the match thresholds
   actions: A;                         // what can be done
@@ -128,7 +149,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 ```
 
 - **Comparisons** generalize the web scorer (`domain/src/element-fingerprint/matcher.ts`): `exact` (stable ids; a mismatch contradicts), `loose` (kinds and roles), `text` (normalized; containment; word overlap; low similarity counts against), `path` (structural path similarity), `set` (overlap of lists), `pairs` (share of matching key/value pairs), `bounds` (position and size closeness). An attribute missing on either side adds nothing. Exact constants are carried over from the web scorer so phase 2 reproduces today's decisions.
-- **Weights.** The score is the sum of weight times similarity over the attributes with a weight that both sides have, divided by the sum of those weights.
+- **Weights.** The score is the sum of weight times similarity over the weighted attributes the SAVED node has, divided by the sum of those weights: a candidate missing one scores 0 for it, and an attribute only the candidate has adds nothing (lead's correction, 2026-11-30: the first formula, which skipped attributes missing on either side, let a node sharing only its role score 1.0; W2b's tests and W6's web equivalence caught it; this is how the web scorer works).
 - **Ids.** `n` plus lowercase base32 of a portable hash of the environment id and the `idFrom` values; at least four characters, lengthened on a collision within the run. Identical identity keys in one view are told apart by occurrence order.
 - **The same node across views in one run.** An unchanged key keeps its id. Otherwise the new node is scored against the previous view's unmatched nodes, and an unambiguous match at or above `sameNodeAt` inherits the id, so a changed counter or label keeps its id. A node that is gone retires its id for the rest of the run, and a call naming a retired id is refused as gone.
 - **Replay.** A saved step stores the target's full identity attributes (never secret values), not its id. Replay scores the view and acts on the unambiguous best match, with no model call; otherwise the step fails into the existing recovery (re-find from the source step).
@@ -140,7 +161,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 - A call naming a node that does not list that action is refused before anything reaches the client, and the model is told why.
 - Attributes a node sends that the definition does not declare are kept with its fingerprint at weight 0 and never shown, so weights and visibility can change without recapture; secret attributes are never stored, hashed or shown.
 - A long run of repeated siblings is shown whole while the view fits the model-view token allowance; past it, the first records, an explicit captured/shown count, and a `core.show_more` range request. Captured data is never cut (full-page plan rule).
-- Each action becomes a model tool `<id>.<action>`; a node-id parameter accepts only an id shown in the current view. Batches (full-page plan D8), permissions and retries work unchanged.
+- Each action is a registered node the model runs through Core's existing `core.run_node`, the same path the web's actions take, so drafting, batches and replay are one path for every client (lead, 2026-11-30); a node-id parameter accepts only an id shown in the current view. Batches (full-page plan D8), permissions and retries work unchanged.
 
 ### Developer experience (user, 2026-11-30)
 
@@ -155,7 +176,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 
 ### What `registerEnvironment` compiles into (internal; the six registrations stay Core's plumbing)
 
-`registerDomain` (view input with role "state", recording inputs with role "action" mapped to outputs, outputs with safety from `lasting`), `registerDomainIo` (view stream; action outputs dispatched through the client gateway), `registerRecordingDomain` (events from `recording`), the native node runtime bundle (one implementation per action; `elementMatcher` from `identity`), the runtime adapter, `bindLlmEvidenceRuntime` (tools, the view, `guidance`), and a runtime bundle for each id in `runtimes`.
+`registerDomain` (view input with role "state", recording inputs with role "action" mapped to outputs, outputs with safety from `lasting`), `registerDomainIo` (view stream; action outputs dispatched through the client gateway), `registerRecordingDomain` (events from `recording`), the native node runtime bundle (one implementation per action; `elementMatcher` from `identity`), the runtime adapter, `bindLlmEvidenceRuntime` (tools, the view, `guidance`), and one runtime bundle for its `runtime` in `fluxiq.runtimeBundles`.
 
 ## Phases
 
@@ -178,6 +199,8 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
   4. FluxNode runs persisted, not held only in memory, so the chat's history survives a restart;
   5. a stable canonical name from the person's words, so "the same request runs with zero calls" holds under name plus spec hash.
 - The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver. A FluxNode's `runtime` selects its environment through `registerEnvironment`, which is what `AutomationStudioRuntimeBundles` was built for and never got, so one process can serve several environments.
+- Node parameters bound to `$row` (refused in phase 1), so row-bound steps work for every environment.
+- A task that asks for no data completes without a `core.set_result_processing` call (phase 1 found act-only tasks must send `process: null`).
 - Before any of this relies on simulation: trace whether the default Answer First attempt runs the offline simulation and the framework draft the user's rules call for, and if not, bring them into it.
 - Proof: the eight recorded real pages render with no lost text or controls and comparable estimated tokens; the extension and domain suites; one reviewed live run.
 
@@ -212,3 +235,37 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 ### 2026-11-30 - Planned on the user's instruction
 - Changed: AGENTS.md in both repositories (the user's rules, in their words); this document.
 - Validation: not validated: plan only. Phase 1 dispatched the same day.
+
+### 2026-11-30 - Phase 1 verified by the lead (t1113)
+- Changed: Core and downstream `task/t1113-environment-definition` (committed and pushed; not yet merged, waiting on the lead's independent review); this document (answers to phase 1's open questions, phase 2 additions).
+- Validation: in `fxwork/t1113/!FluxIQ/packages/fluxiq`, `pnpm.cmd exec vitest run src/framework/environments src/framework/tests/environment-fluxnode-parity.test.ts src/tests/environment-host-module.test.ts src/runtime/environment-nodes src/runtime/target-matching src/platform/panel/host-modules` -> "Test Files 31 passed (31), Tests 159 passed (159)"; the matcher's other callers (`output-dispatch/tests/prepare-action.test.ts`, `automation-service/tests/{native-node-runtime,io-bridge,io-policy}.test.ts`, `runtime/native-nodes`, `runtime/output-dispatch`) -> "4 passed, 87 passed"; `client-gateway-websocket` `vitest run` -> "33 passed, 248 passed"; contracts `vitest run src/environment-nodes` -> "6 passed, 23 passed"; contracts whole `vitest run` -> 1 failed of 1260, `src/tests/runtime.test.ts`, which fails identically on Core dev `5206f4085` (pre-existing, t1106); downstream `DOMAIN_TEST_BUILD_LABEL=t1113-lead node scripts/test-domain.mjs element-fingerprint/tests` -> "# pass 34, # fail 0"; `FLUXIQ_BUILD_FORCE=1 pnpm.cmd --filter @fluxiq/contracts check` and `--filter @fluxiq/client-gateway-websocket check` -> exit 0; `fluxiq` check -> exit 0 (stamp reuse); `node scripts/structure-audit.mjs` -> Core "passed (591 warning(s), 1747 baselined)", downstream "passed (267 warning(s), 579 baselined)".
+
+### 2026-11-30 - Core dev contracts boundary fixed (t1115)
+
+- Owner: worker (contracts and Core importers), lead (extension importers, encoding repair, verification).
+- Changed: Core `packages/contracts` (digest to `@fluxiq/contracts/dataset-capture-digest`, dependency-free JSON helpers to `fluxnode/json-portable/`, 0.32.0), the three Core importers, `docs/architecture/automation-studio/dataset-captures.md`; downstream `apps/extension/src/content/extraction/{capture-stream/stream.ts,hierarchy/snapshot.ts}`, which the worker's brief did not cover and which imported the digest from the old entry. Report: `environment-definition-plan/reports/t1115-contracts-records-boundary.md`.
+- Found while verifying: `ed147b910` (t1106) had decoded and re-encoded several characters, so `WEB_AUTOMATION_EXTRACT_LINE_SEPARATOR` was a middle dot encoded three times over, which every joined multi-line read showed between its lines; two reader tests compared corrupted text with corrupted text. Restored exactly in both repositories (downstream 6 lines, Core 12), from the pre-corruption versions. A structure-audit rule refusing such text follows as t1116, so it cannot recur.
+- Validation: contracts `vitest run` -> "141 passed, 1254 passed" (worker, boundary test included); extension `pnpm build` against the rebuilt t1115 Core -> chrome, firefox and e2e-chromium "verified 26 files"; `node scripts/test-extension.mjs content/extraction` -> "# tests 619, # pass 619, # fail 0" (618 of 619 before the separator repair); domain `node scripts/test-domain.mjs actions/extraction` -> "# pass 113, # fail 0"; Core `vitest run .../instructed-acts/tests/check.test.ts` -> "50 passed"; structure audits -> Core "passed (590 warning(s), 1747 baselined)", downstream "passed (267 warning(s), 579 baselined)".
+- Not a t1115 regression: `capture-readback/tests/readback.test.ts` "reaches all 10002 source records" times out at 60 s with the machine at 100% CPU, identically on the unchanged shared Core (63.2 s against 62.0 s). It is rechecked on the next full sweep on an idle machine; its timeout is not raised.
+
+### 2026-11-30 - Text-encoding guard and a stale For Each test (t1116)
+
+- Owner: worker (the rule, its tests, the mirror, the report fixes), lead (verification, wording, the For Each test).
+- Changed: Core `scripts/structure-audit/rules/text-encoding/{text-encoding.rule.mjs,tests/text-encoding.test.mjs}` and its entry in `docs/architecture/code-structure.md`; the same two files mirrored here; eight lines in seven old reports (six dashes restored, two quoted corrupted sequences written as code points). Brief and report: `environment-definition-plan/{briefs,reports}/t1116-encoding-guard.md`.
+- The rule fails any line of a tracked text file holding UTF-8 that was decoded as cp1252 and saved again, with no baseline and no allow list; t1115 had found such text on dev twice (October and 2026-11-28).
+- Also fixed: Core's `draft-from-flow.test.ts` expected a For Each `stopAfter` of 10,001 to be refused, but t1106 (`bc7be576c`) removed the 10,000-row ceiling under the no-arbitrary-limit rule, so it failed on Core dev. The case now asserts that 10,001 reads back as the repeat's most.
+- Validation: Core `pnpm structure:test` -> "# tests 359, # pass 359, # fail 0"; extension `pnpm structure:test` -> "# pass 359, # fail 0"; `node scripts/structure-audit.mjs` -> Core "passed (590 warning(s), 1747 baselined)", extension "passed (267 warning(s), 579 baselined)"; `node scripts/check/core-mirror.mjs` -> "1 mirror set(s) match ... structure-audit (90 files)"; lead probe: a corrupted line planted in a Markdown doc and a `.ts` file in each repository -> `FAIL [text-encoding]` naming both, then `passed` after restoring; Core `vitest run src/runtime/llm/node-tools/tests/draft-from-flow.test.ts` -> "40 passed" (failed 1 of 39 on Core dev before).
+
+### 2026-12-01 - Phase 1 merged after two review fix rounds (t1113)
+
+- Owner: phase 1 sub-supervisor and its workers (both rounds); lead (independent review, re-review, decisions, verification, the missing browser bundle entry). Round 2 briefs and reports: `environment-definition-plan/{briefs,reports}/phase1-fixes-2/`, supervisor report `reports/phase1-fixes-2-supervisor.md`.
+- Changed: Core contracts (0.33.0), client-gateway-websocket (0.6.0) and fluxiq (0.65.0) environment areas and command reconcile; downstream `apps/extension/src/background/connection/**`, `domain/src/client/interrupted-action/dispatch-reading.ts`, `docs/architecture/extension-client.md`. Also on Core dev (`da86f5928`): `packages/contracts/src/dataset-capture-digest.ts` listed as a browser bundle entry, which t1115 had left out, so the extension check failed.
+- Validation: run by the lead on the branches with both dev branches merged in.
+  - The review's probes and their variants, re-run against the result: all safe.
+  - contracts `vitest run` -> "150 passed, 1306 passed"; client-gateway-websocket `vitest run src` -> "37 passed, 290 passed".
+  - fluxiq `vitest run --changed origin/dev` -> "30 failed | 2992 passed | 3 skipped (3025)", the same 30 files, test for test (55), that fail on Core dev and belong to t1117 and t1114, none only on t1113.
+  - Core `node scripts/structure-audit.mjs` -> "passed (591 warning(s), 1747 baselined)", text-encoding rule included.
+  - Core libraries rebuilt (exit 0); downstream `pnpm --filter @fluxiq-web-extension/domain check` -> exit 0 and `--filter @fluxiq-web-extension/extension check` -> exit 0, both built fresh.
+  - Domain `test-domain.mjs element-fingerprint/tests client/interrupted-action client/reconcile src/client/` -> "# pass 131, # fail 1", the detection-wire count t1118 fixed on dev.
+  - Extension `test-extension.mjs background/connection` -> "# pass 410, # fail 0".
+  - Downstream audit -> "passed (267 warning(s), 579 baselined)".

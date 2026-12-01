@@ -240,7 +240,12 @@ fluxnodes in general right?" So the extension builds, runs, tests and repairs au
 only by running FluxNodes, through Core's `@fluxiq/ui-components` chat wrapper; the Lab,
 which drives builds through that chat, does too; building, testing, offline simulation,
 saving and replay behave the same for the web as for any other environment. This
-repository never calls any other entry into Core's build or run engine. Plan:
+repository never calls any other entry into Core's build or run engine. And (user, the
+same day): "regardless of what client is connecting to (local or hosted server or cloud
+server), the client uses the fluxnode sdk which should take in params for connecting to any
+type of server". So the extension reaches Core only through `@fluxiq/sdk`, configured for
+whichever server the person connects to (local, hosted, self-hosted or cloud), and never
+through a connection of its own. Plan:
 [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md).
 
 **The panel owns configuration and projects; clients show what is happening** (user, 2026-11-27): "my suggestion
@@ -252,6 +257,17 @@ FluxNode). A client shows the work: every project and the Flow being worked on. 
 words: the client keeps its chat, since the extension is chat-first (2026-09-29) and its chat is how a person asks
 for work, and that chat is the same conversation the panel shows. Being built as t1095
 (`docs/working/ui-unification-plan.md`).
+
+**Any setting can be overridden; self-hosters set global values in a file** (user,
+2026-11-30): "clients/individual fluxnodes should be able to override any config setting"
+and "people who self-host their panel should be able to change all config values via a
+file", "global values that is". So the panel holds the settings (2026-11-27 above), and
+every setting resolves through one order, lowest first: Core's default, the self-hoster's
+config file (global values), the panel (workspace, then project), the client, the FluxNode,
+the single run. Each run records the value it used and where it came from. Lead's reading,
+not the user's words: overrides change behaviour, never permissions; sign-in, IAM, tenant
+isolation and which keys and servers exist are not settings a client or FluxNode can
+change. Plan: [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md), phase E.
 
 Workspace packages link to FluxIQ Core in the sibling `!FluxIQ` checkout
 (`C:\Users\osrs_\FluxStuff\!FluxIQ` on this machine; the copies under `F:\` are stale).
@@ -498,7 +514,11 @@ These actions still require explicit user approval every time:
 - force-pushing anything;
 - rewriting history, including `filter-repo`, `rebase -i`, and amends to
   already-pushed commits;
-- deleting branches or tags on the remote.
+- deleting branches or tags on the remote, except a task branch already fully
+  merged into `dev` (`git merge-base --is-ancestor` holds) and no longer an
+  active lane, which the supervisor deletes locally and on the remote after it
+  lands (lead's decision, 2026-11-10, when the user asked for one: the `--no-ff`
+  merge commit keeps the history, and stale branches only hide live ones).
 
 Never commit secrets, `.fluxiq` contents, recorded page data, browser
 profiles, or run artifacts. Never use `--no-verify`.
@@ -635,6 +655,34 @@ and the next attempt uses, repairs and improves the Flow and still returns the
 result. This replaces the next rule's live test inside a build as Answer First
 lands; its "one judged whole run" stands and moves to the next real attempt.
 
+**Every run's recording joins its Flow's offline suite** (user, 2026-11-30): "ANY further
+exploration runs/repair runs should be added to the recordings for that flow, and used in
+the offline engine to improve that flow now or in the future. The offline engine should be
+able to run the flow in the offline engine with every previous state recording, see
+results, fix problems seen in offline engine, and try agian till it works or something
+else stops model." So a Flow keeps every recording of its exploration and repair runs; the
+offline engine runs the Flow against all of them, the model fixes what fails and runs them
+again, until every recording passes or the purse, the person or loop detection stops it.
+A recording the model marks as replaced by a newer one of the same place (a redesign; the
+marking is the lead's reading) is deleted (user, 2026-11-30: "replaced recordings should be
+deleted"), with the reason noted on the Flow.
+
+**HARD RULE: the offline engine is never left out (user, 2026-11-30):** "I want to be
+extremely clear that there is no situation where the offline engine should be silently
+excluded from fluxnodes. Since fluxnodes are the ONLY way to utilize fluxiq from now on
+regardless of client, every single test run will use that offline engine unless its just
+running a already created flow successfully with no required repairs/exploration." And:
+"a run shouldnt fail just because agent couldnt use the offline engine, unless it should
+have been able to of course, like if it just did exploration, tries offline engine runs, and
+cant then that IS a failure. Also users SHOULD be able to turn off both exploration/repair
+recordings & the offline engine if they want, but its ON by default, and ALL test runs that
+we do live will use it". So both are on by default, the web included; a person may turn
+either off in the panel (or a FluxNode's options). While on, every run that explores or
+repairs goes through the engine, and a run that has its recordings but cannot run them fails
+with the cause; while off, or with nothing to run it on, the run says so plainly and carries
+on. Every live Lab run keeps it on: the Lab refuses a live run with it off. Plan:
+[fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md).
+
 **An agent repeating itself is caught and steered** (user, 2026-11-03): "i want built in agent call loop detection. If an agent keeps doing the same thing over and over that needs to be detected and steered/stopped". Built into Core's evidence loop for every agent role, as
 [Answer First](docs/working/answer-first-plan.md), "Loop Detection", describes.
 
@@ -689,6 +737,10 @@ being contaiminated into the core fluxiq repo." Tracked in the full-page plan, p
 **Extraction keeps every column; the model collects broadly; the framework does the heavy lifting** (user, 2026-11-20): "we should simply keep all columns data during extraction and have the data processing layer filter out what it needs to. This way we always have the data available. And encourage model to grab results for stuff that we may use, and tell it the data processing layer can remove bad results later. and yes obviously the framework should be doing as much heavy lifting as possible." A read stores every field it finds on each item, and the asked columns are a view over those rows; the build's guidance says over-collecting is fine because the data layer removes bad and repeated rows (in generic words that never mirror a realistic scenario). The plan and the lead's suggestions are in [the data-first simplification plan](docs/working/data-first-simplification-plan.md). Not yet built (2026-11-20).
 
 **No PIN on normal actions, and never mid-Flow** (user, 2026-11-03): "NO PIN FOR ANY NORMAL ACTIONS. Maybe just a pin to do dangerous actions ONLY THE FIRST TIME A USER DOES IT, AND NEVER IN THE MIDDLE OF A FLOW, ONLY WHEN FIRST STARTING A FLOW/CHAT."
+For the MVP there is no PIN at all (lead's decision, 2026-11-10, when the user
+asked for one): a dangerous act (moving money, deleting, sending or posting)
+asks a plain permission question once when a Flow or chat starts, never a PIN
+and never mid-Flow.
 
 **A connected client has model access (user, 2026-11-14 and 2026-11-16):** "if a client is connected, they are CONNECTED, meaning they have access to the basic feature of the fluxiq framework (llm)". No unlock step, unlock key, password re-entry, unlock ticket, PIN or "key locked" wait stands between an authenticated client (panel session, paired extension, SDK session) and the workspace's configured model key, after a restart, a reconnect or a logout included, and that covers standing authorizations such as a Flow's result check. Fix the backend and the client together; hiding a locked UI is not a fix. A missing key is a setup step, not a lock. Tenant and IAM isolation, revoking or disabling a client or key, and IAM denial still apply. This supersedes the locked-by-default designs in the hosted-platform and custody plans.
 
