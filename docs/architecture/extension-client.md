@@ -555,8 +555,11 @@ nothing is done twice. Each command is tagged with the session of the envelope i
 the held session later, since a reconnect may replace it while the command waits. A
 `server.outstanding_commands` is applied only when its payload names the session its own envelope
 came on; any other is ignored whole. Each retirement and declaration that is applied is
-acknowledged with `client.commands_forgotten`, naming the commands still running here; a failed
-send is reported in the activity log and never escapes as an unhandled rejection.
+acknowledged with `client.commands_forgotten`, naming the commands still running here and every
+command whose result the offline queue still holds. The acknowledgement goes through the offline
+queue too (`sendAfterQueued`), after every result queued before it, so it never overtakes a result
+still being flushed after a reconnect. A failed send is reported in the activity log and never
+escapes as an unhandled rejection.
 
 **A command under a host lease** (automation-project-agents plan). Core grants
 one builder at a time the browser through the web domain's host-resource port

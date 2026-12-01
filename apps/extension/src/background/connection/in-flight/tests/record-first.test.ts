@@ -54,7 +54,7 @@ type Options = {
 
 function harness(options: Options = {}) {
   const area = options.area ?? clientGatewayMemoryArea();
-  const sent: Array<{ type: string; payload: unknown }> = [];
+  const sent: Array<{ type: string; payload: unknown; ordered?: true }> = [];
   const boundaries: string[] = [];
   const activities: string[] = [];
   const send = (async (type: string, payload: unknown) => {
@@ -69,7 +69,15 @@ function harness(options: Options = {}) {
   });
   const deps: ServerCommandChannelDeps = {
     send,
-    gateway: { noteMessageReceived: () => undefined } as unknown as GatewaySession,
+    gateway: {
+      noteMessageReceived: () => undefined,
+      queuedActionResult: async () => undefined,
+      // The ordered send: queued behind every result already in the outbox.
+      sendAfterQueued: async (type: string, payload: unknown) => {
+        if (type === options.failSend) throw new Error("socket is down");
+        sent.push({ type, payload, ordered: true });
+      }
+    } as unknown as GatewaySession,
     recording: {} as ActiveRecording,
     page: { url: () => "https://shop.test/", tabId: () => 3, unsupported: () => undefined, refresh: async () => undefined, noteActionResult: () => undefined } as unknown as ActivePage,
     runtimeStatus: new RuntimeStatusTracker(),
@@ -168,6 +176,16 @@ test("a retirement and a declaration are each acknowledged, from the channel's o
       { declarationSessionId: "session-1", reporting: [] }
     ], `own reconciliation: ${ownReconciliation}`);
   }
+});
+
+test("the channel's own reconciliation sends its acknowledgements through the ordered send, never past a queued result", async () => {
+  const h = harness({ ownReconciliation: true });
+  await holdSession(h, "session-1");
+  await h.channel.handleMessage({ id: "m-retire", type: "server.retire_commands", protocolVersion: "0.1", timestamp: 1, sessionId: "session-1", payload: { commandIds: ["cmd-a"] } } as unknown as ClientGatewayServerMessage);
+  await h.channel.handleMessage({ id: "m-declare", type: "server.outstanding_commands", protocolVersion: "0.1", timestamp: 1, sessionId: "session-1", payload: { sessionId: "session-1", commands: [] } } as unknown as ClientGatewayServerMessage);
+  const acks = h.sent.filter((message) => message.type === "client.commands_forgotten");
+  assert.equal(acks.length, 2);
+  assert.ok(acks.every((message) => message.ordered === true), "every acknowledgement went through the ordered send");
 });
 
 test("an acknowledgement that cannot be sent is reported and never an unhandled rejection", async () => {

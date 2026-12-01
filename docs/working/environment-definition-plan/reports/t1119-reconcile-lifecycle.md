@@ -160,3 +160,36 @@ This round supersedes round 2's late-result lifetime.
 - **A client that does not answer reconcile questions** (an older build) never acknowledges anything. Commands Core gave up on for such a client are kept while the client is known to the registry. Commands whose answer Core took are dropped at once for every client.
 - **Trace replay.** Leaving the acknowledgement out of traces means a replay can disagree with the live run in one case only: a client sends a result for a command it acknowledged without naming it in `reporting`, which a client following the contract never does.
 - **Web failure code.** The web's refusal uses the existing `web.transport.transient` code rather than a new one.
+
+## Round 4: acknowledgement ordering and prune cost (current behaviour)
+
+| Worker | Tier | Brief | Outcome |
+| --- | --- | --- | --- |
+| client-ack-order | worker-heavy | `briefs/t1119/client-ack-order.md` | Done |
+| core-client-index | worker (Sonnet) | `briefs/t1119/core-client-index.md` | Done |
+
+**An acknowledgement never overtakes a queued result.**
+- **Ordered send.** `FluxIQClientGatewayConnection.sendAfterQueued` always puts the message in the outbox and then flushes it on a ready socket, so it goes out after every message queued before it. Flushes run one at a time: one asked for during another waits for it.
+  - The environment client sends `client.commands_forgotten` through it.
+  - The web's own reconciliation does too (`server-command-channel.ts`, `ownReconciliation`). I made that edit myself, with a test showing both acknowledgements go through the ordered send, and the `extension-client.md` wording.
+- **Defence.** The reconciliation lists in `reporting` every covered or retired id whose result the outbox still holds (`queuedResult`), as well as every one still running.
+  - The contract comment in `forgotten.ts` now says this. Its shape is unchanged.
+
+**A session prune costs only what it removes.**
+- The registry counts sessions per client: a `perClient` count, kept right through create, replace, a hello that restates the client id (`setClientId`, one line in `lifecycle.ts`) and prune. `hasClient` is therefore constant time.
+- `onGone` passes the client id along with the session id.
+- The history indexes kept closed commands by client and by declaring session.
+  - `sessionGone` looks only at the dropped session's client.
+  - `declared` and `forgotten` use the index.
+- `client-gateway.md` now says, in one sentence, that two installations claiming one client id are not supported.
+
+**Round 4 acceptance (sub-supervisor's own runs):**
+- contracts `npx vitest run`: 150 files, 1308 passed.
+- client-gateway-websocket `npx vitest run src`: 46 files, 353 passed.
+- fluxiq `npx vitest run src/client-gateway src/framework/environments`: 114 files, 837 passed.
+- `pnpm --filter @fluxiq/contracts check`, `pnpm --filter @fluxiq/client-gateway-websocket check`, `pnpm --filter fluxiq check`: all exit 0.
+- Core `node scripts/structure-audit.mjs`: "passed (592 warning(s), 1747 baselined)". `--rule docs-links`: "passed (0 warning(s), 0 baselined)".
+- Core libraries rebuild: exit 0.
+- Downstream `node apps/extension/scripts/test-extension.mjs background/connection`: 421 tests, 421 pass, 0 fail.
+- `pnpm --filter @fluxiq-web-extension/extension check`: exit 0. `pnpm --filter @fluxiq-web-extension/domain check`: exit 0.
+- Downstream `node scripts/structure-audit.mjs`: "passed (267 warning(s), 579 baselined)".

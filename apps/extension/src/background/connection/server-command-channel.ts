@@ -637,7 +637,8 @@ function ownReconciliation(deps: ServerCommandChannelDeps): ClientGatewayCommand
     area: inFlightRecordArea(),
     queuedResult: async (commandId) => await deps.gateway.queuedActionResult(commandId),
     send: async (result) => await deps.send("client.action_result", result),
+    // Through the outbox, after every result queued before it, so it never overtakes one still being flushed.
     // A failed send surfaces in the retirement or declaration that asked for it, which reports it.
-    acknowledge: async (ack) => await deps.send("client.commands_forgotten", ack)
+    acknowledge: async (ack) => await deps.gateway.sendAfterQueued("client.commands_forgotten", ack)
   });
 }
