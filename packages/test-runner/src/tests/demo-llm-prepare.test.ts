@@ -126,8 +126,4 @@ test("demo:llm:prepare is a provider-free real-UI blank Flow lane", async () => 
   assert.match(module, /lastRecordingId/u);
   assert.match(module, new RegExp(BLANK_LLM_INSTRUCTION_BODY.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")));
   assert.doesNotMatch(module, /Start recording|Stop recording|generateDemoSubflowFromRecording|review-recording-flow-proposal|deepSeekSecretFromDriverEnvironment/u);
-
-  const goldenLane = await readFile(path.join(repositoryRoot, "packages/test-runner/src/panel-golden-path/lane.ts"), "utf8");
-  assert.match(goldenLane, /prepareWorkspace: prepareDemoLlmBlankWorkspace/u);
-  assert.match(goldenLane, /await drivers\.prepareWorkspace\(config\);\s*const creation = await drivers\.proposeCreation/u);
 });

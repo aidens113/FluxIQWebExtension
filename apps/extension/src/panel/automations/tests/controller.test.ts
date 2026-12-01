@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { RUNTIME_MESSAGES } from "../../../shared/constants";
 import { AUTOMATION_PANEL_MESSAGES as M } from "../../../shared/protocol";
 import type { PanelMessage, PanelResult } from "../../state";
 import { statusWith } from "../../tests/status-fixture";
@@ -125,26 +126,19 @@ test("a failed read keeps the rows and its sentence until the next good read; ju
   assert.equal(controller.state().readError, undefined);
 });
 
-test("Run sends runAutomation, shows Running..., then the reply's summary, re-reads, and loads the detail's datasets", async () => {
+test("Run starts the automation's FluxNode, shows Running..., then says it started and re-reads the list", async () => {
   let release: (() => void) | undefined;
-  let listed: unknown[] = [oldRun];
-  const answers = (message: PanelMessage): PanelResult<unknown> => {
-    if (message.type === M.listAutomations) return list(listed);
-    if (message.type === M.runDetail) {
-      return message.runId === "r1"
-        ? ok({ runDetail: { adaptationIds: ["a1"], datasets: [{ datasetId: "d1", label: "Orders", recordCount: 12 }] }, adaptations: [{ adaptationId: "a1", status: "applied" }] })
-        : ok({ runDetail: {}, adaptations: [] });
-    }
-    listed = [oldRun, newRun];
-    return ok({ runSummary: newRun, interventionCount: 1, createdAdaptationIds: ["a1"] });
-  };
   const sent: PanelMessage[] = [];
   const request = async <T>(message: PanelMessage): Promise<PanelResult<T>> => {
     sent.push(message);
-    if (message.type === M.runAutomation) await new Promise<void>((resolve) => (release = resolve));
-    return answers(message) as PanelResult<T>;
+    if (message.type === RUNTIME_MESSAGES.panelFluxNodeRun) {
+      await new Promise<void>((resolve) => (release = resolve));
+      return ok({ runId: "run-9", name: "chat.abc" }) as PanelResult<T>;
+    }
+    return list([oldRun]) as PanelResult<T>;
   };
-  const controller = createAutomationsController(request, { onChange: () => undefined, download: () => undefined });
+  const followed: Array<{ runId: string; name: string }> = [];
+  const controller = createAutomationsController(request, { onChange: () => undefined, download: () => undefined, followRun: (run) => followed.push(run) });
   controller.observe(connected);
   await controller.refresh();
   await controller.focus("f1");
@@ -152,17 +146,29 @@ test("Run sends runAutomation, shows Running..., then the reply's summary, re-re
   const running = controller.run("f1");
   await Promise.resolve();
   assert.deepEqual(controller.state().rows[0]?.lines, ["Running..."]);
-  assert.equal(controller.state().rows[0]?.running, true);
   assert.equal(controller.state().runInFlight, true);
   release?.();
   await running;
 
-  assert.deepEqual(sent.find((message) => message.type === M.runAutomation), { type: M.runAutomation, flowId: "f1" });
-  const row = controller.state().rows[0];
-  assert.deepEqual(row?.lines, ["Completed in 14.2s", "AI activated once"]);
-  assert.equal(row?.runId, "r1");
-  assert.deepEqual(row?.datasets.map((dataset) => dataset.label), ["Orders"]);
-  assert.equal(sent.filter((message) => message.type === M.listAutomations).length, 2, "re-read after the run");
+  assert.deepEqual(sent.find((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun), { type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "startFlow", flowId: "f1" });
+  assert.equal(sent.some((message) => message.type === M.runAutomation), false, "never the retired runAutomation");
+  assert.deepEqual(controller.state().rows[0]?.notice, { sentence: "Started. You can follow it in the chat.", openFluxIQ: false });
+  assert.equal(controller.state().runInFlight, false);
+  assert.deepEqual(followed, [{ runId: "run-9", name: "chat.abc" }], "the chat follows the run it started");
+  assert.equal(sent.filter((message) => message.type === M.listAutomations).length, 2, "re-read after the start");
+});
+
+test("a refused start says why in its row and is not followed", async () => {
+  const sent: PanelMessage[] = [];
+  const request = async <T>(message: PanelMessage): Promise<PanelResult<T>> => {
+    sent.push(message);
+    return (message.type === RUNTIME_MESSAGES.panelFluxNodeRun ? { ok: false, sentence: "No such Flow." } : list([oldRun])) as PanelResult<T>;
+  };
+  const controller = createAutomationsController(request, { onChange: () => undefined, download: () => undefined });
+  controller.observe(connected);
+  await controller.refresh();
+  await controller.run("f1");
+  assert.equal(controller.state().rows[0]?.notice?.sentence, "No such Flow.");
 });
 
 test("Run waits while FluxIQ runs something, and while offline", async () => {
@@ -174,7 +180,7 @@ test("Run waits while FluxIQ runs something, and while offline", async () => {
   controller.setWorking(false);
   controller.observe(statusWith({ connectionState: "disconnected", paired: true }));
   await controller.run("f1");
-  assert.equal(types().includes(M.runAutomation), false);
+  assert.equal(types().includes(RUNTIME_MESSAGES.panelFluxNodeRun), false);
 });
 
 test("the runtime flipping to running is not \"working\": only the shell's held signal is, and each change redraws once", () => {
@@ -194,7 +200,7 @@ test("the runtime flipping to running is not \"working\": only the shell's held 
 
 test("a failed Run says why in its row; an unsupported Run points to FluxIQ and is not sent again", async () => {
   let runAnswer: PanelResult<unknown> = { ok: false, sentence: "FluxIQ couldn't start it.", detail: "boom" };
-  const { controller, types } = setup((message) => message.type === M.runAutomation ? runAnswer : message.type === M.listAutomations ? list([oldRun]) : UNSUPPORTED);
+  const { controller, types } = setup((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun ? runAnswer : message.type === M.listAutomations ? list([oldRun]) : UNSUPPORTED);
   controller.observe(connected);
   await controller.refresh();
   await controller.run("f1");
@@ -202,9 +208,9 @@ test("a failed Run says why in its row; an unsupported Run points to FluxIQ and 
   runAnswer = UNSUPPORTED;
   await controller.run("f1");
   assert.deepEqual(controller.state().rows[0]?.notice, { sentence: "Run it in FluxIQ.", openFluxIQ: true });
-  const before = types().filter((type) => type === M.runAutomation).length;
+  const before = types().filter((type) => type === RUNTIME_MESSAGES.panelFluxNodeRun).length;
   await controller.run("f1");
-  assert.equal(types().filter((type) => type === M.runAutomation).length, before);
+  assert.equal(types().filter((type) => type === RUNTIME_MESSAGES.panelFluxNodeRun).length, before);
 });
 
 test("export: inline saves the file, too large points to FluxIQ, a failure says why", async () => {

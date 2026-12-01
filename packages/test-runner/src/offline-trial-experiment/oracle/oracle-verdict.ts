@@ -26,6 +26,8 @@ export function judgeTrialDatasets(task: Pick<OracleTask, "scenarioOrigin">, ora
   const { workflow, stepId } = oracle;
   const run: PersistedFlowRunOutcome = {
     runId, status: "unknown", actions: [], failure: null, harnessActivations: 0, resultVerification: "unverified",
+    // Only the trial's datasets are judged here: no FluxNode run stands behind them, and this says so.
+    fluxNode: { runId, status: "unknown", route: "none", path: "none", modelCalls: 0, usd: 0, actionsFrom: "session", gaps: ["The trial's datasets are judged alone; no FluxNode run was read."] },
     harnessRecovery: { attempted: false, interventions: [], runtimePatchAttempts: [], adaptationIds: [], changeProposalIds: [] },
     extracted: [...datasets], extractedNonStringValues: datasets.reduce((sum, dataset) => sum + dataset.nonStringValues, 0),
     extractionDurationsByNode: new Map(), route: null,

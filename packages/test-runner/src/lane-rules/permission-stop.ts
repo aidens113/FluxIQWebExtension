@@ -1,4 +1,4 @@
-import type { CreatedFlowLanePermissionStop } from "../flow-lane/index.js";
+import type { CreatedFlowPermissionStop } from "../flow-lane/index.js";
 
 /**
  * A created-Flow build that stopped to ask the person at the task's declared
@@ -7,7 +7,7 @@ import type { CreatedFlowLanePermissionStop } from "../flow-lane/index.js";
  * unnamed. Its run's verdict is `stopped_for_permission`, never `passed`
  * (`built-flow.ts`).
  */
-export type FlowLanePermissionStop = Pick<CreatedFlowLanePermissionStop["permissionStop"], "consequence" | "control">;
+export type FlowLanePermissionStop = Pick<Extract<CreatedFlowPermissionStop, { verdict: "at_declared_point" }>, "consequence" | "control">;
 
 /** A permission stop as a run reports it: its own verdict, never `passed`, with where it stopped. */
 export type FlowLaneStoppedForPermission = Readonly<{ verdict: "stopped_for_permission" }> & FlowLanePermissionStop;

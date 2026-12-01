@@ -161,45 +161,6 @@ in Core's global Automation Studio LLM harness. The only accepted terminal
 result is an inert `proposed` Flow Bootstrap Adaptation; review, apply, and
 zero-LLM replay remain separate required operations.
 
-Testing Lab's live exploration launcher accepts a bounded repository-local
-scenario plus simple instruction without adding a scenario-specific runner.
-Set `FLUXIQ_LLM_SCENARIO_ID` to a registered lowercase Scenario Lab ID and
-`FLUXIQ_LLM_INSTRUCTION` to 1–4,000 safe text characters, then run
-`pnpm demo:llm:explore`. If omitted, both values retain the certified
-`instruction-only-form` defaults. The scenario ID is checked against the built
-Scenario Lab registry before Core or a browser starts, and its authoritative
-manifest `startPath` is used. This supports registered multi-route fixtures such
-as navigation without accepting a caller-supplied path or URL; the destination
-remains under the scenario server's exact loopback origin. The supplied
-instruction is passed to Core's global evidence-guided
-Flow Bootstrap harness; provider configuration, strict output parsing, and
-proposal persistence are not reimplemented downstream. The run still requires
-an idle recorder, proves the recording set unchanged, and stops at manual
-review with the existing explicit DeepSeek budget.
-
-Use `pnpm demo:llm:explore:request` first for a provider-free readiness check.
-It validates the scenario and instruction, reports the exact scenario path,
-instruction character/byte counts and digest, safety/review requirements, and
-the effective provider budget with `providerCallCount: 0`. It never echoes the
-instruction or any credential. This command does not start Core, browsers, or
-the provider.
-
-After `pnpm demo:llm:explore` creates its proposal, Testing Lab writes an
-ignored private `llm-exploration-request-binding.json` continuation record in
-the demo workspace. It contains only the registered scenario ID/start path, instruction
-digest, and exact project/Flow/Adaptation IDs—never instruction content or
-credentials. `pnpm demo:llm:explore:request:apply` reviews and applies only that
-exact pending Bootstrap Adaptation; it does not select whichever proposal is
-newest. `pnpm demo:llm:explore:request:run` then opens the same registered
-scenario, connects the extension to the bound Flow, and performs one ordinary
-panel run. It requires terminal success, zero provider calls and LLM
-interventions, an unchanged recording set, and routing through the applied
-owned Subflow graph. When the scenario manifest declares final-state facts, the
-run evaluates them through the shared Scenario Lab oracle. The original
-`demo:llm:explore:apply` and instruction-only baseline/adaptation commands keep
-their existing checkpoint semantics. Apply and run reload the current manifest
-and reject the continuation if its registered start path has changed.
-
 The inspect tool targets the extension's current active tab. A Testing Lab
 driver brings its scenario page to the front immediately before it sends the
 generation request through the authenticated API. For ordinary browser-tab use, the panel
@@ -749,8 +710,8 @@ scenario runner and produces a new attested evidence bundle per invocation.
 
 ### The extension is told the run's Core before its panel opens
 
-Every Lab browser session (`run-scenario/browser-session/launch-extension-session.ts`: `lab run`, saved-Flow
-replays, recovery-matrix cases) opens the extension's side panel as its control page. While the extension
+Every Lab browser session (`run-scenario/browser-session/launch-extension-session.ts`: `lab run` and saved-Flow
+replays) opens the extension's side panel as its control page. While the extension
 is unpaired, the panel's getting-started step asks its configured web address for FluxIQ's discovery
 document, and a fresh profile's address is the product default, `127.0.0.1:3000`, which the run's network
 guard rightly refuses. So before the panel opens, the session writes the run's own Core and gateway into
@@ -762,10 +723,6 @@ landed, until t968 every one of these sessions ended before its Flow on that ref
 The panel then finds the run's Core and sends its connection request by itself. The Lab's own pairing
 request joins that attempt instead of replacing it (`background/connect/pending/` in the extension), and
 the Lab approves the code the extension shows.
-
-`lab recovery-matrix` runs provider-free on its own environment (`scripts/lab/provider-free-run.mjs`): no
-provider key, `FLUXIQ_PROVIDER_KEY_FILES=none`, `FLUXIQ_TEST_ENV_FILES=none`, `FLUXIQ_TEST_TARGET=isolated`.
-A checkout whose `.env.local` holds live keys no longer has to unset them by hand.
 
 ### Replaying a saved Flow
 
@@ -867,67 +824,33 @@ The flow id is also named by the build's `snapshots/flow-lane.json`. A build
 whose run failed after the Flow was applied still saved it; its id is then in
 the workspace's project, which `lab replay` checks before it starts anything.
 
-### Offline trials over recorded traces
+### Offline reads over recorded traces
 
-The offline-trial experiment (`packages/test-runner/src/offline-trial-experiment/`,
-run as `node packages/test-runner/dist/offline-trial-experiment/cli.js`) runs
-candidates against a live run's recorded gateway traces through Core's exported
-offline runner. It is provider-free: it never calls a model or starts a Lab run.
-`--store` points at a copied workspace's `.fluxiq` directory under `test-runs/`
-(opening it applies Core's migrations); `trial --work` and `reads` copy it
-afresh into a new `--work` directory below `test-runs/` and open only the copy,
-so runs cannot affect each other or the source. `survey` maps traces to candidates and verifies rebuilt digests; `trial`
-prepares and, with `--work`, runs one offline trial. Two subcommands reach a
-browser, headed (Chrome, or Edge by `--channel msedge`), over recorded page
-snapshots with the network off, and need the extension built first
-(`pnpm --filter @fluxiq-web-extension/extension build`):
+The offline-trial tools (`packages/test-runner/src/offline-trial-experiment/`,
+run as `node packages/test-runner/dist/offline-trial-experiment/cli.js reads`)
+are read-only and provider-free: they never call a model, start a Lab run or
+build or run a Flow. `--store` points at a copied workspace's `.fluxiq`
+directory under `test-runs/`; `reads` copies it afresh into a new `--work`
+directory below `test-runs/` and opens only the copy, so runs cannot affect each
+other or the source. It reaches a browser, headed (Chrome, or Edge by
+`--channel msedge`), over recorded page snapshots with the network off, and needs
+the extension built first (`pnpm --filter @fluxiq-web-extension/extension build`).
 
-- `trial --tier2` hands the runner the web domain's offline reevaluator
-  ([extension client](extension-client.md#offline-reads-over-a-captured-page-tier-2)),
-  so a changed read is answered from the trace's snapshot where the domain's
-  rule allows; the report lists the operations so answered and every ask with
-  its outcome.
-- `reads` is the changed-read gate tool: each changed-read pair in the traces
-  is asked of the reevaluator with Core's own request and compared with the
-  later read's live result, and with `--fidelity all` (the default) every
-  recorded read is also run over its own snapshot and compared with what it
-  returned live. A gap is reported with its reason, never as a match.
+`reads` is the changed-read gate tool: each changed-read pair in the traces is
+asked of the web domain's offline reevaluator
+([extension client](extension-client.md#offline-reads-over-a-captured-page-tier-2))
+with Core's own request and compared with the later read's live result, and with
+`--fidelity all` (the default) every recorded read is also run over its own
+snapshot and compared with what it returned live. A gap is reported with its
+reason, never as a match. Running a Flow against a recording is the offline
+engine's job in Core, not this tool's; the in-process candidate trial, the
+state-rule trial and the build-time offline trials were removed with the
+in-process build modes (t1114).
 
-An offline pass is evidence only; the judged whole run stays live.
-
-**Offline trials inside builds (P6).** A build's own test calls run offline
-first (Core: `docs/architecture/automation-studio/client-gateway.md`, "Offline trials in builds (P6)").
-Two headed, provider-free specs prove it end to end,
-`apps/extension/e2e/site-reset/tests/offline-first-job.spec.ts` (job-board)
-and `offline-first-photo.spec.ts` (photo-social). Each drives a two-subflow
-project build with a scripted provider and a scripted judge that answers by
-what is under test, so it also answers the offline judge calls. The repaired
-subflow's revision 1 is a live `no`; revision 2 is checked against revision 1's
-recording and its `no` is kept, with no reset and only `capture_snapshot`
-commands to the site; revision 3 passes offline, is then reset and run live,
-and the judge says yes. The supervisor's whole test (`core.test_candidate`)
-then runs live. Everything is asserted from Core's step log: the four
-`tool-core.test_subflow` folders and one `tool-core.test_candidate`, the
-decided offline outcomes `kept_no` then `passed`, `checkedAgainst:
-"recorded_run"` on the kept answer, and the order `offline:passed` before
-`reset`. The specs set `FLUXIQ_CLIENT_GATEWAY_TRACE=1` (tracing, which
-installs the offline-trial host) and `FLUXIQ_LLM_STEP_LOG_DIR` (the step log
-under the test's output path), and clear `FLUXIQ_OFFLINE_TRIALS`, restoring
-all three afterwards (`offline-trial-environment.ts`). Run from
-`apps/extension`:
-
-```powershell
-pnpm test:e2e e2e/site-reset/tests/offline-first-job.spec.ts --workers=1
-pnpm test:e2e e2e/site-reset/tests/offline-first-photo.spec.ts --workers=1
-```
-
-The Lab's build-time report (`packages/test-runner/src/build-time/`) reads the
-same step log: an `offline_trial` step is the `offline` category (precedence
+The Lab's build-time report (`packages/test-runner/src/build-time/`) reads a
+build's step log: an `offline_trial` step is the `offline` category (precedence
 reset, offline, trial, model, exploration), and each run and the totals carry
-`liveTrialCount` (test windows with no kept offline answer) and
-`offlineTrialCount` (offline checks that ran, not `not_tried` or refused),
-beside the unchanged `trialCount`, so an off/on comparison
-(`FLUXIQ_OFFLINE_TRIALS=0`) can be measured.
+`liveTrialCount` and `offlineTrialCount` beside `trialCount`.
 
 ### Reusable self-recording demo workspace
 
@@ -1173,7 +1096,6 @@ with a message that names the entry, the refused scenario, the rule and the ten:
 | The runner's CLI (`packages/test-runner/dist/cli.js`, `fluxiq-lab`) | Right after it parses the command, for the same commands; `matrix --all` runs only the realistic scenarios; `bench` refuses a corpus that names any other scenario, which today is every corpus |
 | `pnpm lab:campaign` | Task selection: a task named by id on another scenario is refused; `--kind`, `--all` and a dry run's default choose among the realistic scenarios' tasks only |
 | `pnpm ui:e2e` | `scripts/run/ui-e2e.mjs`, before it prepares a workspace, from the scenarios each journey declares (`ui-e2e/realistic-selection.ts`); every provider-free journey opens a basic fixture scenario today, so the suite is refused |
-| `pnpm panel:golden` | `scripts/run/panel-golden-path.mjs`, on `FLUXIQ_LLM_SCENARIO_ID` (default `instruction-only-form`, refused) before Core starts |
 | Demo workspace browser sessions (`demo:*`, and every `ui:e2e` journey) | `withDemoBrowser`, before the scenario lab or a browser starts; its default page is `basic-form`, so a demo lane that names no realistic page is refused |
 | The extension chat check | `runExtensionChatCheck`, before the topology starts |
 | Scenario Lab Playwright specs (`apps/scenario-lab/e2e`) | `e2e/lab-fixture.ts`: an automatic `realisticScenarioGuard` fixture on every test aborts, in the browser, any request for another scenario's page (`/scenarios/<id>`), mutation (`/api/<id>/...`) or oracle (`/__control/...?scenario=<id>`), so the page never loads, and fails the test naming the rule; `readFinalState` and `armVariant` refuse before they fetch |
@@ -1609,8 +1531,8 @@ playback. Core diagnoses and repairs the failure inside that same run, with
 `lab replay` proves it is reused. That is the adaptation gate's counted run, so
 no separate diagnose, repair or adapt launch is needed. The Lab's plan still
 plans the three intents (`live-llm-plan.ts`), so every intent's bounds come
-from one function. The panel demos (`demo:llm:diagnose`, `demo:llm:adapt`)
-drive Core's own UI and are unaffected.
+from one function. The panel demo `demo:llm:diagnose`
+drives Core's own UI and is unaffected.
 
 **Nothing reaches the runner with the lane (t553).** Bare `lab run --flow` and
 every live `lab matrix` are refused while the command is parsed, and the bench
@@ -3111,111 +3033,6 @@ after the site received the confirm request (row 11), and both sides were read
 afterwards. Evidence goes to `test-runs/perturbation-check/<stamp>-<kind>/`. It
 proves the fault, not FluxIQ's reconciliation after it.
 
-### The recovery acceptance matrix
-
-`lab recovery-matrix` runs the state-aware recovery plan's acceptance matrix
-(`docs/working/state-aware-recovery-plan.md`, "Acceptance matrix") provider-free
-and headed, on the realistic scenarios only. Row 12 is the paid proof and is not
-in it. The code is `packages/test-runner/src/recovery-matrix/`.
-
-```bash
-FLUXIQ_TEST_ENV_FILES=none pnpm lab recovery-matrix --list          # every row, its cases, and what it still waits for
-FLUXIQ_TEST_ENV_FILES=none pnpm lab recovery-matrix --ready         # every case a current Core can prove
-FLUXIQ_TEST_ENV_FILES=none pnpm lab recovery-matrix --row 4         # one row's cases
-FLUXIQ_TEST_ENV_FILES=none pnpm lab recovery-matrix --case 13b      # one case; repeatable
-```
-
-**Rows and cases.** `matrix-rows.ts` is the table: each row is one or more
-cases, and a case is one Flow, one switch (a scenario variant, a run
-perturbation from "Run perturbations" above, or neither), one check, and what
-the site's state must show afterwards. A row declares the executor capabilities
-its proof needs (`handlers`, `entries`, `checkpoints`, `call-subflow`,
-`reconciliation`); `--list` reports it `ready` when it needs none, `pending`
-with the capabilities otherwise, and `blocked` when it cannot be hand-authored
-as written (below).
-
-**Flows are candidate scripts saved through Core's own path.** Each case's Flow
-is a hand-authored candidate script under `recovery-matrix/flows/`, written
-against the scenario's own markup the way its recording script is. A case first
-opens a fresh persistent workspace once, so its Core sets up storage, the Lab
-identity and the project and records the fixture's port, and closes it. With
-that Core stopped, the script is assembled by
-`acceptAutomationStudioFlowBootstrapResult`, validated by
-`validateAutomationStudioFlowBootstrapPlan` against the web node library, and
-saved by `createFlowBootstrapAdaptation` with an approve and an apply, in this
-process against the workspace's FluxIQ root (`recovery-matrix/compile/`). No
-graph, node or edge is written by hand. Steps name elements by literal
-selectors, which the domain keeps as written; a typing step also carries an
-`element` identity, because without one Core reads the typed text as the
-field's identity and the browser refuses the right field. A Core whose library
-has no Call Subflow refuses a script that calls a part
-(`flow_script.call_unavailable`), and the case is reported `not-proven` for
-`call-subflow`.
-
-**Element facts without evidence.** A fact (`when:`, `done when:`, `start at:`)
-names an element by an evidence handle in the model's grammar, and a
-hand-authored Flow has no exploration to issue one. Such Flows name it with a
-host locator instead, `exists at "<css selector>"` (t402), which Core keeps
-opaque as `target: { locator }` and the web host reads as its selector
-(`domain/src/runtime/facts/query.ts`). A dialog fact (`dialog <kind> "<name>"`)
-needs neither. The compile step still refuses any plan that names an evidence
-handle anywhere (`compile/evidence-handles.ts`), node parameters or metadata,
-before Core saves it, since a saved handle would never resolve; a case is
-reported `blocked` only for that.
-
-**The run.** The workspace is opened again. The fixture is reset, the case's
-variant armed and its perturbation started, the extension paired in a visible
-browser (`openReplayBrowser`, as `lab replay` does), and the saved Flow run
-deterministically. The owned Core is built with `modelProvidersEnabled: false`,
-the run carries no `llmExecution`, and a case refuses to start when its
-environment holds a provider credential. The case then reads:
-
-- Core's run detail: every attempt in closed words, including the C11 trace
-  records when Core writes them (`lifecycle`, `entry`, `stateRouting` with the
-  guards that refused a way on, `framePath`) (`records/attempt-records.ts`);
-- Core's model gate record for the call count (`records/model-calls.ts`). Core
-  writes a zero accounting in the same save as the result verdict, after the run
-  answers, so the case waits up to 30 seconds for it. A failed deterministic
-  run's gate declines with `invoked: false` and a code, which also reads as zero.
-  A run with no gate record has no count, and the case fails as unknown;
-- the site's state from `/__control/final-state`, judged against the case:
-  cart pieces and adds, coupons, confirmed requests and refused presses, with
-  any act beyond the expected one counted as a duplicated act
-  (`records/site-state.ts`);
-- the scenario's goal facts on the page, where the case judges by them.
-
-**The verdict.** Every check (`checks/matrix-checks.ts`) first requires zero
-model calls, zero interventions and zero harness activations, and the site's
-acts as expected. It then asks for the record that shows its behaviour, for
-example a `before` or `retry` handler that resumed with its completion check
-true for row 4. A case whose run wrote no record of the mechanism the row is
-about is `not-proven`, naming the missing capability, never `passed`. Every
-case also reports the plan's measures (`measures.ts`): incidents and how many
-closed without a model, retries, planned fails and true failures, model calls
-per true failure, state routes, duplicated acts and false successes. In-run
-fixes, avoidable escalations and learning cost are 0 by construction in a
-provider-free run, and handler-check overhead is `null` until the trace carries
-per-boundary timings.
-
-Case 13c (t786) proves the stale target re-acquire on photo-social: each post's
-like moves the like count the read took, so its row-bound bookmark fails
-target-not-found three times, and the fourth attempt must carry a `found`
-re-acquire from the read and succeed on every pass, with one `reacquire`
-recovery row per find, each post liked and saved once (`row-reacquired`). The run detail
-does not carry the re-acquire record, so this case also reads the runtime
-session's trace (`records/trace-attempts.ts`) and collects Core's in-memory
-activity while the run is in flight (`run/activity-watch.ts`).
-
-**The bundle** is `<runs>/recovery-matrix/<matrix-run-id>/`: `case-<id>.json`
-per case (verdict, reasons, missing records, the compiled Flow's steps and
-requirements, each attempt in closed words, the accounting and its source, the
-measures, the perturbation's report) and `summary.json` (every case's verdict
-and the matrix's status table). Cases run one at a time, each once per launch. A
-case that passed, or never ran, has its workspace removed. One that did not pass
-keeps it under `<runs>/persistent-isolated/rmx-<case>-<hex>/`, with Core's store
-holding the run's trace and the session's process logs, and names it as
-`retainedWorkspace`, so every failure is debugged from its run's files.
-
 ### Recording checks
 
 After Stop, on both lanes, the runner checks that Core holds the recording the
@@ -4068,8 +3885,6 @@ The default Lab allowance is the model's whole context window: 992,000 input tok
 Calls per run follow Core's model, not a fixed count. A diagnosis (Core run intent `diagnosis_only`) makes exactly one call. An adaptation (Core run intent `diagnose_and_adapt`; `explore_and_adapt` and `build_and_adapt` behave the same way) makes as many calls as it needs, for example to gather evidence between its diagnosis and its patch. Core stops it on the run's estimated-cost ceiling, its token budget, the recovery deadline, or its no-progress guard. No count of calls exists in the Lab (the user's rule, 2026-11-24, and t1056 in Core, t1064 here): the plan, the budget types, the profile validators and the post-run check carry none, and `--llm-max-calls` is refused with a message saying so and naming the purse (`--llm-max-cost-usd`) as what bounds a run. A stored record that still carries a `maxCallsPerRun` field is accepted and the field ignored. Core's Flow settings schema still requires a `llmExecutionSettings.maxCalls` field that nothing reads, so the Lab saves its own inert constant there. A run has no token budget unless the operator types `--llm-max-run-tokens` (a whole number of at least one request), which the Lab's post-run check enforces. The live campaign (`scripts/lab/live-campaign`) passes no `--llm-max-run-tokens`: with whole-page requests a build may use more than a million tokens across its calls, and a run budget it outgrew would fail the run as `performance.budget` only after the money was spent, so what bounds a campaign run is its Flow's spend ceiling and Core's stall guard. The spend ceiling is one purse per Flow, whatever the call count -- the user's words (2026-10-01): "bring the ceiling down to $0.1 per flow max" -- and it has one definition: Core's scoped ceiling resolver, activated by `FLUXIQ_LLM_RUN_COST_CEILING_SCOPE=test` and resolved from the Lab's `FLUXIQ_LLM_RUN_COST_CEILING_USD` (Lab default $0.10; ordinary user UI remains $0.25 and ignores the test variable), which the Lab resolves for each run with `liveLlmBuildCostCeilingUsd` (`packages/test-runner/src/live-llm/build-cost-ceiling.ts`): the same sources it passes Core, through Core's own resolver, so the plan and Core hold a Flow to one number. `--llm-max-cost-usd` is the whole build's ceiling, not a per-call figure: it may only lower Core's ceiling, and the live campaign passes none. The ceiling is saved on the Flow as `adaptationPolicySettings.maxEstimatedCostUsdPerRun` with the rest of its LLM settings. Because the Lab's Core runs with the ceiling Lab-scoped, Core holds the whole Flow to it as one purse (t438): the build and its judge, the chat's reading of the message that asked for the build or the run, the run's in-run repairs, its recovery after the run, its result check, its re-authors and their re-runs all draw on the Flow's one record (`creation-spend.json`), each call held against what the Flow has left and added to the record as it settles, whether the run succeeds or fails (Core `docs/architecture/automation-studio/llm-flow-bootstrap.md`, "One purse per Flow creation"). The record outlives the creation, so a later build of the same Flow in the Lab -- an extend after it was proposed -- carries everything the Flow has spent and may be refused on cost at once. The Lab's post-run check holds each settled phase to the ceiling again, and every live run reports its Flow's whole spend against it, every phase and every call its step log saw: `snapshots/live-llm.json` `observed.perBuild` (one `flow` entry, with its `parts` beside it), the campaign row's `perBuildSpend` with the summary's `buildsOverCeiling` (Flows over the ceiling), and the spend ledger's `buildCeilingUsd`, `maxBuildCostUsd` (the Flow's spend) and `buildsOverCeiling` (1 when the Flow passed the ceiling). The field names are kept for the ledger's readers. There is no spend budget across runs. The model is the Flow's `llmModel` setting. `snapshots/live-llm.json` `findings` (also on the settle event) lists budget observations that are not failures: `reservation_undercounted` when Core's per-call input reservation (its bytes/3 estimate) was smaller than a call's supplied input while every declared cap held (t787). A real cap breach is still a failure, and it never hides the run's own failure or the oracle verdict: the run is judged and published first, and the breach carries the run's failure as its cause.
 
 **Model calls need no extra unlock grant.** Core resolves the provider through the caller's current authorized key custody. The Lab installs the key, saves the Flow's LLM settings and spend ceiling, and then sends its build (`generate-flow-bootstrap-adaptation`) or run (`run-runtime-session` with a `runIntent`). The one thing the operator still allows is a consequence: `--llm-permit` names the classes (`move_money`, `delete`, `send_or_publish`, `modify_existing`, `create_new`) the run's actions may cause, and the Lab sends them as `permittedConsequences` on the build and the run only when it names any. Absent, a consequential act stops and asks a person (`permission_required`). A created-Flow build started from the extension's chat carries no permit at all, so `--llm-permit` is refused for it, and the Lab's person answers the question in the chat instead ("The build is started from the extension's chat window" above). `snapshots/live-llm.json` records the plan's `authorized` bounds and its `permittedConsequences`.
-
-The panel-driven adaptation demos type no call count. Those demos accept a source run that made at least one call per recorded intervention, with no upper bound. `pnpm demo:llm:adapt` is narrower for now. Its certificate records exactly one diagnosis invocation and one patch invocation, so it refuses, with a message that says why, a run that spent calls between them.
 
 Scenario/browser traffic remains loopback-only and external side effects remain disabled. Provider control-plane traffic is separately restricted to a trusted Core-owned provider adapter; a Flow, scenario, extension, or CLI caller cannot choose an arbitrary endpoint. Raw prompts and responses are excluded from Lab artifacts. Successful invocations must record sanitized usage, while locally rejected, failed, or cancelled invocations may explicitly record usage as unavailable instead of fabricating counts. A passing evaluation requires a completed, passing zero-LLM replay and cannot attest more invocations than its declared allowance.
 

@@ -219,7 +219,7 @@ test("facility failures use only the closed diagnostic vocabulary", () => {
 // the runner's own constant, so it is carried -- and nothing but a route is.
 test("an http failure may name its Core route, and only a route, and only for http", () => {
   const timeout = { boundary: "finalized-bundle", stage: "scenario.execute", reason: "http.timeout", operationStage: "control.request", timeoutMs: 30_000 };
-  assert.equal(validateRunEvaluation(facilityRun({ ...timeout, endpoint: "/api/programs/automation-studio/run-runtime-session" })).valid, true);
+  assert.equal(validateRunEvaluation(facilityRun({ ...timeout, endpoint: "/api/programs/automation-studio/get-runtime-build-identity" })).valid, true);
   assert.equal(validateRunEvaluation(facilityRun({ boundary: "finalized-bundle", stage: "scenario.execute", reason: "http.abort", operationStage: "project.select", endpoint: "/api/client-gateway/automation-studio-context" })).valid, true);
   for (const endpoint of ["RAW_SENTINEL", "/private/path", "/api/programs/automation-studio/create-project?domainId=private", "/api/UPPER", "https://example.test/api/x", 42]) {
     rejects(facilityRun({ ...timeout, endpoint }), `endpoint ${String(endpoint)}`);

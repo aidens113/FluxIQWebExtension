@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PanelMessage, PanelResult, PanelStore } from "../../state";
-import { createPartsLibraryPort } from "../library-port";
+import { createPartsLibraryPort, PART_RUNS_IN_CHAT } from "../library-port";
 
 const DIGEST = `sha256:${"a".repeat(64)}`;
 
@@ -81,27 +81,18 @@ test("reads one part with its steps, what it calls nested, and who calls it, and
   assert.equal("versions" in detail, false);
 });
 
-test("runs with the person's values, the classes they allowed and the repeat they accepted, and sends nothing lasting by default", async () => {
-  const { sent, port } = setup(payload({ runId: "r1", status: "succeeded", outputs: { count: 14 }, rows: { runId: "r1", datasets: [{ datasetId: "d1", rowCount: 14 }, { datasetId: "d2", rowCount: 2 }] }, acts: ["create_new"], modelCalls: 0 }));
-  await port.run({ projectId: "p1", partId: "apply-filters", inputs: { category: "Kettles" } });
+test("Run sends nothing: parts retire into FluxNodes, so it answers in plain words that the work runs from the chat", async () => {
+  const { sent, port } = setup(payload({ runId: "r1", status: "succeeded", outputs: {}, acts: [], modelCalls: 0 }));
   const answer = await port.run({ projectId: "p1", partId: "apply-filters", version: 2, inputs: { category: "Kettles" }, permitted: ["create_new"], acknowledgedRepeat: true });
-  assert.deepEqual(sent, [
-    { type: "fluxiq.panel.runPart", projectId: "p1", partId: "apply-filters", inputs: { category: "Kettles" } },
-    { type: "fluxiq.panel.runPart", projectId: "p1", partId: "apply-filters", inputs: { category: "Kettles" }, version: 2, permittedConsequences: ["create_new"], acknowledgedRepeat: true }
-  ]);
-  assert.deepEqual(answer.ok && answer.value, { refused: false, status: "succeeded", outputs: { count: 14 }, rowCount: 16, acts: ["create_new"] });
-});
-
-test("a run that stopped says where, in the words Core gave", async () => {
-  const { port } = setup(payload({ runId: "r2", status: "stopped", outputs: {}, stoppedAt: { stepLabel: "Apply filter", reason: "The list never loaded." }, acts: [], modelCalls: 0 }));
-  const answer = await port.run({ projectId: "p1", partId: "apply-filters", inputs: {} });
-  assert.deepEqual(answer.ok && answer.value, { refused: false, status: "stopped", outputs: {}, rowCount: 0, stoppedAt: { stepLabel: "Apply filter", reason: "The list never loaded." }, acts: [] });
+  assert.deepEqual(sent, []);
+  assert.deepEqual(answer, { ok: true, value: { refused: true, code: "parts.unavailable", message: PART_RUNS_IN_CHAT } });
+  assert.match(PART_RUNS_IN_CHAT, /Ask for it in the chat/);
 });
 
 test("a refusal is a value with a closed code, for list, read and run alike, and an unknown code is read as unavailable", async () => {
-  for (const method of ["list", "read", "run"] as const) {
+  for (const method of ["list", "read"] as const) {
     const { port } = setup(payload({ refused: true, code: "part.act_not_allowed", message: "It would spend money.", classes: ["move_money", "bogus"] }));
-    const answer = await (method === "list" ? port.list({ projectId: "p" }) : method === "read" ? port.read({ projectId: "p", partId: "x" }) : port.run({ projectId: "p", partId: "x", inputs: {} }));
+    const answer = await (method === "list" ? port.list({ projectId: "p" }) : port.read({ projectId: "p", partId: "x" }));
     assert.deepEqual(answer, { ok: true, value: { refused: true, code: "part.act_not_allowed", message: "It would spend money.", classes: ["move_money"] } }, method);
   }
   const { port } = setup(payload({ refused: true, code: "something.new", message: "Hm." }));
@@ -112,7 +103,7 @@ test("a failed request is a failed result with its words, and an answer that can
   const failed = setup({ ok: false, sentence: "FluxIQ is not reachable.", code: "unreachable" });
   assert.deepEqual(await failed.port.list({ projectId: "p" }), { ok: false, sentence: "FluxIQ is not reachable.", code: "unreachable" });
   const odd = setup(payload({ unexpected: true }));
-  for (const answer of [await odd.port.list({ projectId: "p" }), await odd.port.read({ projectId: "p", partId: "x" }), await odd.port.run({ projectId: "p", partId: "x", inputs: {} })]) {
+  for (const answer of [await odd.port.list({ projectId: "p" }), await odd.port.read({ projectId: "p", partId: "x" })]) {
     assert.deepEqual(answer, { ok: false, sentence: "FluxIQ answered in a way this panel could not read." });
   }
 });

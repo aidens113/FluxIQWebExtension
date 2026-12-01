@@ -1,7 +1,4 @@
-// The created-Flow build started from the extension's chat window, as a person
-// starts one: the stage that types the instruction and follows the build, what
-// it records, and how it reads the chat back from Core.
-export * from "./build-deadline.js";
-export * from "./build-from-chat.js";
-export * from "./chat-record.js";
+// A task started from the extension's chat window, as a person starts one: the message typed and sent, and the
+// FluxNode run Core starts for it followed to its end; and how the chat thread is read back from Core.
+export * from "./chat-fluxnode-run.js";
 export * from "./chat-thread.js";

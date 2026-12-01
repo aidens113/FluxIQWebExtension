@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { buildCreatedFlowFromChat, loadCreatedFlowRequest } from "../../flow-lane/index.js";
+import { connectPanelSessionSdk, followChatFluxNodeRun, loadCreatedFlowRequest } from "../../flow-lane/index.js";
 import { runExtensionChatCheck } from "../../extension-chat-check/index.js";
 import { loadPersonChecks } from "../../person-simulation/index.js";
 import { resolveLabPaths } from "../../lab-instance/index.js";
@@ -29,9 +29,11 @@ export async function runOfflinePreflight(input: { repositoryRoot: string; fluxi
       const probeFile = await context.evidence.json("generic-read-probe", probe);
       stages.push({ stage: "person_answer", passed: probe.personAnswered, artifact: probeFile }, { stage: "read", passed: probe.readSucceeded, artifact: probeFile });
       const panel = context.session.panel!;
-      const built = await buildCreatedFlowFromChat(control, { panelInput: panel.input, type: (text) => panel.send(text), shows: () => panel.text(), picture: async () => undefined }, { projectId: context.projectId, domainId: "web-automation", instruction: request.task.instruction, authoringMode: "answer-first" });
-      const taskFile = await context.evidence.json("task-start", { taskId: request.task.id, taskDigest, flowCreated: built.flowId !== null, became: built.build.chat?.became ?? null, applied: built.applied !== null });
-      stages.push({ stage: "chat_start", passed: built.flowId !== null && built.build.chat?.became === "build", artifact: taskFile });
+      // The task typed into the chat becomes a FluxNode run; the stage passes when that run began and ended with a Flow.
+      const started = await followChatFluxNodeRun(await connectPanelSessionSdk(control), { panelInput: panel.input, type: (text) => panel.send(text), shows: () => panel.text() }, { instruction: request.task.instruction });
+      const ended = started.evidence.result;
+      const taskFile = await context.evidence.json("task-start", { taskId: request.task.id, taskDigest, runId: started.runId, ended: ended?.status ?? null, flowId: started.evidence.flowId ?? null });
+      stages.push({ stage: "chat_start", passed: ended !== undefined && started.evidence.flowId !== undefined, artifact: taskFile });
     },
   });
   stages.push({ stage: "pairing", passed: result.extensionProject === "matches" && result.relay !== null && Object.values(result.relay.checks).every(Boolean), artifact: path.join(input.evidenceDirectory, "result-chrome.json") });

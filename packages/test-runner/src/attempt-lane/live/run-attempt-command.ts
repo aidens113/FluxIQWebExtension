@@ -85,7 +85,7 @@ async function scriptedSide(input: AttemptCommandInput, evidence: string, log: (
   return {
     server, standIns: SCRIPTED_MODEL_STAND_INS, configuredModel: model,
     environment: scriptedModelChildEnvironment(input.environment, server.origin),
-    args: ["--authoring-mode", input.command.authoringMode, "--llm-max-cost-usd", SCRIPTED_BUDGET_USD, "--llm-model", model],
+    args: ["--llm-max-cost-usd", SCRIPTED_BUDGET_USD, "--llm-model", model],
     authorize: async (topology, control) => {
       if (!topology.authorizationPassword) throw new Error("The isolated Core published no account password to install the key with");
       const installed = await ensureLiveLlmSecretKey(control, { secretValue: key, authorizationPassword: topology.authorizationPassword, ...(topology.authorizationPin ? { authorizationPin: topology.authorizationPin } : {}), model, provider: llmProviderForModel(model) });
@@ -94,11 +94,16 @@ async function scriptedSide(input: AttemptCommandInput, evidence: string, log: (
   };
 }
 
+/** `--authoring-mode VALUE` was a flag of the removed build modes; Core no longer takes it, so the Lab's own flag is not passed on. */
+function withoutAuthoringMode(argv: readonly string[]): readonly string[] {
+  return argv.flatMap((value, index) => (value === "--authoring-mode" || argv[index - 1] === "--authoring-mode" ? [] : [value]));
+}
+
 async function liveSide(input: AttemptCommandInput, llm: Extract<AttemptCommand["model"], { kind: "live" }>["llm"]): Promise<ModelSide> {
   const live = await beginLiveLlmRun({ profile: llm, repositoryRoot: input.repositoryRoot, environment: input.environment, targetMode: "isolated", costCeilingSources: { args: input.argv, environment: input.environment } });
   live.assertChatBuildable();
   return {
-    live, standIns: [], environment: input.environment, args: input.argv,
+    live, standIns: [], environment: input.environment, args: withoutAuthoringMode(input.argv),
     authorize: (topology, control) => live.chatBuildAuthorizer(control, topology)(),
   };
 }
@@ -174,7 +179,7 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
   }
   const planned = command.model.kind === "live" ? await liveSide(input, command.model.llm) : undefined;
   if (command.dryRun) {
-    process.stdout.write(`${JSON.stringify({ status: "ready", providerCallCount: 0, lane: "attempt", entry: "chat", task: request.task.id, attempts: command.attempts, restartBetween: command.restartBetween === true, model: command.model.kind, authoringMode: command.authoringMode, live: planned?.live?.describe() ?? null })}\n`);
+    process.stdout.write(`${JSON.stringify({ status: "ready", providerCallCount: 0, lane: "attempt", entry: "chat", task: request.task.id, attempts: command.attempts, restartBetween: command.restartBetween === true, model: command.model.kind, live: planned?.live?.describe() ?? null })}\n`);
     return 0;
   }
   const startedAt = new Date().toISOString();
@@ -184,7 +189,7 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
   const [coreSource, extensionSource] = await Promise.all([offlineSourceFingerprint(fluxiqRepositoryRoot), offlineSourceFingerprint(repositoryRoot)]);
   await writeFile(path.join(evidence, "source.json"), JSON.stringify({ core: coreSource, extension: extensionSource }, null, 2));
   await writeFile(path.join(evidence, "oracle.json"), JSON.stringify({ taskId: request.task.id, digest: createHash("sha256").update(JSON.stringify({ request, expected: workflow.expected })).digest("hex") }, null, 2));
-  const side: ModelSide = planned ?? (command.model.kind === "recorded" ? await recordedModelSide({ artifact: command.model.artifact, taskId: command.taskId, scenarioId: command.scenarioId, environment: input.environment, authoringMode: command.authoringMode }) : await scriptedSide(input, evidence, log));
+  const side: ModelSide = planned ?? (command.model.kind === "recorded" ? await recordedModelSide({ artifact: command.model.artifact, taskId: command.taskId, scenarioId: command.scenarioId, environment: input.environment }) : await scriptedSide(input, evidence, log));
   const modelRecord = { ...(side.replay ? { provider: "recorded" } : attemptModelRecord(side.live)), ...(side.configuredModel ? { configuredModel: side.configuredModel } : {}) };
   const labRun = side.live ? await LabRunRecord.open({ environment: input.environment, runId, startedAt, scenarioId: scenario.id, work: request.task.id, workflowId: request.workflowId, variantId: request.variantId, bundlePath: path.resolve(paths.runsDirectory, runId), repositoryRoot }) : undefined;
   if (side.live && labRun?.stepsDirectory) side.live.readStepLogFrom(labRun.stepsDirectory);

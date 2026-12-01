@@ -1,52 +1,34 @@
 import { harnessRecoveryRungs, harnessResultReauthorNotAppliedReasons, isCoreCode, isCoreIdentifier, isCoreKind, validateRunHarnessRecovery, type HarnessRecoveryRung, type RunHarnessPatchAttempt, type RunHarnessRecovery, type HarnessResultReauthorNotAppliedReason, type RunHarnessRecoveryContextSections, type RunHarnessResultReauthor, type RunHarnessResultRepair } from "@fluxiq-web-extension/test-contracts";
 import type { ExistingRunDetail } from "../existing-fluxiq-control.js";
 import { RunnerFailure } from "../failure.js";
-import type { FluxIQHttpOptions } from "../http-control/index.js";
-
-/** The part of Core's run detail that says what recovery did, as the control client parses it. */
-export type HarnessRecoveryDetail = Pick<ExistingRunDetail, "interventions" | "runtimePatchAttempts" | "adaptationIds" | "changeProposalIds">;
 
 /**
- * The read a recovery record comes from. `ExistingFluxIQControlClient` satisfies
- * it, and its `getRunDetail` is the one parser of these shapes
- * (`runIntervention` and `runtimePatchAttempt` in `existing-fluxiq-control.ts`,
- * neither exported): it already reduces an issue to its code and a patch's
- * adaptation and proposal to whether one was created, and it fails a malformed
- * field with its path.
+ * The part of Core's run detail that says what recovery did, as the control client's one parser of these shapes
+ * (`parseExistingRunDetail`) reads it: an issue reduced to its code, a patch's adaptation and proposal to whether one was
+ * created, and a malformed field failed with its path.
  */
-export type HarnessRecoveryControl = {
-  getRunDetail(projectId: string, runId: string, bounds?: FluxIQHttpOptions): Promise<HarnessRecoveryDetail>;
-};
+export type HarnessRecoveryDetail = Pick<ExistingRunDetail, "interventions" | "runtimePatchAttempts" | "adaptationIds" | "changeProposalIds">;
 
 /** The shape `RunHarnessRecovery` requires of an identifier (`harness-recovery-validation.ts`): no space, so no text. */
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
 const IDENTIFIER_MAX_LENGTH = 256;
 
 /**
- * What Core's recovery harness did during a terminal run, from the run detail
- * the Flow lane has already read.
+ * What Core's recovery harness did during a terminal run, from the run detail a FluxNode run's evidence carries
+ * (`attempts[].runDetail`).
  *
- * A detail whose four recovery fields are each absent, null or empty recorded
- * no recovery, and is answered from that detail alone: `attempted: false`,
- * which reads as "no recovery", never as a failed one. Only a detail that
- * recorded something -- or holds something other than an empty list where one
- * belongs -- is read again through the control client's parser, so the
- * provider-free runs the bench makes cost no second read. The second read is of
- * a terminal run, so both reads describe the same run.
+ * A detail whose four recovery fields are each absent, null or empty recorded no recovery, and is answered from that
+ * detail alone: `attempted: false`, which reads as "no recovery", never as a failed one. Only a detail that recorded
+ * something -- or holds something other than an empty list where one belongs -- is put through the control client's
+ * parser (`parse`, called only then), so a malformed field elsewhere in a detail with no recovery fails nothing here.
  *
- * Each item is rebuilt field by field, so what the parser keeps and this record
- * does not -- request ids, prompt versions, providers, models, token counts,
- * times -- stays behind. An identifier that is not identifier-shaped fails the
- * read by its path rather than carrying text into the bundle.
+ * Each item is rebuilt field by field, so what the parser keeps and this record does not -- request ids, prompt
+ * versions, providers, models, token counts, times -- stays behind. An identifier that is not identifier-shaped fails
+ * the read by its path rather than carrying text into the bundle.
  */
-export async function readHarnessRecovery(
-  control: HarnessRecoveryControl,
-  scope: { projectId: string; runId: string },
-  runDetail: Readonly<Record<string, unknown>>,
-  bounds: FluxIQHttpOptions,
-): Promise<RunHarnessRecovery> {
+export function harnessRecoveryOf(runDetail: Readonly<Record<string, unknown>>, parse: () => HarnessRecoveryDetail): RunHarnessRecovery {
   if (!recoveryRecorded(runDetail)) return conforming({ attempted: false, interventions: [], runtimePatchAttempts: [], adaptationIds: [], changeProposalIds: [], ...recoveryRefusal(runDetail), ...refutedResultRoute(runDetail) });
-  const detail = await control.getRunDetail(scope.projectId, scope.runId, bounds);
+  const detail = parse();
   // Core's result checks are filed as interventions too, marked by their source; the parser drops the mark, so it is read from the raw detail by id.
   const checkIds = resultCheckInterventionIds(runDetail);
   const parsed = detail.interventions ?? [];

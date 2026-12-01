@@ -25,7 +25,7 @@ function coreRefusal(overrides: Record<string, unknown> = {}): string {
 }
 
 function record(log: ProviderFailureLog, body: string, httpStatus = 400): void {
-  log.record({ route: "generate-flow-bootstrap-adaptation", httpStatus, body, controlRequestBytes: 214 });
+  log.record({ route: "fluxnode-runs", httpStatus, body, controlRequestBytes: 214 });
 }
 
 function only(log: ProviderFailureLog): ProviderFailureRecord {
@@ -40,7 +40,7 @@ test("a failed call keeps the status, the body verbatim, and the diagnostic the 
   const entry = only(log);
 
   assert.equal(entry.at, AT);
-  assert.equal(entry.route, "generate-flow-bootstrap-adaptation");
+  assert.equal(entry.route, "fluxnode-runs");
   assert.equal(entry.core.httpStatus, 400);
   assert.equal(entry.core.bodyTruncated, false);
   // The body is kept as it arrived: the refusal sentence the published bundle may not carry.
@@ -130,7 +130,7 @@ test("a body that cannot be made safe is withheld rather than written", () => {
   const [entry] = log.entries();
 
   assert.ok(entry && "withheld" in entry, "the unsafe body was kept");
-  assert.deepEqual(entry, { at: AT, route: "generate-flow-bootstrap-adaptation", httpStatus: 400, withheld: "redaction_failed" });
+  assert.deepEqual(entry, { at: AT, route: "fluxnode-runs", httpStatus: 400, withheld: "redaction_failed" });
   assert.ok(!JSON.stringify(log.entries()).includes("never-removed"));
 });
 

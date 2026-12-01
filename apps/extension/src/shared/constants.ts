@@ -49,7 +49,10 @@ export const RUNTIME_MESSAGES = {
   panelListProjects: "fluxiq.panel.listProjects",
   panelSelectProject: "fluxiq.panel.selectProject",
   panelChanges: "fluxiq.panel.changes",
-  panelStopRun:"fluxiq.panel.stopRun",
+  // One FluxNode run call (`op`: start, events, answer, stop, control, read) through the background's SDK client
+  // (`background/panel/fluxnode-run/`); the panel never holds the pairing token.
+  panelFluxNodeRun: "fluxiq.panel.fluxNodeRun",
+  panelStopRun: "fluxiq.panel.stopRun",
   // Take over / Hand back: pause a run with the page handed to the person, and let it go on.
   panelTakeOverRun: "fluxiq.panel.takeOverRun",
   panelHandBackRun: "fluxiq.panel.handBackRun",
@@ -62,8 +65,6 @@ export const RUNTIME_MESSAGES = {
   panelRunDetail: "fluxiq.panel.runDetail",
   panelExportDataset: "fluxiq.panel.exportDataset",
   panelTaskOutcomes: "fluxiq.panel.taskOutcomes",
-  panelCarryOnTaskAttempt: "fluxiq.panel.carryOnTaskAttempt",
-  panelRunTaskAgain: "fluxiq.panel.runTaskAgain",
   panelListTasks: "fluxiq.panel.listTasks",
   panelListFlowSubflows: "fluxiq.panel.listFlowSubflows",
   panelRenameTask: "fluxiq.panel.renameTask",

@@ -51,11 +51,10 @@ import { exportCloneSource } from "./clone-source-exporter.js";
 import { effectiveEvidencePolicy } from "./evidence-policy/index.js";
 import { resolveLabPaths } from "./lab-instance/index.js";
 import { armScenarioVariant } from "./lab-control/index.js";
-import { LAB_PROJECT_DOMAIN_ID, judgeEveryFact, withholdObservedFactValues, type JudgedFact, type JudgedFinalState, type CreatedFlowLaneEvidence, type FlowLaneEvidence, createdFlowLaneSnapshot, createdFlowSecretInputs, writeFlowExtractionMismatches, finalizedRecordingWaitFailureDetails, readRecordingDiscards, recordingLaneProbeObservation, resetScenarioLab, runLiveRepairLane, recordFailedJudgement, repairLaneSummary, runCreatedFlowLane, liveAnswerStage, selectLaneObservation, labCandidateTrialFixtureReset, type CreatedFlowRequest, type LiveRepairLaneInput, type LiveRepairLaneFailure, type ProveLiveRepairControl, type PersistedFlowRunOutcome, type RecordingDiscard, type RecordingDiscardScope, type RunLaneObservation } from "./flow-lane/index.js";
+import { LAB_PROJECT_DOMAIN_ID, judgeEveryFact, withholdObservedFactValues, type JudgedFact, type JudgedFinalState, type CreatedFlowLaneEvidence, createdFlowLaneSnapshot, connectPanelSessionSdk, labCreatedFluxNodeName, writeFlowExtractionMismatches, finalizedRecordingWaitFailureDetails, readRecordingDiscards, recordingLaneProbeObservation, resetScenarioLab, runCreatedFlowLane, liveAnswerStage, selectLaneObservation, type CreatedFlowRequest, type PersistedFlowRunOutcome, type RecordingDiscard, type RecordingDiscardScope, type RunLaneObservation } from "./flow-lane/index.js";
 import { attestRunRedaction, chromiumExtensionStorageDirs, runRedactionScopes, type RunRedactionAttestation } from "./redaction-attestation/index.js";
 import { declaredProviderCalls, type LiveLlmRun } from "./live-llm/index.js";
 import { LabRunRecord, writePlaybackSteps, type PlaybackSkippedStep, type PlaybackStateRoutingStep } from "./lab-runs/index.js";
-import { runProviderFailureLog, writeProviderFailureSidecar } from "./provider-failure/index.js";
 import { assertExtraction, assertRecordedEvents, ConsoleErrorWatch, readExtensionRecordingLog, readRecordingCompleteness, runExtractionMeasurements, type ExtractionStepRead } from "./run-expectations/index.js";
 import { singleRunEvaluation } from "./run-evaluation/index.js";
 import { PERSON_HAND_OFFS_SNAPSHOT, startLabPerson, type LabPerson } from "./person-simulation/index.js";
@@ -82,11 +81,11 @@ import type { RunPerturbation } from "./perturbations/index.js";
  */
 const BLANK_TAB_URL = "about:blank";
 
-/** `evidence` overrides the manifest's `evidencePolicy`; `workflowId` and `variantId` select what `resolveScenarioWorkflow` resolves, and a `creation` run passes its request's own. `livePanel: false` (`--no-live-panel`) keeps the extension panel from being shown beside a headed run's page. `perturbation` is a fault the run suffers on purpose (`perturbations/`), armed where the extension is connected and opened; `snapshots/perturbation.json` records when it fired and what the extension and Core reported after. Absent, the run is unchanged. `modelResetOnly` (`--model-reset-only`, t472): a live candidate build's Core gets no fixture reset between trials, so they start from the model's own reset; absent, the Lab resets the fixture between them. */
+/** `evidence` overrides the manifest's `evidencePolicy`; `workflowId` and `variantId` select what `resolveScenarioWorkflow` resolves, and a `creation` run passes its request's own. `livePanel: false` (`--no-live-panel`) keeps the extension panel from being shown beside a headed run's page. `perturbation` is a fault the run suffers on purpose (`perturbations/`), armed where the extension is connected and opened; `snapshots/perturbation.json` records when it fired and what the extension and Core reported after. Absent, the run is unchanged. `replays` (`--replays N`): N further runs of the saved Flow after its judged whole run, each proven to continue from the Flow before it. `modelResetOnly` (`--model-reset-only`) has no effect: Core runs no candidate trials since t1114, so there is no reset between trials to leave out; it is accepted only until the command line drops the flag. */
 export type RunScenarioOptions = { repositoryRoot: string; fluxiqRepositoryRoot: string; runsDirectory: string; scenarioId: string; seed?: number; evidence?: EvidenceMode; workflowId?: string; variantId?: string; creation?: CreatedFlowRequest; environment?: NodeJS.ProcessEnv; target?: FluxIQTargetConfiguration; runId?: string; benchReceipt?: BenchReceiptMetadata; live?: LiveLlmRun; replays?: number; livePanel?: boolean;
   /** The same caller arguments used to plan a CLI run; omitted callers retain process defaults. */
   args?: readonly string[];
-  /** How a `creation` run starts its build: `chat`, the default and the only way it can pass, types the task's instruction into the extension's chat window; `direct-api` (`--direct-api-build`, test-only) has the Lab call Core's build endpoint itself, and is never counted as a pass. */
+  /** How a `creation` run starts its first FluxNode run: `chat`, the default and the only way it can pass, types the task's instruction into the extension's chat window; `direct-api` (`--direct-api-build`, test-only) has the Lab run the task as a FluxNode of its own through the SDK, and is never counted as a pass. */
   buildEntry?: "chat" | "direct-api";
   modelResetOnly?: boolean; perturbation?: RunPerturbation;
   /** The recorded-evidence lane (t770-D1): the person first records this scripted demonstration in the extension and attaches it to the chat message. With `dryRun` the run stops once it is attached and its own extract judged -- no model, no message sent. */
@@ -155,14 +154,14 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
   // satisfy fails the run before anything is written (`run-scenario/resolve-run-secrets.ts`).
   const { declaredSecrets, secrets, redactionLiterals } = resolveRunSecrets({ scenario, workflow, environment, target, createdFlowLane: creation !== undefined, ...(live ? { live } : {}) });
   let redaction: RunRedactionAttestation | undefined;
-  const providerFailures = runProviderFailureLog({ secrets, live }); const startTrace = new ExtensionStartTrace({ secrets }); const uiReview = new UiReviewRecorder({ runsDirectory: options.runsDirectory, runId, secrets }); // Screenshots and the overlay's state, for <runId>.ui-review.local.json (`run-scenario/ui-review/`). The run's second tier of evidence: what a refused provider call said, kept locally and never published (`provider-failure/`).
+  const startTrace = new ExtensionStartTrace({ secrets }); const uiReview = new UiReviewRecorder({ runsDirectory: options.runsDirectory, runId, secrets }); // Screenshots and the overlay's state, for <runId>.ui-review.local.json (`run-scenario/ui-review/`).
   const evidence = effectiveEvidencePolicy(scenario.evidencePolicy, options.evidence);
   setFacilityStage("bundle.initialize");
   const bundle = new EvidenceBundle({ rootDirectory: options.runsDirectory, runId, scenarioId: scenario.id, redaction: { secrets }, evidencePolicy: evidence.capture });
   await bundle.initialize();
   const startedAt = new Date().toISOString();
   // A live run is filed in the machine-wide `lab-runs/<date>/<runId>/` (`lab-runs/`), opened before Core starts so that Core logs every model and tool step into its `steps/`.
-  const labRun = live ? await LabRunRecord.open({ environment, runId, startedAt, scenarioId: scenario.id, work: creation?.task.id ?? live.describeRepair().task, workflowId: options.workflowId, variantId: options.variantId, bundlePath: path.resolve(options.runsDirectory, runId), repositoryRoot: options.repositoryRoot }) : undefined;
+  const labRun = live ? await LabRunRecord.open({ environment, runId, startedAt, scenarioId: scenario.id, work: creation?.task.id ?? live.describeTask().task, workflowId: options.workflowId, variantId: options.variantId, bundlePath: path.resolve(options.runsDirectory, runId), repositoryRoot: options.repositoryRoot }) : undefined;
   if (live && labRun?.stepsDirectory) live.readStepLogFrom(labRun.stepsDirectory); // The step log gives the run's per-call rows (`live-llm/call-rows.ts`); its totals are Core's Flow purse (`live-llm/flow-spend.ts`).
   let topology: RunningTopology | undefined;
   let creationIdentity: CreationContext | undefined;
@@ -240,6 +239,7 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
       const exported = await exportRunClonePackage(target, { runId, runsDirectory: options.runsDirectory });
       cloneState.clonePackage = exported.clonePackage;
       cloneState.clonePackageHash = exported.clonePackageHash;
+      cloneState.fluxNodeExport = exported.fluxNodeExport;
       if (cloneState.clonePackage.compatibility.verdict !== "compatible") throw new RunnerFailure("environment.missing", "Source Flow dependencies are not safe to clone into isolation");
     }
     const credentials = target.mode === "isolated" || target.mode === "persistent-isolated" ? configuredCredentials(environment) : undefined;
@@ -248,21 +248,20 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
       ? options.runsDirectory
       : path.join(options.runsDirectory, ".work");
     const ownsIsolatedCore = topologyTarget.mode === "isolated" || topologyTarget.mode === "persistent-isolated";
-    topology = await startTopology({ repositoryRoot: options.repositoryRoot, fluxiqRepositoryRoot: options.fluxiqRepositoryRoot, runsDirectory: topologyRunsDirectory, runId, seed, target: topologyTarget, args: options.args ?? process.argv, environment, ...(live ? { candidateTrialFixtureReset: labCandidateTrialFixtureReset({ modelResetOnly: options.modelResetOnly === true }) } : {}), scenarioEntrypoint: labPaths.scenarioEntrypoint, hostModulePath: labPaths.hostModulePath, copyStartupFailureLogs: logsDirectory => copyProcessLogs(bundle, logsDirectory), ...(labRun?.stepsDirectory ? { stepLogDirectory: labRun.stepsDirectory } : {}), ...(ownsIsolatedCore && labPaths.hostPrebuilt ? { prepareHost: false } : {}), ...(ownsIsolatedCore ? { bootstrapIdentity: coreIdentityRequired({ clone: target.mode === "clone", flowLane, scenario, recorded: workflow.expected }), ...(credentials ? { credentials } : {}) } : {}) });
+    topology = await startTopology({ repositoryRoot: options.repositoryRoot, fluxiqRepositoryRoot: options.fluxiqRepositoryRoot, runsDirectory: topologyRunsDirectory, runId, seed, target: topologyTarget, args: options.args ?? process.argv, environment, scenarioEntrypoint: labPaths.scenarioEntrypoint, hostModulePath: labPaths.hostModulePath, copyStartupFailureLogs: logsDirectory => copyProcessLogs(bundle, logsDirectory), ...(labRun?.stepsDirectory ? { stepLogDirectory: labRun.stepsDirectory } : {}), ...(ownsIsolatedCore && labPaths.hostPrebuilt ? { prepareHost: false } : {}), ...(ownsIsolatedCore ? { bootstrapIdentity: coreIdentityRequired({ clone: target.mode === "clone", flowLane, scenario, recorded: workflow.expected }), ...(credentials ? { credentials } : {}) } : {}) });
     let existingControl: ExistingFluxIQControlClient | undefined;
     if (target.mode === "existing") {
       existingControl = await openExistingFluxIQControl(target, options.runsDirectory);
       existingPreflight = await preflightExistingFluxIQ(existingControl, target);
       topology = { ...topology, gatewayUrl: existingPreflight.gatewayUrl, control: existingControl };
     }
-    topology.control?.recordProviderFailuresTo(providerFailures);
     if (requiresCoreRuntimeIdentity(Boolean(live), flowLane, topology.control)) { await verifyRunningCoreIdentity(topology.control, options.fluxiqRepositoryRoot, extensionPath, identity => bundle.writeStructured("snapshots/running-core-identity.json", identity)); await verifyRunningHostIdentity(topology.control, options.repositoryRoot, labPaths.hostModulePath, identity => bundle.writeStructured("snapshots/running-host-identity.json", identity)); await verifyRunningServerAdapterIdentity(topology.control, options.fluxiqRepositoryRoot, identity => bundle.writeStructured("snapshots/running-server-adapter-identity.json", identity)); }
     if (target.mode === "clone") {
       const { control, authorizationPin, projectId } = topology;
-      const { clonePackage } = cloneState;
-      if (!control || !authorizationPin || !clonePackage) throw new RunnerFailure("environment.missing", "Isolated clone destination did not provide authenticated Core control");
+      const { clonePackage, fluxNodeExport } = cloneState;
+      if (!control || !authorizationPin || !clonePackage || !fluxNodeExport) throw new RunnerFailure("environment.missing", "Isolated clone destination did not provide authenticated Core control");
       await importCloneDestination({
-        control, projectId, authorizationPin, runId, cloneState, clonePackage, bundle,
+        control, projectId, authorizationPin, runId, cloneState, clonePackage, fluxNodeExport, bundle,
         useDestinationProject: destinationProjectId => { topology = { ...topology!, projectId: destinationProjectId }; },
       });
     }
@@ -358,16 +357,6 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
         return { held: true, unheldFacts: [], facts: await judgeEveryFact(finalStateFacts(scenario, workflow), playwrightScenarioFactProbe(held)) };
       },
     });
-    // `--replays N`: approve the repair this run produced, apply it, and replay the Flow N times with no model, so "the model fixed it" becomes "the Flow
-    // works without the model"; without the option nothing happens. `checkGoal` is the scenario's own final state, never the proposal-only one the run was
-    // held to. A created Flow's lane judged no declared repair, so the repair lane judges it first and rebuilds its inputs by the created lane's rule; a failed judgement passes `laneFailure`, applying nothing (t512).
-    const proveRepair = (control: ProveLiveRepairControl, activeTopology: RunningTopology, projectId: string, lane: LiveRepairLaneInput["lane"], builtFrom: "recording" | "instruction", laneFailure?: LiveRepairLaneFailure) => runLiveRepairLane(control, {
-      ...(builtFrom === "instruction" ? { rebuildInputs: nodes => createdFlowSecretInputs({ scenarioId: scenario.id, secrets: declaredSecrets, workflow: workflow, nodes }) } : {}), ...(laneFailure ? { laneFailure } : {}),
-      ...(options.replays === undefined ? {} : { replays: options.replays }), ...(live ? { live } : {}), lane, projectId, facilityRunId: runId, scenarioId: scenario.id, secrets: declaredSecrets, steps: workflow.recordingScript,
-      scenarioOrigin: activeTopology.scenarioOrigin, runToken: activeTopology.allocation.controllerToken, prepare: flowRunHooks(activeTopology, async () => undefined).prepareFlowPage,
-      checkGoal: () => findScenarioPageWithExpectedState(context!, page, activeTopology.scenarioOrigin, scenario, workflow).then(found => { scenarioPage = found; return true; }, () => false),
-      bundle, publish: details => capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", repairLaneSummary(details)), details }),
-    });
     const paired = topology.control ? await pairRunExtension(extensionPage, topology, startTrace) : undefined;
     if (paired) await activateScenarioTab(extensionPage, topology.scenarioOrigin); uiReview.phase("start");
     const stepCapture = new EvidenceCaptureController(bundle, evidence.capture, screenshotAdapter);
@@ -423,7 +412,7 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
       if (!evidence.extract!.passed) throw new RunnerFailure("runtime.behavior", `The demonstration's own extract does not match the task's expected dataset (${evidence.extract!.keptCount} of ${evidence.extract!.expectedCount} records, ${evidence.extract!.mismatches.length} differing)`, { details: { fact: "demonstration.extract" } });
     } else if (creation) {
       // No recording: FluxIQ explores the page the task's variant renders, which the lane presents, and builds the Flow from the instruction.
-      if (!paired || !live || !topology.control || !topology.projectId || !topology.authorizationPin) throw new RunnerFailure("environment.missing", "The created-Flow lane needs a paired extension, a live run, and an authenticated isolated Core with an authorization PIN");
+      if (!paired || !live || !topology.control || !topology.projectId) throw new RunnerFailure("environment.missing", "The created-Flow lane needs a paired extension, a live run, and an authenticated isolated Core");
       const control = topology.control; const activeTopology = topology; const createdProjectId = topology.projectId;
       if (creationIdentity) creationIdentity = await writeCreationContext(bundle, { ...creationIdentity, outcome: "building" });
       await capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.dispatch", "Build a Flow from the live instruction task and run it"), details: { taskId: creation.task.id, judgeBy: creation.judgement.judgeBy, variantId: workflow.variant?.id ?? null, declaredSecrets: declaredSecrets.map(secret => secret.id), buildEntry } }); if (buildEntry !== "chat") uiReview.phase("build"); // A chat build is under way once its instruction is sent: a moment before that shows the chat before anything was asked (t193 U-B1).
@@ -431,31 +420,26 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
       const recordedEvidence: RecordedEvidence | undefined = options.demonstration ? await runRecordedEvidence({ demonstration: options.demonstration.demonstration, judgeExtract: false, scenario, workflow, creation, context: context!, page, extensionControl, livePanel, topology: activeTopology, isScenarioUrl, startFacts: pageFacts.atLoad, picture: demonstrationPicture }) : undefined;
       const chat = buildEntry === "chat" ? createdFlowChatEntry({ extensionControl, livePanel, core: control, scope: { projectId: createdProjectId, domainId: LAB_PROJECT_DOMAIN_ID }, authorizeChat: live.chatBuildAuthorizer(control, activeTopology), ...(recordedEvidence ? { beforeSend: () => recordedEvidence.attach() } : {}), picture: moment => { if (moment === "sent") uiReview.phase("build"); return capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "checkpoint", `The extension's chat: instruction ${moment}`), details: { chat: moment } }).then(() => undefined, /* best-effort: a picture never decides the run */ () => undefined); } }) : undefined;
       labPerson = await startLabPerson({ control, projectId: createdProjectId, context: context!, scenarioOrigin: topology.scenarioOrigin, runToken: topology.allocation.controllerToken, scenarioId: scenario.id, scenarioLabDist: labPaths.scenarioLabDist, workflowId: workflow.workflowId, variantId: workflow.variant?.id, task: creation.task.personCheck, permissions: { point: creation.task.permissionPoint }, ...(chat ? { answerInChat: chat.answerInChat } : {}), write: snapshot => bundle.writeStructured(PERSON_HAND_OFFS_SNAPSHOT, snapshot), publish: handOff => capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", "The Lab played the person at a check FluxIQ handed off"), details: { handOff } }), publishPermission: permissionAnswer => capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", "The Lab answered FluxIQ's permission question as the person"), details: { permissionAnswer } }) });
-      const lane = await recordFailedJudgement<CreatedFlowLaneEvidence, Awaited<ReturnType<typeof runCreatedFlowLane>>>(seen => runCreatedFlowLane({ // A judgement that fails after the run still gets its repair-lane record (t512).
-        control, projectId: createdProjectId, authorizationPin: activeTopology.authorizationPin!, request: creation, workflow: workflow, facilityRunId: runId,
-        // The mode the Lab started this Core in (`--authoring-mode`, `legacy` by default); the lane builds only in legacy.
-        authoringMode: live.coreAuthoringMode, candidateTrialFixtureReset: labCandidateTrialFixtureReset({ modelResetOnly: options.modelResetOnly === true }), // The Lab's fixture reset between trials unless --model-reset-only (t470, t472).
+      // The one settlement every FluxNode run the lane followed goes through: what it spent, from its evidence and the Flow's purse.
+      const settleRun = (evidence: Parameters<LiveLlmRun["settleFluxNodeRun"]>[0], phase: Parameters<LiveLlmRun["settleFluxNodeRun"]>[1]) => live.settleFluxNodeRun(evidence, phase, { control, projectId: createdProjectId }, bundle, details => capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", phase === "first" ? "The task's first FluxNode run finished" : "A later FluxNode run of the saved Flow finished"), details }));
+      const lane = await runCreatedFlowLane({
+        sdk: await connectPanelSessionSdk(control), control, projectId: createdProjectId, request: creation, workflow,
         scenarioOrigin: activeTopology.scenarioOrigin, runToken: activeTopology.allocation.controllerToken, secrets: declaredSecrets,
-        // Where the built Flow starts: the page the harness would have opened, told to Core instead of loaded, so the build has to reach it itself (`lane-rules/flow-start-page.ts`).
-        startLocation: scenarioStartUrl(activeTopology.scenarioOrigin, scenario), entry: chat ? chat.entry : { kind: "direct-api" },
-        authorizeBuild: live.buildAuthorizer(control, activeTopology),
-        settleBuild: build => live.settleBuild(build, bundle, details => capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", "The live Flow build finished"), details })),
-        // The created Flow's playback runs with the model taking part, so a Flow that fails is repaired rather than refused for want of a model, and its result is judged.
-        authorizeRun: live.repairAuthorizer(control, activeTopology),
-        // The person's answer, scored on the attempt before the reset. A `legacy` build keeps no rows of its own to read, so it states none, and old runs stay comparable.
-        ...(live.coreAuthoringMode === "legacy" ? {} : { answerStage: liveAnswerStage({ control, projectId: createdProjectId, domainId: LAB_PROJECT_DOMAIN_ID, scenarioId: scenario.id, scenarioOrigin: activeTopology.scenarioOrigin, runToken: activeTopology.allocation.controllerToken, chat: chat?.entry.chat, secretValues: declaredSecrets.map(secret => secret.value) }) }),
-        // Core's post-run result checks are not a repair: they settle with their own words (`resultChecks`), and only recovery is called one (Cause 12, run-murwd8le-79e735a8).
-        settleRun: flowRunId => live.settleRepair(control, { projectId: createdProjectId, runId: flowRunId }, bundle, details => capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", "resultChecks" in details ? "The created Flow's result was checked" : "The created Flow's repair attempt finished"), details })),
+        // Where a direct run's FluxNode starts: the page the harness would have opened, told to Core instead of loaded, so the run has to reach it itself (`lane-rules/flow-start-page.ts`).
+        startLocation: scenarioStartUrl(activeTopology.scenarioOrigin, scenario),
+        entry: chat ? chat.entry : { kind: "direct-api", authorize: live.chatBuildAuthorizer(control, activeTopology) },
+        fluxNode: { name: labCreatedFluxNodeName(creation.task.id, runId), budgetUsd: live.fluxNodeBudgetUsd },
+        // The judged whole run of the saved Flow, then `--replays N` more, each proven to continue from the Flow before it with its model calls counted.
+        laterAttempts: 1 + (options.replays ?? 0),
+        settleRun,
+        // The person's answer, scored on the first attempt before any reset.
+        answerStage: liveAnswerStage({ scenarioId: scenario.id, scenarioOrigin: activeTopology.scenarioOrigin, runToken: activeTopology.allocation.controllerToken, chat: chat?.entry.chat, secretValues: declaredSecrets.map(secret => secret.value) }),
         recordIncompleteEvidence: async incomplete => {
           stoppedLane = incomplete; // First, so a failed hash read below still leaves the lane's record for the observation.
-          if (creationIdentity) {
-            creationIdentity = await writeCreationContext(bundle, { ...creationIdentity, flowId: incomplete.flowId, outcome: "failed", savedFlowHash: null });
-            // Read a hash only after proposal application was reviewed; keep the known ID if that read fails.
-            if (incomplete.flowId && incomplete.review) creationIdentity = await writeCreationContext(bundle, { ...creationIdentity, savedFlowHash: (await control.getExactFlow(createdProjectId, incomplete.flowId)).contentHash });
-          }
+          if (creationIdentity) creationIdentity = await writeCreationContext(bundle, { ...creationIdentity, flowId: incomplete.flowId, outcome: "failed", savedFlowHash: null });
           await bundle.writeStructured("snapshots/flow-lane.json", incomplete);
         },
-        ...flowRunHooks<CreatedFlowLaneEvidence>(activeTopology, seen(async evidence => {
+        ...flowRunHooks<CreatedFlowLaneEvidence>(activeTopology, async evidence => {
           if (creationIdentity) {
             creationIdentity = await writeCreationContext(bundle, { ...creationIdentity, flowId: evidence.flowId, outcome: "created", savedFlowHash: null });
             creationIdentity = await writeCreationContext(bundle, { ...creationIdentity, savedFlowHash: (await control.getExactFlow(createdProjectId, evidence.flowId)).contentHash });
@@ -463,13 +447,13 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
           // Every fact's observed value is page text, held or not, published by the rule `snapshots/extraction-mismatches.json` follows: withheld where the scenario declares a secret.
           await bundle.writeStructured("snapshots/flow-lane.json", createdFlowLaneSnapshot(scenario.secrets?.length ? { ...evidence, oracles: withholdObservedFactValues(evidence.oracles) } : evidence));
           await writeFlowExtractionMismatches(bundle, scenario, evidence.extraction);
-        })),
-      }), (judged, laneFailure) => proveRepair(control, activeTopology, createdProjectId, judged, "instruction", laneFailure));
-      // A consequential task run without permission for its act stops to ask at its declared permission point (`flow-lane/creation/permission-point.ts`): correct, but no Flow was built, so the run is `stopped_for_permission` and not a pass (`assertFlowLaneBuiltFlow` below).
-      // An answer-first attempt that ended on its right answer with no Flow promoted: the Flow is unproven, which is the score's to say and no failure of the run (`flow-lane/creation/answer/`).
+        }),
+      });
+      // A consequential task run without permission for its act stops to ask at its declared permission point (`flow-lane/creation/permission-point.ts`): correct, but no Flow was saved, so the run is `stopped_for_permission` and not a pass (`assertFlowLaneBuiltFlow` below).
+      // A first run that ended on its right (or excused) answer with no Flow saved: the Flow is unproven, which is the score's to say and no failure of the run (`flow-lane/creation/answer/`).
       if ("answerOnly" in lane) answerOnly = true;
       else if ("permissionStop" in lane) { permissionStop = { consequence: lane.permissionStop.consequence, control: lane.permissionStop.control }; await capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", "FluxIQ stopped to ask at the task's declared permission point"), details: { consequence: lane.permissionStop.consequence, control: lane.permissionStop.control } }); }
-      else { if (recordedEvidence) await assertRecordedEvidenceFacts(control, { projectId: createdProjectId, flowId: lane.flowId, domainId: LAB_PROJECT_DOMAIN_ID, recorded: recordedEvidence.recorded, detours: options.demonstration!.demonstration.detours }); await capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", "The created Flow ran and met the task's judgement"), details: { runtimeRunId: lane.run.runId, actionCount: lane.run.actions.length, flowShape: lane.shape } }); await proveRepair(control, activeTopology, createdProjectId, lane, "instruction"); }
+      else { if (recordedEvidence) await assertRecordedEvidenceFacts(control, { projectId: createdProjectId, flowId: lane.flowId, domainId: LAB_PROJECT_DOMAIN_ID, recorded: recordedEvidence.recorded, detours: options.demonstration!.demonstration.detours }); await capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, "runtime.settle", "The created Flow ran and met the task's judgement"), details: { fluxNodeRunId: lane.run.fluxNode.runId, runtimeRunId: lane.run.runId, actionCount: lane.run.actions.length, flowShape: lane.graph.shape, laterAttempts: lane.laterAttempts.map(attempt => ({ ordinal: attempt.ordinal, continuation: attempt.continuation, modelCalls: attempt.modelCalls, path: attempt.path })) } }); }
     } else {
       if (paired && topology.authorizationPin) {
         await proveCoreActionRoundTrip({ page, control: topology.control!, sessionId: paired.sessionId, authorizationPin: topology.authorizationPin, publish: (trigger, summary, details) => capture.trigger({ ...evidenceEvent(runId, scenario.id, undefined, trigger, summary), details }), record: (timing, result) => { actions.push(timing); automationFailure ??= automationFailureFromActionResult(result); } });
@@ -552,8 +536,8 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
     if (!demonstrationDryRun) assertFlowLaneBuiltFlow({ flowLane, evaluated: target.mode === "isolated" || target.mode === "persistent-isolated", published: flowObservation, permissionStop, answerOnly });
     consoleErrors!.assertOnlyAllowed(workflow.expected.allowedConsoleErrors);
     networkGuard.assertNoViolations();
-    // Whatever the Flow did: a Flow the Lab built by calling Core itself was never asked for in the chat, which is what the product is measured on.
-    if (creation && buildEntry === "direct-api") throw new RunnerFailure("fixture.invalid", "This run built its Flow by calling Core's build endpoint directly (--direct-api-build, test-only), not from the extension's chat window, so it is never counted as a pass");
+    // Whatever the Flow did: a FluxNode run the Lab started itself was never asked for in the chat, which is what the product is measured on.
+    if (creation && buildEntry === "direct-api") throw new RunnerFailure("fixture.invalid", "This run started its FluxNode through the SDK itself (--direct-api-build, test-only), not from the extension's chat window, so it is never counted as a pass");
     await capture.trigger(evidenceEvent(runId, scenario.id, undefined, "final", "Scenario completed")); await uiReview.finish("end");
     verdict = "passed";
   } catch (error) {
@@ -752,7 +736,6 @@ async function runScenarioImplementation(options: RunScenarioOptions, setFacilit
     bundle.registerEvidencePolicy(evidence.capture);
     // After `finalize`, never before: the artifact index is a walk of the staging directory, so a file written there would be published. A clean run writes none.
     const writeSidecars = async (runDirectory: string) => {
-      await writeProviderFailureSidecar({ runDirectory, runId, log: providerFailures }).catch(/* best-effort: a local diagnostic may not fail a run whose bundle is already sealed */ () => undefined);
       await writeExtensionStartSidecar({ runDirectory, runId, trace: startTrace, secrets }).catch(/* best-effort: a local diagnostic may not fail a run whose bundle is already sealed */ () => undefined);
     };
     let finalized: Awaited<ReturnType<EvidenceBundle["finalize"]>>;

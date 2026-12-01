@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { ScenarioPersonChecks, WebScenario } from "@fluxiq-web-extension/test-contracts";
+import { connectPanelSessionSdk } from "../../../flow-lane/index.js";
 import { armScenarioVariant } from "../../../lab-control/index.js";
 import { expectedPersonHandOff, pendingPersonAsks, scenarioTabs } from "../../../person-simulation/index.js";
 import { attemptPersonFor } from "../../live/attempt-person.js";
@@ -91,7 +92,8 @@ async function observe(input: { evidenceDirectory: string; scenarioLabDist: stri
   if (armedCheck === null) return { ...state, stageError: "declared_check_not_shown" };
   state = { ...state, armedCheck };
 
-  const originalFlows = new Set((await session.control.listFlowSummaries(session.projectId)).map((flow) => flow.flowId));
+  const sdk = await connectPanelSessionSdk(session.control);
+  const originalRuns = new Set((await sdk.listRuns({ limit: 200 })).runs.map((run) => run.runId));
   await session.send(input.instruction);
   const askDeadline = Date.now() + ASK_WITHIN_MS;
   while (Date.now() < askDeadline && !state.askOnThread) {
@@ -118,9 +120,10 @@ async function observe(input: { evidenceDirectory: string; scenarioLabDist: stri
   state = { ...state, handOff: record ? { did: record.did, cleared: record.cleared, answer: record.answer, via: record.via ?? null, check: record.check, note: record.note } : null, stageError: person.answerFailure ? "person_answer_failed" : null };
   if (sink.checkGoneAfterRead !== null) state = { ...state, after: { readSucceeded: sink.readSucceeded, checkGone: sink.checkGoneAfterRead } };
 
-  const flows = (await session.control.listFlowSummaries(session.projectId)).filter((flow) => !originalFlows.has(flow.flowId));
-  for (const flow of flows) {
-    await session.control.automationStudioCall("cancel-flow-bootstrap", { projectId: session.projectId, flowId: flow.flowId }, {}, DOMAIN_ID).catch(/* best-effort: the session closes next and takes the build with it */ () => undefined);
+  // The task the chat started is a FluxNode run: stop each one that began here, as the run's own Stop.
+  const runs = (await sdk.listRuns({ limit: 50 })).runs.filter((run) => !originalRuns.has(run.runId));
+  for (const run of runs) {
+    await sdk.stop(run.runId, "Stopped by the Lab: the site-challenge probe is over").catch(/* best-effort: the session closes next and takes the run with it */ () => undefined);
   }
   return state;
 }

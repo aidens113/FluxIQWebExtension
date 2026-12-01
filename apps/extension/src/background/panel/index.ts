@@ -10,7 +10,7 @@ export { handlePanelControl, type PanelControlDeps } from "./panel-control";
 export { panelControlDeps } from "./panel-control-deps";
 export type { PanelRelayContext } from "./relay-context";
 export { relayFailure } from "./relay-failure";
-export { handBackRun, stopRun, takeOverRun } from "./run-control";
+export * from "./fluxnode-run";
 export { mergeSettings } from "./settings-save";
 export { RUN_BADGE_HOLD_MS, toolbarBadge, type ToolbarBadge } from "./toolbar-badge";
 export { browserToolbarBadge, ToolbarIndicator, type ToolbarBadgeWriter } from "./toolbar-indicator";

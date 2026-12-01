@@ -68,7 +68,8 @@ test("exports and packages an exact source Flow using authenticated read endpoin
   const endpoints = requests.map(item => item.endpoint).filter(Boolean);
   assert.deepEqual(endpoints, ["projects", "list-flow-summaries", "get-flow", "inspect-flow-dependencies", "list-native-node-definitions", "projects", "list-flow-summaries", "inspect-flow-dependencies", "list-native-node-definitions"]);
   assert.equal(endpoints.filter(item => item === "get-flow").length, 1, "unchanged cached Flow content should not be fetched again");
-  const forbidden = ["create-project", "create-flow", "save-flow", "publish-flow", "run-runtime-session", "delete-flow"];
+  // No write, and no run: a run would now go through the FluxNode API, whose paths never reach this control client.
+  const forbidden = ["create-project", "create-flow", "save-flow", "publish-flow", "delete-flow", "runs"];
   assert.equal(requests.some(item => item.endpoint && forbidden.includes(item.endpoint)), false);
   const serialized = JSON.stringify(clonePackage);
   assert.equal(serialized.includes("password-value"), false);

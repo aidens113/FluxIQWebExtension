@@ -99,7 +99,7 @@ export function mountPanel(root: HTMLElement, surface: PanelSurface, ports: Pane
   const sharedActivity = createSharedActivityFeed();
   const chat = createChatPanel(store.request, (style) => createOpenFluxIQButton(store.request, style, undefined, openedThread), { contextLine: false, onExtract: () => openExtraction(), composer: { action: recording.recordButton }, activity: sharedActivity.source });
   const review = createRecordingReview(context, { onAttach: () => chat.attachLatestRecording() });
-  const tasks = createTasksPanel(context, ports, { openInChat, showChat: () => dispatch({ type: "tab", tab: "chat" }), showAutomations: () => dispatch({ type: "tab", tab: "automations" }) });
+  const tasks = createTasksPanel(context, ports, { openInChat, showChat: () => dispatch({ type: "tab", tab: "chat" }), showAutomations: () => dispatch({ type: "tab", tab: "automations" }), followRun: (run) => chat.followRun(run.runId, { name: run.name }) });
   const library = createExtensionLibrary(store.request, ports.library, {
     askAbout: (text) => {
       dispatch({ type: "tab", tab: "chat" });
@@ -108,6 +108,7 @@ export function mountPanel(root: HTMLElement, surface: PanelSurface, ports: Pane
     openFlow: (flow) => void chooseAutomation(flow, { open: openInChat, showChat: () => dispatch({ type: "tab", tab: "chat" }) })
   });
   const automations = createAutomationsTab(context, {
+    followRun: (run) => chat.followRun(run.runId, { name: run.name }),
     choose: (row) => {
       const source = activatedRow;
       activatedRow = undefined;

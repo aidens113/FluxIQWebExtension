@@ -1,64 +1,29 @@
-import { randomUUID } from "node:crypto";
+// What a FluxNode run of a saved Flow did, read for the Lab's judges from the run's evidence (`getRunEvidence`): the
+// attempt's runtime session (its run detail's action attempts, interventions and recovery, route decisions), its datasets
+// with every row, and, where Core wrote no action records (an answer-first replay), the attempt's trail. Nothing here runs
+// anything: the run goes through `fluxnode-run/run-lab-flow-target.ts`, the Lab's one door into Core's run engine.
 import { parseAutomationStudioFailureRecord, type AutomationStudioFailureRecord, type LlmActionConsequence, type RunActionTiming, type RunExtractionRead, type RunHarnessRecovery } from "@fluxiq-web-extension/test-contracts";
 import type { AutomationNodeTargetResolution } from "fluxiq/components/automation";
+import { parseExistingRunDetail } from "../existing-fluxiq-control.js";
 import { RunnerFailure } from "../failure.js";
 import { comparisonStatusOf } from "./comparison-status.js";
 import { extractionReadOf } from "./extraction-read.js";
+import type { LabRunEvidence } from "./fluxnode-run/index.js";
 import { attemptNodeId, evidencePacketsOf, hostTargetResolutionOf, readinessOf, retryOf, type PersistedEvidencePacket, type PersistedFlowActionReadiness, type PersistedFlowActionRetry, type PersistedHostTargetResolution } from "./persisted-attempt.js";
-import { FLUXIQ_HTTP_MAX_TIMEOUT_MS, isBoundedHttpFailure, type FluxIQHttpOptions } from "../http-control/index.js";
 import { runActionStatus } from "../run-manifest/index.js";
-import { isResultCheckIntervention, readHarnessRecovery, type HarnessRecoveryControl } from "./harness-recovery.js";
-import { LAB_PROJECT_DOMAIN_ID } from "./lab-project-domain.js";
+import { harnessRecoveryOf, isResultCheckIntervention } from "./harness-recovery.js";
 import { recoveredByNode } from "./node-recovery.js";
 import { bypassedByNode, optionalBypassesOf, type PersistedOptionalBypass } from "./optional-bypass/index.js";
 import { terminalRunEvidenceOf, stopWithoutFailedAttempt } from "./terminal/index.js";
 import { onSkipRoute, skippedAttemptOf, stateRoutedOf, type PersistedFlowActionSkip, type PersistedStateRouted } from "./skipped-attempt.js";
 import { stateRoutingAttemptOf, type PersistedStateRouting } from "./state-routing-attempt.js";
-import { readRunDatasets, runDatasetSummaries, type FlowRunDataset, type RunDatasetSummary } from "./run-datasets.js";
+import { evidenceRunDatasets, type FlowRunDataset } from "./run-datasets.js";
 import { readFlowRunRoute, type FlowRunRoute } from "./taken-route.js";
-import { awaitTerminalRunDetail, LIVE_LLM_RUN_WAIT_MS, pendingWork, terminalDetailWaitMs, type PendingWork, type PersistedFlowTerminalWait } from "./terminal-run-wait.js";
+import { trailActionsOf } from "./trail-actions.js";
 
 /**
- * How often a run that outlasted its request is read back for.
- *
- * A second rather than the 250 ms a short wait polls at, because the read is
- * `get-flow-run-detail` against the Core that is still executing the run:
- * across the ten minutes this wait may now last, 250 ms would be 2,400 whole
- * run details serialized in competition with the run they are asking about.
- */
-const READ_BACK_POLL_MS = 1_000;
-/**
- * The HTTP bound on the one request that runs a live Flow.
- *
- * Core answers that request only once the run, its recovery and its verdict
- * are all written, and a recovery that diagnoses and explores takes longer
- * than the control client's 30-second default. Under that default the request
- * ended mid-recovery, the read-back took the first `failed` it saw for the
- * finished run, and the Lab tore Core down while it was still recovering:
- * every `--flow` repair run on 2026-09-21 reported no provider call and no
- * recovery at all (`run-mubnt40m-21b3b65f`, `run-mubosmk0-57653b21`). So the
- * request is held for the live run's own deadline, as far as the control client
- * allows one request to be held, and the read-back covers the rest.
- */
-const LIVE_RUN_REQUEST_MS = Math.min(LIVE_LLM_RUN_WAIT_MS, FLUXIQ_HTTP_MAX_TIMEOUT_MS);
-
-/** The Core calls a Flow run makes; `ExistingFluxIQControlClient` satisfies it. */
-/**
- * A run the model takes part in: the intent Core runs it for, and the lasting
- * consequences the operator permitted its actions to have (`--llm-permit`).
- * Nothing here authorizes a model call -- a model call needs no grant -- and
- * an empty `permittedConsequences` permits none, so a consequential act stops
- * and asks a person exactly as it would in the product.
- *
- * Core refuses such a run any of the flags a deterministic run uses -- a
- * pre-started run id, an authorized domain, an idempotency key -- so a live
- * run takes a different path through `executeRecordedFlowRun` rather than
- * adding a flag to the usual one.
- *
- * `verify_result` is the intent a run carries when the model is to judge its
- * result and nothing else: Core runs it with `invokeLlm` off, so the run stays
- * deterministic apart from the one call that asks whether what came back
- * answers what was asked.
+ * The live-run intent words the Lab's live accounting (`live-llm/`) still names. Kept only for those readers: no run
+ * carries an intent any more, since a FluxNode run decides for itself whether to replay, repair or explore.
  */
 export type PersistedFlowLlmExecution = {
   intent: "diagnosis_only" | "diagnose_and_adapt" | "explore_and_adapt" | "verify_result";
@@ -67,31 +32,10 @@ export type PersistedFlowLlmExecution = {
 
 export type LiveFlowAdaptationMode = "fully_adaptive" | "manual_approval";
 
-/**
- * The mode a live intent holds its Flow to, as the stored `adaptationMode`
- * (`live-llm/flow-settings.ts`) and the run's `adaptiveMode` override. Only
- * `explore_and_adapt` runs `fully_adaptive`, so Core may promote, resume and
- * judge its repair; Core reads a `manual_approval` Flow as manual proposals,
- * which keeps a diagnosis (and a build) from applying itself.
- */
+/** The adaptation mode a live intent named; see `PersistedFlowLlmExecution`. Kept for `live-llm/flow-settings.ts` only. */
 export function liveFlowAdaptationModeOf(intent: PersistedFlowLlmExecution["intent"] | "build_and_adapt"): LiveFlowAdaptationMode {
   return intent === "explore_and_adapt" ? "fully_adaptive" : "manual_approval";
 }
-
-/** The `run-runtime-session` fields a live run adds: its intent, and its permitted consequences when there are any. */
-export function persistedFlowLlmRunFields(execution: PersistedFlowLlmExecution): Record<string, unknown> {
-  return {
-    runIntent: execution.intent,
-    ...(execution.permittedConsequences.length ? { permittedConsequences: [...execution.permittedConsequences] } : {}),
-  };
-}
-
-export type PersistedFlowRunControl = HarnessRecoveryControl & {
-  selectExistingContext(projectId: string, clientId?: string, bounds?: FluxIQHttpOptions, flowId?: string): Promise<void>;
-  startPersistedFlow(input: { projectId: string; flowId: string; inputs?: Record<string, unknown>; authorizedDomainIds?: string[] } & FluxIQHttpOptions): Promise<{ runId: string }>;
-  runPersistedFlow(input: { projectId: string; flowId: string; runId?: string; inputs?: Record<string, unknown>; authorizedDomainIds?: string[]; idempotencyKey?: string; llmExecution?: PersistedFlowLlmExecution } & FluxIQHttpOptions): Promise<{ session: { runId: string; status: string } }>;
-  automationStudioCall(endpoint: string, payload: Record<string, unknown>, bounds?: FluxIQHttpOptions, domainId?: string): Promise<unknown>;
-};
 
 /** One action attempt, carrying Core's own structured failure rather than a message. */
 export type PersistedFlowAction = {
@@ -332,19 +276,8 @@ export type PersistedFlowRunOutcome = {
   stoppedWithoutFailedAttempt?: FlowStopWithoutFailedAttempt;
   /** Closed terminal categories, opaque node id and trace-message presence; never Core's free text. */
   terminalEvidence?: NonNullable<ReturnType<typeof terminalRunEvidenceOf>>;
-  /**
-   * What Core had still not written about this run when the wait for it ran
-   * out, or absent when everything the wait asked for arrived.
-   *
-   * Only ever `"recovery"`: the run is terminal, its attempts and datasets are
-   * complete, and Core's recovery record never came. The run is reported as it
-   * stands, because its outcome is not the recovery's to decide, and this says
-   * that the recovery record is missing rather than absent. A missing *verdict*
-   * is not reported here and never will be -- it fails the run instead, since a
-   * `succeeded` read before its verdict is a pass the verdict may be about to
-   * take away.
-   */
-  unsettled?: PendingWork;
+  /** The FluxNode run behind this outcome, as Core's evidence states it; see `PersistedFluxNodeRun`. */
+  fluxNode: PersistedFluxNodeRun;
   /**
    * Where the run started, as a position in the recording's candidate order:
    * the position `candidateOrder` gives the node of the run's first attempt, in
@@ -367,172 +300,93 @@ export type PersistedFlowRunOutcome = {
 export type FlowStopWithoutFailedAttempt = { attemptedActions: number; unvisitedActions: number };
 
 /**
- * Runs a persisted Flow and reports what happened, including failure.
- * `executeExistingPersistedFlow` throws on a failed action, which suits a
- * lane asserting success but destroys the evidence a negative workflow needs:
- * its expected failure is exactly what the run must report. This keeps the
- * run detail either way and reads Core's structured `failure` field, so a
- * category is never recovered by parsing a message.
- *
- * `domainId` is the domain the project is bound to. One value answers two
- * questions that must agree: which domains the run is authorized to act in,
- * and which domain scope its datasets are read under. They were separate
- * literals, and the dataset read had none at all, which is how a run that
- * finally stored rows died on a 400 the moment it tried to read them back.
+ * The FluxNode run an outcome was read from. `runId` is the FluxNode run (the outcome's own `runId` is the runtime session
+ * it ran under, which is what Core's datasets, recordings and discards are keyed by). `route` is how the attempt went
+ * (`run_flow`, `run_flow_then_repair`, `run_flow_then_explore`, `explore`): a repair inside the run shows here, since Core
+ * repairs inside the run rather than through a separate proposal. `modelCalls` and `usd` are the attempt's spend as Core
+ * counted it, never assumed. `actionsFrom` says where the actions came from: the session's action records, or, where Core
+ * wrote none (an answer-first replay), the attempt's trail, which names each step by what it did and carries no node id,
+ * retry rung, readiness or target resolution. `gaps` are the parts of the evidence Core could not read, in its words.
  */
-export async function executeRecordedFlowRun(
-  control: PersistedFlowRunControl,
-  input: {
-    projectId: string; flowId: string; facilityRunId: string; domainId?: string; inputs?: Record<string, unknown>; actionTypes?: ReadonlyMap<string, string>; candidateOrder?: ReadonlyMap<string, number>; llmExecution?: PersistedFlowLlmExecution;
-    /**
-     * Told Core's run id as soon as Core names one, before anything that can
-     * throw reads the run back. A live run's provider calls are accounted from
-     * that run, so a caller that only learned the id from a returned outcome
-     * lost the accounting of every run this function then failed.
-     */
-    onRunIdentified?: (runId: string) => void;
-  },
-  bounds: FluxIQHttpOptions = {},
-  terminalWait: PersistedFlowTerminalWait = {},
-): Promise<PersistedFlowRunOutcome> {
-  const domainId = input.domainId ?? LAB_PROJECT_DOMAIN_ID;
-  await control.selectExistingContext(input.projectId, undefined, bounds, input.flowId);
-  const inputs = input.inputs ?? {};
-  // Every run's id is known before it executes, so a request cut short can
-  // still be read back. A deterministic run is started first and runs under
-  // that session. A live provider run must create its own session -- Core
-  // refuses the run when it is handed a session it did
-  // not create, an authorized domain, or an idempotency key -- so it names the
-  // session it is about to create instead (Core
-  // `runtime/service/runtime-session/requested-run-id.ts`).
-  const started = input.llmExecution ? undefined : await control.startPersistedFlow({ projectId: input.projectId, flowId: input.flowId, inputs, authorizedDomainIds: [domainId], ...bounds });
-  const runId = input.llmExecution ? randomUUID() : started?.runId;
-  if (!runId) throw new RunnerFailure("runtime.behavior", "Core did not return a run id for the approved Flow");
-  input.onRunIdentified?.(runId);
-  let sessionStatus = "unknown";
-  const settlement = { ...liveRunSettlement(input.llmExecution), ...terminalWait };
-  try {
-    const session = input.llmExecution
-      ? await runLiveFlow(control, { projectId: input.projectId, flowId: input.flowId, inputs, llmExecution: input.llmExecution, newRunId: runId }, { ...bounds, timeoutMs: bounds.timeoutMs ?? LIVE_RUN_REQUEST_MS })
-      : (await control.runPersistedFlow({ projectId: input.projectId, flowId: input.flowId, runId, inputs, authorizedDomainIds: [domainId], idempotencyKey: `fluxiq-lab:${input.facilityRunId}:${randomUUID()}`, ...bounds })).session;
-    sessionStatus = session.status;
-    if (session.runId !== runId) throw new RunnerFailure("runtime.behavior", "Core ran a different run than the one it was asked to");
-  } catch (error) {
-    // Only a bounded request can have left Core executing after the client went
-    // away. An arbitrary runner failure is not evidence that a run completed.
-    if (!isBoundedHttpFailure(error)) throw error;
-    // A run that outlasted its request is read back for as long as it could
-    // still be running: the live-run deadline for a live run, and
-    // for a deterministic one the bound its own Flow earns -- the fixed cost of
-    // a run plus Core's per-node ceiling for every action node after the first.
-    //
-    // The Flow's node count is why this cannot be one number. Every run the
-    // 90-second bound was measured on had a single extraction node; a Flow of
-    // six to twenty nodes outlasts it while still executing, and the read-back
-    // then finds no terminal detail and rethrows the request's own timeout --
-    // a product failure recorded for a Flow that was still running, which is
-    // the failure mode that has already cost this project hours of diagnosis.
-    //
-    // A caller's own abort keeps the short window either way: it is somebody
-    // stopping the run, not the run taking long.
-    const live = input.llmExecution !== undefined;
-    const timedOut = error instanceof RunnerFailure && error.details?.bounded === "timeout";
-    const readBackMs = live ? LIVE_LLM_RUN_WAIT_MS : terminalDetailWaitMs(input.actionTypes?.size);
-    const wait: PersistedFlowTerminalWait = { ...(timedOut ? { timeoutMs: readBackMs, intervalMs: READ_BACK_POLL_MS } : {}), ...settlement, ...terminalWait };
-    const settled = await awaitTerminalRunDetail((timeoutMs) => readRunDetail(control, input.projectId, runId, { timeoutMs }, input.actionTypes ?? new Map()), error, wait);
-    const reads = await terminalReadsOf(control, { projectId: input.projectId, runId, domainId }, settled.detail, bounds);
-    return outcomeFromDetail(runId, settled.detail, reads, sessionStatus, input.actionTypes, input.candidateOrder, settled.unsettled);
-  }
-  let detail = await readRunDetail(control, input.projectId, runId, bounds, input.actionTypes ?? new Map());
-  let unsettled: PendingWork | undefined;
-  // Core answers a live run only once it is written whole, recovery
-  // included, so this should already be the finished run. Should a failed run
-  // come back without its recovery record, it is read until the record is in,
-  // rather than taken as finished while Core is still repairing it -- and so is
-  // one whose wrong answer Core is still re-authoring or re-running.
-  const owed = pendingWork(detail, settlement);
-  if (owed === "recovery" || owed === "repair" || (terminalWait.awaitVerdict && owed === "verdict")) {
-    const early = new RunnerFailure("runtime.behavior", "Core answered the run before its detail was terminal");
-    const settled = await awaitTerminalRunDetail((timeoutMs) => readRunDetail(control, input.projectId, runId, { timeoutMs }, input.actionTypes ?? new Map()), early, { timeoutMs: input.llmExecution ? LIVE_LLM_RUN_WAIT_MS : terminalDetailWaitMs(input.actionTypes?.size), intervalMs: READ_BACK_POLL_MS, ...settlement, ...terminalWait });
-    detail = settled.detail;
-    unsettled = settled.unsettled;
-  }
-  const reads = await terminalReadsOf(control, { projectId: input.projectId, runId, domainId }, detail, bounds);
-  return outcomeFromDetail(runId, detail, reads, sessionStatus, input.actionTypes, input.candidateOrder, unsettled);
-}
+export type PersistedFluxNodeRun = {
+  runId: string;
+  status: string;
+  route: string;
+  path: string;
+  modelCalls: number;
+  usd: number;
+  actionsFrom: "session" | "trail";
+  /** The run's verdict on its result; the outcome's `resultVerification` falls back to it where the session kept none. */
+  verdict?: "confirmed" | "refuted" | "unverified";
+  offline?: { verdict: string; flags: number };
+  gaps: string[];
+};
+
+/** Which attempt's account to read, and how its actions map onto the Flow's own nodes. */
+export type PersistedFlowRunReading = {
+  /** Attempt node id to the output its Flow node dispatches; the lane's join (`flow-action-types.ts`). */
+  actionTypes?: ReadonlyMap<string, string>;
+  /** The recording's candidate order, for where the run started (`startCandidateIndex`). */
+  candidateOrder?: ReadonlyMap<string, number>;
+};
 
 /**
- * Runs a Flow the model takes part in, as a new session with the id the caller chose.
+ * What a FluxNode run of a saved Flow did, as the Lab judges it, from the run's evidence.
  *
- * This goes through `automationStudioCall` rather than the control client's
- * `runPersistedFlow` only because that client builds its payload from a fixed
- * list of fields and `existing-fluxiq-control.ts` belongs to another unit of
- * work while this one is open. The payload is the one that method sends for a
- * live run, plus `newRunId`; once that file is free, `newRunId` belongs in
- * its `runPersistedFlow` and this function should go. An `explore_and_adapt`
- * run sends no `adaptiveMode`, so it runs under the Flow's stored mode.
+ * The attempt read is the one the run's result names (Core's evidence holds that one). Its actions are the runtime
+ * session's action attempts, with Core's structured `failure`, retry rung, readiness and target resolution, exactly as
+ * before; where the session kept none (Core's answer-first replay writes no action records), they are the attempt's
+ * trail, and `fluxNode.actionsFrom` says so. A run whose evidence holds neither is refused rather than read as an empty
+ * success. The datasets are the evidence's own, every row; the recovery is read from the same run detail, with no
+ * second read. A run that has not ended, or that kept no attempt, is refused with Core's own gap words.
  */
-async function runLiveFlow(
-  control: PersistedFlowRunControl,
-  input: { projectId: string; flowId: string; inputs: Record<string, unknown>; llmExecution: PersistedFlowLlmExecution; newRunId: string },
-  bounds: FluxIQHttpOptions,
-): Promise<{ runId: string; status: string }> {
-  const payload = asRecord(await control.automationStudioCall("run-runtime-session", {
-    projectId: input.projectId, flowId: input.flowId, newRunId: input.newRunId, inputs: input.inputs,
-    ...(liveFlowAdaptationModeOf(input.llmExecution.intent) === "manual_approval" ? { adaptiveMode: "manual_approval" } : {}),
-    authorizedExternalSideEffects: false,
-    ...persistedFlowLlmRunFields(input.llmExecution),
-  }, bounds), "run runtime payload");
-  const session = asRecord(payload.runtimeSession, "runtimeSession");
-  if (typeof session.runId !== "string" || typeof session.status !== "string") throw new RunnerFailure("runtime.behavior", "FluxIQ returned a runtime session without a run id or a status");
-  if (session.flowId !== input.flowId) throw new RunnerFailure("runtime.behavior", "FluxIQ ran a different Flow than the one requested");
-  return { runId: session.runId, status: session.status };
+export function persistedFlowRunOutcomeOf(evidence: LabRunEvidence, reading: PersistedFlowRunReading = {}): PersistedFlowRunOutcome {
+  const gaps = evidence.gaps.map((gap) => `${gap.part}: ${gap.reason}`);
+  if (!evidence.result) throw new RunnerFailure("runtime.behavior", `FluxNode run ${evidence.runId} has not ended, so it has no outcome to judge`);
+  const attempt = evidence.attempts.find((candidate) => candidate.attemptId === evidence.result?.attemptId) ?? evidence.attempts.at(-1);
+  if (!attempt) throw new RunnerFailure("runtime.behavior", `FluxNode run ${evidence.runId} kept no attempt to judge${gaps.length ? `: ${gaps.join("; ")}` : ""}`, { details: { runId: evidence.runId, gaps } });
+  const runId = attempt.sessionRunId ?? evidence.runId;
+  const projectId = evidence.projectId ?? evidence.result.projectId;
+  const actionTypes = reading.actionTypes ?? new Map<string, string>();
+  const detail = attempt.runDetail === undefined ? undefined : readRunDetail(attempt.runDetail, runId, actionTypes);
+  const fromSession = detail !== undefined && detail.actions.length > 0;
+  const actions = fromSession ? detail.actions : trailActionsOf(attempt.trail, attempt.startedAt);
+  if (!actions.length) throw new RunnerFailure("action.dispatch", `FluxNode run ${evidence.runId} kept no action record and no trail step, so nothing says what its Flow did${gaps.length ? `: ${gaps.join("; ")}` : ""}`, { details: { runId: evidence.runId, gaps } });
+  const runDetail = attempt.runDetail ?? {};
+  const harnessRecovery = harnessRecoveryOf(runDetail, () => {
+    if (projectId === undefined) throw new RunnerFailure("runtime.behavior", `FluxNode run ${evidence.runId} recorded a recovery but names no project to read it in`);
+    return parseExistingRunDetail(runDetail, { projectId, runId });
+  });
+  const fluxNode: PersistedFluxNodeRun = {
+    runId: evidence.runId, status: evidence.result.status, route: attempt.route, path: attempt.path,
+    modelCalls: attempt.spend.calls, usd: attempt.spend.usd, actionsFrom: fromSession ? "session" : "trail",
+    ...(evidence.result.verdict ? { verdict: evidence.result.verdict.label } : {}),
+    ...(attempt.simulation ? { offline: { ...attempt.simulation } } : {}), gaps,
+  };
+  return outcomeFromDetail(runId, detail ?? EMPTY_DETAIL, actions, { datasets: evidenceRunDatasets(attempt.datasets), harnessRecovery }, fluxNodeStatus(evidence.result.status), reading, fluxNode);
+}
+
+/** A FluxNode run's ending in the run vocabulary the Lab judges: only an achieved run succeeded, and a Stop is a cancel. */
+function fluxNodeStatus(status: string): PersistedFlowRunOutcome["status"] {
+  return status === "achieved" ? "succeeded" : status === "stopped" ? "cancelled" : status === "budget_out" || status === "waiting_for_person" ? "failed" : "unknown";
 }
 
 type TerminalReads = { datasets: FlowRunDataset[]; harnessRecovery: RunHarnessRecovery };
 
-/**
- * What is read once the detail is terminal: the run's datasets, then what its
- * recovery did. The recovery read comes second, so a run whose datasets cannot
- * be read fails exactly as it did before recovery was recorded.
- */
-async function terminalReadsOf(
-  control: PersistedFlowRunControl,
-  scope: { projectId: string; runId: string; domainId: string },
-  detail: Awaited<ReturnType<typeof readRunDetail>>,
-  bounds: FluxIQHttpOptions,
-): Promise<TerminalReads> {
-  const datasets = await datasetsOf(control, scope, detail, bounds);
-  const harnessRecovery = await readHarnessRecovery(control, { projectId: scope.projectId, runId: scope.runId }, detail.runDetail, bounds);
-  return { datasets, harnessRecovery };
-}
+type RunDetailRead = ReturnType<typeof readRunDetail>;
 
-/**
- * The run's datasets, read once the detail is terminal. Reading them from the
- * detail's summaries keeps the two consistent: a dataset the run detail does
- * not list is one this run did not store, whoever else's rows are in the
- * project.
- */
-async function datasetsOf(
-  control: PersistedFlowRunControl,
-  scope: { projectId: string; runId: string; domainId: string },
-  detail: Awaited<ReturnType<typeof readRunDetail>>,
-  bounds: FluxIQHttpOptions,
-): Promise<FlowRunDataset[]> {
-  return detail.datasets.length === 0 ? [] : await readRunDatasets(control, { ...scope, summaries: detail.datasets }, bounds);
-}
+/** The detail of an attempt whose session kept no run detail: no attempts, no datasets, no verdict on record. */
+const EMPTY_DETAIL: RunDetailRead = { summaryStatus: undefined, actions: [], attemptNodeIds: [], harnessActivations: 0, durationsByNode: new Map(), resultVerification: null, runDetail: {} };
 
 function outcomeFromDetail(
   runId: string,
-  detail: Awaited<ReturnType<typeof readRunDetail>>,
+  detail: RunDetailRead,
+  actions: PersistedFlowAction[],
   { datasets, harnessRecovery }: TerminalReads,
-  sessionStatus: string,
-  actionTypes: ReadonlyMap<string, string> | undefined,
-  candidateOrder: ReadonlyMap<string, number> | undefined,
-  unsettled?: PendingWork,
+  status: PersistedFlowRunOutcome["status"],
+  { actionTypes, candidateOrder }: PersistedFlowRunReading,
+  fluxNode: PersistedFluxNodeRun,
 ): PersistedFlowRunOutcome {
-  const actions = detail.actions;
-  if (!actions.length) throw new RunnerFailure("action.dispatch", "The approved Flow produced no durable action attempt");
   // Which attempts belong to a node that recovered, so the run's failure is the
   // one that decided it and a recovered one is legible as recovered.
   const recovered = recoveredByNode(actions);
@@ -541,7 +395,6 @@ function outcomeFromDetail(
   const failure = actions.find((action, index) => action.failure !== null && recovered[index] !== true && bypassed[index] !== true)?.failure ?? null;
   const bypassedOptionalFailures = actions.flatMap(({ nodeId, failure: record }, index) => (record !== null && recovered[index] !== true && bypassed[index] === true ? [{ nodeId, failure: record }] : []));
   const recoveredFailures = actions.flatMap((action, index) => (action.failure !== null && recovered[index] === true ? [action.failure] : []));
-  const status = runStatus(detail.summaryStatus ?? sessionStatus);
   const stop = stopWithoutFailedAttempt(status, actions, new Set(detail.attemptNodeIds), actionTypes);
   const terminalEvidence = terminalRunEvidenceOf(detail.runDetail);
   // The attempts are in Core's `order`, so the first one on a node the recording's order names is where the run started.
@@ -551,7 +404,7 @@ function outcomeFromDetail(
     runId,
     status,
     actions,
-    resultVerification: detail.resultVerification,
+    resultVerification: detail.resultVerification ?? fluxNode.verdict ?? null,
     failure,
     ...(recoveredFailures.length === 0 ? {} : { recoveredFailures }),
     ...(bypassedOptionalFailures.length === 0 ? {} : { bypassedOptionalFailures }),
@@ -565,30 +418,17 @@ function outcomeFromDetail(
     ...(terminalEvidence ? { terminalEvidence } : {}),
     ...(startCandidateIndex === undefined ? {} : { startCandidateIndex }),
     ...stateRoutedOf(actions),
-    ...(unsettled === undefined ? {} : { unsettled }),
+    fluxNode,
   };
 }
 
-/**
- * What a live run is waited for. Every live run's pass waits for its
- * verdict. A run that recovers -- every intent but `verify_result`, which
- * buys the verdict alone -- also waits for its recovery, so a failed run is not
- * read as finished, and Core is not torn down, while Core is still repairing it.
- */
-function liveRunSettlement(execution: PersistedFlowLlmExecution | undefined): Pick<PersistedFlowTerminalWait, "awaitVerdict" | "awaitRecovery"> {
-  if (!execution) return {};
-  return { awaitVerdict: true, awaitRecovery: execution.intent !== "verify_result" };
-}
-
-async function readRunDetail(
-  control: PersistedFlowRunControl,
-  projectId: string,
+/** The session's run detail, as the evidence carries it, read into the lane's attempts. A detail of another run is refused. */
+function readRunDetail(
+  value: unknown,
   runId: string,
-  bounds: FluxIQHttpOptions,
   actionTypes: ReadonlyMap<string, string>,
-): Promise<{ summaryStatus: string | undefined; actions: PersistedFlowAction[]; attemptNodeIds: readonly string[]; harnessActivations: number; datasets: RunDatasetSummary[]; durationsByNode: Map<string, number>; resultVerification: PersistedResultVerification; runDetail: Readonly<Record<string, unknown>> }> {
-  const payload = asRecord(await control.automationStudioCall("get-flow-run-detail", { projectId, runId }, bounds), "run detail payload");
-  const detail = asRecord(payload.runDetail, "runDetail");
+): { summaryStatus: string | undefined; actions: PersistedFlowAction[]; attemptNodeIds: readonly string[]; harnessActivations: number; durationsByNode: Map<string, number>; resultVerification: PersistedResultVerification; runDetail: Readonly<Record<string, unknown>> } {
+  const detail = asRecord(value, "runDetail");
   const summary = asRecord(detail.summary, "runDetail.summary");
   if (summary.runId !== runId) throw new RunnerFailure("runtime.behavior", "Core returned a run detail for a different run");
   const attempts = (Array.isArray(detail.actionAttempts) ? detail.actionAttempts : [])
@@ -602,7 +442,7 @@ async function readRunDetail(
   // In attempt order, one entry per attempt that names a node, so a retried node appears once per attempt.
   const attemptNodeIds = nodeAttempts.flatMap((attempt) => (typeof attempt.nodeId === "string" ? [attempt.nodeId] : []));
   // A post-run result check is filed as an intervention too: a check, not an activation (run-murwd8le-79e735a8, Cause 12).
-  return { summaryStatus: typeof summary.status === "string" ? summary.status : undefined, actions, attemptNodeIds, harnessActivations: interventions.filter((item) => !isResultCheckIntervention(item)).length, datasets: runDatasetSummaries(detail), durationsByNode: attemptDurationsByNode(nodeAttempts), resultVerification: resultVerificationOf(detail), runDetail: detail };
+  return { summaryStatus: typeof summary.status === "string" ? summary.status : undefined, actions, attemptNodeIds, harnessActivations: interventions.filter((item) => !isResultCheckIntervention(item)).length, durationsByNode: attemptDurationsByNode(nodeAttempts), resultVerification: resultVerificationOf(detail), runDetail: detail };
 }
 
 /**
@@ -764,9 +604,6 @@ function attemptDurationsByNode(attempts: readonly Record<string, unknown>[]): M
   return durations;
 }
 
-function runStatus(value: string): PersistedFlowRunOutcome["status"] {
-  return value === "succeeded" || value === "failed" || value === "cancelled" ? value : "unknown";
-}
 function asRecord(value: unknown, at: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new RunnerFailure("runtime.behavior", `${at} must be an object`);
   return value as Record<string, unknown>;

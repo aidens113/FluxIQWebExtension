@@ -1,6 +1,7 @@
 // Automation panel's relays (`AUTOMATION_PANEL_MESSAGES`): saved automations and their
-// runs, running one, a run's facts, a dataset's export, a task's attempts, carrying one on and running one again, whether
-// an AI model key is set, and turning the last recording into an automation.
+// runs, a run's facts, a dataset's export, a task's attempts, whether an AI model key is set, and the
+// recording's retired authoring. Reads only: every run, Run again and Carry on is a FluxNode run the chat starts and
+// follows through the SDK client (`background/panel/fluxnode-run/`), so nothing here starts or controls one.
 //
 // Shaped like `panel/panel-control.ts`: only the side panel or the popup may
 // ask (`control-page.ts`), and each relay sends Core exactly the fields named
@@ -35,6 +36,9 @@ type ControlResult = { readonly handled: false } | { readonly handled: true; rea
 /** How many runs the automations list reads; the panel joins each Flow to its newest. */
 export const AUTOMATION_RUN_LIST_LIMIT = 50;
 
+/** What a list's Run says: a run is a FluxNode run, which the chat follows to its answer, not a call that answers with a finished summary. */
+const RUNS_FROM_THE_CHAT = "Ask for it in the chat and FluxIQ runs it there, where you can follow it.";
+
 const MESSAGES: ReadonlySet<string> = new Set(Object.values(AUTOMATION_PANEL_MESSAGES));
 
 export async function handleAutomationRelay(
@@ -61,12 +65,8 @@ async function respond(type: string, message: AutomationPanelRequest, deps: Auto
   switch (type) {
     case AUTOMATION_PANEL_MESSAGES.listAutomations:
       return listAutomations(projectId, deps);
-    case AUTOMATION_PANEL_MESSAGES.runAutomation: {
-      // A saved automation the person runs may be repaired with their own model
-      // key when the page has changed since it was built.
-      const flowId = text(message.flowId);
-      return flowId ? deps.call("run-runtime-session", { projectId, flowId, runIntent: "explore_and_adapt" }) : missing("flowId");
-    }
+    case AUTOMATION_PANEL_MESSAGES.runAutomation:
+      return failure("failed", RUNS_FROM_THE_CHAT);
     case AUTOMATION_PANEL_MESSAGES.runDetail: {
       const runId = text(message.runId);
       return runId ? runDetail(projectId, runId, deps) : missing("runId");
@@ -112,19 +112,6 @@ async function respond(type: string, message: AutomationPanelRequest, deps: Auto
     case AUTOMATION_PANEL_MESSAGES.removeTask: {
       const taskId = text(message.taskId);
       return taskId ? deps.call("remove-task", { projectId, taskId }) : missing("taskId");
-    }
-    case AUTOMATION_PANEL_MESSAGES.runTaskAgain: {
-      // A person's Run again: exactly the project and the task go to Core, so the press says nothing but that it was pressed.
-      const taskId = text(message.taskId);
-      return taskId ? deps.call("run-task-again", { projectId, taskId }) : missing("taskId");
-    }
-    case AUTOMATION_PANEL_MESSAGES.carryOnTaskAttempt: {
-      // It spends the person's own key, so exactly these three fields go to Core, and the amount must be a number of dollars.
-      const attemptId = text(message.attemptId);
-      const addUsd = message.addUsd;
-      if (!attemptId) return missing("attemptId");
-      if (typeof addUsd !== "number" || !Number.isFinite(addUsd) || addUsd < 0) return failure("invalid_request", "That request must say how much budget to add, zero or more.");
-      return deps.call("carry-on-task-attempt", { projectId, attemptId, addUsd });
     }
     case AUTOMATION_PANEL_MESSAGES.generateFromRecording:
     case AUTOMATION_PANEL_MESSAGES.testGeneratedAutomation:

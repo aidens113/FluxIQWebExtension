@@ -180,6 +180,35 @@ async function readDataset(
   return { ...summary, records, nonStringValues, pages };
 }
 
+/** One dataset as a FluxNode run's evidence carries it: Core's own summary, and every row the reader serves. */
+export type EvidenceRunDataset = { datasetId: string; recordCount: number; summary: Readonly<Record<string, unknown>>; rows: readonly unknown[] };
+
+/**
+ * A FluxNode run's datasets (`getRunEvidence`, `attempts[].datasets`), read as `readRunDatasets` reads a session's:
+ * the summary's counts, every row rebuilt over the dataset's fields with `null` restored for a field a row lacks, and the
+ * rows checked against the count Core stored. The evidence carries no stored schema (only its digest), so the fields are
+ * every key any row has, in the order they first appear: a field that no row holds at all cannot be restored, and a
+ * missing-field expectation on such a dataset is judged against rows without it. `pages` is 1: the evidence is one read.
+ */
+export function evidenceRunDatasets(datasets: readonly EvidenceRunDataset[]): FlowRunDataset[] {
+  return datasets.map((dataset) => {
+    const summary = runDatasetSummaries({ datasets: [{ ...dataset.summary, datasetId: dataset.datasetId, recordCount: dataset.recordCount }] })[0];
+    if (!summary) throw new RunnerFailure("runtime.behavior", "A dataset in the run's evidence has no summary the Lab can read");
+    const fields = [...new Set(dataset.rows.flatMap((row) => Object.keys(optionalRecord(row) ?? {})))];
+    const records: ExtractionRecord[] = [];
+    let nonStringValues = 0;
+    for (const row of dataset.rows) {
+      const read = recordOverSchema(row, fields);
+      records.push(read.record);
+      nonStringValues += read.nonStringValues;
+    }
+    if (records.length !== summary.recordCount) {
+      throw new RunnerFailure("runtime.behavior", `Core stored ${summary.recordCount} record(s) for a run dataset and its evidence carried ${records.length}`, { details: { storedRecords: summary.recordCount, readRecords: records.length, pages: 1 } });
+    }
+    return { ...summary, records, nonStringValues, pages: 1 };
+  });
+}
+
 /**
  * The stored schema's field ids, in order. The stored schema holds no
  * `exclude` field (Core `record-sets/dataset.ts`), so a field excluded at

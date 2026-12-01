@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { flowLaneObservation } from "../lane-observation.js";
-import { executeRecordedFlowRun, type PersistedFlowRunControl } from "../persisted-flow-run.js";
+import { outcomeOfDetail } from "./support/index.js";
 
 // A8 wave 15 pair 2 (`run-mv9v3u68-6efbd7ae`): a "close the chat popup if it
 // shows" step failed `web.target.ambiguous`, Core went on past it to its Merge
@@ -16,13 +16,7 @@ const step = (order: number, nodeId: string, overrides: Record<string, unknown> 
 const failedStep = (order: number, nodeId: string, selected: Record<string, unknown> | undefined) => step(order, nodeId, { status: "failed", failure: AMBIGUOUS, ...(selected ? { metadata: { recoverySelected: selected } } : {}) });
 
 async function runOf(attempts: Record<string, unknown>[], status = "succeeded") {
-  const client = {
-    selectExistingContext: async () => undefined,
-    startPersistedFlow: async () => ({ runId: "run.one" }),
-    runPersistedFlow: async () => ({ session: { runId: "run.one", status } }),
-    automationStudioCall: async () => ({ runDetail: { summary: { runId: "run.one", status }, actionAttempts: attempts, interventions: [], metadata: { resultVerification: { status: "confirmed" } } } }),
-  } as unknown as PersistedFlowRunControl;
-  const run = await executeRecordedFlowRun(client, { projectId: "project.web", flowId: "flow.new", facilityRunId: "run-lab" });
+  const run = await outcomeOfDetail({ summary: { runId: "run.one", status }, actionAttempts: attempts, interventions: [], metadata: { resultVerification: { status: "confirmed" } } });
   return { run, observation: flowLaneObservation({ flowCreated: true, oracleVerdict: "passed", run, automationFailureExpected: null }) };
 }
 

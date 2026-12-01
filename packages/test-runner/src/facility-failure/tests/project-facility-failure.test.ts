@@ -47,9 +47,9 @@ test("a bounded HTTP failure carries the Core route it went to, and drops anythi
   const timedOut = (path: string) => new RunnerFailure("environment.missing", "FluxIQ HTTP operation timed out", {
     details: { bounded: "timeout", operationStage: "control.request", timeoutMs: 30_000, path },
   });
-  assert.deepEqual(projectFacilityFailure(timedOut("/api/programs/automation-studio/run-runtime-session"), "finalized-bundle", "scenario.execute"), {
+  assert.deepEqual(projectFacilityFailure(timedOut("/api/fluxnode/v1/runs"), "finalized-bundle", "scenario.execute"), {
     boundary: "finalized-bundle", stage: "scenario.execute", reason: "http.timeout", operationStage: "control.request", timeoutMs: 30_000,
-    endpoint: "/api/programs/automation-studio/run-runtime-session",
+    endpoint: "/api/fluxnode/v1/runs",
   });
   for (const path of [SENTINEL, `/api/${SENTINEL}?q=${SENTINEL}`, `/private/${SENTINEL}`]) {
     const projected = projectFacilityFailure(timedOut(path), "finalized-bundle", "scenario.execute");

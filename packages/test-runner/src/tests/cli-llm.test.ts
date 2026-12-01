@@ -136,7 +136,7 @@ test("a default-Claude dry run honors the caller's model, purse, mode and fake k
   const args = [
     "run", REALISTIC, "--live-llm", "--llm-profile", "lab-create-flow", "--llm-task", "create-flow",
     "--instruction-task", "catalog-first-page", "--llm-cost-ceiling-usd", "0.05",
-    "--llm-max-cost-usd", "0.05", "--authoring-mode", "project", "--dry-run"
+    "--llm-max-cost-usd", "0.05", "--dry-run"
   ];
   const environment = { ...lab.env, CLAUDE_API_KEY: DUMMY_KEY, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.08" };
   const result = await captureCli(args, environment);
@@ -147,7 +147,7 @@ test("a default-Claude dry run honors the caller's model, purse, mode and fake k
   assert.equal(printed.live.provider, "anthropic");
   assert.equal(printed.live.model, DEFAULT_LLM_MODEL);
   assert.equal(printed.live.coreDefaultModel, DEFAULT_LLM_MODEL);
-  assert.equal(printed.live.coreAuthoringMode, "project");
+  assert.equal(printed.live.coreAuthoringMode, "answer-first");
   assert.equal(printed.live.authorized.maxEstimatedCostUsd, 0.05);
   assert.equal(printed.live.authorized.maxTotalEstimatedCostUsd, 0.05);
   assert.match(printed.live.model, /^claude-/u);
@@ -348,7 +348,7 @@ test("a realistic scenario passes the guard and reaches the runner's own checks"
   }
 });
 
-const ATTEMPT = ["attempt", REALISTIC, "--task", "catalog-first-page", "--authoring-mode", "answer-first"];
+const ATTEMPT = ["attempt", REALISTIC, "--task", "catalog-first-page"];
 
 test("lab attempt's paid form dry-runs to its plan on a stand-in key: $5 with nothing configured, and no provider call", async (t) => {
   const lab = await stubLab(t);
@@ -389,7 +389,7 @@ test("lab attempt's scripted form refuses a task with no script before anything 
 
 test("lab attempt refuses a scenario outside the ten before anything starts", async (t) => {
   const lab = await stubLab(t);
-  const refused = await captureCli(["attempt", "basic-form", "--task", "x", "--authoring-mode", "answer-first", "--scripted-model"], lab.env);
+  const refused = await captureCli(["attempt", "basic-form", "--task", "x", "--scripted-model"], lab.env);
   assert.equal(refused.code, 1);
   assert.match(refused.stderr, /realistic/u);
 });

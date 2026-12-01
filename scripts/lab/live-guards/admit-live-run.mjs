@@ -14,6 +14,7 @@ import { evaluateLiveGuards } from "./evaluate-live-guards.mjs";
 import { readDevAncestry } from "./dev-ancestry.mjs";
 import { DEFAULT_LAB_SLOTS_DIRECTORY, guardFiles } from "./guard-files.mjs";
 import { readLedger } from "./ledger.mjs";
+import { describeLaunchSettings } from "./launch-settings.mjs";
 import { describeLiveLaunch } from "./live-launch.mjs";
 import { reconcileLedger } from "./reconcile-ledger.mjs";
 import { RULE_NAMES } from "./rules/index.mjs";
@@ -50,7 +51,7 @@ export async function admitLiveRun(options) {
   const debugPath = (runId) => path.join(repositoryRoot, DEBUG_DIRECTORY, `${runId}.md`);
   const overrides = new Set(RULE_NAMES.filter((rule) => existsSync(files.override(rule))));
   const { refusals, overridden } = evaluateLiveGuards({
-    now, launch: described, stopBalance, entries, fingerprint: tree.digest,
+    now, launch: described, settings: describeLaunchSettings(args, env), stopBalance, entries, fingerprint: tree.digest,
     devAncestry: { repository: repositoryAncestry, core: coreAncestry },
     hasDebug: (runId) => existsSync(debugPath(runId)), debugPath, files,
   }, overrides);

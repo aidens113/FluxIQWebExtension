@@ -91,7 +91,7 @@ test("a Flow-lane run reports the persisted Core run, not the recording lane's p
   const observation = flowLaneObservation({
     flowCreated: true, oracleVerdict: "passed", automationFailureExpected: null,
     run: {
-      runId: "core-run.1", status: "succeeded", harnessActivations: 2, harnessRecovery: RECOVERED, failure: null, resultVerification: "confirmed", extracted: [], extractedNonStringValues: 0, extractionDurationsByNode: new Map(), route: null,
+      runId: "core-run.1", status: "succeeded", fluxNode: { runId: "fluxnode.run.1", status: "achieved", route: "run_flow_then_repair", path: "repaired", modelCalls: 2, usd: 0, actionsFrom: "session", gaps: [] }, harnessActivations: 2, harnessRecovery: RECOVERED, failure: null, resultVerification: "confirmed", extracted: [], extractedNonStringValues: 0, extractionDurationsByNode: new Map(), route: null,
       actions: [{ actionType: "web.dom.click", nodeId: "node-1", attemptIndex: 0, status: "succeeded", startedAt: "2026-09-12T10:00:11.000Z", durationMs: 210, failure: null }],
     },
   });
@@ -143,7 +143,7 @@ const TWO_PACKETS = {
 
 const createdFlow = flowLaneObservation({
   flowCreated: true, oracleVerdict: "passed", automationFailureExpected: null,
-  run: { runId: "core-run.1", status: "succeeded", harnessActivations: 0, harnessRecovery: NO_RECOVERY, failure: null, resultVerification: "confirmed", extracted: [], extractedNonStringValues: 0, extractionDurationsByNode: new Map(), route: null, actions: [{ actionType: "web.dom.click", nodeId: "node-1", attemptIndex: 0, status: "succeeded", startedAt: "2026-09-12T10:00:11.000Z", durationMs: 210, failure: null }] },
+  run: { runId: "core-run.1", status: "succeeded", fluxNode: { runId: "fluxnode.run.1", status: "achieved", route: "run_flow", path: "replayed", modelCalls: 0, usd: 0, actionsFrom: "session", gaps: [] }, harnessActivations: 0, harnessRecovery: NO_RECOVERY, failure: null, resultVerification: "confirmed", extracted: [], extractedNonStringValues: 0, extractionDurationsByNode: new Map(), route: null, actions: [{ actionType: "web.dom.click", nodeId: "node-1", attemptIndex: 0, status: "succeeded", startedAt: "2026-09-12T10:00:11.000Z", durationMs: 210, failure: null }] },
 });
 
 test("a finalized facility diagnostic survives serialization, while invalid pass pairing is rejected", () => {

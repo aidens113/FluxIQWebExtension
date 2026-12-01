@@ -1,11 +1,11 @@
 // The chat's answer turn over Core's attempt records: `readThread` and `readAttempt` read Core's
-// routes through the panel's request, through the contract, beside the runs the panel saw finish.
+// routes through the panel's request, through the contract; Run again and Carry on are FluxNode runs.
 // Pure unit: the background is a scripted `request`.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { automationStudioTaskAttemptNoLoopsCaught, parseAutomationStudioTaskResult } from "@fluxiq/contracts/automation";
-import { ACTIVITY_MESSAGES } from "../../../../../../shared/activity/index";
+import { RUNTIME_MESSAGES } from "../../../../../../shared/constants";
 import { AUTOMATION_PANEL_MESSAGES } from "../../../../../../shared/protocol";
 import type { PanelMessage, PanelResult, PanelStore } from "../../../../../state";
 import { createExtensionChatTransport } from "../../../create-extension-chat-transport";
@@ -19,27 +19,18 @@ const confirmed = (attemptId = "attempt.1") => ({ attemptId, kind: "plain_answer
 const SAVED = { state: "partly_works", trust: "unproven", flowId: "flow-1", savedAtMs: 2900 };
 const outcomes = (...values: unknown[]): PanelResult<unknown> => ({ ok: true, value: { ok: true, payload: { outcomes: values } } });
 
-function setup(script: { thread?: PanelResult<unknown>; attempt?: PanelResult<unknown>; detail?: PanelResult<unknown>; export?: PanelResult<unknown> }) {
+function setup(script: { thread?: PanelResult<unknown>; attempt?: PanelResult<unknown>; run?: PanelResult<unknown>; start?: PanelResult<unknown> }) {
   const sent: PanelMessage[] = [];
-  let push: (message: unknown) => void = () => undefined;
   const request = (async (message: PanelMessage) => {
     sent.push(message);
     if (message.type === AUTOMATION_PANEL_MESSAGES.taskOutcomes) return (message.attemptId === undefined ? script.thread : script.attempt) ?? { ok: false, sentence: "no answer" };
-    if (message.type === AUTOMATION_PANEL_MESSAGES.runDetail) return script.detail ?? { ok: false, sentence: "no detail" };
-    if (message.type === AUTOMATION_PANEL_MESSAGES.exportDataset) return script.export ?? { ok: false, sentence: "no export" };
+    if (message.type === RUNTIME_MESSAGES.panelFluxNodeRun) return (message.op === "start" ? script.start : script.run) ?? { ok: false, sentence: "no run call" };
     return { ok: false, sentence: "unexpected" };
   }) as PanelStore["request"];
-  const transport = createExtensionChatTransport(request, (listener) => {
-    push = listener;
-    return () => undefined;
-  });
+  const transport = createExtensionChatTransport(request, () => () => undefined);
   assert.ok(transport.results);
-  return { results: transport.results, sent, push: (message: unknown) => push(message) };
+  return { results: transport.results, sent };
 }
-
-const FINISHED_RUN = (runId: string) => ({ type: ACTIVITY_MESSAGES.changed, state: { current: { activityId: runId, sequence: 9, subject: { kind: "run", id: runId, projectId: "p1", flowId: "flow-1" }, phase: "done", label: "Done", final: true, conversationId: "c1", at: "2026-11-03T10:00:00Z" } } });
-const RUN_DETAIL = (runId: string, startedAt: number): PanelResult<unknown> => ({ ok: true, value: { ok: true, payload: { runDetail: { summary: { runId, flowId: "flow-1", status: "succeeded", startedAt, finishedAt: startedAt + 100 }, datasets: [{ datasetId: "deals", recordCount: 1 }] }, adaptations: [] } } });
-const RUN_EXPORT: PanelResult<unknown> = { ok: true, value: { ok: true, payload: { export: { tooLarge: false, fileName: "rows.json", contentType: "application/json", body: JSON.stringify([{ name: "Kettle" }]) } } } };
 
 test("readThread reads the thread's attempts from Core, and says how it asked", async () => {
   const t = setup({ thread: outcomes({ attempt: attempt(), result: confirmed(), saved: SAVED }) });
@@ -111,27 +102,7 @@ test("readAttempt reads one attempt from Core, and says Core's words when it can
   assert.deepEqual(await missing.results.readAttempt({ projectId: "p1", attemptId: "attempt.none" }), { ok: false, sentence: "I could not find that attempt." });
 });
 
-test("a run this panel saw finish is told beside the attempts, oldest first, marked as having no known spend", async () => {
-  const t = setup({ thread: outcomes({ attempt: attempt(), result: confirmed() }), detail: RUN_DETAIL("run-before", 1000), export: RUN_EXPORT });
-  t.push(FINISHED_RUN("run-before"));
-  const read = await t.results.readThread({ projectId: "p1", conversationId: "c1" });
-  assert.ok(read.ok);
-  assert.deepEqual(read.value.outcomes.map((outcome) => [outcome.attempt.attemptId, outcome.spendUnknown]), [["attempt-run-before", true], ["attempt.1", undefined]]);
-  const one = await t.results.readAttempt({ projectId: "p1", attemptId: "attempt-run-before" });
-  assert.ok(one.ok);
-  assert.equal(one.value.attempt.runId, "run-before");
-  assert.equal(t.sent.some((message) => message.type === AUTOMATION_PANEL_MESSAGES.taskOutcomes && message.attemptId !== undefined), false, "a run the panel holds needs no call");
-});
-
-test("an attempt's own session finishing in the feed is not told a second time", async () => {
-  const t = setup({ thread: outcomes({ attempt: attempt(), result: confirmed() }), detail: RUN_DETAIL("explore.1", 2000), export: RUN_EXPORT });
-  t.push(FINISHED_RUN("explore.1"));
-  const read = await t.results.readThread({ projectId: "p1", conversationId: "c1" });
-  assert.ok(read.ok);
-  assert.deepEqual(read.value.outcomes.map((outcome) => outcome.attempt.attemptId), ["attempt.1"]);
-});
-
-test("the port says nothing against real spend: the marker is a run's alone", () => {
+test("the port says nothing against real spend: Core's attempts carry real spend", () => {
   assert.equal(setup({}).results.reportsSpend, undefined);
 });
 
@@ -186,42 +157,37 @@ test("a provenance that is not exactly the shape fails the read, and nothing is 
   }
 });
 
-test("carrying an attempt on asks Core for exactly the attempt and the amount, and answers what Core said", async () => {
-  const sent: PanelMessage[] = [];
-  const reply = (async (message: PanelMessage) => {
-    sent.push(message);
-    return { ok: true, value: { ok: true, payload: { attemptId: "attempt.1", budgetUsd: 5 } } };
-  }) as PanelStore["request"];
-  const results = createExtensionChatTransport(reply, () => () => undefined).results!;
-  assert.deepEqual(await results.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 0 }), { ok: true, value: { attemptId: "attempt.1", budgetUsd: 5 } });
-  assert.deepEqual(sent, [{ type: AUTOMATION_PANEL_MESSAGES.carryOnTaskAttempt, projectId: "p1", attemptId: "attempt.1", addUsd: 0 }]);
+const reply = (payload: unknown): PanelResult<unknown> => ({ ok: true, value: { ok: true, payload } });
+
+test("run again starts the task's FluxNode by its name through the FluxNode port, and answers the run it started", async () => {
+  const t = setup({ start: reply({ runId: "run-2", name: "task.1" }) });
+  assert.deepEqual(await t.results.runAgain({ projectId: "p1", taskId: "task.1" }), { ok: true, value: { attemptId: "run-2" } });
+  assert.deepEqual(t.sent, [{ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "task.1" } }]);
 });
 
-test("run again on an attempt's answer asks Core to run the task again, with exactly the project and the task, and answers the new attempt", async () => {
-  const sent: PanelMessage[] = [];
-  const reply = (async (message: PanelMessage) => {
-    sent.push(message);
-    return message.type === AUTOMATION_PANEL_MESSAGES.runTaskAgain ? { ok: true, value: { ok: true, payload: { attemptId: "attempt.2" } } } : { ok: false, sentence: "unexpected" };
-  }) as PanelStore["request"];
-  const results = createExtensionChatTransport(reply, () => () => undefined).results!;
-  assert.deepEqual(await results.runAgain({ projectId: "p1", taskId: "task.1" }), { ok: true, value: { attemptId: "attempt.2" } });
-  assert.deepEqual(sent, [{ type: AUTOMATION_PANEL_MESSAGES.runTaskAgain, projectId: "p1", taskId: "task.1" }]);
+test("a run again FluxIQ refuses is its sentence", async () => {
+  const t = setup({ start: { ok: false, sentence: "This task is still going." } });
+  assert.deepEqual(await t.results.runAgain({ projectId: "p1", taskId: "task.1" }), { ok: false, sentence: "This task is still going." });
 });
 
-test("a run again Core refuses is Core's sentence, and an answer with no attempt is a failed request", async () => {
-  const refusing = createExtensionChatTransport((async () => ({ ok: false, sentence: "This task is still going." })) as PanelStore["request"], () => () => undefined).results!;
-  assert.deepEqual(await refusing.runAgain({ projectId: "p1", taskId: "task.1" }), { ok: false, sentence: "This task is still going." });
-  for (const payload of [{}, { attemptId: "" }, { attemptId: 2 }]) {
-    const odd = createExtensionChatTransport((async () => ({ ok: true, value: { ok: true, payload } })) as PanelStore["request"], () => () => undefined).results!;
-    assert.equal((await odd.runAgain({ projectId: "p1", taskId: "task.1" })).ok, false, JSON.stringify(payload));
-  }
+test("carrying an attempt on reads its run for the resume handle and starts a run from it with the budget to add", async () => {
+  const t = setup({
+    attempt: reply({ outcome: { attempt: attempt({ runId: "run-1" }), result: confirmed() } }),
+    run: reply({ runId: "run-1", state: "budget_out", result: { resumeHandle: "handle-1" } }),
+    start: reply({ runId: "run-2", name: "task.1" })
+  });
+  assert.deepEqual(await t.results.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 2 }), { ok: true, value: { attemptId: "run-2", budgetUsd: 7 } });
+  assert.deepEqual(t.sent, [
+    { type: AUTOMATION_PANEL_MESSAGES.taskOutcomes, projectId: "p1", attemptId: "attempt.1" },
+    { type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "read", runId: "run-1" },
+    { type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { resumeHandle: "handle-1", addBudgetUsd: 2 } }
+  ]);
 });
 
-test("a carry-on Core refuses is Core's sentence, and an answer that is not the contract's is a failed request", async () => {
-  const refusing = createExtensionChatTransport((async () => ({ ok: false, sentence: "That attempt is still going." })) as PanelStore["request"], () => () => undefined).results!;
-  assert.deepEqual(await refusing.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 0 }), { ok: false, sentence: "That attempt is still going." });
-  for (const payload of [{}, { attemptId: "attempt.1" }, { attemptId: "attempt.1", budgetUsd: "5" }, { attemptId: "", budgetUsd: 5 }]) {
-    const odd = createExtensionChatTransport((async () => ({ ok: true, value: { ok: true, payload } })) as PanelStore["request"], () => () => undefined).results!;
-    assert.equal((await odd.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 1 })).ok, false, JSON.stringify(payload));
-  }
+test("a carry-on with nothing to go on from says so, and starts nothing", async () => {
+  const noHandle = setup({ attempt: reply({ outcome: { attempt: attempt({ runId: "run-1" }), result: confirmed() } }), run: reply({ runId: "run-1", state: "running" }) });
+  assert.deepEqual(await noHandle.results.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 0 }), { ok: false, sentence: "There is nothing to carry on from." });
+  assert.equal(noHandle.sent.some((message) => message.op === "start"), false);
+  const missing = setup({ attempt: { ok: false, sentence: "I could not find that attempt." } });
+  assert.deepEqual(await missing.results.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.9", addUsd: 1 }), { ok: false, sentence: "I could not find that attempt." });
 });

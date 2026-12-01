@@ -264,3 +264,18 @@ test("a printed refusal names every rule and its remedy, and the campaign reads 
   assert.deepEqual(parsed.rules, ["balance", "debug"]);
   assert.equal(parsed.spentUsd, 0);
 });
+
+test("a live run with the offline engine or recordings turned off is refused before anything starts, and no override file lets it through", async () => {
+  const lab = await fixture();
+  try {
+    assert.deepEqual((await lab.admit()).refusals, []);
+    await writeFile(path.join(lab.slots, "OVERRIDE-offline"), "", "utf8");
+    for (const extra of [["--offline-engine", "off"], ["--recordings", "off"]]) {
+      const admission = await lab.admit({ args: [...ARGS, ...extra] });
+      assert.deepEqual(admission.refusals.map((refusal) => refusal.rule), ["offline"]);
+      assert.match(formatRefusals(admission.refusals).text, /would be off for this run/u);
+    }
+  } finally {
+    await lab.cleanup();
+  }
+});

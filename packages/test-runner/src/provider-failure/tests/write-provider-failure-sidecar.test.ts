@@ -20,7 +20,7 @@ async function runsDirectory(): Promise<string> {
 
 function failed(secrets: readonly string[] = []): ProviderFailureLog {
   const log = new ProviderFailureLog({ secrets, now });
-  log.record({ route: "generate-flow-bootstrap-adaptation", httpStatus: 400, body: REFUSAL, controlRequestBytes: 214 });
+  log.record({ route: "fluxnode-runs", httpStatus: 400, body: REFUSAL, controlRequestBytes: 214 });
   return log;
 }
 
@@ -96,7 +96,7 @@ test("a redacted body reaches the file and the secret does not", async () => {
   const runDirectory = path.join(root, "run-secret");
   await mkdir(runDirectory, { recursive: true });
   const log = new ProviderFailureLog({ secrets: [key], now });
-  log.record({ route: "generate-flow-bootstrap-adaptation", httpStatus: 400, body: `{"ok":false,"error":"rejected ${key}"}`, controlRequestBytes: 12 });
+  log.record({ route: "fluxnode-runs", httpStatus: 400, body: `{"ok":false,"error":"rejected ${key}"}`, controlRequestBytes: 12 });
 
   const written = await writeProviderFailureSidecar({ runDirectory, runId: "run-secret", log });
   const contents = await readFile(written!, "utf8");
