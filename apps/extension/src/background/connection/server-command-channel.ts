@@ -7,12 +7,13 @@
 // event as well as a reply -- so the methods that start a command and the
 // methods that report its outcome only make sense beside each other.
 
-import { clientGatewayReadDeclaration, type ClientGatewayCommandReconciliation, type ClientGatewayHostLeaseLedger, type ClientGatewayReconcileQuestion } from "@fluxiq/client-gateway-websocket";
+import { clientGatewayMayActUnrecorded, clientGatewayReadDeclaration, type ClientGatewayCommandReconciliation, type ClientGatewayHostLeaseLedger, type ClientGatewayReconcileQuestion } from "@fluxiq/client-gateway-websocket";
 import type { ClientGatewayTraceResultMetadata } from "fluxiq/client-gateway";
 import type { ClientGatewayActionProgress } from "@fluxiq/contracts/client-gateway";
 import {
   createWebAutomationRecordingEvent,
   gatewayActionResultFromBrowserResult,
+  webAutomationRecordNotKeptActionResult,
   webAutomationActionResultPayload,
   webAutomationActionVisualTargetFromElement,
   WEB_AUTOMATION_DOMAIN_ID
@@ -225,12 +226,13 @@ export class ServerCommandChannel {
     // A payload that cannot be read is ignored, so nothing Core may ask about is let go.
     if (message.type === "server.outstanding_commands") {
       const declaration = clientGatewayReadDeclaration(message.payload);
-      if (declaration !== undefined) await this.reconciliation.declared(declaration).catch((error: unknown) => this.inFlightRecordFailed(error));
+      // A declaration is for the session it names; one that came on another session's envelope changes nothing.
+      if (declaration !== undefined && declaration.sessionId === message.sessionId) await this.reconciliation.declared(declaration).catch((error: unknown) => this.inFlightRecordFailed(error));
       return;
     }
 
     if (message.type === "server.set_active_tab") {
-      await this.handleCommand({ ...message.payload, command: "set_active_tab" }, message.id);
+      await this.handleCommand({ ...message.payload, command: "set_active_tab" }, message.id, message.sessionId);
       return;
     }
     if (message.type === "server.disconnect") {
@@ -265,7 +267,13 @@ export class ServerCommandChannel {
     await this.reconciliation.reportLeftovers().catch((error: unknown) => this.inFlightRecordFailed(error));
   }
 
-  async handleCommand(payload: ServerCommandPayload, messageId: string): Promise<void> {
+  /**
+   * `envelopeSession` is the session of the message the command arrived on,
+   * taken then and kept with the command: the session held later may be a
+   * newer one. Absent, the session held on entry stands in.
+   */
+  async handleCommand(payload: ServerCommandPayload, messageId: string, envelopeSession?: string): Promise<void> {
+    const commandSession = envelopeSession ?? this.heldSession;
     if (payload.command === "ping") {
       this.deps.gateway.noteMessageReceived();
       this.deps.emitStatus();
@@ -352,10 +360,19 @@ export class ServerCommandChannel {
       // The record names the command, whether it commits (decided from its
       // options, which are never kept) and the tab it is meant for.
       const tabId = this.deps.page.tabId();
-      await this.reconciliation.begin(
-        { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined, sessionId: this.heldSession },
-        tabId === undefined ? undefined : { tabId }
-      ).catch((error: unknown) => this.inFlightRecordFailed(error));
+      try {
+        await this.reconciliation.begin(
+          { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined, sessionId: commandSession },
+          tabId === undefined ? undefined : { tabId }
+        );
+      } catch (error) {
+        this.inFlightRecordFailed(error);
+        // A lasting act whose record could not be kept is not carried out: a lost answer could later read as never received and the act be made twice.
+        if (!clientGatewayMayActUnrecorded(error)) {
+          await this.refuseUnrecorded(commandId);
+          return;
+        }
+      }
       // What the command waits on is told to Core while it runs, and never after its result (t1099).
       const progress = this.progress.begin(commandId);
       try {
@@ -389,6 +406,18 @@ export class ServerCommandChannel {
       void this.deps.send("client.action_progress", progress).catch(/* best-effort: an untold wait costs the command nothing */ () => undefined);
     } catch {
       /* best-effort: an untold wait costs the command nothing */
+    }
+  }
+
+  /** Answers a command that was not carried out because its record could not be kept: a retryable failure that did nothing. */
+  private async refuseUnrecorded(commandId: string): Promise<void> {
+    this.traced.take(commandId);
+    const refusal = webAutomationRecordNotKeptActionResult(commandId, Date.now());
+    try {
+      await this.deps.send("client.action_result", refusal);
+      await this.reconciliation.settled(refusal).catch((error: unknown) => this.inFlightRecordFailed(error));
+    } finally {
+      this.reconciliation.release(commandId);
     }
   }
 
@@ -607,6 +636,8 @@ function ownReconciliation(deps: ServerCommandChannelDeps): ClientGatewayCommand
   return webCommandReconciliation({
     area: inFlightRecordArea(),
     queuedResult: async (commandId) => await deps.gateway.queuedActionResult(commandId),
-    send: async (result) => await deps.send("client.action_result", result)
+    send: async (result) => await deps.send("client.action_result", result),
+    // A failed send surfaces in the retirement or declaration that asked for it, which reports it.
+    acknowledge: async (ack) => await deps.send("client.commands_forgotten", ack)
   });
 }

@@ -544,6 +544,20 @@ interrupted act (`client/interrupted-action/dispatch-reading.ts`), and a typed s
 the domain counts as committing, stays `unknown` whatever Core said. The client declares the behaviour as
 `web.actions.reconcile` version 1 (`domain/src/runtime/capabilities.ts`).
 
+The record comes first. The channel carries out a command only once `reconciliation.begin` has
+kept the received mark and the in-flight record. When `begin` fails, an act that cannot last
+(`clientGatewayMayActUnrecorded`) still runs and the failure is reported in the activity log; an
+act that can last is not carried out. It is answered `failed`, retryable, with effect `unacted`,
+by `webAutomationRecordNotKeptActionResult` (`domain/src/client/reconcile/`), whose payload says
+`status: "record_not_kept"` and names nothing about the page, so Core may make the act again and
+nothing is done twice. Each command is tagged with the session of the envelope it arrived on:
+`GatewaySession` hands that session to the channel with the command, and the channel never reads
+the held session later, since a reconnect may replace it while the command waits. A
+`server.outstanding_commands` is applied only when its payload names the session its own envelope
+came on; any other is ignored whole. Each retirement and declaration that is applied is
+acknowledged with `client.commands_forgotten`, naming the commands still running here; a failed
+send is reported in the activity log and never escapes as an unhandled rejection.
+
 **A command under a host lease** (automation-project-agents plan). Core grants
 one builder at a time the browser through the web domain's host-resource port
 (capacity 1, `domain/src/runtime/host-resources/`), and its gateway stamps each

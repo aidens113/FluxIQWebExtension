@@ -43,16 +43,18 @@ import {
 /**
  * A reconciliation over `area`. `queuedResult` reads the offline queue
  * (`GatewaySession.queuedActionResult`); `send` sends a result as
- * `client.action_result`, or queues it while the socket is down.
+ * `client.action_result`, or queues it while the socket is down. `acknowledge`
+ * sends `client.commands_forgotten` once a retirement or declaration is applied.
  */
 export function webCommandReconciliation(
-  deps: Pick<ClientGatewayCommandReconciliationDeps, "queuedResult" | "send" | "now"> & { readonly area: ClientGatewayStorageArea }
+  deps: Pick<ClientGatewayCommandReconciliationDeps, "queuedResult" | "send" | "acknowledge" | "now"> & { readonly area: ClientGatewayStorageArea }
 ): ClientGatewayCommandReconciliation {
   return new ClientGatewayCommandReconciliation({
     store: new ClientGatewayInFlightRecordStore(deps.area),
     seen: new ClientGatewaySeenCommandStore(deps.area),
     queuedResult: deps.queuedResult,
     send: deps.send,
+    ...(deps.acknowledge === undefined ? {} : { acknowledge: deps.acknowledge }),
     commits: (actionType, parameters) => webAutomationActionCommits(actionType, parameters),
     interruptedResult: (record, completedAt) => webAutomationInterruptedActionResult(record, completedAt),
     notSeenResult: (commandId, at) => webAutomationNotSeenActionResult(commandId, at),

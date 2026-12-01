@@ -111,7 +111,8 @@ export type GatewaySessionDeps = {
 // heartbeat, the MV3 keep-alive while a person approves, a reported queue
 // loss), plus the command the extension mapped from a gateway command.
 export type GatewaySessionHandlers = ClientGatewayConnectionHandlers & {
-  readonly onCommand: (payload: ServerCommandPayload, messageId: string) => void;
+  /** `sessionId` is the session of the envelope the command arrived on. */
+  readonly onCommand: (payload: ServerCommandPayload, messageId: string, sessionId?: string) => void;
 };
 
 type ExecuteActionMessage = Extract<ClientGatewayServerMessage, { type: "server.execute_action" }>;
@@ -272,7 +273,7 @@ export class GatewaySession extends FluxIQClientGatewayConnection {
         this.reportRejection(gatewayActionResultFromRejection(facts), "Could not report a rejected fact check.");
         return;
       }
-      onCommand(withLease({ command: "evaluate_facts", check: facts }, message.payload.lease), message.id);
+      onCommand(withLease({ command: "evaluate_facts", check: facts }, message.payload.lease), message.id, message.sessionId);
       return;
     }
     const action = browserActionFromGatewayCommand(message.payload);
@@ -281,7 +282,7 @@ export class GatewaySession extends FluxIQClientGatewayConnection {
       return;
     }
     // The lease rides beside the mapped action, which keeps only the fields it knows.
-    onCommand(withLease({ command: "execute_action", action, ...(message.payload.datasetCapture !== undefined ? { datasetCapture: message.payload.datasetCapture } : {}) }, message.payload.lease), message.id);
+    onCommand(withLease({ command: "execute_action", action, ...(message.payload.datasetCapture !== undefined ? { datasetCapture: message.payload.datasetCapture } : {}) }, message.payload.lease), message.id, message.sessionId);
   }
 
   private reportRejection(result: ClientGatewayActionResult, fallback: string): void {

@@ -96,3 +96,67 @@ Worker reports are in `reports/t1119/`.
 - Core `node scripts/structure-audit.mjs`: "passed (592 warning(s), 1747 baselined)". `--rule docs-links`: "passed (0 warning(s), 0 baselined)".
 - Downstream `node scripts/structure-audit.mjs`: "passed (267 warning(s), 579 baselined)".
 - Downstream connection tests and the extension and domain checks: see the return contract. The first run of the two checks exited 1 only because Core's dist was stale ("Core's build ... is not current with its source"); Core's libraries were rebuilt and both were run again.
+
+## Round 3: record first, acknowledgement, and edges (current behaviour)
+
+This round supersedes round 2's late-result lifetime.
+
+**Wire contract (written by the sub-supervisor before dispatch).** `client.commands_forgotten`, payload `ClientGatewayCommandsForgotten = { retired?: string[]; declarationSessionId?: string; reporting: string[] }`, in Core `packages/contracts/src/client-gateway/reconcile/forgotten.ts`. It is in the client message union.
+
+| Worker | Tier | Brief | Outcome |
+| --- | --- | --- | --- |
+| core-forgotten-ack | worker-heavy | `briefs/t1119/core-forgotten-ack.md` | Done |
+| client-record-first | worker-heavy | `briefs/t1119/client-record-first.md` | Done |
+| web-record-first | worker (Sonnet) | `briefs/t1119/web-record-first.md` | Done |
+
+### Client: a lasting act runs only once its record is kept (`packages/client-gateway-websocket`)
+
+- **`begin` writes the received mark first, then the in-flight record.** If either write fails it throws `ClientGatewayRecordNotKeptError`.
+  - `clientGatewayMayActUnrecorded(error)` is true only for an act that cannot last.
+  - The environment client does not carry out a lasting act whose record was not kept. It answers `failed`, retryable, effect `unacted`, code `environment_client.record_not_kept`.
+  - The web does the same with its domain result `webAutomationRecordNotKeptActionResult`. That result uses the existing code `web.transport.transient` (effect `unacted`, payload status `record_not_kept`), the same code the web already uses for an interrupted act that cannot last.
+  - An act that cannot last still runs.
+- **Defence in depth.** Stopping vouching for a session takes effect in memory at once. The stored session record is removed only after any pending write of that record settles, and `begin` does not wait on that write. Session bookkeeping moved to `reconcile/session-records.ts`.
+- **Declarations.** A declaration is applied only when its session is open in this process. Both hosts take each message's session from its envelope, and each ignores a declaration whose payload session differs from the envelope's.
+- **Session records stay bounded** against a Core that never declares. A record lasts while its session is open, while a mark or record is tagged with it, or while the latest applied declaration names it. Unreferenced records get one generation of grace at each ready of a new session. In the test, 50 reconnects leave at most two records.
+- **Acknowledgement.** After applying a retirement or a declaration, the client sends `client.commands_forgotten`. It names the still-running commands as `reporting`. Any record left in flight is reported before the acknowledgement goes out.
+- **API key.** `allowUnencryptedConnection` with an API key, on a plain address to another machine, is refused under `environment_client.insecure_url`. The message says the option is never allowed with an API key.
+
+### Web (`apps/extension/src/background/connection/**`)
+
+- The web follows the same record-first rule.
+- Each command is tagged with its envelope's session. That session is threaded from `connection.ts` (a one-line change, outside the owned folder) through `handleCommand`.
+- The acknowledgement is wired into the reconciliation.
+- Mismatched declarations are ignored.
+- `docs/architecture/extension-client.md` is updated.
+
+### Core: what is kept of a closed command (`packages/fluxiq/src/client-gateway/service/command-history.ts`)
+
+- A command whose answer Core took is dropped at once, for every client. A repeated answer to it is refused as `unknown_command`; `late-action-result.test.ts` was updated to match.
+- A command Core gave up on keeps its late-result record until one of these happens:
+  - its client acknowledges the retirement or declaration that covered it without naming it in `reporting`;
+  - its late result is filed (one result per command);
+  - its client has no session left in the registry.
+- A declaration covers only the commands closed when it goes out. Marks are set just before each send, so an acknowledgement cannot get ahead of the mark it refers to.
+- The command's first session no longer bounds anything. A late result on a live session is filed even after that first session was dropped.
+- The constructor is `new ClientGatewayCommandHistory(now, { clientKnown })`. `told` became `retiring`. `forgotten(clientId, ack)` reads the acknowledgement all or nothing: a foreign client's ids, or a declaration session other than the sender's own, change nothing. A refused acknowledgement is audited as `command.forgotten_refused`.
+- The acknowledgement is kept out of traces, like the bookkeeping it acknowledges.
+- `docs/architecture/automation-studio/client-gateway.md` is updated.
+
+### Round 3 acceptance (sub-supervisor's own runs, after all three workers)
+
+- contracts `npx vitest run`: 150 files, 1308 passed.
+- client-gateway-websocket `npx vitest run src`: 45 files, 346 passed.
+- fluxiq `npx vitest run src/client-gateway src/framework/environments`: 114 files, 833 passed.
+- `pnpm --filter @fluxiq/contracts check`, `pnpm --filter @fluxiq/client-gateway-websocket check`, `pnpm --filter fluxiq check`: all exit 0.
+- Core `node scripts/structure-audit.mjs`: "passed (592 warning(s), 1747 baselined)". `--rule docs-links`: "passed (0 warning(s), 0 baselined)".
+- Core libraries rebuild: exit 0.
+- Downstream `node apps/extension/scripts/test-extension.mjs background/connection`: 420 tests, 420 pass, 0 fail.
+- `pnpm --filter @fluxiq-web-extension/extension check`: exit 0. `pnpm --filter @fluxiq-web-extension/domain check`: exit 0.
+- Downstream `node scripts/structure-audit.mjs`: "passed (267 warning(s), 579 baselined)".
+
+### Still open
+
+- **A client that does not answer reconcile questions** (an older build) never acknowledges anything. Commands Core gave up on for such a client are kept while the client is known to the registry. Commands whose answer Core took are dropped at once for every client.
+- **Trace replay.** Leaving the acknowledgement out of traces means a replay can disagree with the live run in one case only: a client sends a result for a command it acknowledged without naming it in `reporting`, which a client following the contract never does.
+- **Web failure code.** The web's refusal uses the existing `web.transport.transient` code rather than a new one.
