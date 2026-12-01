@@ -59,7 +59,7 @@ export function environmentNodeId(): ZodType<string>;   // marks an action param
 export type EnvironmentDefinition<A extends EnvironmentActions> = {
   id: string;                         // also the domain id, e.g. "android"
   title: string;
-  runtimes: readonly string[];        // FluxNode runtime ids it serves, e.g. ["android"]
+  runtime: string;                    // the FluxNode runtime id it serves, e.g. "android" (one per environment; lead, 2026-11-30)
   attributes: EnvironmentNodeAttributes; // every attribute: its matching weight and whether the model sees it
   identity: EnvironmentNodeIdentity;  // which attributes form the id, and the match thresholds
   actions: A;                         // what can be done
@@ -128,7 +128,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 ```
 
 - **Comparisons** generalize the web scorer (`domain/src/element-fingerprint/matcher.ts`): `exact` (stable ids; a mismatch contradicts), `loose` (kinds and roles), `text` (normalized; containment; word overlap; low similarity counts against), `path` (structural path similarity), `set` (overlap of lists), `pairs` (share of matching key/value pairs), `bounds` (position and size closeness). An attribute missing on either side adds nothing. Exact constants are carried over from the web scorer so phase 2 reproduces today's decisions.
-- **Weights.** The score is the sum of weight times similarity over the attributes with a weight that both sides have, divided by the sum of those weights.
+- **Weights.** The score is the sum of weight times similarity over the weighted attributes the SAVED node has, divided by the sum of those weights: a candidate missing one scores 0 for it, and an attribute only the candidate has adds nothing (lead's correction, 2026-11-30: the first formula, which skipped attributes missing on either side, let a node sharing only its role score 1.0; W2b's tests and W6's web equivalence caught it; this is how the web scorer works).
 - **Ids.** `n` plus lowercase base32 of a portable hash of the environment id and the `idFrom` values; at least four characters, lengthened on a collision within the run. Identical identity keys in one view are told apart by occurrence order.
 - **The same node across views in one run.** An unchanged key keeps its id. Otherwise the new node is scored against the previous view's unmatched nodes, and an unambiguous match at or above `sameNodeAt` inherits the id, so a changed counter or label keeps its id. A node that is gone retires its id for the rest of the run, and a call naming a retired id is refused as gone.
 - **Replay.** A saved step stores the target's full identity attributes (never secret values), not its id. Replay scores the view and acts on the unambiguous best match, with no model call; otherwise the step fails into the existing recovery (re-find from the source step).
@@ -140,7 +140,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 - A call naming a node that does not list that action is refused before anything reaches the client, and the model is told why.
 - Attributes a node sends that the definition does not declare are kept with its fingerprint at weight 0 and never shown, so weights and visibility can change without recapture; secret attributes are never stored, hashed or shown.
 - A long run of repeated siblings is shown whole while the view fits the model-view token allowance; past it, the first records, an explicit captured/shown count, and a `core.show_more` range request. Captured data is never cut (full-page plan rule).
-- Each action becomes a model tool `<id>.<action>`; a node-id parameter accepts only an id shown in the current view. Batches (full-page plan D8), permissions and retries work unchanged.
+- Each action is a registered node the model runs through Core's existing `core.run_node`, the same path the web's actions take, so drafting, batches and replay are one path for every client (lead, 2026-11-30); a node-id parameter accepts only an id shown in the current view. Batches (full-page plan D8), permissions and retries work unchanged.
 
 ### Developer experience (user, 2026-11-30)
 
@@ -155,7 +155,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 
 ### What `registerEnvironment` compiles into (internal; the six registrations stay Core's plumbing)
 
-`registerDomain` (view input with role "state", recording inputs with role "action" mapped to outputs, outputs with safety from `lasting`), `registerDomainIo` (view stream; action outputs dispatched through the client gateway), `registerRecordingDomain` (events from `recording`), the native node runtime bundle (one implementation per action; `elementMatcher` from `identity`), the runtime adapter, `bindLlmEvidenceRuntime` (tools, the view, `guidance`), and a runtime bundle for each id in `runtimes`.
+`registerDomain` (view input with role "state", recording inputs with role "action" mapped to outputs, outputs with safety from `lasting`), `registerDomainIo` (view stream; action outputs dispatched through the client gateway), `registerRecordingDomain` (events from `recording`), the native node runtime bundle (one implementation per action; `elementMatcher` from `identity`), the runtime adapter, `bindLlmEvidenceRuntime` (tools, the view, `guidance`), and one runtime bundle for its `runtime` in `fluxiq.runtimeBundles`.
 
 ## Phases
 
