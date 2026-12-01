@@ -244,13 +244,13 @@ test("a host restarted mid-build still knows its build arrived, and a fresh roun
   await arrive(before);
 
   // A new process over the same storage: the press runs without navigating again. The handle the model was
-  // shown before the restart is answered with the page as this process stands on it (t1103), not refused for
-  // where the build is, and the handle that page prints runs.
+  // shown before the restart runs at once: the restarted host read back which handles it printed and what each
+  // names (`../printed-handles/`, t1122), where until then it answered `target_unobserved` with the page (t1103).
   const restarted = openTab();
   const after = createWebAutomationLlmEvidenceRuntime(restarted.gateway, undefined, () => store);
-  const unshown = await press(after, "call.after-restart");
-  assert.equal(unshown.resultCode, "web.action.rejected.target_unobserved");
-  assert.equal((await pressShown(after, "call.after-restart.shown", unshown)).resultCode, "web.action.succeeded");
+  const shownBefore = await press(after, "call.after-restart");
+  assert.equal(shownBefore.resultCode, "web.action.succeeded", JSON.stringify(shownBefore.evidence).slice(0, 300));
+  assert.equal((await pressShown(after, "call.after-restart.shown", shownBefore)).resultCode, "web.action.succeeded");
   assert.equal(restarted.commands.some((command) => command.actionType === "web.browser.navigate"), false);
 
   // A fresh round re-arms it, and a host restarted after that is held to it again.

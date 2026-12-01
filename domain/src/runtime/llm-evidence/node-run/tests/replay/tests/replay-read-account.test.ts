@@ -151,14 +151,16 @@ const WHERE = [
 const LUMO = "Lumo Audio Drift Pro Wireless Earbuds, Wireless Charging Case, Touch Control, White";
 const AURELLE = "Aurelle Pods Fit Wireless Earbuds, Ivory with Wireless Charging Case";
 
-test("a replayed read with conditions asks the page for the rows each removed by itself, and names them beside the rows it kept", async () => {
+// Since t1122 the replay asks the page for no rejected rows (none are collected since t1106); an answer that still
+// carries them, as a recording made before does, has them named beside the rows it kept.
+test("a replayed read with conditions asks for no rejected rows, and names those an answer carries beside the rows it kept", async () => {
   const kept = [row("Trevio T5 Wireless Earbuds, Ivory", "$22.99"), row("Soundcrest Air Lite", "$19.99")];
   const replayed = await replaySent(readOf(kept, {
     rejected: [1, 3], alone: [1, 2],
     samples: [[row("Soundcrest Air Pro Max", "$89.99")], [row(LUMO, "$26.99"), row(AURELLE, "$39.99")]], leads: [1, 2]
   }), { extractList: { item: ".card", fields: fieldMap(), where: WHERE } });
   assert.equal(replayed.result.resultCode, "core.replay.replayed");
-  assert.equal(replayed.sent?.rejectedSamples, "alone");
+  assert.equal(Object.hasOwn(replayed.sent ?? {}, "rejectedSamples"), false);
   // A row the price condition left out carries the price it tested (t195-w34, run
   // `run-murwcaj0-40e56557` R6); the name condition's rows carry none, since
   // the column it tested is their label.

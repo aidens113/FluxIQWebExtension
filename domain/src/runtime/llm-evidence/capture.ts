@@ -538,8 +538,9 @@ export async function captureEvidence(
   request: WebLlmEvidenceToolRequest,
   signal?: AbortSignal,
   expectedOrigin?: string,
-  // A search's look (`./page-find/`): the capture also lists what is not
-  // rendered, each element flagged `hidden`. Every other look is the default.
+  // `includeHidden`: the capture also lists what is not rendered, each element
+  // flagged `hidden` -- a result check, the start state, and the look a node
+  // run takes to find its target again. Every other look is the default.
   options?: { includeHidden?: true; scope?: WebTargetScope }
 ): Promise<WebLlmSnapshotBinding> {
   assertActive(signal);

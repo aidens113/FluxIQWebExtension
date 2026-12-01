@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { webResetCollections, webResetResource, webTargetSpot } from "..";
-import { webLlmDescribeElement } from "../../page-find";
 import { publishedWebLlmPage } from "../../page-view";
 import { sanitizeWebLlmSnapshotWithBindings } from "../../sanitize";
 
@@ -149,11 +148,12 @@ test("a list whose items carry set sizes is read by them alone, whatever the way
   assert.deepEqual(webResetCollections(readingList(["Middlemarch", "Persuasion"], { rowAttributes: { "aria-setsize": "5" } })).collections, []);
 });
 
-test("the way-on word is never printed: not in the page view, nor in an element's description", () => {
+// The element description that also left it out was the retired `web.describe_element` (t1122); the page
+// view is the one place an element reaches the model now.
+test("the way-on word is never printed in the page view", () => {
   const binding = readingList(["Middlemarch"]);
   const list = binding.evidence.elements.find((element) => element.tag === "ol")!;
   assert.equal(list.listWayOn, "none");
   const page = JSON.stringify(publishedWebLlmPage(binding.evidence));
   assert.ok(!page.includes("listWayOn") && !page.includes("wayOn"));
-  assert.ok(!webLlmDescribeElement(binding.evidence, list.target).element.includes("listWayOn"));
 });

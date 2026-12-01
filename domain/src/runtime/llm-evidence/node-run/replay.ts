@@ -74,7 +74,7 @@ import { webActionabilityFromPayload } from "../../../actions/actionability";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { WEB_AUTOMATION_CLOSE_OPENED_TABS_PARAMETER } from "../../../client";
 import { WEB_AUTOMATION_FAILURE_CODES } from "../../failure";
-import { WEB_AUTOMATION_EXTRACT_VALUE_PORT, webAutomationExtractListAloneRowsAsked, webAutomationScopedToRow } from "../../../output-nodes";
+import { WEB_AUTOMATION_EXTRACT_VALUE_PORT, webAutomationExtractListKeptRowsAsked, webAutomationScopedToRow } from "../../../output-nodes";
 import { executeWebEvidenceAction, webActionNeedsPerson } from "../action-failure";
 import { assertActive, toolMetadata, withNodeOutputs, withPersonNeeded, type WebLlmEvidenceToolExecution } from "../capture";
 import { present } from "../present";
@@ -370,15 +370,14 @@ async function replayStep(run: WebNodeRun): Promise<WebLlmEvidenceToolExecution>
       assumed
     });
   }
-  // A list read with conditions asks the page for the rows each removed by
-  // itself, exactly as the Flow's playback will (`output-nodes/extract-list/
-  // dispatch.ts`), so the judge of the build's test can be shown them; it reads
-  // and keeps the same rows either way.
+  // A list read asks the page for only the rows it kept, exactly as the Flow's
+  // playback will (`output-nodes/extract-list/dispatch.ts`); the rows a
+  // condition rejected are not asked for since t1122 (none were collected since t1106).
   const resolvedParameters = resolved.status === "resolved" ? resolved.parameters : parameters;
   // A read a Flow would refuse is not read: it would answer no rows, and nobody would be told why (`./list-read/flow-refused.ts`).
   const refusedRead = webListReadFlowRefused(node.actionType, resolvedParameters);
   if (refusedRead) return await answerWithPage(run, REPLAY_RESULT_CODES.failed, `a Flow cannot run this read as it is written (${refusedRead.join(", ")}), so the list was not read`, false, { resultReason: undefined, nodeId: node.definitionId, assumed });
-  const ran = node.actionType === EXTRACT_LIST_ACTION ? webAutomationExtractListAloneRowsAsked(resolvedParameters) : resolvedParameters;
+  const ran = node.actionType === EXTRACT_LIST_ACTION ? webAutomationExtractListKeptRowsAsked(resolvedParameters) : resolvedParameters;
   // A step that changes the page in place -- a press, a type, a choice -- is
   // read as the same call is read while exploring (`./run.ts`, t174-w82): the
   // page before it, so a refusal can quote what the page then wrote and a step

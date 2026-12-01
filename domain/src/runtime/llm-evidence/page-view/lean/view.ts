@@ -1,6 +1,6 @@
 import type { WebLlmEvidenceElement } from "../../elements";
 import type { WebLlmPageEvidence } from "../../sanitize";
-import { quotedWords, webLlmElementKind, webLlmElementWords, webLlmStateTokens, webLlmViewTraits } from "../element";
+import { attributeValue, quotedWords, webLlmAuthoredName, webLlmElementKind, webLlmElementWords, webLlmStateTokens, webLlmViewTraits, type WebLlmLabelsShown } from "../element";
 import type { WebLlmPageView } from "../keyed-view";
 import { webLlmPageKey } from "../location-key";
 import { webLlmPageHeader } from "../header";
@@ -20,6 +20,7 @@ export function webLlmLeanPageView(evidence: WebLlmPageEvidence, options: WebLlm
   const shownCount = (list: (typeof lists)[number]) => options.shownItems?.get(list.target) ?? list.items.length - startOf(list);
   const hiddenItems = new Set(lists.flatMap((list) => [...list.items.slice(0, startOf(list)), ...list.items.slice(startOf(list) + shownCount(list))]));
   const listByTarget = new Map(lists.map((list) => [list.target, list]));
+  const labels = labelsShown(evidence.elements);
   const omitted = new Set<string>();
   const depth = new Map<string, number>();
   const body: WebLlmPageView["lines"] = [];
@@ -35,7 +36,11 @@ export function webLlmLeanPageView(evidence: WebLlmPageEvidence, options: WebLlm
       continue;
     }
     const ordinary = element.ownText ?? element.text ?? (traits.semantic || element.role === "heading" ? element.name : undefined);
-    const words = traits.control || traits.layer || traits.image ? webLlmElementWords(element) : ordinary || (element.role === "heading" || /^h[1-6]$/u.test(element.tag) ? element.name : undefined) || groups.lineOf(element);
+    // Last, a name the page wrote on the element itself: the entire page reaches the model, an element that says
+    // nothing but its label included (`../element/authored-name.ts`, t1122).
+    const words = traits.control || traits.layer || traits.image
+      ? webLlmElementWords(element)
+      : ordinary || (element.role === "heading" || /^h[1-6]$/u.test(element.tag) ? element.name : undefined) || groups.lineOf(element) || webLlmAuthoredName(element, labels);
     const list = listByTarget.get(element.target);
     const state = webLlmStateTokens(element, webLlmElementKind(element), element.href === undefined ? undefined : webLlmShortAddress(element.href), words);
     const group = groups.groupOf(element);
@@ -64,4 +69,24 @@ export function webLlmLeanPageView(evidence: WebLlmPageEvidence, options: WebLlm
   const view: WebLlmPageView = { key: webLlmPageKey(evidence.location), lines: [...header, ...source, { key: "-", text: "" }, ...body] };
   if (options.source !== undefined) view.source = options.source;
   return view;
+}
+
+/**
+ * How the elements an `aria-labelledby` names stand in this capture (`../element/authored-name.ts`): printed when any
+ * of them is a rendered element with a line of its own, so its words are on the page already.
+ */
+function labelsShown(elements: readonly WebLlmEvidenceElement[]): (ids: readonly string[]) => WebLlmLabelsShown {
+  const byId = new Map<string, WebLlmEvidenceElement>();
+  for (const element of elements) {
+    const id = attributeValue(element, "id")?.trim();
+    if (id !== undefined && id !== "" && !byId.has(id)) byId.set(id, element);
+  }
+  return (ids) => {
+    const named = ids.flatMap((id) => byId.get(id) ?? []);
+    if (named.length === 0) return "absent";
+    return named.some((label) => {
+      const traits = webLlmViewTraits(label);
+      return traits.visible && traits.lineRole !== undefined;
+    }) ? "printed" : "not_printed";
+  };
 }

@@ -18,7 +18,6 @@ import { fakeShadowDom } from "./fake-shadow-dom";
 import { extractList } from "../list-reader";
 import type { ExtractionCheckpoint } from "../../../shared/extraction-continuation";
 import type { WebAutomationExtractListRequest } from "../../types";
-import type { WebAutomationExtractionRejectionObservation } from "@fluxiq-web-extension/domain/client";
 
 /** Never touched: every condition here names a field of the record. */
 const ITEM = {} as Element;
@@ -37,9 +36,8 @@ test("a private condition reads the exact definition term on reordered rows and 
   const seen: (string | null)[] = [null, null];
   assert.deepEqual(rejects!(reordered, {}, seen), []);
   assert.deepEqual(seen, ["Print size", "A5"]);
-  const observations: WebAutomationExtractionRejectionObservation[] = [];
-  assert.deepEqual(rejects!(row([["Paper", "A5"]]), {}, undefined, { observations, page: 1, item: 14 }), [0, 1]);
-  assert.ok(observations.every(({ state, value }) => state === "absent" && value === undefined));
+  // The term is absent, so neither condition reads another row's value in its place.
+  assert.deepEqual(rejects!(row([["Paper", "A5"]]), {}), [0, 1]);
   assert.deepEqual(rejects!(row([["Print size", "A5"], ["Print size", "A4"]]), {}), [0, 1]);
 });
 
@@ -58,17 +56,12 @@ test("a condition's own read of a collapsed field is not refused when another co
   assert.throws(() => rejects!(item, { posted: "March 2026" }), /incomplete_text/u);
 });
 
-test("rejecting predicates preserve the evaluated absent and present-empty values without changing membership", () => {
+// Until t1122 a rejected item also recorded what each condition read on it, for the rejected-row samples nothing
+// has collected since t1106; membership is what remains.
+test("a present-empty or absent value is rejected by the condition that tested it, and only by it", () => {
   const rejects = itemFilterFor({ item: ".card", fields: FIELDS, where: [{ field: "badge", contains: "allowed" }, { field: "price", lessThan: 12 }] });
-  const observations: WebAutomationExtractionRejectionObservation[] = [];
-  assert.deepEqual(rejects!(ITEM, { name: "Record A", badge: "", price: "$17" }, undefined, { observations, page: 2, item: 3 }), [0, 1]);
-  assert.deepEqual(observations.map(({ conditionIndex, state, value }) => ({ conditionIndex, state, ...(value === undefined ? {} : { value }) })), [
-    { conditionIndex: 0, state: "present", value: "" }, { conditionIndex: 1, state: "present", value: "$17" }
-  ]);
-  observations.length = 0;
-  rejects!(ITEM, { name: "Record B", badge: null, price: "$4" }, undefined, { observations, page: 2, item: 4 });
-  assert.equal(observations[0]?.state, "absent");
-  assert.equal(Object.hasOwn(observations[0] ?? {}, "value"), false);
+  assert.deepEqual(rejects!(ITEM, { name: "Record A", badge: "", price: "$17" }), [0, 1]);
+  assert.deepEqual(rejects!(ITEM, { name: "Record B", badge: null, price: "$4" }), [0]);
 });
 
 function rejections(where: Parameters<typeof itemFilterFor>[0]["where"], record: Record<string, string | null>): readonly number[] {
@@ -230,10 +223,10 @@ test("an item every condition held of adds each condition's value once, a few pe
   const rejects = itemFilterFor({ item: ".book", fields: { title: ".title", status: ".status", pages: ".pages" }, where: [{ field: "status", is: "present" }, { field: "pages", lessThan: 400 }] });
   const kept: string[][] = [[], []];
   for (const [title, status, pages] of [["The Long Shore", "On loan", "320"], ["Tidewater", "Available", "280"], ["Salt Marsh", "On loan", "210"], ["Driftwood", "Reserved", "190"], ["Estuary", "Lost", "150"]]) {
-    assert.deepEqual([...rejects!(ITEM, { title: title!, status: status!, pages: pages! }, undefined, undefined, kept)], []);
+    assert.deepEqual([...rejects!(ITEM, { title: title!, status: status!, pages: pages! }, undefined, kept)], []);
   }
   // A row the length bound rejected adds nothing, not even the status it had.
-  assert.deepEqual([...rejects!(ITEM, { title: "Atlas of Tides", status: "Withdrawn", pages: "610" }, undefined, undefined, kept)], [1]);
+  assert.deepEqual([...rejects!(ITEM, { title: "Atlas of Tides", status: "Withdrawn", pages: "610" }, undefined, kept)], [1]);
   assert.deepEqual(kept, [["On loan", "Available", "Reserved"], ["320", "280", "210"]]);
 });
 

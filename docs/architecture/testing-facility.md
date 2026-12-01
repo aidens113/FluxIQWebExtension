@@ -92,11 +92,12 @@ advertises its runnable web node library; Core offers `core.run_node` to run
 those registered nodes, `core.describe_nodes` to read their full definitions
 (each decision is shown the library by name only, plus the nodes the build
 has described; a describe call costs no page capture) and `core.flow_draft` to
-author the Flow. The domain's
-additional `web.detect_repeating_structure` observation names an extraction structure
-without publishing selectors or values; the whole page on request (`core.full_page`)
-lists hidden elements and every attribute, and `web.describe_element`
-prints one element in full (`page-find/`). Both tools observe only. A free
+author the Flow. Every look is retired (user, 2026-11-28: "remove the look
+action entirely"): `web.detect_repeating_structure`, `core.full_page` and
+`web.describe_element` are answered `web.look.retired`, a list read detects its
+own list, and the one domain tool is `web.show_more`, which shows another
+token-sized range of a list the current view shortened (t1103). The describe
+module was removed as dead code (t1122). A free
 initial observation gives the first decision the page already in front of it
 (`tools.ts`, `runsNodes.initial`).
 These operations use the production gateway bridge and require exactly one
@@ -104,16 +105,19 @@ ready, trusted extension with an idle recorder, failing closed on ambiguity.
 The old inspect/navigate/press-only catalog is no longer the build's surface:
 typing, selecting and reading are available through the registered nodes too.
 
-The model receives every page as the compact view, `web-llm-page.v4` (t223; keyed lines under the page's key since t1036, which Core delivers whole once per key and then as what changed):
+The model receives every page as the compact view, `web-llm-page.v5` (t223; keyed lines under the page's key since t1036; the lean current view, delivered whole at each decision, since t1103):
 header lines (`PAGE`, `URL` on a `~` base, `VIEW`, and `COVERING`, `DIALOG`,
 `LOADING` for what stands in front of the page), then one line per element
-that has visible words or is a control, in document order, across every
+that has visible words, a name the page wrote on it (an `aria-label`, `title`
+or `alt`, an `aria-labelledby` whose labels print no line, an `<svg>`'s name;
+t1122) or is a control, in document order, across every
 responding frame and open shadow root: `<handle> <kind> "<words>" <state>`,
 with `[landmark]`, `- i/n` item and `--- below the fold ---` markers. The
 look merges all frames unless a frame is explicitly addressed; a frame that
 does not answer is named in a `FRAMES` header line. No element that qualifies
-is capped, ranked or cut, and everything else on the page is reached through the whole page on request (`core.full_page`, t1036: hidden elements and attributes as extra lines),
-and `web.describe_element`. The structured packet the view
+is ranked or cut; a long repeated list is shortened to a token-sized range with
+a `LIST` line saying how many captured records it holds, and `web.show_more`
+shows another range. The structured packet the view
 is written from (`web-llm-evidence.v2`) stays in the domain, where plan
 resolution, stable handles, the state digest and the repair check read it;
 the same screens apply to both: sensitive controls, secret-shaped strings,

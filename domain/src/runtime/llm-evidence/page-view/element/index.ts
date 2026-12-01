@@ -1,9 +1,10 @@
 // What the page view says about one element, piece by piece: whether it gets a
 // line and as what, its kind word, its words, its state tokens and where it is
-// on the page. Exported so a description of one element (`web.describe_element`)
-// prints an element exactly as the view would.
+// on the page. Exported for the readers that word an element as the view does
+// (a control's state, a press's effect, what a call acted on).
 
 export { attributeValue } from "./attribute-value";
+export { webLlmAuthoredName, type WebLlmLabelsShown } from "./authored-name";
 export { undoubledWords } from "./doubling";
 export { webLlmGroupToken } from "./group-token";
 export { webLlmIconHints } from "./icon-hints";

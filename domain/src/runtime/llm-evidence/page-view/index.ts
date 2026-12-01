@@ -1,7 +1,6 @@
 // The compact page view (t223): a structured packet written as the lines a
-// model reads -- `web-llm-page.v4`, keyed lines under the page's key (t1036) --
-// and the pieces it is written from, so a description of one element prints it
-// exactly as the view does.
+// model reads -- `web-llm-page.v5`, keyed lines under the page's key (t1036),
+// the lean current view since t1103 -- and the pieces it is written from.
 
 export * from "./element";
 export * from "./lean";

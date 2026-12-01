@@ -107,8 +107,11 @@ test("actual exploration and saved replay preserve versioned selection and priva
     assert.equal(automationStudioDatasetCaptureData.of(replayed)?.records.length, 4);
     assert.equal(((replayed as unknown as { outputs: JsonObject }).outputs.records as unknown[]).length, Math.min(limit, 4));
     assert.equal(automationStudioDatasetCaptureData.stageOf(replayed), "read");
-    assert.doesNotMatch(JSON.stringify(read.evidence), /private-saved-row/u);
-    assert.doesNotMatch(JSON.stringify(replayed.evidence), /private-saved-row/u);
+    // The model is shown the rows the read returns -- its selected rows, never the rest of the capture -- within the
+    // model-view allowance (t1122).
+    const selected = (read as unknown as { outputs: JsonObject }).outputs.records as JsonObject[];
+    assert.deepEqual((((read.evidence as JsonObject).read as JsonObject).preview as JsonObject).values, selected);
+    if (limit === 2) for (const evidence of [read.evidence, replayed.evidence]) assert.doesNotMatch(JSON.stringify(evidence), /private-saved-row-b/u, "a row the selection left out");
   }
 });
 

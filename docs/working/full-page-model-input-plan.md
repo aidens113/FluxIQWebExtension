@@ -3,7 +3,7 @@
 Status: Active
 Status detail: Current views, batches, guards, complete capture, review readback and the canonical result data graph (t1110) integrated. Model tools, save/replay over the graph, output presentation (t1112) and reviewed real-site runs (t1109) remain.
 Created: 2026-11-28
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 Owner: Senior supervisor agent
 Scope: Redo how the model sees and uses pages: the entire page every time with only markup syntax removed, no look tools, extraction of an element's whole hierarchy as data, node-based data processing separate from actions, chat text written for people, and an audit of extension logic in Core.
 Paired document: ../!FluxIQ/docs/working/full-page-model-input-plan.md (t1103)
@@ -11,12 +11,18 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 
 ## Current State
 
+- **Five gaps in what the model sees closed (t1122, 2026-12-01), found by the downstream sweep (t1120):**
+  - **A read's rows:** a read shows the model the rows it returned, from the private capture, whole and screened, while they fit the page view's estimated token allowance (20,000, shared in `page-view/lean/allowance.ts`). An address in a shown row may be followed. Since t1106 the model saw counts only. Capture stays complete.
+  - **Named elements:** an element that is not a control but carries an author-written name now prints in the page view (`page-view/element/authored-name.ts`), as "the entire page, no exceptions" requires.
+  - **Printed handles across a restart:** a restarted host restores the handles it printed, with their numbering. A handle whose control is gone is still refused.
+  - **Removed, and repaired:** the unanswered rejected-sample request and the browser collector, and the look's `page-find/` module, are removed (the readers old recordings need stay); two domain test files that failed to load now run, and a load failure now counts as a failure in both runners (t1123).
+  - **Core work these found:**
+    - Core's domain build state refuses or silently drops state past fixed sizes (64 KiB per value, 256 KiB and 64 keys per build, 16 builds per Flow), so a page whose handle numbering is larger is not kept across a restart. Its own task follows.
+    - Core's re-run row comparison reads rows from model-visible evidence, where complete rows no longer are. It goes to t1114, which owns those files.
+
 - **t1112 presenter verified and integrating (2026-11-30, Claude lead):** the resumable JSON walker (`walk.ts`, with `fragments.ts` on it, proved fragment-identical against a frozen copy of the old generator) and the token-bounded presenter (`runtime/model-presentation/`, reusing the UTF-8 bytes / 3 estimator) are built; the lead reran 452 contracts record-set and 45 presenter, real-graph and data-graph tests, fresh package checks and both audits. Versions contracts 0.31.0 / fluxiq 0.64.0. Not yet wired to model tools, completion feedback, the judges or transport: that is the next dependent unit. Report `reports/phase5-output-presentation.md`.
 
-- **t1112 API approved (2026-11-30, Claude lead), proposal `reports/phase5-output-presentation-proposal.md`:** (1) `fragments.ts` is rebuilt on the resumable walker in `walk.ts`, proved byte-identical by an oracle test against a frozen copy of today's generator; no second traversal. (2) `runtime/model-presentation/` is final. (3) The presenter returns finished response text plus its embedded-string byte count. (4) Cursors are re-readable within a generation. (5) No ledger shared with t1113: the environment view's show-more is authorized by its own node ids; both reuse the ceil(UTF-8 bytes / 3) estimator in `runtime/models/limits/token-estimation.ts` and the `{ startIndex, endIndexExclusive }` range shape, and neither adds an estimator. (6) It may update `pure-data-processing.md`; the lead sets contracts 0.31.0 / fluxiq 0.64.0 at integration. Source writes start after the lead merges dev (with t1110) into both t1112 trees.
-
-- **t1112 processed-output presentation:** isolated paired task assigned to full_data_capture via downstream brief phase5-output-presentation.md. It owns a neutral token-bounded retained JSON presenter and, if needed, bounded scalar encoding in the existing portable JSON traversal. Host collection/publication, model tools, both judge adapters and persistence remain dependent owners. t1111 is integrated (Corec07da86d1/downstream8e3b35755); t1110 graph foundation remains under final selection/privacy regression verification. This unit must not claim canonical integration until that dependency reaches dev.
-- **Lanes synchronized after t1115 (2026-11-30):** the four idle test lanes (t1015, t1059, t1060, t1061) and t1109 hold dev `c18ea76fc`; the shared Core is on Core dev `d6877fdb4` with fresh outputs. Every lane's domain, host, browser-host and extension builds pass, and the four idle lanes' test-runner builds pass (`reports/lane-rebuild-2026-11-30-c.md`). t1109 took the merge around its uncommitted, unfinished work (its docs index regenerated); its test-runner build is skipped because that unfinished work does not compile yet, and it is held to be rebriefed onto FluxNode runs after t1114.
+- **Lanes lag dev (2026-12-01):** the shared Core and the flat lanes were last synced after t1115; they are brought to dev together before any further Lab or lane test run (fluxnode-only-plan Current State). t1109 is held, to be rebriefed onto FluxNode runs after t1114.
 
 - **t1110 canonical result data graph integrated (2026-11-30, Claude lead; merged and pushed in both repositories):** final gates passed on the frozen sources (worker report `reports/t1110-final-gates.md`), and the lead reran them: 68/68 canonical cases, 12/12 shared selection/JSON cases, the emitted public smoke (complete undeclared text in private nested output, none in the serialized result) and both full structure audits without baseline growth. Versions fluxiq 0.63.0 / contracts 0.30.1. Next in this plan: model edit/run/inspect tools and save/replay over the graph, t1112 presentation (API proposal in progress), then t1109 real-site runtime. The Core contamination work moves to `environment-definition-plan.md` (user, 2026-11-30: no web concept in Core's logical parts).
 
@@ -170,6 +176,12 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
 - **Chat text:** words come from Core's `runtime/automation-activity/wording/`, the conversations commands, and `@fluxiq/ui-components`. Some messages read like a bot, and some use em dashes.
 
 ## Decisions (lead's, within the user's direction; reversible)
+
+- **t1112's presenter API (approved 2026-11-30; proposal `reports/phase5-output-presentation-proposal.md`).**
+  - `fragments.ts` is rebuilt on the resumable walker in `walk.ts`, proved byte-identical against a frozen copy of the old generator.
+  - `runtime/model-presentation/` returns finished text plus its embedded-string byte count.
+  - Cursors are re-readable within a generation.
+  - There is no ledger shared with t1113: both reuse the ceil(UTF-8 bytes / 3) estimator and the `{ startIndex, endIndexExclusive }` range shape.
 
 - **D1. The page format follows the latest lean-view refinement.** Keep captured visible text, actionable handles, current values and meaningful nesting. Omit code/blob payloads, class/style/tracking noise and empty wrappers; shorten addresses while keeping originals privately. Render complete lists first; only collapse record groups when the model-view token allowance requires it. Explicitly name captured/shown counts, estimate method and retained-data expansion. Keep controls outside records even when non-list content exceeds the allowance. Preview never changes capture, extraction or dataset contents on any path.
 - **D2. Every decision request carries the current lean view whole.** Earlier page copies are replaced by immutable references; datasets retain extracted data. Reuse Core's generic current-view projection. No page diffs, numbered page parts or page budget silently reduce the view.
@@ -493,3 +505,12 @@ Their key metric is total tokens per correctly completed workflow, including ret
   - this document.
 - Validation: not validated: plan only. Phase 0 dispatched read-only the same day.
 - Follow-up: phase 0 and phase 1 reports, then phase 2.
+
+### 2026-12-01 - Five gaps in what the model sees (t1122)
+- Owner: worker-heavy (two rounds), lead (decisions, verification). Brief and report: `full-page-model-input-plan/{briefs,reports}/t1122-page-input-gaps.md`.
+- Changed: domain `runtime/llm-evidence/{tools.ts,stable-handles.ts,node-run/**,page-view/**,plan-resolution/target-packets.ts,observed-state/read-rows-keys.ts,rejection-next/next-sentence.ts}`, `output-nodes/extract-list/dispatch.ts`, `client/index.ts`, `actions/extraction/capture/sample.ts`; `page-find/**` deleted; extension `content/extraction/{list-reader.ts,item-filter.ts,continued-read/read-checkpoint.ts}`, `shared/extraction-continuation.ts`, `rejected-samples.ts` and `item-offer/**` deleted; tests beside each; `docs/architecture/{dataset-captures.md,testing-facility.md}`.
+- Validation: run by the lead on the task branch with dev (t1119) merged in.
+  - `DOMAIN_TEST_BUILD_LABEL=t1122-lead node scripts/test-domain.mjs runtime/llm-evidence/node-run runtime/llm-evidence/page-view runtime/llm-evidence/plan-resolution output-nodes/extract-list client/tests/gateway-command-parameters io/tests/input-model` -> "# tests 1282, # pass 1282, # fail 0".
+  - `EXTENSION_TEST_BUILD_LABEL=t1122-lead node scripts/test-extension.mjs content/extraction content/actions/tests/extract-list shared/tests/extraction-continuation` -> "# tests 629, # pass 629, # fail 0".
+  - Before the merge: the wider domain set -> "# tests 1526, # pass 1517, # fail 9", the 9 in t1114's `recovery-selector-hints`.
+  - Worker: domain check and extension check exit 0. `node scripts/structure-audit.mjs` -> "passed (268 warning(s), 579 baselined)".

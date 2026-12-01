@@ -11,8 +11,6 @@ import type { JsonObject, JsonValue } from "fluxiq/core";
 import {
   WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT,
   WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS,
-  WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_ALONE_ONLY,
-  WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_KEY,
   webAutomationExtractListPagesBeyondOne,
   webAutomationExtractListRequestValue,
   webAutomationExtractListReadSelection,
@@ -98,22 +96,21 @@ function intermediateOnePageRead(sent: JsonObject, request: WebAutomationExtract
 
 /**
  * A list read's parameters asking for only the rows it kept (`answer:
- * "kept"`), and for the rows each condition removed by itself when it has
- * conditions and does not already say; a value that is not a read, as it is.
- * The draft's replay asks with this too
- * (`runtime/llm-evidence/node-run/replay.ts`, t194 w55), so the judge of a
- * build's test is shown what a playback's judge is.
+ * "kept"`); a value that is not a read, as it is. The draft's replay asks with
+ * this too (`runtime/llm-evidence/node-run/replay.ts`, t194 w55), so the judge of
+ * a build's test is shown what a playback's judge is. Until t1122 it also asked
+ * for the rows each condition removed by itself (`rejectedSamples: "alone"`),
+ * which the browser has not collected since t1106 (`ed147b910`), so it is no
+ * longer asked.
  */
-export function webAutomationExtractListAloneRowsAsked(parameters: JsonObject): JsonObject {
+export function webAutomationExtractListKeptRowsAsked(parameters: JsonObject): JsonObject {
   return withFlowAsks(parameters, webAutomationExtractListRequestValue(parameters.extractList));
 }
 
-/** The parameters a Flow's read is sent with: only the rows it kept, and the rows each condition removed by itself (see the header). */
+/** The parameters a Flow's read is sent with: only the rows it kept (see the header). */
 function withFlowAsks(parameters: JsonObject, request: WebAutomationExtractListRequest | undefined): JsonObject {
   if (request === undefined || !isJsonObject(parameters.extractList)) return parameters;
-  const asked = { ...parameters, extractList: { ...parameters.extractList, answer: WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT } };
-  if (!request.where?.length || Object.hasOwn(parameters, WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_KEY)) return asked;
-  return { ...asked, [WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_KEY]: WEB_AUTOMATION_EXTRACT_REJECTED_SAMPLES_ALONE_ONLY };
+  return { ...parameters, extractList: { ...parameters.extractList, answer: WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT } };
 }
 
 /** Add the read minimum without changing authored answer processing or read selection. */

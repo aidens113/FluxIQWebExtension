@@ -1,5 +1,4 @@
 import { webNodeBuildOf, webNodeBuildSlot } from "../build-state";
-import { webNodeDispatchParameters } from "../rejected-rows";
 import { createWebNodeDispatchRecorder, webNodeFrozenLoweredParameters, webNodeFrozenRefreshedParameters } from "./dispatch";
 import { webNodeFrozenJson } from "./json";
 import { webNodeFrozenCommandScope, webNodeFrozenScope } from "./scope";
@@ -24,7 +23,8 @@ export async function createWebNodeFrozenCapture(host: WebNodeFrozenCaptureHost,
   // These pins account for actual implicit scope, and only follow positive capture claims.
   const scoped = observing ? {} : { ...input.parameters, browserTabId: scope!.browserTabId, browserFrameId: scope!.browserFrameId };
   let logical = webNodeFrozenJson(webNodeFrozenLoweredParameters(input.node.actionType, scoped, referenceNow));
-  let base = webNodeFrozenJson(webNodeDispatchParameters(input.node, logical));
+  // The command goes out as it resolved: the rejected-sample request it once added was answered by none (t1122).
+  let base = webNodeFrozenJson(logical);
   const subjectParameters = logical;
   const recorder = createWebNodeDispatchRecorder({ sessionId: input.run.sessionId, actionType: input.node.actionType, referenceNow, parameters: () => logical });
   let valid = true;

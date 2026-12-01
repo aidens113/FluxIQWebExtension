@@ -244,13 +244,13 @@ export type WebLlmTargetPackets = {
   /** Remember a look the model was not shown: as `remember` when it describes the whole page, else its handles only join the page's. */
   rememberLook(scope: WebLlmTargetScope, binding: WebLlmSnapshotBinding, published?: "told"): void;
   /**
-   * A tool's result the model read: each handle it printed at the start of a
-   * line -- a page line, a search match, a description, a detection's `at`, an
-   * answer's handle field -- that a capture of this Flow held is printed
-   * (header). A handle `echoed` names -- a refused call's own input, which a
-   * refusal hands back as the handle it could not use -- is not printed by it.
+   * A tool's result the model read: each handle it printed at the start of a line -- a page line, an answer's handle
+   * field -- that a capture of this Flow held is printed (header). A handle `echoed` names -- a refused call's own
+   * input, which a refusal hands back as the handle it could not use -- is not printed by it.
    */
   printed(scope: WebLlmTargetScope, result: unknown, echoed?: unknown): void;
+  /** This Flow's printed handles, live: a restarted host reads its own back into them (`../node-run/printed-handles/`, t1122). */
+  printedOf(scope: WebLlmTargetScope): Set<string>;
   /** A press flipped a control that shows its state in its words or class, leaving `signature`: later looks read their state against it (CC9). */
   learnToggle(scope: WebLlmTargetScope, signature: WebToggleSignature): void;
   /** Exploration pressed `handle` and the page changed: a press acts on it, whatever its element prints as (header). */
@@ -390,6 +390,7 @@ export function createWebLlmTargetPackets(options: { publication?: "explicit" } 
       const echo = webLlmResultCarriesPageView(result) ? new Set<string>() : webLlmPrintedTargetHandles(echoed, held, "anywhere");
       keepNewest(flow.printed, [...webLlmPrintedTargetHandles(result, held, "line_start")].filter((handle) => !echo.has(handle)), PRINTED_PER_FLOW);
     },
+    printedOf: (scope) => flowOf(scope).printed,
     learnToggle(scope, signature) {
       const flow = flows.get(scopeKey(scope));
       if (flow !== undefined) flow.learned = webPlanLearnedToggles(flow.learned, signature);

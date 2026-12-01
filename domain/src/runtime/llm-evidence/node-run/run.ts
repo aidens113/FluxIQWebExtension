@@ -78,7 +78,7 @@ import type { WebNodeOutcome, WebNodeRanOutcome } from "./outcome";
 import { webLabelledIdentity, webObservedControl } from "./observed-control";
 import { webNodeShownControlWords } from "./control-words";
 import { webAnsweredLayer, webPressClearedLayer, webNodeActedOn, webNodeActedOnCard, webNodeActedOnItem, webNodeNoticedDetail, webNodePageChanges, webNodePageChangeStatement, webPageOwnChanges, webPageUnchanged, webPressChoice, webPressSettled, webPressToggle, webPressToggleSignature } from "./press-effect";
-import { webNodeDispatchParameters, webNodeReadWithRejectedRows } from "./rejected-rows";
+import { webNodeReadWithRejectedRows } from "./rejected-rows";
 import { webNodeHeldFlow, webNodeOpeningPlaces, webNodePreparedEntry, webNodeRepairedFlow } from "./arrival";
 import { webNodeBuildOf, type WebNodeBuildKey } from "./build-state";
 import { webUnshownAddressRefusal } from "./shown-addresses";
@@ -388,7 +388,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     capture = frozen.kind === "ordinary" && adapterValue !== undefined ? await run.frozenExecution?.capture(present<WebNodeFrozenCaptureInput>({ run, node, value, adapterValue, written, parameters: ran, before: current, look: (options) => readablePage(run, run.request, options) })) : undefined;
     // The ordinary and frozen paths join here. Frozen semantic args bypass all
     // target/extraction maps; only a proven current operational locator changes.
-    const dispatchParameters = frozen.kind === "selected" ? webNodeFrozenDispatchParameters(frozen.call, ran) : capture?.parameters ?? webNodeDispatchParameters(node, ran);
+    const dispatchParameters = frozen.kind === "selected" ? webNodeFrozenDispatchParameters(frozen.call, ran) : capture?.parameters ?? ran;
     const reacquire = await webNodeScopedReacquire(run, { definitionId: node.definitionId, handle, parameters: dispatchParameters, before: current, look: (options) => readablePage(run, run.request, options) });
     record.turns = webNodeTurnedLists(run, node.actionType, dispatchParameters); // A press on a list's Next is a page turn, as a Next page is: a lost answer is judged so, a landing moves the list (t1096).
     if (frozen.kind === "selected" && !frozen.consume()) return refusal(undefined, "target_unobserved", undefined, record);
@@ -418,7 +418,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
       // whole of what can honestly be said, whatever the page then answered.
       // A lasting act Core left uncertain and did not repeat says that instead (`./retries/uncertain-outcome.ts`, t361).
       // A Next page whose list is not on this page names the list it was written with (`../action-failure/next-page-list.ts`, t1013).
-      const refused = webNextPageListNamed(webNodeFailureRefusal(result, lastingAct, { actionType: node.actionType, parameters: webNodeDispatchParameters(node, ran) }), written);
+      const refused = webNextPageListNamed(webNodeFailureRefusal(result, lastingAct, { actionType: node.actionType, parameters: ran }), written);
       throw current
         ? await pageRefusal(run.gateway, run.sessionId, run.request, current, refused, run.request.signal, failure, actionability)
         : new RecoverableToolRejection(refused.code, webStartLocationRefusal(run.request.startLocation ?? ""), undefined, refused.personNeeded, failure, actionability);
@@ -479,7 +479,9 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     // rejected-row samples are shown here and taken out of what is `recorded`
     // for the replay, which otherwise keeps the payload as the node answered.
     // The parameters it ran with, so a text filter that dropped numeric rows can say "use atLeast" (`./numeric-text-filter.ts`).
-    const { read: shownRead, recorded } = webNodeReadWithRejectedRows(result.payload as JsonValue | undefined, ran);
+    // A captured read shows the rows it returns while they fit the page view's own token allowance (t1122), so an
+    // address only a shown row holds is one the model was shown (`addresses.ran`, below).
+    const { read: shownRead, recorded } = webNodeReadWithRejectedRows(result.payload as JsonValue | undefined, ran, run.viewAllowance);
     // A list read also names the list it read and the place its pager said, beside its rows (`./list-read/answer-keys.ts`, I3).
     const read = node.proposes ? webListReadAnswerKeys(node.definitionId, shownRead, ran) : undefined;
     run.addresses.ran(buildOf(run), { actionType: node.actionType, parameters: ran, read, location: after?.evidence.location ?? current?.evidence.location });

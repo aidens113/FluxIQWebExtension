@@ -202,9 +202,12 @@ test("a real replacement extraction map cannot change fixed query fields/default
   assert.equal(actual.item, ".original-row");
   assert.equal(actual.now, NOW);
   assert.deepEqual(actual.fields, (capture.parameters.extractList as JsonObject).fields);
-  // The fresh row is complete in the run's private capture; the model's view of the read counts it and shows no value.
-  assert.equal((((result.evidence as JsonObject).read as JsonObject).preview as JsonObject).totalCount, 1);
-  assert.doesNotMatch(JSON.stringify(result.evidence), /Fresh row/u);
+  // The fresh row is complete in the run's private capture; the model's view of the read counts it and, within the
+  // model-view token allowance, shows the row this capture returned (t1122) under the fixed query's own column.
+  const read = (result.evidence as JsonObject).read as JsonObject;
+  assert.equal((read.preview as JsonObject).totalCount, 1);
+  assert.deepEqual((read.preview as JsonObject).values, [{ name: "Fresh row" }]);
+  assert.deepEqual(read.columns, ["name"], "never the replaced map's column");
   // A captured read answers its outputs as the capture it holds (references and receipts), never a row.
   assert.deepEqual(Object.keys(result.outputs ?? {}).sort(), ["datasetCaptures", "recordsCapture", "sourceState"]);
   assert.equal(host.mainCommands().length, 2);

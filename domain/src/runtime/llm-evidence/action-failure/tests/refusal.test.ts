@@ -257,7 +257,8 @@ test("a select asked for an option it does not offer is told where the options a
   assert.equal(refusal.detail?.reason, "option_not_offered");
   assert.match(refusal.detail?.next ?? "", /no option of this select/u);
   assert.match(refusal.detail?.next ?? "", /page view lists its options/u);
-  assert.match(refusal.detail?.next ?? "", /describe_element/u);
+  assert.match(refusal.detail?.next ?? "", /send one of those exactly as value/u);
+  assert.doesNotMatch(refusal.detail?.next ?? "", /describe_element/u, "the retired look is never named to the model (t1122)");
   assert.equal(/leagues/iu.test(JSON.stringify(refusal)), false, "the page's option words do not ride on the refusal");
 });
 

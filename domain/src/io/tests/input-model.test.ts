@@ -277,7 +277,9 @@ const dispatchOnlyOutputs = [
   // A hover (t903) is authored where a page reveals a control only under the
   // pointer; the recorder treats pointer movement as passive evidence
   // (`recording/recorded-step-reader.ts`), so no recorded event produces one.
-  "web.dom.hover"
+  "web.dom.hover",
+  // An element's whole hierarchy as data (t1106, `27c500aa6`; user, 2026-11-28): authored on a node, never recorded.
+  "web.dom.extract_hierarchy"
 ];
 // Every action input names one output. Only the tab switch and the tab close
 // share theirs: both are `web.browser.tab`, told apart by the operation the node carries.

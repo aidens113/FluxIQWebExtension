@@ -71,7 +71,7 @@
 // (`domain/src/actions/extraction/kept-values.ts`): values it already tested,
 // never more of the item.
 
-import { WEB_AUTOMATION_EXTRACT_CONDITION_KEPT_VALUES_MOST, type WebAutomationExtractionRejectionObservation } from "@fluxiq-web-extension/domain/client";
+import { WEB_AUTOMATION_EXTRACT_CONDITION_KEPT_VALUES_MOST } from "@fluxiq-web-extension/domain/client";
 import { automationStudioRecordConditionHolds } from "fluxiq/components/automation";
 import type { WebAutomationExtractItemCondition, WebAutomationExtractListRequest } from "../types";
 import { readField } from "./field";
@@ -114,7 +114,7 @@ export type ExtractItemRejections = readonly number[];
  * held of adds each condition's non-empty value to its list when the list does
  * not hold it yet and is not full.
  */
-export type ExtractItemFilter = ((item: Element, record: ReadRecord, seen?: (string | null)[], capture?: { observations: WebAutomationExtractionRejectionObservation[]; page: number; item: number }, kept?: string[][]) => ExtractItemRejections) | undefined;
+export type ExtractItemFilter = ((item: Element, record: ReadRecord, seen?: (string | null)[], kept?: string[][]) => ExtractItemRejections) | undefined;
 
 /** No condition rejected the item, shared because it is the answer for every row a read keeps. */
 const KEPT: ExtractItemRejections = [];
@@ -130,7 +130,7 @@ export function itemFilterFor(request: WebAutomationExtractListRequest, readSour
   const written = request.where;
   if (written === undefined || written.length === 0) return undefined;
   const conditions = written.map((condition, index) => normalize(condition, index, request));
-  return (item, record, seen, capture, kept) => {
+  return (item, record, seen, kept) => {
     const source = readSource?.();
     // The run's instant when the request carries it, so a relative date is judged as at run end; else this item's own clock.
     const now = request.now ?? Date.now();
@@ -145,10 +145,6 @@ export function itemFilterFor(request: WebAutomationExtractListRequest, readSour
       }
       rejectedBy ??= [];
       rejectedBy.push(index);
-      if (capture) {
-        const declared = entry.value.kind === "read" ? entry.value.reader : normalizeExtractField(entry.value.key, request.fields[entry.value.key]!);
-        capture.observations.push({ conditionIndex: index, state: value === undefined ? "absent" : "present", ...(value === undefined ? {} : { value }), source: entry.value.kind, ...(declared === undefined ? {} : { readKind: declared.kind }), page: capture.page, item: capture.item });
-      }
     }
     // A condition judges the text the page shows. Held to full disclosure
     // after: every condition that read its own value, on an item they all held
