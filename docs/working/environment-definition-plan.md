@@ -1,7 +1,7 @@
 # Environment Definition Plan
 
 Status: Active
-Status detail: Phase 1 (Core API, environment-node identity, view, wiring, provider-free proof) dispatched 2026-11-30; phases 2-5 planned.
+Status detail: Phase 1 (Core API, environment-node identity, view, wiring, provider-free proof) built and verified 2026-11-30 (t1113); phases 2-5 planned.
 Created: 2026-11-30
 Last updated: 2026-11-30
 Owner: Senior supervisor agent
@@ -34,9 +34,17 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   - **FluxNode only:** spec registration, idempotency, act scope, secrets, run events, pins and managed hosts; FluxNode runs are kept in memory only.
   - **Runtime selection:** `AutomationStudioRuntimeBundles` has no production caller (lead checked). A FluxNode's `runtime` is only compared with the process's single bound domain, so one process serves one environment today.
   - **Simulation and drafting:** offline simulation, trials and the framework-drafted Flow run only in older non-default modes (`offline-first`, `offline-trial`, `candidate-trial`, `project`), per the map, which did not trace them in detail. The default Answer First attempt does exploration, repair, replay and zero-call reuse inside itself. Read against the user's rules "One live exploration, then simulation" (2026-11-03) and "The framework drafts the Flow" (2026-11-25, recorded as not built), this is a gap, to be traced before phase 2 relies on simulation.
-- **Phase 1 is today's unit:** Core's `defineEnvironment`, the identity system, the view and the wiring, proven provider-free with a made-up environment, plus a downstream equivalence test against the web scorer. The web domain does not move in phase 1 (phase 2).
-- **Running beside it:** the data graph's final gates (t1110), which touch none of these files.
-- **Assigned:** phase 1 to one sub-supervisor on paired task t1113 (`fxwork/t1113/`), brief `environment-definition-plan/briefs/phase1-supervisor.md`; t1110's final gates to one worker, brief `full-page-model-input-plan/briefs/t1110-final-gates.md` in the t1110 tree.
+- **Phase 1 is built and verified (t1113, 2026-11-30).** Core has `defineEnvironment`, `registerEnvironment`, the identity engine (client weights, `n…` ids kept across views, retired ids refused, ambiguity refused), the view (only `showToModel` attributes plus each node's actions), `fluxiq.runtimeBundles`, `createEnvironmentClient` and `createTestEnvironmentClient`, and default-export host modules in both loaders. A made-up kiosk environment's FluxNode ran through the same FluxNode runner and Answer First path the web uses: explored to `achieved`, then replayed by identity after every control moved with 0 decisions (0 calls with `judge: "off"`). The web scorer's 8 fixtures pick the same candidate through Core's engine. The 16 web-only pieces the parity run passed through are tabled in `environment-definition-plan/reports/phase1/w5a-parity-proof.md` for phases 2 to 4. Supervisor report: `environment-definition-plan/reports/phase1-supervisor.md`.
+- **Lead's answers to phase 1's open questions (2026-11-30), not the user's words:**
+  1. A replay with the judge on still pays one judge call, as the web does today. Unchanged here: `judge` becomes an ordinary setting under the fluxnode-only plan's phase E, so a person or a FluxNode can turn it off for a proven Flow.
+  2. An act-only task must call `core.set_result_processing` with `process: null` before Core accepts its completion. Moved to phase 2: a task that asks for no data finishes without that call, since chat requests become FluxNode runs and most of them only act.
+  3. Kept: a candidate that shares no weighted attribute with the saved node is never that node, nor its rival.
+  4. Kept: `compare` is inferred from each value, so an author whose values can change kind (3 and "3") declares `compare`. The phase D docs pass says so.
+  5. Kept: a short changing label keeps its id only when stable attributes carry enough weight (`"Total 12.50"` to `"Total 14.00"` scores 0.324 against 0.35 under the kiosk weights). The docs advise giving stable attributes weight.
+  6. Done in t1113: `z` is re-exported from `@fluxiq/contracts/environment-nodes` (and already from `fluxiq/automation`), the examples import it from FluxIQ, and the client fixture no longer reaches into contracts' `node_modules`. An author's own zod 4 cannot then break action parameters.
+  7. A node parameter bound to `$row` is refused for now. Phase 2 needs it (the web's row-bound steps), so it is a phase 2 requirement.
+- **Hand-overs to t1114 (sent 2026-11-30):** delete t1113's temporary `framework/environments/permission/act-consequences.ts` for t1114's exported table (T2); replace the local `FluxIQServerConnection` in `client-gateway-websocket/src/environment-client/` with the contracts type; call `environmentScopeAllows` and the `scope.start` check at FluxNode start, failing closed (T1).
+- **Core dev defect found while verifying (not t1113's):** `packages/contracts/src/tests/runtime.test.ts` "independently importable boundary" fails on Core dev since t1106 (`f506cae45`), because `records.ts` re-exports `dataset-captures/digest.ts`, which imports `@noble/hashes`. It is fixed as its own change after t1113 merges, since both edit `packages/contracts/package.json`.
 
 ## Why The Web Domain Moves In Phase 2, Not Today
 
@@ -178,6 +186,8 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
   4. FluxNode runs persisted, not held only in memory, so the chat's history survives a restart;
   5. a stable canonical name from the person's words, so "the same request runs with zero calls" holds under name plus spec hash.
 - The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver. A FluxNode's `runtime` selects its environment through `registerEnvironment`, which is what `AutomationStudioRuntimeBundles` was built for and never got, so one process can serve several environments.
+- Node parameters bound to `$row` (refused in phase 1), so row-bound steps work for every environment.
+- A task that asks for no data completes without a `core.set_result_processing` call (phase 1 found act-only tasks must send `process: null`).
 - Before any of this relies on simulation: trace whether the default Answer First attempt runs the offline simulation and the framework draft the user's rules call for, and if not, bring them into it.
 - Proof: the eight recorded real pages render with no lost text or controls and comparable estimated tokens; the extension and domain suites; one reviewed live run.
 
@@ -212,3 +222,7 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 ### 2026-11-30 - Planned on the user's instruction
 - Changed: AGENTS.md in both repositories (the user's rules, in their words); this document.
 - Validation: not validated: plan only. Phase 1 dispatched the same day.
+
+### 2026-11-30 - Phase 1 verified by the lead (t1113)
+- Changed: Core and downstream `task/t1113-environment-definition` (committed and pushed; not yet merged, waiting on the lead's independent review); this document (answers to phase 1's open questions, phase 2 additions).
+- Validation: in `fxwork/t1113/!FluxIQ/packages/fluxiq`, `pnpm.cmd exec vitest run src/framework/environments src/framework/tests/environment-fluxnode-parity.test.ts src/tests/environment-host-module.test.ts src/runtime/environment-nodes src/runtime/target-matching src/platform/panel/host-modules` -> "Test Files 31 passed (31), Tests 159 passed (159)"; the matcher's other callers (`output-dispatch/tests/prepare-action.test.ts`, `automation-service/tests/{native-node-runtime,io-bridge,io-policy}.test.ts`, `runtime/native-nodes`, `runtime/output-dispatch`) -> "4 passed, 87 passed"; `client-gateway-websocket` `vitest run` -> "33 passed, 248 passed"; contracts `vitest run src/environment-nodes` -> "6 passed, 23 passed"; contracts whole `vitest run` -> 1 failed of 1260, `src/tests/runtime.test.ts`, which fails identically on Core dev `5206f4085` (pre-existing, t1106); downstream `DOMAIN_TEST_BUILD_LABEL=t1113-lead node scripts/test-domain.mjs element-fingerprint/tests` -> "# pass 34, # fail 0"; `FLUXIQ_BUILD_FORCE=1 pnpm.cmd --filter @fluxiq/contracts check` and `--filter @fluxiq/client-gateway-websocket check` -> exit 0; `fluxiq` check -> exit 0 (stamp reuse); `node scripts/structure-audit.mjs` -> Core "passed (591 warning(s), 1747 baselined)", downstream "passed (267 warning(s), 579 baselined)".
