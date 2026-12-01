@@ -37,7 +37,7 @@ const press: BrowserActionCommand = { commandId: "cmd-press", actionType: "web.d
 /** The command as the reconciliation is told of it. */
 const begun = { commandId: press.commandId, actionType: press.actionType };
 
-function harness(area: ClientGatewayStorageArea, queued: readonly ClientGatewayActionResult[] = []) {
+function harness(area: ClientGatewayStorageArea, queued: readonly ClientGatewayActionResult[] = [], overrides: Partial<ServerCommandChannelDeps> = {}) {
   const log: string[] = [];
   const sent: Array<{ type: string; payload: unknown }> = [];
   const runtimeStatus = new RuntimeStatusTracker();
@@ -72,14 +72,20 @@ function harness(area: ClientGatewayStorageArea, queued: readonly ClientGatewayA
     recordEvent: async () => undefined,
     stopRecording: async () => undefined,
     disconnect: () => undefined,
-    reconciliation
+    reconciliation,
+    ...overrides
   };
   return { channel: new ServerCommandChannel(deps), reconciliation, log, sent, runtimeStatus };
 }
 
-/** The stand-in for `chrome.storage.session`: it outlives the worker, so it is marked durable as `../record-area.ts` marks the real one. */
+/** The stand-in for `chrome.storage.session`: it outlives the worker, and a new one is what the browser gives after it closes. */
 function sessionArea(): ClientGatewayStorageArea {
-  return { ...clientGatewayMemoryArea(), durable: true };
+  return clientGatewayMemoryArea();
+}
+
+/** A server message on `sessionId`, which is how the channel learns the browser holds that session. */
+async function holdSession(h: ReturnType<typeof harness>, sessionId: string): Promise<void> {
+  await h.channel.handleMessage({ id: `m-hold-${sessionId}`, type: "server.ping", protocolVersion: "0.1", timestamp: 1, sessionId, payload: { nonce: "n" } } as ClientGatewayServerMessage);
 }
 
 function reconcileRequest(commandId: string, question: Omit<ReconcileRequest["payload"], "commandId"> = {}): ReconcileRequest {
@@ -142,11 +148,12 @@ test("unknown, never not_seen: a command an earlier worker received and answered
 test("retired: once Core says a command is settled for good, the browser forgets exactly that one", async () => {
   const area = sessionArea();
   const h = harness(area);
+  await holdSession(h, "session-1");
   await h.reconciliation.begin(begun, { tabId: 3 });
   await sendResult(h);
   await h.reconciliation.begin({ commandId: "cmd-other", actionType: "web.dom.click" }, { tabId: 3 });
   await h.channel.handleMessage({ id: "m-retire", type: "server.retire_commands", protocolVersion: "0.1", timestamp: 1, payload: { commandIds: ["cmd-press"] } } as ClientGatewayServerMessage);
-  assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "not_seen" });
+  assert.deepEqual(await ask(h, "cmd-press", { sessionId: "session-1" }), { commandId: "cmd-press", state: "not_seen" });
   assert.deepEqual(await ask(h, "cmd-other"), { commandId: "cmd-other", state: "running" });
   assert.deepEqual(Object.keys(await area.get(null)).filter((key) => key.endsWith("cmd-press")), []);
 });
@@ -160,9 +167,58 @@ test("a browser without session storage never answers not_seen for a command sen
   assert.deepEqual(await ask(h, "cmd-new", { sessionId: "session-now" }), { commandId: "cmd-new", state: "not_seen" });
 });
 
+test("a browser restart empties the area, and a lasting act on the earlier session is then answered unknown, never not_seen", async () => {
+  const before = harness(sessionArea());
+  await holdSession(before, "session-before");
+  assert.deepEqual(await ask(before, "cmd-send", { sessionId: "session-before", actionType: "web.dom.click" }), { commandId: "cmd-send", state: "not_seen" }, "while its area holds the session, it vouches");
+  const after = harness(sessionArea());
+  await holdSession(after, "session-after");
+  assert.deepEqual(await ask(after, "cmd-send", { sessionId: "session-before", actionType: "web.dom.click" }), { commandId: "cmd-send", state: "unknown", lasting: true });
+  assert.deepEqual(await ask(after, "cmd-new", { sessionId: "session-after" }), { commandId: "cmd-new", state: "not_seen" }, "and still vouches for the session it recorded itself");
+});
+
+test("a declaration makes the browser forget an id Core will not ask about, and keeps the ids it names", async () => {
+  const area = sessionArea();
+  const h = harness(area);
+  await holdSession(h, "session-1");
+  await h.reconciliation.begin(begun, { tabId: 3 });
+  await sendResult(h);
+  await h.reconciliation.begin({ commandId: "cmd-other", actionType: "web.dom.click" }, { tabId: 3 });
+  await h.reconciliation.settled({ commandId: "cmd-other", status: "succeeded", startedAt: 1, completedAt: 2 });
+  await holdSession(h, "session-2");
+  const declaration = (commands: Array<{ commandId: string; sessionId: string }>) =>
+    ({ id: "m-declare", type: "server.outstanding_commands", protocolVersion: "0.1", timestamp: 1, sessionId: "session-2", payload: { sessionId: "session-2", commands } }) as ClientGatewayServerMessage;
+  await h.channel.handleMessage(declaration([{ commandId: "cmd-other", sessionId: "session-1" }]));
+  assert.deepEqual(Object.keys(await area.get(null)).filter((key) => key.endsWith("cmd-press")), [], "the id Core did not name is forgotten");
+  assert.deepEqual(Object.keys(await area.get(null)).filter((key) => key.endsWith("cmd-other")).length > 0, true, "the id it named is kept");
+});
+
+test("a declaration that cannot be read forgets nothing", async () => {
+  const area = sessionArea();
+  const h = harness(area);
+  await holdSession(h, "session-1");
+  await h.reconciliation.begin(begun, { tabId: 3 });
+  await sendResult(h);
+  const before = Object.keys(await area.get(null)).sort();
+  await h.channel.handleMessage({ id: "m-bad", type: "server.outstanding_commands", protocolVersion: "0.1", timestamp: 1, sessionId: "session-2", payload: { sessionId: "session-2", commands: [{ commandId: 7 }] } } as unknown as ClientGatewayServerMessage);
+  const after = Object.keys(await area.get(null)).sort();
+  assert.deepEqual(after.filter((key) => key.includes("cmd-press")), before.filter((key) => key.includes("cmd-press")));
+});
+
+test("a command begun on a session is tagged with it", async () => {
+  const area = sessionArea();
+  // The action stops at its first boundary, before the runtime router, which has no browser here.
+  const h = harness(area, [], { captureActionBoundary: async () => { throw new Error("stop before the router"); } });
+  await holdSession(h, "session-1");
+  await assert.rejects(h.channel.handleCommand({ command: "execute_action", action: press } as ServerCommandPayload, "m-tagged"), /stop before the router/u);
+  const mark = (await area.get(null))["fluxiq.commandSeen.cmd-press"] as { sessionId?: string } | undefined;
+  assert.equal(mark?.sessionId, "session-1");
+});
+
 test("not_seen: a command this browser never received, and a copy arriving afterwards is refused, not run", async () => {
   const h = harness(sessionArea());
-  assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "not_seen" });
+  await holdSession(h, "session-1");
+  assert.deepEqual(await ask(h, "cmd-press", { sessionId: "session-1" }), { commandId: "cmd-press", state: "not_seen" });
 
   h.log.length = 0;
   h.sent.length = 0;
@@ -172,7 +228,7 @@ test("not_seen: a command this browser never received, and a copy arriving after
   assert.equal(refused.status, "failed");
   assert.equal(refused.failure?.effect, "unacted");
   assert.equal(refused.payload?.status, "not_seen");
-  assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "not_seen" }, "and asked again, it is still not seen");
+  assert.deepEqual(await ask(h, "cmd-press", { sessionId: "session-1" }), { commandId: "cmd-press", state: "not_seen" }, "and asked again, it is still not seen");
 });
 
 test("a command that has arrived but not yet begun is running, so Core is never told not_seen for it", async () => {

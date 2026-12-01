@@ -514,15 +514,31 @@ accepted and is refined with the tab and Chrome's `documentId` just before
 An id answered `not_seen` is refused from then on with the domain's
 `webAutomationNotSeenActionResult`. Core's question may carry the session the command was sent
 on, its action type and its parameters (`ServerCommandChannel` passes them to `reconcile` and
-notes each session from `session_ready` and from every message's envelope). Core tells the
-extension a command is settled with `server.retire_commands`, which the channel hands to
-`reconciliation.retire`; until then the extension keeps its answer and received mark for the
-command, with no count limit. The `chrome.storage.session` area is marked `durable`
-(`in-flight/record-area.ts`). A browser without it (Firefox before 115) keeps the records in
-Core's memory area, which is not marked durable: a repeated id is still answered, but a worker
-that stops takes its records with it, so for a command from a session it never held the client
-answers `unknown`, with `lasting` from the domain's committing rule, instead of `not_seen`.
-Core settles `unknown` with `lasting: false` as a retryable failure that did nothing
+notes each session from `session_ready` and from every message's envelope, and tags each command
+it begins with the session it came on). Core tells the extension a command is settled with
+`server.retire_commands`, which the channel hands to `reconciliation.retire`; Core sends it only
+to a session that is live and ready, and keeps nothing for a browser that is away. Instead, when
+a session becomes ready and before any command on it, Core sends `server.outstanding_commands`:
+every earlier command it may still ask about, with the session each was sent on. The channel reads
+it with `clientGatewayReadDeclaration` and hands it to `reconciliation.declared`, which forgets
+what the browser kept from before that session and the declaration does not name (kept answers,
+received marks, session records), and never anything received on a session still open or a
+command still running. A payload that cannot be read is ignored, so nothing Core may still ask
+about is let go. Until one of these arrives the extension keeps its answer and received mark for
+a command, with no count limit.
+
+How far the browser vouches. Each session the channel holds is recorded in the same storage
+area as the received marks, one key per session, and the browser answers `not_seen` only for a
+command sent on a session that area recorded. `chrome.storage.session` is emptied when the
+browser closes, so after a restart the area vouches for nothing it did not record itself: a
+question about an earlier session is answered `unknown`, with `lasting` from the domain's
+committing rule. A session on which a command could not be recorded before it was carried out is
+no longer vouched for, in memory at once and in storage by removing its record. The channel ends
+a session when its socket stops being connected or another session replaces it; the record stays
+until a declaration lets it go. A browser without session storage (Firefox before 115) keeps all
+of this in Core's memory area: a repeated id is still answered, but a worker that stops takes its
+records with it, and the next worker vouches only for the sessions it holds itself
+(`in-flight/record-area.ts`). Core settles `unknown` with `lasting: false` as a retryable failure that did nothing
 (`client_gateway.command_unknown_not_lasting`); the output dispatcher reads that result as an
 interrupted act (`client/interrupted-action/dispatch-reading.ts`), and a typed submit, or any act
 the domain counts as committing, stays `unknown` whatever Core said. The client declares the behaviour as

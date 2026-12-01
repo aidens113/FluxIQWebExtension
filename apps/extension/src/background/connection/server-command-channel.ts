@@ -7,7 +7,7 @@
 // event as well as a reply -- so the methods that start a command and the
 // methods that report its outcome only make sense beside each other.
 
-import type { ClientGatewayCommandReconciliation, ClientGatewayHostLeaseLedger, ClientGatewayReconcileQuestion } from "@fluxiq/client-gateway-websocket";
+import { clientGatewayReadDeclaration, type ClientGatewayCommandReconciliation, type ClientGatewayHostLeaseLedger, type ClientGatewayReconcileQuestion } from "@fluxiq/client-gateway-websocket";
 import type { ClientGatewayTraceResultMetadata } from "fluxiq/client-gateway";
 import type { ClientGatewayActionProgress } from "@fluxiq/contracts/client-gateway";
 import {
@@ -123,6 +123,8 @@ export type ServerCommandChannelDeps = {
 export class ServerCommandChannel {
   private readonly reconciliation: ClientGatewayCommandReconciliation;
   private readonly hostLeases: ClientGatewayHostLeaseLedger;
+  /** The session this channel holds: the one the latest server message came on, until its socket closes. Commands are tagged with it. */
+  private heldSession: string | undefined;
   /** The commands Core asked to trace, noted off the raw message before the command runs. */
   private readonly traced = new TracedCommands();
   /** The running commands whose waits are told to Core, until each one's result is sent (t1099, `action-progress/`). */
@@ -132,7 +134,11 @@ export class ServerCommandChannel {
   constructor(private readonly deps: ServerCommandChannelDeps) {
     this.reconciliation = deps.reconciliation ?? ownReconciliation(deps);
     this.hostLeases = deps.hostLeases ?? sessionHostLeaseLedger();
-    deps.gateway.on?.("close", () => this.captures.disconnect());
+    deps.gateway.on?.("close", () => {
+      this.captures.disconnect();
+      // A close of a socket this connect already replaced arrives while the new one is connected; it ends nothing.
+      if (deps.gateway.state() !== "connected") this.sessionClosed();
+    });
   }
 
   async handleMessage(message: ClientGatewayServerMessage): Promise<void> {
@@ -145,7 +151,7 @@ export class ServerCommandChannel {
     // action mapping drops `metadata`, where Core asks for a trace.
     this.traced.note(message);
     // The session a message came on is this browser's: a command sent on it would have been seen here.
-    if (typeof message.sessionId === "string") this.reconciliation.sessionReady(message.sessionId);
+    if (typeof message.sessionId === "string") await this.holdSession(message.sessionId);
 
     if (message.type === "server.ping") {
       this.deps.gateway.noteMessageReceived();
@@ -215,6 +221,14 @@ export class ServerCommandChannel {
       return;
     }
 
+    // Core declaring every earlier command it may still ask about, as a session became ready: the rest is forgotten.
+    // A payload that cannot be read is ignored, so nothing Core may ask about is let go.
+    if (message.type === "server.outstanding_commands") {
+      const declaration = clientGatewayReadDeclaration(message.payload);
+      if (declaration !== undefined) await this.reconciliation.declared(declaration).catch((error: unknown) => this.inFlightRecordFailed(error));
+      return;
+    }
+
     if (message.type === "server.set_active_tab") {
       await this.handleCommand({ ...message.payload, command: "set_active_tab" }, message.id);
       return;
@@ -226,7 +240,7 @@ export class ServerCommandChannel {
   }
 
   async handleSessionReady(message: SessionReadyMessage): Promise<void> {
-    this.reconciliation.sessionReady(message.payload.sessionId);
+    await this.holdSession(message.payload.sessionId);
     await this.deps.persistSession(compactObject({
       ...this.deps.session(),
       sessionId: message.payload.sessionId,
@@ -339,7 +353,7 @@ export class ServerCommandChannel {
       // options, which are never kept) and the tab it is meant for.
       const tabId = this.deps.page.tabId();
       await this.reconciliation.begin(
-        { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined },
+        { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined, sessionId: this.heldSession },
         tabId === undefined ? undefined : { tabId }
       ).catch((error: unknown) => this.inFlightRecordFailed(error));
       // What the command waits on is told to Core while it runs, and never after its result (t1099).
@@ -399,6 +413,26 @@ export class ServerCommandChannel {
     const documentId = await frameDocumentId(tabId, frameId);
     this.captures.dispatched(commandId, { tabId, frameId, ...(documentId !== undefined ? { documentId } : {}) });
     await this.reconciliation.placed(commandId, documentId === undefined ? { tabId } : { tabId, documentId }).catch((error: unknown) => this.inFlightRecordFailed(error));
+  }
+
+  /**
+   * The session now held, recorded in the reconciliation's storage before any
+   * command on it is begun. The session this replaces has ended. The record is
+   * started at once, so messages after this one find it already under way; a
+   * failed write is reported and tried again by the next message, and until it
+   * lands nothing on the session is vouched for.
+   */
+  private async holdSession(sessionId: string): Promise<void> {
+    if (this.heldSession !== undefined && this.heldSession !== sessionId) this.reconciliation.sessionEnded(this.heldSession);
+    this.heldSession = sessionId;
+    await this.reconciliation.sessionReady(sessionId).catch((error: unknown) => this.inFlightRecordFailed(error));
+  }
+
+  /** The socket the held session ran on closed: the session is over, and its record stays until a declaration lets it go. */
+  private sessionClosed(): void {
+    if (this.heldSession === undefined) return;
+    this.reconciliation.sessionEnded(this.heldSession);
+    this.heldSession = undefined;
   }
 
   /**
