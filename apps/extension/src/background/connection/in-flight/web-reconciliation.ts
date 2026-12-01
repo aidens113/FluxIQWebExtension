@@ -16,6 +16,13 @@
 // by an upgrade still finds what the one before it kept. A record's place is
 // the tab and document the command went to (`./frame-document.ts`); it never
 // holds a value the command carried or a page address.
+//
+// What is kept of a command lives until Core retires it
+// (`server.retire_commands`), with no count and no timer. The browser vouches
+// that a command never reached it only as far back as its storage reaches: an
+// area marked `durable` (session storage, which outlives the worker) reaches
+// back across worker restarts; the memory stand-in reaches back only to the
+// sessions this worker held, and anything older is answered `unknown`.
 
 import {
   ClientGatewayCommandReconciliation,
@@ -41,6 +48,7 @@ export function webCommandReconciliation(
   return new ClientGatewayCommandReconciliation({
     store: new ClientGatewayInFlightRecordStore(deps.area),
     seen: new ClientGatewaySeenCommandStore(deps.area),
+    durable: deps.area.durable === true,
     queuedResult: deps.queuedResult,
     send: deps.send,
     commits: (actionType, parameters) => webAutomationActionCommits(actionType, parameters),

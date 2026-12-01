@@ -7,7 +7,7 @@
 // event as well as a reply -- so the methods that start a command and the
 // methods that report its outcome only make sense beside each other.
 
-import type { ClientGatewayCommandReconciliation, ClientGatewayHostLeaseLedger } from "@fluxiq/client-gateway-websocket";
+import type { ClientGatewayCommandReconciliation, ClientGatewayHostLeaseLedger, ClientGatewayReconcileQuestion } from "@fluxiq/client-gateway-websocket";
 import type { ClientGatewayTraceResultMetadata } from "fluxiq/client-gateway";
 import type { ClientGatewayActionProgress } from "@fluxiq/contracts/client-gateway";
 import {
@@ -144,6 +144,8 @@ export class ServerCommandChannel {
     // Synchronously, before the socket dispatches the command itself: the
     // action mapping drops `metadata`, where Core asks for a trace.
     this.traced.note(message);
+    // The session a message came on is this browser's: a command sent on it would have been seen here.
+    if (typeof message.sessionId === "string") this.reconciliation.sessionReady(message.sessionId);
 
     if (message.type === "server.ping") {
       this.deps.gateway.noteMessageReceived();
@@ -201,7 +203,15 @@ export class ServerCommandChannel {
     // Core asking what became of a command whose answer never reached it (Core
     // C8): answered from what this browser kept, never by running anything.
     if (message.type === "server.reconcile_command") {
-      await this.answerReconcile(message.payload.commandId);
+      const { commandId, ...question } = message.payload;
+      await this.answerReconcile(commandId, question);
+      return;
+    }
+
+    // Core saying these commands are settled for good: exactly these are forgotten, and nothing else is ever let go.
+    if (message.type === "server.retire_commands") {
+      const ids = Array.isArray(message.payload?.commandIds) ? message.payload.commandIds.filter((id): id is string => typeof id === "string") : [];
+      await this.reconciliation.retire(ids).catch((error: unknown) => this.inFlightRecordFailed(error));
       return;
     }
 
@@ -216,6 +226,7 @@ export class ServerCommandChannel {
   }
 
   async handleSessionReady(message: SessionReadyMessage): Promise<void> {
+    this.reconciliation.sessionReady(message.payload.sessionId);
     await this.deps.persistSession(compactObject({
       ...this.deps.session(),
       sessionId: message.payload.sessionId,
@@ -374,8 +385,8 @@ export class ServerCommandChannel {
     return refusal;
   }
 
-  private async answerReconcile(commandId: string): Promise<void> {
-    const answer = await this.reconciliation.reconcile(commandId).catch((error: unknown) => {
+  private async answerReconcile(commandId: string, question: ClientGatewayReconcileQuestion): Promise<void> {
+    const answer = await this.reconciliation.reconcile(commandId, question).catch((error: unknown) => {
       this.inFlightRecordFailed(error);
       // A browser that cannot read what it kept cannot say; `unknown` never lets Core act again.
       return { commandId, state: "unknown" as const };
