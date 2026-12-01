@@ -39,10 +39,15 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
     - t1114 owns `service.ts`, the native-nodes target-hooks type, `programs/_shared/runtime.ts`, the FluxNode service, the conversations and the chat package.
     - The public-barrel narrowing waits for t1113's merge.
     - The Lab lane stays off t1109's half-written files.
-- **Core dev is not green (found 2026-12-01; t1117).** A broad run found 55 failing tests in 30 files on Core dev `7552e2f93`. They are real assertion failures left by merges gated only on narrow checks (wording strings, a node registry count, a drifted IAM catalog, JSON serialization).
-  - t1117 (`fxwork/t1117/`, brief `fluxnode-only-plan/briefs/t1117-core-dev-sweep.md`) runs Core's whole test run as the day's first full sweep and fixes every failure at its cause.
-  - Four failing files in t1114's paths go to t1114: the panel-assistant `register` and `project-chat` tests, the conversations `panel-assistant` test, and the FluxNode `managed-hosts` test.
-  - t1113 keeps its own paths, and its second review fix round also owns Core's command reconciliation stores, so t1114 stays off them.
+- **Core dev is green outside t1114's paths (t1117, 2026-12-01).** The day's first full Core sweep found real failures left by merges gated only on narrow checks. t1117 fixed each at its cause:
+  - three product bugs: a receipted act consumed after its records failed to save, Core's retry rows shown as the model's narration, and action batches repeating their explanations;
+  - tests that lagged a rule change;
+  - a drifted IAM catalog;
+  - a readback that ran two SQL statements per stored chunk.
+- **Left for t1114:** the panel-assistant `register` and `project-chat` tests, the conversations `panel-assistant` test, FluxNode `managed-hosts`, 12 `ui-components` chat tests (em dashes), and `generated-module.test.ts` (regenerate the assistant tools after its endpoint changes). Phase B reports them fixed in its tree.
+- **Follow-ups (Core):**
+  - The capture readback reopens the project database and writes `automation_schema_state` for every page.
+  - `browser-export`, apps/web `environment-routes` and `web-workspaces` time out, or hit a locked SQLite file, only under the full parallel run. The cause is not yet traced, and no timeout was raised.
 - **Downstream dev is not green either (found 2026-12-01).** A run of the domain's `runtime/llm-evidence`, `io` and `client` tests on dev `3c16fe6c7` failed 96 of 2,057. t1118 fixed seven of them (one product regression from t1103, tests that lagged t1106), leaving 89 there. The day's downstream full sweep and a fix-forward task follow, outside t1113's and t1114's paths.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
@@ -145,3 +150,14 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 - Owner: worker (causes and fixes), lead (verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1118-domain-dev-red.md`.
 - Changed: `domain/src/client/tests/structure-detection-wire.test.ts` (21 action types since t1106 added `web.dom.extract_hierarchy`); `domain/src/io/tests/gateway-output-dispatcher-definition.test.ts` (reads now need a complete capture under a build scope, since t1106); `domain/src/runtime/llm-evidence/{plan-resolution/target-packets.ts,tools.ts,node-run/press-effect/self-change/watch.ts}`: a product regression from t1103, where the cleared way-out handles the model is told by name were never marked shown, so a saved step naming one was refused. Only those handles count as shown; every other path keeps the rule that a handle the model never saw is refused.
 - Validation: `DOMAIN_TEST_BUILD_LABEL=t1118 node scripts/test-domain.mjs client/tests/structure-detection-wire io/tests/gateway-output-dispatcher` -> "# tests 60, # pass 60, # fail 0" (55 of 60 before); lead's side-by-side run of `runtime/llm-evidence/ io/ client/` -> dev "# tests 2057, # pass 1961, # fail 96", t1118 "# pass 1968, # fail 89", no failure only on t1118; `pnpm --filter @fluxiq-web-extension/domain check` -> exit 0; `node scripts/structure-audit.mjs` -> "passed (267 warning(s), 579 baselined)".
+
+### 2026-12-01 - Core dev sweep and fix forward (t1117)
+- Owner: sub-supervisor with seven Sonnet and two Opus workers; lead (verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1117-core-dev-sweep.md`.
+- Changed (Core): `ui/activity-status/{pacer.ts,run-retry.ts,model/{index.ts,narration.ts}}`, `runtime/llm/action-batch/grammar/schema.ts`, `components/automation/data/result-graph/nodes/{source,step,expression}.ts`, `engine/automation/{node-execution/attempt.ts,source-capture/publish.ts}`, `framework/persistence/automation/project/dataset-capture-readback/page.ts`, the IAM catalog (regenerated with `FLUXIQ_REGENERATE_IAM_CATALOG=1`), `docs/architecture/automation-studio/result-data-graphs.md`, 20 fluxiq tests and two apps/web tests; contracts 0.33.1, fluxiq 0.65.1.
+- Validation: Core `pnpm test` sweep on `7552e2f93` -> fluxiq 18 + 9 failing files, ui-components 6 (t1114's chat), web 3 (supervisor). The lead's runs, on the task branch with Core dev (t1113) merged in:
+  - fluxiq `FLUXIQ_TEST_GROUP=parallel vitest run <the 25 fixed files, plus ui/activity-status, action-batch, result-graph, node-execution, source-capture, dataset-capture-readback, platform/iam, framework/environments>` -> "98 passed, 889 passed".
+  - The same with `real-sql` -> "16 passed, 93 passed".
+  - Before the merge, `real-sql` `vitest run --changed HEAD` -> "4 failed | 408 passed (412)", the 4 being t1114's files.
+  - apps/web `vitest run deferred-resources.test.ts build.test.mjs` -> "2 passed, 9 passed".
+  - `readback.test.ts` -> "6 passed", the 10,002-record case in 5,936 ms.
+  - Core `node scripts/structure-audit.mjs` -> "passed (591 warning(s), 1747 baselined)".
