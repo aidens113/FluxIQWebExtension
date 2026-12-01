@@ -129,8 +129,9 @@ test("a look's digest is what captureStateDigest answers for the same page", asy
   assert.ok(answer);
   assert.deepEqual(looked.stateDigests, { before: answer, after: answer });
   // What the look returned is the compact view of that page (t223); the digest
-  // is of the structured packet behind it, the one the host reads.
-  assert.equal((looked.evidence as JsonObject).schemaVersion, "web-llm-page.v4");
+  // is of the structured packet behind it, the one the host reads. `.v5` since
+  // t1103 added the retained view's source and preview to it.
+  assert.equal((looked.evidence as JsonObject).schemaVersion, "web-llm-page.v5");
 });
 
 test("an action's digests are the page it found and the page it left, as captureStateDigest reads them", async () => {
@@ -327,8 +328,11 @@ const DECISIONS: Decision[] = [
     request: () => ({ ...PROJECT, callId: "dryrun.1.1", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value: { replay: "step", node: CLICK, parameters: { selector: "#go" }, consequences: [] } }),
     // Its one capture is the page the correction is made from, read after the
     // step's command went out, so it says only what the step left.
-    // t174-w82: a replayed in-place step is read before and after.
-    bracketed: false, captures: { old: 2, now: 2 }, digests: "after"
+    // t174-w82: a replayed in-place step is read before and after. A press
+    // whose outcome is uncertain and that declared no expected state is also
+    // judged by reading the page it left (t1096, `node-run/retries/page-effect.ts`),
+    // before the page the correction is made from: three in all.
+    bracketed: false, captures: { old: 3, now: 3 }, digests: "after"
   }
 ];
 

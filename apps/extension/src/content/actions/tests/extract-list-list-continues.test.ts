@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { webAutomationActionResultPayload } from "@fluxiq-web-extension/domain/client";
 import { extractListAction } from "../extract";
+import { capturedRead } from "./captured-read";
 import type { ActionResultEvidence } from "../../action-runtime";
 import type { ListExtractionOutcome } from "../../extraction";
 import type { ContentActionDependencies } from "../types";
@@ -29,7 +30,7 @@ async function summaryOf(outcome: ListExtractionOutcome): Promise<NonNullable<Br
     return built(status);
   };
   const deps = {
-    extractList: async () => outcome,
+    ...capturedRead(() => outcome),
     captureSnapshot: () => ({ url: "https://recipes.test/", title: "Recipes", viewport: { width: 1280, height: 720, scrollX: 0, scrollY: 0 }, interactiveElements: [] }),
     success: settle("succeeded"),
     timedOut: settle("timed_out"),

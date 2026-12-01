@@ -31,7 +31,7 @@ test("the hook returns the published page whose view holds the hidden element as
   });
   const shown = await fullPage(REQUEST);
   assert.ok(shown);
-  assert.equal(shown.schemaVersion, "web-llm-page.v4");
+  assert.equal(shown.schemaVersion, "web-llm-page.v5");
   const view = shown.pageView as unknown as WebLlmPageView;
   assert.equal(view.key, "https://shop.test/store");
   const hidden = view.lines.find((line) => line.text.includes("Claim offer"));

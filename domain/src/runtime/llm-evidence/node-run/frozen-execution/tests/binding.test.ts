@@ -179,7 +179,7 @@ test("missing implicit scope stays unproven and does not change an ordinary call
 });
 
 test("a real replacement extraction map cannot change fixed query fields/default/reference or current rows", async () => {
-  const host = frozenHarness();
+  const host = frozenHarness({ captured: true });
   const handle = host.stores.extractions.reserve();
   host.stores.extractions.retain(FLOW, { handle, location: PAGE, itemCount: 2, extractList: { item: ".original-row", fields: { name: { kind: "text", selector: ".name" } } } });
   const value: JsonObject = { node: "web.output.dom-extract-list", parameters: { extractList: { handle, sort: [{ field: "name", order: "asc" }] } }, consequences: [] };
@@ -202,8 +202,11 @@ test("a real replacement extraction map cannot change fixed query fields/default
   assert.equal(actual.item, ".original-row");
   assert.equal(actual.now, NOW);
   assert.deepEqual(actual.fields, (capture.parameters.extractList as JsonObject).fields);
-  assert.match(JSON.stringify(result.evidence), /Fresh row/u);
-  assert.equal(result.outputs, undefined);
+  // The fresh row is complete in the run's private capture; the model's view of the read counts it and shows no value.
+  assert.equal((((result.evidence as JsonObject).read as JsonObject).preview as JsonObject).totalCount, 1);
+  assert.doesNotMatch(JSON.stringify(result.evidence), /Fresh row/u);
+  // A captured read answers its outputs as the capture it holds (references and receipts), never a row.
+  assert.deepEqual(Object.keys(result.outputs ?? {}).sort(), ["datasetCaptures", "recordsCapture", "sourceState"]);
   assert.equal(host.mainCommands().length, 2);
 });
 

@@ -108,7 +108,7 @@
 // candidate named `t551`, `t560` and `t570`, between a printed `t550` and
 // `t555` (`run-mv0fu9pb-57454dc4`, 0058), and each resolved through the view
 // history to a search-page card wrapper the model was never shown. So each Flow
-// also keeps the handles evidence printed (`printed-handles.ts`): the lines of
+// also keeps the handles evidence printed (`printed/printed-handles.ts`): the lines of
 // every capture's page view -- a look's too, since a node run's answer can name
 // the controls of the look it took -- a failure packet's repair candidates, and
 // every tool result the model read (`printed`, fed by `../tools.ts` where each
@@ -182,7 +182,7 @@ import { webPlanActEffect } from "./act-effect";
 import { createWebLlmSelfChangingNames, createWebLlmStateWords, type WebLlmSelfChangingNames, type WebLlmStateWords, type WebLlmStateWordsMark } from "./self-changing";
 import { webLlmFrameUrlPath } from "./frame-url-path";
 import { webLlmPressableTargets } from "./pressable-targets";
-import { webLlmPrintedTargetHandles } from "./printed-handles";
+import { webLlmPrintedTargetHandles, webLlmResultCarriesPageView } from "./printed";
 import { webLlmNotAFieldTargets, type WebLlmNotAFieldKind } from "./typing-targets";
 import { createWebLlmStepViews, webLlmDialogControlPlaces, type WebLlmPlanStepMove, type WebLlmStepViews } from "./step-views";
 import { webPlanAcrossViews, webPlanMarkRenumbered, webPlanMovedTarget } from "./view-merge";
@@ -383,7 +383,11 @@ export function createWebLlmTargetPackets(options: { publication?: "explicit" } 
       const flow = flows.get(scopeKey(scope));
       if (flow === undefined) return;
       const held = { has: (handle: string): boolean => flow.history.find(handle, undefined) !== undefined };
-      const echo = webLlmPrintedTargetHandles(echoed, held, "anywhere");
+      // A result that carries a page view prints only that view's element lines (`./printed/printed-handles.ts`), so the
+      // handle a refused call named is printed when the page it hands back shows it on a line of its own. Since
+      // publication is explicit (t1103) that line is the only way the handle is ever shown: leaving it out refused
+      // the same handle, from the page that printed it, on every press after (t1120).
+      const echo = webLlmResultCarriesPageView(result) ? new Set<string>() : webLlmPrintedTargetHandles(echoed, held, "anywhere");
       keepNewest(flow.printed, [...webLlmPrintedTargetHandles(result, held, "line_start")].filter((handle) => !echo.has(handle)), PRINTED_PER_FLOW);
     },
     learnToggle(scope, signature) {

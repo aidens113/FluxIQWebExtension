@@ -1,5 +1,5 @@
 // A read of a detected list that names another handle's keys is told which name
-// is not a column, and every detection says how its handle is read (t1020).
+// is not a column (t1020).
 //
 // Live run `run-mwuuo3zk-75b482b3` was shown, in one packet, a results list of
 // cards (long class-path keys) and the same list read one row per link
@@ -11,10 +11,14 @@
 // it, t1020, which its own test proves); it is a rental catalog, never the
 // recorded site, and holds no recorded page data.
 //
+// A read finds its own list (t1038, D13), and the model has no detection to call
+// (t1103: the look and the tools that only describe the page are retired), so
+// every read here names no list and reads the page's largest. The packet note a
+// detection once printed around its handle reached the model only through that
+// tool, and its test went with it (t1120); the cells' own handle is held in
+// `../../../structure/tests/cells.test.ts`.
+//
 // What these prove:
-// - the packet says, around the list's own handle, how it is read, that a key
-//   under cells or record needs that handle, and how a new read replaces one
-//   the draft holds;
 // - a read of the list naming a cells key is refused with `next` naming that
 //   key and saying where such a key belongs, and the name rides in `instead` so
 //   the same refusal said again says the same;
@@ -25,7 +29,8 @@ import test from "node:test";
 import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../../../../output-nodes";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmRepeatingStructure } from "../../..";
+import { WEB_LLM_RUN_NODE_TOOL_ID, type WebAutomationLlmEvidenceRuntime } from "../../..";
+import { createCapturedRuntimeFixture } from "../../../node-run/tests/capture-fixture";
 
 const SCOPE = { projectId: "project.one", flowId: "flow.one" } as const;
 const EXTRACT_NODE = webAutomationOutputNodeId("web.dom.extract_list");
@@ -60,9 +65,13 @@ const STRUCTURE = {
   }
 };
 
-function catalog(): { runtime: ReturnType<typeof createWebAutomationLlmEvidenceRuntime>; reads: JsonObject[] } {
+/**
+ * The catalog page. A read that runs hands back a complete capture of what it
+ * read, read back through the host's own reader (t1106); the fixture frames it so.
+ */
+function catalog(): { runtime: WebAutomationLlmEvidenceRuntime; reads: JsonObject[] } {
   const reads: JsonObject[] = [];
-  const runtime = createWebAutomationLlmEvidenceRuntime({
+  const runtime = createCapturedRuntimeFixture({
     eligibleSessionIds: () => ["session.one"],
     structureDetectionSessionIds: () => ["session.one"],
     executeAction: async (_sessionId, command) => {
@@ -79,30 +88,20 @@ function inBuild<T>(run: () => T, opening?: "fresh"): T {
   return runWithAutomationStudioEvidenceBuildScope(opening ? { ...SCOPE, buildId: "build.one", opening } : { ...SCOPE, buildId: "build.one" }, run);
 }
 
-async function detected(runtime: ReturnType<typeof createWebAutomationLlmEvidenceRuntime>): Promise<WebLlmRepeatingStructure> {
+/** The round's opening look, as Core's registry makes it. */
+async function opened(runtime: WebAutomationLlmEvidenceRuntime): Promise<void> {
   await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } }), "fresh");
-  const answer = await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} }));
-  return answer.evidence as WebLlmRepeatingStructure;
 }
 
-const read = (runtime: ReturnType<typeof createWebAutomationLlmEvidenceRuntime>, callId: string, extractList: JsonObject) =>
+const read = (runtime: WebAutomationLlmEvidenceRuntime, callId: string, extractList: JsonObject) =>
   inBuild(() => runtime.executeTool({ ...SCOPE, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: EXTRACT_NODE, parameters: { extractList }, consequences: [] } }));
 
 type Refusal = { ok: false; detail: { reason: string; instead?: string[]; next?: string; repeatedAnswer?: number } };
 
-test("the packet says how its handle is read, where another handle's keys belong, and how a new read replaces one the draft holds", async () => {
-  const packet = await detected(catalog().runtime);
-  assert.equal(packet.cells?.handle !== undefined && packet.cells.handle !== packet.extraction, true, "the cells keep a handle of their own");
-  assert.match(packet.readNote, new RegExp(`naming "${packet.extraction.replace(".", "\\.")}" in extractList`, "u"));
-  assert.match(packet.readNote, /a key under cells or record needs that handle/u);
-  assert.match(packet.readNote, /run this read as a new step and drop the old read step/u);
-  for (const word of ["tile", "price", "rating", "pickup", "$"]) assert.equal(packet.readNote.includes(word), false, `the note carries no page word: ${word}`);
-});
-
 test("a read of the list naming a cells key is told the key and where it belongs, and said again the same", async () => {
   const { runtime, reads } = catalog();
-  const packet = await detected(runtime);
-  const list = { handle: packet.extraction, fields: { url: "item_url", price: "div_price_span_sr_currency_amount", rating: "div_rating_span_value_number" }, minItems: 0 };
+  await opened(runtime);
+  const list = { fields: { url: "item_url", price: "div_price_span_sr_currency_amount", rating: "div_rating_span_value_number" }, minItems: 0 };
   const first = await read(runtime, "call.read.1", list);
   assert.equal(first.resultCode, "web.action.rejected.target_unobserved", JSON.stringify(first.evidence).slice(0, 400));
   const refusal = first.evidence as unknown as Refusal;
@@ -120,9 +119,9 @@ test("a read of the list naming a cells key is told the key and where it belongs
 
 test("the read naming the list's own keys runs, with every column the instruction needs", async () => {
   const { runtime, reads } = catalog();
-  const packet = await detected(runtime);
+  await opened(runtime);
   const fields = { url: "a_tile-link_url", name: "a_tile-link_span_sr", price: "div_price_span_sr_currency_amount", rating: "div_rating_span_value_number", pickup: "div_pickup_div_line" };
-  const answer = await read(runtime, "call.read", { handle: packet.extraction, fields, minItems: 0 });
+  const answer = await read(runtime, "call.read", { fields, minItems: 0 });
   assert.equal(answer.resultCode, "web.inspect.succeeded", JSON.stringify(answer.evidence).slice(0, 400));
   const sent = reads.at(-1)?.extractList as { item: string; fields: Record<string, unknown> };
   assert.equal(sent.item, "div.grid > div.tile", "the card is the row");

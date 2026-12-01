@@ -13,12 +13,12 @@ import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../../../output-nodes";
 import { shownHandle } from "../../page-view/tests/shown-page-lines";
-import type { WebLlmRepeatingStructure } from "../../structure";
 import { CAPTURED_DETECTIONS } from "../../structure/tests/captured-detections";
 import { createWebAutomationLlmEvidenceRuntime } from "../../tools";
 import type { WebLlmEvidenceGateway } from "../..";
+import { createCapturedRuntimeFixture } from "./capture-fixture";
 import type { WebNodeDispatchResult } from "../retries";
-import { WEB_LLM_DETECT_STRUCTURE_TOOL_ID, WEB_LLM_RUN_NODE_TOOL_ID } from "../../vocabulary";
+import { WEB_LLM_RUN_NODE_TOOL_ID } from "../../vocabulary";
 
 const SCOPE = { projectId: "project.one", flowId: "flow.one" } as const;
 const CAPTURE = CAPTURED_DETECTIONS["product-catalog-largest"];
@@ -59,10 +59,12 @@ type Runtime = ReturnType<typeof createWebAutomationLlmEvidenceRuntime>;
  * each act its answer in `acts` (else success). A turn of the list -- a press on its Next, or a Next page step --
  * moves the shelf to page 2 once `landsOn` of them were sent.
  */
-function shelf(options: { acts?: readonly WebNodeDispatchResult[]; landsOn?: number } = {}): { runtime: Runtime; sent: string[] } {
+function shelf(options: { acts?: readonly WebNodeDispatchResult[]; landsOn?: number } = {}): { runtime: Runtime; sent: string[]; readAt: string[] } {
   let page: 1 | 2 = 1;
   let turns = 0;
   const sent: string[] = [];
+  /** The address each list read ran on: the rows are complete in the run's private capture, never in what the model is shown. */
+  const readAt: string[] = [];
   const gateway: WebLlmEvidenceGateway = {
     eligibleSessionIds: () => ["session.one"],
     structureDetectionSessionIds: () => ["session.one"],
@@ -71,6 +73,7 @@ function shelf(options: { acts?: readonly WebNodeDispatchResult[]; landsOn?: num
         return { status: "succeeded", payload: { snapshot: shelfPage(page), structure: structuredClone(CAPTURE.structure) as JsonValue } };
       }
       if (command.actionType === "web.dom.extract_list") {
+        readAt.push(address(page));
         return { status: "succeeded", payload: { url: address(page), extracted: [{ name: `Card on page ${page}`, price: "$4.00" }], extraction: { recordCount: 1, pagesRead: 1, itemsSeen: 1, truncated: false, fieldNames: ["name", "price"], missingFields: [] } } };
       }
       sent.push(command.actionType === "web.dom.click" ? `click ${String(command.parameters.selector)}` : command.actionType);
@@ -81,7 +84,7 @@ function shelf(options: { acts?: readonly WebNodeDispatchResult[]; landsOn?: num
       return options.acts?.[sent.length - 1] ?? { status: "succeeded", payload: {} };
     }
   };
-  return { runtime: createWebAutomationLlmEvidenceRuntime(gateway), sent };
+  return { runtime: createCapturedRuntimeFixture(gateway), sent, readAt };
 }
 
 function inBuild<T>(run: () => T, opening?: "fresh"): T {
@@ -90,31 +93,30 @@ function inBuild<T>(run: () => T, opening?: "fresh"): T {
 
 const call = (runtime: Runtime, callId: string, value: JsonObject) => inBuild(() => runtime.executeTool({ ...SCOPE, callId, toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: PERMITTED, value }));
 
-/** Look, detect the shelf's list and read it on page 1 by its handle: the handle, and the look's page with its handles. */
+/** Look, read the shelf's list on page 1 by a card the view shows: the list's issued handle, and the look's page with its handles. */
 async function readFirstPage(runtime: Runtime): Promise<{ handle: string; looked: unknown }> {
   const looked = await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: LOOK_NODE, parameters: {}, consequences: [] } }), "fresh");
-  const detected = await inBuild(() => runtime.executeTool({ ...SCOPE, callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} }));
-  const handle = (detected.evidence as WebLlmRepeatingStructure).extraction;
-  const read = await call(runtime, "call.read.1", { node: EXTRACT_NODE, parameters: { extractList: { handle, fields: FIELDS, minItems: 0 } }, consequences: [] });
+  // The read detects its own list around a line the view shows (the detection tool is retired, t1103) and issues its handle.
+  const read = await call(runtime, "call.read.1", { node: EXTRACT_NODE, parameters: { extractList: { handle: shownHandle(looked.evidence, "Card a1"), fields: FIELDS, minItems: 0 } }, consequences: [] });
   assert.equal(read.resultCode, "web.inspect.succeeded", JSON.stringify(read.evidence).slice(0, 300));
+  const handle = String((((read.draft?.ranWith as JsonObject).parameters as JsonObject).extractList as JsonObject).handle);
   return { handle, looked: looked.evidence };
 }
 
-/** Read the list again on the page the shelf is on now. */
+/** Read the list again on the page the shelf is on now (a node run captures the page itself before it acts). */
 async function readAgain(runtime: Runtime, handle: string) {
-  await call(runtime, "call.look.2", { node: LOOK_NODE, parameters: {}, consequences: [] });
   return await call(runtime, "call.read.2", { node: EXTRACT_NODE, parameters: { extractList: { handle, fields: FIELDS, minItems: 0 } }, consequences: [] });
 }
 
 test("a press on the list's Next whose answer was lost and whose page turned is pressed once, and the list then reads on /page/2", async () => {
-  const { runtime, sent } = shelf({ acts: [LOST], landsOn: 1 });
+  const { runtime, sent, readAt } = shelf({ acts: [LOST], landsOn: 1 });
   const { handle, looked } = await readFirstPage(runtime);
   const pressed = await call(runtime, "call.next", { node: PRESS_NODE, parameters: { target: { handle: shownHandle(looked, "Next page") } }, consequences: [] });
   assert.equal(pressed.effectApplied, true, JSON.stringify(pressed.evidence).slice(0, 300));
   assert.deepEqual(sent, [`click ${NEXT_SELECTOR}`], "a turn that landed is never pressed again");
   const read = await readAgain(runtime, handle);
   assert.equal(read.resultCode, "web.inspect.succeeded", JSON.stringify(read.evidence).slice(0, 400));
-  assert.match(JSON.stringify(read.evidence), /Card on page 2/u);
+  assert.deepEqual(readAt, [address(1), address(2)], "the list then reads on /page/2");
 });
 
 test("a press on the list's Next whose answer was lost on a page that did not move did not land, so it is pressed again", async () => {
@@ -138,7 +140,7 @@ test("a lost press on any other control whose page did not move stays uncertain 
 test("a Next page step whose answer was lost and whose page turned moves the list too, so it reads on /page/2", async () => {
   const { runtime, sent } = shelf({ acts: [LOST], landsOn: 1 });
   const { handle } = await readFirstPage(runtime);
-  const moved = await call(runtime, "call.next", { node: NEXT_PAGE_NODE, parameters: { nextPage: { list: handle } }, consequences: [] });
+  const moved = await call(runtime, "call.next", { node: NEXT_PAGE_NODE, parameters: { nextPage: { list: { handle } } }, consequences: [] });
   assert.equal(moved.effectApplied, true, JSON.stringify(moved.evidence).slice(0, 300));
   assert.deepEqual(sent, ["web.dom.next_page"]);
   const read = await readAgain(runtime, handle);
@@ -150,7 +152,7 @@ test("control: the list read on /page/2 reached by no turn of its own is still r
   const { handle, looked } = await readFirstPage(runtime);
   // The Sort press turns nothing; the shelf is moved by a turn the build did not make (a Next page step answered with no move).
   await call(runtime, "call.sort", { node: PRESS_NODE, parameters: { target: { handle: shownHandle(looked, "Sort by price") } }, consequences: [] });
-  await call(runtime, "call.next", { node: NEXT_PAGE_NODE, parameters: { nextPage: { list: handle } }, consequences: [] });
+  await call(runtime, "call.next", { node: NEXT_PAGE_NODE, parameters: { nextPage: { list: { handle } } }, consequences: [] });
   const read = await readAgain(runtime, handle);
   assert.equal((read.evidence as JsonObject & { detail?: JsonObject }).detail?.reason, "list_not_on_page", JSON.stringify(read.evidence).slice(0, 400));
 });

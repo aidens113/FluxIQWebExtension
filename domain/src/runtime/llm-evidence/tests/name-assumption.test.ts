@@ -28,7 +28,6 @@ import type { JsonObject, JsonValue } from "fluxiq/core";
 import type { WebAutomationExtractField } from "../../../actions/extraction";
 import { webAutomationOutputNodeId } from "../../../output-nodes";
 import {
-  createWebAutomationLlmEvidenceRuntime,
   MAX_WEB_LLM_NAME_ASSUMPTIONS,
   WEB_LLM_DETECT_STRUCTURE_TOOL_ID,
   WEB_LLM_RUN_NODE_TOOL_ID,
@@ -40,6 +39,7 @@ import { webLlmNameAssumptions, type WebLlmNameAssumptionSaid } from "../name-as
 import { createWebLlmTargetPackets, resolveWebPlanNode, type WebPlanHandleStores } from "../plan-resolution";
 import { createWebLlmExtractionHandles, type WebLlmExtractionHandleScope } from "../structure";
 import { CAPTURED_DETECTIONS } from "../structure/tests/captured-detections";
+import { createCapturedRuntimeFixture } from "../node-run/tests/capture-fixture";
 
 const EXTRACT_LIST_NODE = webAutomationOutputNodeId("web.dom.extract_list");
 const CATALOG_CAPTURE = CAPTURED_DETECTIONS["product-catalog-largest"];
@@ -139,7 +139,10 @@ test("the answer Core reads carries exactly the keys Core accepts, assumption or
 });
 
 test("an execution result carries no key Core's reader has not learned", async () => {
-  const runtime = createWebAutomationLlmEvidenceRuntime({
+  // Every read hands back a complete capture of what it read, which the run reads
+  // back through the host's own reader (t1106: "preview limits never limit
+  // captured data"); the fixture frames this page's answer the way the browser does.
+  const runtime = createCapturedRuntimeFixture({
     eligibleSessionIds: () => ["session.one"],
     structureDetectionSessionIds: () => ["session.one"],
     executeAction: async (_sessionId, command) => {

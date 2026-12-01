@@ -29,7 +29,7 @@ const BASE = { projectId: "project.one", flowId: "flow.one" } as const;
 /** The page's own words, none of which may ever appear in a refusal. */
 const PAGE_WORDS = ["Schedule post", "Draft to the Northwind account", "queue-rows", "#schedule"] as const;
 
-type Page = { url: string; elements: Array<{ tagName: string; selector: string; accessibleName?: string; role?: string; attributes?: Record<string, string> }> };
+type Page = { url: string; elements: Array<{ tagName: string; selector: string; accessibleName?: string; hasClickHandler?: boolean; role?: string; attributes?: Record<string, string> }> };
 
 const QUEUE: Page = {
   url: "https://scheduler.example.test/queue",
@@ -165,6 +165,9 @@ test("a handle the page has turned into several elements says so, rather than be
 test("a call whose keys are not the tool's is told the keys the tool takes", async () => {
   const { gateway } = labWith(standingPage(QUEUE));
   const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
+  // The page is shown first, so `t1` is a handle the model was given (t1103:
+  // only a printed handle names anything) and the keys are all that is wrong.
+  await runtime.executeTool({ ...BASE, callId: "call.look", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-capture_snapshot", parameters: {}, consequences: [] } });
 
   const extra = await runtime.executeTool({ ...BASE, callId: "call.extra", toolId: WEB_LLM_RUN_NODE_TOOL_ID, value: { node: "web.output.dom-click", parameters: { target: { handle: "t1" } }, consequences: [], selector: "#schedule" } });
   assert.equal(codeOf(extra), "invalid_input");
@@ -280,12 +283,16 @@ test("no refusal carries a word of the page outside the page it hands back, what
   // And the page a refusal the page caused hands back (`page`): a handle that
   // no longer names a control comes back with the page as it now stands, the
   // compact view the model reads every page in, so it holds the page's words by
-  // design. Everything else on the refusal -- its code and its detail -- holds
-  // none.
+  // design. Since t1103 that page's view rides beside it at the top of the
+  // refusal, as the current view every result carries (`pageView`, with its
+  // `judgeState` and `location`), and `page` keeps the rest of it; all of that
+  // is the page handed back. Everything else on the refusal -- its code and its
+  // detail -- holds none.
   const said = refusals.map((refusal) => {
-    const { routeState: _left, evidence, ...rest } = refusal as { routeState?: unknown; evidence: { page?: { schemaVersion?: string } } };
-    if (evidence.page !== undefined) assert.equal(evidence.page.schemaVersion, "web-llm-page.v4");
-    const { page: _page, ...spoken } = evidence;
+    const { routeState: _left, evidence, ...rest } = refusal as { routeState?: unknown; evidence: { page?: { schemaVersion?: string }; pageView?: unknown; judgeState?: unknown; location?: unknown } };
+    if (evidence.page !== undefined) assert.equal(evidence.page.schemaVersion, "web-llm-page.v5");
+    assert.equal(evidence.pageView !== undefined, evidence.page !== undefined, "the view rides only beside the page handed back");
+    const { page: _page, pageView: _view, judgeState: _judged, location: _location, ...spoken } = evidence;
     return { ...rest, evidence: spoken };
   });
   const serialized = JSON.stringify(said);
@@ -345,11 +352,13 @@ test("the reason is the first the refusal names, and nothing but a code can beco
  */
 // Lane C round 10 (`run-mv5uu9g1-9d80deea`, 0034-0044, t477): a handle from the page before a trial was refused
 // `page_moved_since_packet` four times with no `next`, though the documented move for it is the newest view of the page.
-test("a stale handle is told to use the newest view or the whole page, and to use the handle in instead when one is named", () => {
+// The whole page it once also named is no tool the model has (user, 2026-11-28; t1103), so it names the current view alone.
+test("a stale handle is told to use the current view, and to use the handle in instead when one is named", () => {
   for (const reason of ["page_moved_since_packet", "handle_no_longer_on_page"] as const) {
     const bare = rejectionDetail({ reason, target: "t230", instead: undefined, missing: undefined, requestId: undefined });
     assert.match(bare.next ?? "", /names nothing now/u, reason);
-    assert.match(bare.next ?? "", /core\.full_page captures/u, reason);
+    assert.match(bare.next ?? "", /Use a handle printed in the current view of the page you are on/u, reason);
+    assert.doesNotMatch(bare.next ?? "", /core\.full_page/u, reason);
     const named = rejectionDetail({ reason, target: "t230", instead: ["t912"], missing: undefined, requestId: undefined });
     assert.match(named.next ?? "", /handle in instead/u, reason);
     // Passed back through, as a repeated refusal does (`../repeated-refusal.ts`), it says the same.
@@ -361,7 +370,7 @@ test("a stale handle is told to use the newest view or the whole page, and to us
 
 test("a detail carrying the resolver's codes is sharpened once, and sharpening it again does not move it", () => {
   const first = rejectionDetail({ reason: "parameters_not_resolved", target: "t3", instead: ["web.handle.stale", "web.handle.stale:target"], missing: undefined, requestId: undefined, startLocation: undefined });
-  // A stale handle says to use the newest view or the whole page (t477); the resolver's codes in instead are no handle, so it names none.
+  // A stale handle says to use the current view (t477, t1103); the resolver's codes in instead are no handle, so it names none.
   assert.match(first.next ?? "", /names nothing now/u);
   assert.deepEqual(first, { reason: "page_moved_since_packet", target: "t3", instead: ["web.handle.stale", "web.handle.stale:target"], next: first.next });
   assert.deepEqual(rejectionDetail({ ...first, instead: first.instead, missing: undefined, requestId: undefined, startLocation: undefined }), first);
@@ -389,7 +398,9 @@ test("a node given a control it cannot act on is told which node can, with the s
     elements: [
       { tagName: "button", selector: "#store-7 button", accessibleName: "Set as my store", attributes: { type: "button" } },
       { tagName: "select", selector: "#band", accessibleName: "Price band" },
-      { tagName: "x-store-card", selector: "x-store-card", accessibleName: "Store" }
+      // Pressable, as a store card is: the view prints an element that is no
+      // control only by words of its own (t1103), and a handle never printed names nothing.
+      { tagName: "x-store-card", selector: "x-store-card", accessibleName: "Store", hasClickHandler: true }
     ]
   };
   const { gateway, clicks } = labWith(standingPage(STORES));
@@ -541,7 +552,10 @@ test("a refusal carrying the site's wait and a returned tab says both after its 
   assert.match(covered.next ?? "", /wait 3 seconds/u);
 });
 
-/** What a handle no view of this page printed is told (`../rejection-next/next-sentence.ts`, t1034). */
+/**
+ * What a handle no view of this page printed is told (`../rejection-next/next-sentence.ts`, t1034): the current view,
+ * since the whole-page capture is no tool the model has (t1103).
+ */
 function notInPacketNext(handle: string): string {
-  return `Nothing was done: ${handle} is not a handle of this page's views. A handle names an element of the page view that printed it, and one printed on another page names nothing here. Use a handle the newest view of this page prints -- the page every result carries, with its changes applied, or the whole page core.full_page captures; to detect or read a list that another page shows, go to that page first and name the list there by a handle its own view prints.`;
+  return `Nothing was done: ${handle} is not a handle of this page's views. A handle names an element of the page view that printed it, and one printed on another page names nothing here. Use a handle printed in the current view. To read a list that another page shows, go to that page first and name the list there by a handle its own view prints.`;
 }
