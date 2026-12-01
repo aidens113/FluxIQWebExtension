@@ -1,9 +1,9 @@
 # FluxNode-Only Plan
 
 Status: Active
-Status detail: Phase A done; phase B and C running under one sub-supervisor (t1114). The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
+Status detail: Phase A done; phase B built and being finished, then phase C (t1114); dev sweeps t1117 (Core, merged) and t1120 (downstream, running). The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
 Created: 2026-11-30
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 Owner: Senior supervisor agent
 Scope: Make FluxNode runs the only way any client uses FluxIQ Core: the chat UI package becomes a FluxNode wrapper every client uses, the extension's chat creates FluxNode runs, every other entry into the build and run engine goes, runtime selection picks the environment, and a structure rule keeps it that way.
 Paired document: ../!FluxIQ/docs/working/fluxnode-only-plan.md (t1114)
@@ -17,7 +17,15 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - The two doors differ in goal, scope, result check, task key, where the Flow is saved and whether runs persist.
   - `AutomationStudioRuntimeBundles` has no production caller, so one process serves one environment.
   - Offline simulation and the framework draft appear only in non-default authoring modes.
-- **Phase A done (report `fluxnode-only-plan/reports/phase-a.md` in the t1114 tree); phase B approved and running (2026-11-30).**
+- **Phase B built, being finished; phase C next (2026-12-01).** Phase B's first supervisor ran out of context with most of the work built. It is committed on the t1114 branches (local only until the environment scope check lands). The lead merged both dev branches in, t1113 and t1117 included.
+  - **Built:** one engine entry, held by an `engine-entry` structure rule; the old endpoints and modes removed; the FluxNode service acting as the person, with runs kept across restarts; an authenticated panel mount; the chat as a FluxNode wrapper reaching Core only through `@fluxiq/sdk`; recordings kept per Flow; the offline engine on by default.
+  - **A second supervisor** (brief `fluxnode-only-plan/briefs/phase-b2-supervisor.md`) is making the merged tree pass and doing the hand-overs (T1 scope check, T2 consequence table, `runtime.ts` wiring). It also has two attempt defects, the downstream `domain:build` break, phase C (provider-free proof with measured model calls) and the replay-and-offline guide.
+  - **Lead's decisions on phase B's questions, not the user's words:**
+    - Members import a Flow into their own home project only.
+    - A long API-key run moves to the person's newer valid session, re-checked at each key release.
+    - Plain `http:`/`ws:` to a non-loopback host only with `allowUnencryptedConnection: true`, never for an API key; the environment client has the same option (t1119).
+    - The SDK docs tell clients to keep tokens out of the start address.
+- **Phase A done (report `fluxnode-only-plan/reports/phase-a.md` in the t1114 tree); phase B approved 2026-11-30.**
   - **Findings beyond the path map:**
     - Nine other production doors into the engine.
     - The FluxNode API is loopback-only, acts as a fixed owner and is not mounted in the panel, so the extension cannot reach it yet.
@@ -48,7 +56,10 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 - **Follow-ups (Core):**
   - The capture readback reopens the project database and writes `automation_schema_state` for every page.
   - `browser-export`, apps/web `environment-routes` and `web-workspaces` time out, or hit a locked SQLite file, only under the full parallel run. The cause is not yet traced, and no timeout was raised.
-- **Downstream dev is not green either (found 2026-12-01).** A run of the domain's `runtime/llm-evidence`, `io` and `client` tests on dev `3c16fe6c7` failed 96 of 2,057. t1118 fixed seven of them (one product regression from t1103, tests that lagged t1106), leaving 89 there. The day's downstream full sweep and a fix-forward task follow, outside t1113's and t1114's paths.
+- **Downstream dev is not green either (found 2026-12-01).** A run of the domain's `runtime/llm-evidence`, `io` and `client` tests on dev `3c16fe6c7` failed 96 of 2,057. t1118 fixed seven of them (one product regression from t1103, tests that lagged t1106), leaving 89 there.
+  - **t1120** (`fxwork/t1120/`, brief `fluxnode-only-plan/briefs/t1120-downstream-sweep.md`, one sub-supervisor) runs the day's downstream full sweep and fixes every failure at its cause, outside t1114's and t1119's files.
+  - It is a paired task with its own Core worktree only because the shared Core could not be moved while other teams' processes were running.
+- **The shared Core and the flat lanes still lag dev.** `fxwork/!FluxIQ` is at `da86f5928`, without t1113 or t1117, and the lanes are at downstream dev before t1113. Both are synced together at the first quiet moment, before any further Lab or lane test run.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
 ## Target (all of it, done properly: the user put completeness before the clock, 2026-11-30)
