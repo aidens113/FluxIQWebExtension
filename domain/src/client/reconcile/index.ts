@@ -3,3 +3,4 @@
 // became of a command is Core's (`clientGatewayReconcileAnswer`).
 export { webAutomationNotSeenOutcome } from "./not-seen-outcome";
 export { webAutomationNotSeenActionResult } from "./not-seen-result";
+export { webAutomationRecordNotKeptActionResult } from "./record-not-kept-result";
