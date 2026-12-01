@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   AutomationStudioHarnessOptionRegistry,
-  resolveAutomationStudioExplorationBudget,
-  runAutomationStudioRuntimeExploration,
   type AutomationStudioHarnessOptionResolution
 } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
@@ -200,36 +198,17 @@ test("refuses a bounded wait that changed nothing rather than returning the same
   assert.equal((changed as { effectApplied: boolean }).effectApplied, false);
 });
 
-// The whole seam in one run: Core's loop, Core's budget, Core's registry, this
-// domain's options, this domain's scope refusal. A model that asks to leave the
-// scope it was given is refused, and the refusal is recorded by its kind,
-// `out_of_scope_refused` -- and it ends nothing (Core t1057): the model is shown
-// the refusal and the exploration goes on to its answer (or, failing that, its
-// purse). It used to end the exploration `unsafe_action_blocked` at the
-// refusal; no count of refusals ends one now.
-test("records a run's request to leave its scope as a refusal and goes on to its answer, through Core's own runner", async () => {
+// A model that asks to leave the scope it was given is refused, and the refusal is recorded by its kind,
+// `out_of_scope_refused`. Core's exploration runner that counted such refusals and went on to the
+// model's answer left with its recovery exploration (t1114), so the seam asserted here is this domain's
+// half: the registry's refusal code, this domain's classifier reading it, and no navigation happening.
+test("a request to leave its scope is refused, classified as out of scope, and navigates nowhere", async () => {
   const { registry, commands } = registeredWith();
-  const decisions: JsonObject[] = [
-    { kind: "tool_call", callId: "call.one", toolId: "web.recovery.navigate_in_scope", input: { url: "https://other.test/next" } },
-    { kind: "complete", result: { finding: "the next page is outside the scope this exploration may reach" } }
-  ];
-  let index = 0;
+  const refused = await run(registry, "web.recovery.navigate_in_scope", { url: "https://other.test/next" });
+  const resultCode = (refused as { resultCode: string }).resultCode;
 
-  const exploration = await runAutomationStudioRuntimeExploration({
-    loop: registry.evidenceLoopBinding({ projectId: "project.one", flowId: "flow.one" }, resolution()),
-    decide: async () => decisions[index++] ?? { kind: "complete", result: {} },
-    budget: resolveAutomationStudioExplorationBudget(),
-    classifyRefusal: webAutomationExplorationRefusalClassifier
-  });
-
-  assert.equal(exploration.stopReason, undefined);
-  assert.equal(exploration.endedBy, "exploration.completed");
-  assert.deepEqual(exploration.refusals, { out_of_scope_refused: 1 });
-  assert.equal(exploration.refusedActions, 1);
-  // Only the initial observation is evidence: the refused navigation never is.
-  assert.equal(exploration.observedActions, 1);
-  assert.equal(exploration.outcome, "evidence_gathered");
-  assert.deepEqual(exploration.result, { finding: "the next page is outside the scope this exploration may reach" });
+  assert.equal(resultCode, "web.action.rejected.out_of_scope");
+  assert.equal(webAutomationExplorationRefusalClassifier(resultCode), "out_of_scope_refused");
   assert.equal(commands.includes("web.browser.navigate"), false);
 });
 

@@ -11,9 +11,7 @@ import test from "node:test";
 import {
   AUTOMATION_STUDIO_ADAPTIVE_FAILURE_CLASSES,
   AUTOMATION_STUDIO_FAILURE_RECORD_LIMITS,
-  buildAutomationStudioRuntimeDeterministicDiagnosis,
-  parseAutomationStudioFailureRecord,
-  type AutomationStudioNodeAttemptTrace
+  parseAutomationStudioFailureRecord
 } from "fluxiq/automation";
 import { WEB_AUTOMATION_VALIDATION_TEXT_MAX_LENGTH } from "../../../actions/types";
 import {
@@ -208,48 +206,26 @@ test("the guard admits every code and nothing else", () => {
   }
 });
 
-test("a dialog in the way reaches the model under Core's own diagnosis, and a challenge never does", () => {
-  // The line `content/action-runtime/blocking-dialog.ts` draws is only worth
-  // drawing if Core routes the two codes apart. Live on 2026-09-21 a promotion
-  // with its own "Not now" was reported as USER_INTERVENTION_REQUIRED, and
-  // Core, rightly for that category, refused to ask the model how to get past
-  // it. So the pair is asserted through Core's real Stage A diagnosis, not
-  // restated from its current table.
-  const diagnose = (code: WebAutomationFailureCode) => {
-    const failedAttempt: AutomationStudioNodeAttemptTrace = {
-      attemptId: "node.press.attempt.1",
-      nodeId: "node.press",
-      definitionId: "web.dom.click",
-      startedAt: 1,
-      finishedAt: 2,
-      status: "failed",
-      route: "failed",
-      inputs: {},
-      outputs: {},
-      effects: [],
-      message: "Action blocked.",
-      failure: webAutomationFailureRecord(code, { expected: "a target that can be clicked", actual: "covered: the point landed on the scrim" })
-    };
-    return buildAutomationStudioRuntimeDeterministicDiagnosis({ projectId: "project.one", flowId: "flow.one", runId: "run.one", failedAttempt });
-  };
-
-  const dialog = diagnose(WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
-  assert.equal(dialog.failureClass, "unexpected_state");
-  assert.equal(dialog.resolution, "model_required");
-  assert.equal(dialog.modelNeeded, true);
-
-  const challenge = diagnose(WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED);
-  assert.equal(challenge.failureClass, "user_intervention_required");
-  assert.equal(challenge.resolution, "manual_intervention");
-  assert.equal(challenge.modelNeeded, false);
-  assert.equal(challenge.stillAchievable, "no");
+test("a dialog in the way and a challenge keep the categories that decide whether the model is asked", () => {
+  // The line `content/action-runtime/blocking-dialog.ts` draws is only worth drawing if the two codes
+  // stay in different categories: a promotion with its own "Not now" is a state the model can get past
+  // (`unexpected_state`), a challenge is one only the person can (`user_intervention_required`). Core's
+  // Stage A diagnosis that once read these categories left with its recovery exploration (t1114), so
+  // the pair is asserted on the records Core's parser still keeps.
+  const dialog = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG, { expected: "a target that can be clicked", actual: "covered: the point landed on the scrim" });
+  assert.equal(dialog.category, "unexpected_state");
+  assert.deepEqual(parseAutomationStudioFailureRecord(dialog), dialog);
+  const challenge = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED, { expected: "a target that can be clicked", actual: "a challenge covers the page" });
+  assert.equal(challenge.category, "user_intervention_required");
+  assert.equal(challenge.retryable, false);
+  assert.deepEqual(parseAutomationStudioFailureRecord(challenge), challenge);
 });
 
-test("a press the page refused for needing something first is Core's unexpected state, for the model, and is not retried", () => {
+test("a press the page refused for needing something first is the page's unexpected state, and is not retried", () => {
   // t174 F40: crossborder's Add to cart answered "Please select a Color." and
-  // added nothing. Asserted through Core's real parser and Stage A diagnosis:
-  // the page's state, a move the model (or a repair) makes -- choose the colour
-  // -- and never the same press again unchanged.
+  // added nothing. Asserted through Core's real parser: the page's state, a move
+  // the model (or a repair) makes -- choose the colour -- and never the same
+  // press again unchanged.
   const record = webAutomationFailureRecord("web.action.refused_by_page" as WebAutomationFailureCode, {
     expected: "the page accepts the press",
     actual: "the page answered the press 4 ms after it with a line beside the control saying it needs something first, and did nothing"
@@ -258,28 +234,7 @@ test("a press the page refused for needing something first is Core's unexpected 
   assert.equal(record.effect, "unacted");
   assert.equal(record.retryAfterMs, undefined);
   assert.deepEqual(parseAutomationStudioFailureRecord(record), record);
-  const diagnosis = buildAutomationStudioRuntimeDeterministicDiagnosis({
-    projectId: "project.one",
-    flowId: "flow.one",
-    runId: "run.one",
-    failedAttempt: {
-      attemptId: "node.add.attempt.1",
-      nodeId: "node.add",
-      definitionId: "web.dom.click",
-      startedAt: 1,
-      finishedAt: 2,
-      status: "failed",
-      route: "failed",
-      inputs: {},
-      outputs: {},
-      effects: [],
-      message: "Action refused by the page: it needs something first.",
-      failure: record
-    }
-  });
-  assert.equal(diagnosis.failureClass, "unexpected_state");
-  assert.equal(diagnosis.resolution, "model_required");
-  assert.equal(diagnosis.modelNeeded, true);
+  assert.equal(record.category, "unexpected_state");
 });
 
 test("a target the page has and does not show is Core's target_not_found, so the run routes by state; disabled and covered stay the page's unexpected state", () => {

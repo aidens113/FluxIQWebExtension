@@ -7,8 +7,8 @@ import {
 import {
   createWebAutomationOutputNodeManifest, createWebAutomationOutputNodeImplementationBundle,
   outputTargetFromPayload, WEB_AUTOMATION_RUNTIME_CAPABILITIES, WEB_AUTOMATION_RUNTIME_PERMISSIONS
-} from "../../../../../output-nodes";
-import { createWebAutomationLlmEvidenceRuntime } from "../../../tools";
+} from "../../../output-nodes";
+import { createWebAutomationLlmEvidenceRuntime } from "../tools";
 
 /** The real web binding records acts; only its capture/action transport is a unit stub. */
 function lineageHost(options: { consentOnFirstPage?: boolean } = {}) {

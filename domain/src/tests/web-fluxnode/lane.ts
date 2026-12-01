@@ -200,7 +200,9 @@ export async function webFluxNodeLane(options: WebFluxNodeLaneOptions) {
       return JSON.stringify(evidence.slice(-entries)).slice(0, 6000);
     },
     /** What the process's runtime registry answers for a web FluxNode (header, "Runtime selection"). */
-    runtimeView: () => fluxiq.runtimeBundles.forRuntime(WEB_FLUXNODE_RUNTIME),
+    // Typed through `FluxIQ` because the view's own type is not exported from a public entry, and an inferred
+    // one cannot be named in this fixture's declaration.
+    runtimeView: (): ReturnType<FluxIQ["runtimeBundles"]["forRuntime"]> => fluxiq.runtimeBundles.forRuntime(WEB_FLUXNODE_RUNTIME),
     /** One core.run_node through the bound web evidence runtime, as a model's call makes one, opening with the initial look. */
     /** `permission` answers the run's permission port for this call; every lasting act is permitted otherwise. */
     async runNode(value: JsonObject, permission: Parameters<typeof runtime.executeTool>[0]["permission"] = scope.permission): Promise<AutomationStudioLlmEvidenceToolExecutionResult> {

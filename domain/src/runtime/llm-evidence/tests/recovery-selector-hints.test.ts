@@ -247,24 +247,46 @@ test("a failure packet and explored packets of the same page, with the same elem
   assert.equal(resolvedTarget(askAsCore(runtime, explored, `explored.2:${handleNamed(revealed.packet, "Discard changes")}`)).selector, "#discard");
 });
 
-test("an exploration of more than twenty-four pages never evicts the failure page, and drops the oldest explored page first", async () => {
+// Core carries every packet an exploration gathered to the repair, with no
+// count (`runtime/llm/harness/explored-evidence.ts`), so the domain keeps every
+// one of them for as long as the build may name it: no count of pages lets one
+// go (t1114, `../shown-packets/`). Until t1114 a window of 24 entries, holding
+// two per page, let the first page of a 25-page exploration go.
+test("an exploration of any length never evicts the failure page or any page it was shown", async () => {
   const { runtime } = site(COVERED);
   const failure = await failurePacket(runtime);
   const recovery = exploration(runtime);
-  for (let index = 1; index <= 25; index += 1) await recovery.call("web.recovery.navigate_in_scope", { url: `https://example.test/results/${index}` });
-  assert.equal(recovery.explored.length, 25);
+  for (let index = 1; index <= 60; index += 1) await recovery.call("web.recovery.navigate_in_scope", { url: `https://example.test/results/${index}` });
+  assert.equal(recovery.explored.length, 60);
 
   assert.equal(resolvedTarget(askFailure(runtime, failure, handleNamed(failure, "Close"))).selector, "#close");
   assert.equal(resolvedTarget(askFailure(runtime, failure, handleNamed(failure, "Keep editing"))).selector, "#keep");
-  // The oldest explored page was let go. The compact view it was read as holds
-  // no element to check the handle against, so it is refused, not guessed at.
-  const oldest = recovery.explored[0]!;
-  assert.deepEqual(askAsCore(runtime, recovery.explored, `${oldest.evidenceId}:${handleNamed(oldest.packet, "Apply result 1")}`), { status: "absent", reason: "evidence_unrecognized" });
   for (const [position, entry] of recovery.explored.entries()) {
-    if (position === 0) continue;
     const index = position + 1;
     assert.equal(resolvedTarget(askAsCore(runtime, recovery.explored, `${entry.evidenceId}:${handleNamed(entry.packet, `Apply result ${index}`)}`)).selector, `#apply-${index}`, entry.evidenceId);
+    assert.equal(resolvedStep(await askStep(runtime, entry.packet, handleNamed(entry.packet, `Open result ${index}`))).selector, `#open-${index}`, entry.evidenceId);
   }
+});
+
+// What lets a page go is the build, never a count: a fresh round of the
+// exploration, whose model has been shown nothing earlier, starts its pages
+// over and keeps the failure it explores; every failure page of the run stays.
+test("a fresh round lets the earlier round's pages go but keeps every failure page of the run", async () => {
+  const { runtime } = site(COVERED);
+  const failure = await failurePacket(runtime);
+  const recovery = exploration(runtime);
+  for (let index = 1; index <= 3; index += 1) await recovery.call("web.recovery.navigate_in_scope", { url: `https://example.test/results/${index}` });
+  const opened = await recovery.opening();
+  const [first, latest] = [recovery.explored[0]!, recovery.explored.at(-1)!];
+
+  assert.deepEqual(askAsCore(runtime, recovery.explored, `${first.evidenceId}:${handleNamed(first.packet, "Apply result 1")}`), { status: "absent", reason: "evidence_unrecognized" });
+  assert.equal(resolvedTarget(askAsCore(runtime, recovery.explored, `${latest.evidenceId}:${handleNamed(opened, "Apply result 3")}`)).selector, "#apply-3");
+  assert.equal(resolvedTarget(askFailure(runtime, failure, handleNamed(failure, "Close"))).selector, "#close");
+
+  const next = await failurePacket(runtime);
+  await recovery.opening();
+  assert.equal(resolvedTarget(askFailure(runtime, failure, handleNamed(failure, "Close"))).selector, "#close");
+  assert.equal(resolvedTarget(askFailure(runtime, next, handleNamed(next, "Apply result 3"))).selector, "#apply-3");
 });
 
 test("a recovery's structure detection and element description are retired: neither is offered, and a packet this runtime never kept is not one it can check", async () => {

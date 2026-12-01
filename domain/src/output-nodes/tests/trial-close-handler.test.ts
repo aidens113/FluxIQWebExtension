@@ -1,16 +1,14 @@
-// A layer a trial closed becomes Core's handler at the next submission (P6, CC7,
-// t799): the handler presses this domain's click with the `controlRef` the
-// client reported for the way out. Core lowers it and then checks the whole
-// plan against this domain's nodes and their parameter contracts; a plan that
-// fails that check loses that handler (named in the submission's advice). Here, through Core's own lowering and
-// check with this domain's nodes: the click run with the `controlRef` itself as
-// its parameters (`{ selector, element }`, as the domain resolved them) is a
-// valid step, and the handler is in the plan. The form `{ target: controlRef }`
-// lacks the `selector` only resolution fills and was refused (t799 headed proof).
+// A layer a trial closed became Core's handler at the next submission (P6, CC7, t799): the handler pressed
+// this domain's click with the `controlRef` the client reported for the way out, and Core checked the
+// whole plan against this domain's nodes and their parameter contracts. Core's lowering of explored
+// layers into handlers left with candidate authoring (t1114); what remains here is the check with this
+// domain's nodes: the click run with the `controlRef` itself as its parameters (`{ selector, element }`,
+// as the domain resolved them) is a valid step. The form `{ target: controlRef }` lacks the `selector`
+// only resolution fills and was refused (t799 headed proof).
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { automationStudioCandidateExploredLayerHandlers, validateAutomationStudioFlowBootstrapPlan, type AutomationStudioFlowBootstrapPlan } from "fluxiq/automation";
+import { validateAutomationStudioFlowBootstrapPlan, type AutomationStudioFlowBootstrapPlan } from "fluxiq/automation";
 import { AutomationStudioNodeRegistry } from "fluxiq/components/automation";
 import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
@@ -45,21 +43,3 @@ test("a click run with the reported controlRef as its parameters passes Core's c
   assert.equal(result.ok, true, JSON.stringify(result.issues));
 });
 
-test("a layer a trial closed is lowered into a handler pressing the click with those parameters", () => {
-  const nodes = registry();
-  const validated = validateAutomationStudioFlowBootstrapPlan({ plan: plan([{ key: "borrow", definitionId: CLICK, definitionVersion: version, parameters: { selector: "#borrow" }, outputActionId: "web.dom.click", consequences: [] }]), registry: nodes, resolution });
-  assert.ok(validated.ok && validated.validated, JSON.stringify(validated.issues));
-  const buildPlan = { plan: validated.validated.plan, risk: validated.validated.risk, subflows: validated.validated.subflows };
-  const lowered = automationStudioCandidateExploredLayerHandlers({
-    buildPlan,
-    explored: [{ kind: "trial_close", id: "layer:0a1b2c3d", name: NAME, wayOutDefinitionId: CLICK, controlRef: CONTROL_REF }],
-    registry: nodes,
-    resolution
-  });
-  const handler = lowered.plan.subflows[0]!.nodes.find((node) => node.definitionId === "builtin.control.handler");
-  assert.ok(handler, "the lowered plan holds no handler");
-  assert.deepEqual(handler.parameters?.when, [{ fact: "obstruction", op: "visible", value: NAME }]);
-  const press = lowered.plan.subflows[0]!.nodes[lowered.plan.subflows[0]!.nodes.indexOf(handler) + 1]!;
-  assert.equal(press.definitionId, CLICK);
-  assert.deepEqual(press.parameters, CONTROL_REF);
-});

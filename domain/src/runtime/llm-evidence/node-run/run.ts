@@ -77,7 +77,7 @@ import type { WebNodeCallRecord } from "./call-record";
 import type { WebNodeOutcome, WebNodeRanOutcome } from "./outcome";
 import { webLabelledIdentity, webObservedControl } from "./observed-control";
 import { webNodeShownControlWords } from "./control-words";
-import { webAnsweredLayer, webPressClearedLayer, webNodeActedOn, webNodeActedOnCard, webNodeActedOnItem, webNodeNoticedDetail, webNodePageChanges, webNodePageChangeStatement, webPageOwnChanges, webPageUnchanged, webPressChoice, webPressSettled, webPressToggle, webPressToggleSignature } from "./press-effect";
+import { webAnsweredLayer, webPressClearedLayer, webNodeActedOn, webNodeActedOnCard, webNodeActedOnItem, webNodeNoticedDetail, webNodePageChanges, webNodePageChangeStatement, webPageOwnChanges, webPageUnchanged, webPressChoice, webPressSettled, webPressToggle, webPressToggleSignature, webPressTookOffer } from "./press-effect";
 import { webNodeReadWithRejectedRows } from "./rejected-rows";
 import { webNodeHeldFlow, webNodeOpeningPlaces, webNodePreparedEntry, webNodeRepairedFlow } from "./arrival";
 import { webNodeBuildOf, type WebNodeBuildKey } from "./build-state";
@@ -499,9 +499,11 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     // Whether the press answered a layer that stood in front of the page, one
     // this build did not open itself (`./press-effect/answered-layer.ts`,
     // `./own-layers/memory.ts`); then, whichever layers this act opened -- tied to its control, or after a commit -- are
-    // the build's own from here on (`./own-layers/opened-by.ts`). Never a look, a navigation or a read.
+    // the build's own from here on (`./own-layers/opened-by.ts`). Never a look, a navigation or a read, and never a
+    // press that declared nothing lasting and took what its layer offered: an interruption is answered through its
+    // way out, never its offer (`./press-effect/took-offer.ts`, t1114).
     const pressedOnPage = node.effect === "mutate" && !webMovesThePage(node);
-    const interruption = pressedOnPage && webAnsweredLayer(current?.evidence, after?.evidence, handle, (layer) => run.layers.owns(buildOf(run), layer));
+    const interruption = pressedOnPage && !webPressTookOffer(current, handle, declared) && webAnsweredLayer(current?.evidence, after?.evidence, handle, (layer) => run.layers.owns(buildOf(run), layer));
     if (pressedOnPage) run.layers.acted(buildOf(run), current?.evidence, after?.evidence, { handle, actionType: node.actionType, parameters: written, answered: interruption ? true : undefined });
     // The page, with what the node did to it written on the same result rather
     // than around it. One shape, the one every other page has: the compact
