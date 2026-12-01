@@ -1,4 +1,4 @@
-import { createAutomationStudioDatasetCaptureDigest } from "@fluxiq/contracts/records";
+import { createAutomationStudioDatasetCaptureDigest } from "@fluxiq/contracts/dataset-capture-digest";
 import type { AutomationStudioDatasetCaptureWriter } from "fluxiq/automation";
 import { captureBytesBase64 } from "./base64";
 import type { CaptureSourceCheck } from "./check";

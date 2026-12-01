@@ -21,7 +21,7 @@
 //   read `"readable"`: its pieces are joined the way the page shows them, with
 //   a space between two the page draws apart -- blocks, and an inline label
 //   spaced off the words beside it -- so a styled "New listing" label before a
-//   title reads "New listing KestrelÃ¢â‚¬Â¦" and never "New listingKestrelÃ¢â‚¬Â¦"
+//   title reads "New listing Kestrel…" and never "New listingKestrel…"
 //   (`run-mwyt3s48-b943f344`, t1077). Where the page already spaced its pieces
 //   the value is what it was. It is collapsed exactly as the extract verb's
 //   `readableText` collapses it. That
