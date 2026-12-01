@@ -56,9 +56,22 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 - **Follow-ups (Core):**
   - The capture readback reopens the project database and writes `automation_schema_state` for every page.
   - `browser-export`, apps/web `environment-routes` and `web-workspaces` time out, or hit a locked SQLite file, only under the full parallel run. The cause is not yet traced, and no timeout was raised.
-- **Downstream dev is not green either (found 2026-12-01).** A run of the domain's `runtime/llm-evidence`, `io` and `client` tests on dev `3c16fe6c7` failed 96 of 2,057. t1118 fixed seven of them (one product regression from t1103, tests that lagged t1106), leaving 89 there.
-  - **t1120** (`fxwork/t1120/`, brief `fluxnode-only-plan/briefs/t1120-downstream-sweep.md`, one sub-supervisor) runs the day's downstream full sweep and fixes every failure at its cause, outside t1114's and t1119's files.
-  - It is a paired task with its own Core worktree only because the shared Core could not be moved while other teams' processes were running.
+- **Downstream dev is green outside t1114's files (t1118, t1120, 2026-12-01).**
+  - **The sweep:** the day's downstream full sweep failed domain 116, extension 41, scenario-lab 6 and test-runner 48. The test-runner count is void: its `domain/dist` was rebuilt mid-run. t1120 fixed every reachable failure at its cause.
+  - **Three product regressions from t1103:**
+    - a random page source broke repeat detection and exact replay;
+    - the repeated-refusal check never fired;
+    - a handle a refused call's page showed stayed refused.
+  - **One extension call** Chrome 116 lacks.
+  - **Lagging tests:** the rest were tests behind complete capture (t1106), explicit handles and the retired look (t1103), and schema v5.
+  - **Left for t1114 (19):** `recovery-selector-hints` (9), `domain/src/tests/{safety,domain}` (4), `web-panel-host` (1), `carried-service-repair` (2), `carried-row-service-repair` (1), and test-runner `current-page` and `live-launch-default-mode` (2).
+  - **The scenario-lab failures** (6, among them a dining fixture with two identical links) did not reproduce on a re-run.
+- **Open questions from the sweep (lead to trace, full-page plan):**
+  - rejected-row samples no longer reach the exploring model;
+  - since t1106 the model never sees a read's rows, so it cannot follow an address only a row holds, and the user's rule wants a token-bounded preview of output;
+  - a restarted host forgets which handles it printed;
+  - the page view prints nothing for a non-control element with only an accessible name ("the model gets the entire page");
+  - `page-find/run-description.ts` is dead, and comments in `vocabulary.ts` and `schema-version.ts` are stale.
 - **The shared Core and the flat lanes still lag dev.** `fxwork/!FluxIQ` is at `da86f5928`, without t1113 or t1117, and the lanes are at downstream dev before t1113. Both are synced together at the first quiet moment, before any further Lab or lane test run.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
@@ -172,3 +185,11 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - apps/web `vitest run deferred-resources.test.ts build.test.mjs` -> "2 passed, 9 passed".
   - `readback.test.ts` -> "6 passed", the 10,002-record case in 5,936 ms.
   - Core `node scripts/structure-audit.mjs` -> "passed (591 warning(s), 1747 baselined)".
+
+### 2026-12-01 - Downstream dev sweep and fix forward (t1120)
+- Owner: sub-supervisor with four Sonnet and two Opus workers; lead (verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1120-downstream-sweep.md`.
+- Changed: 52 files under `domain/src` and `apps/extension/src`, product in `domain/src/runtime/llm-evidence/{tools.ts,page-view/retained/memory.ts,plan-resolution/target-packets.ts,plan-resolution/printed/**}` and `apps/extension/src/content/identity/destination/verdict.ts`; shared captured-read fixtures; four tests of retired tools removed.
+- Validation: `pnpm test` once (supervisor) -> domain 116, extension 41, scenario-lab 6, test-runner 48 failing (test-runner void, dist rebuilt mid-run). The lead's re-runs on the task branch:
+  - `DOMAIN_TEST_BUILD_LABEL=t1120-lead node scripts/test-domain.mjs <every changed domain test plus plan-resolution, page-view/retained and llm-evidence tests>` -> "# tests 824, # pass 815, # fail 9", the 9 all in t1114's `recovery-selector-hints`.
+  - `EXTENSION_TEST_BUILD_LABEL=t1120-lead node scripts/test-extension.mjs content/actions/tests/extract-list content/actions/tests/execute content/action-runtime/tests/store-chooser-replay background/activity/tests/activity-replay shared/tests/no-url-can-parse content/identity` -> "# tests 250, # pass 250, # fail 0".
+  - Supervisor: domain check exit 0 (fresh build), extension check exit 0, structure audit passed.
