@@ -37,7 +37,7 @@ test("a press is recorded as committing, under the key earlier builds used, with
   await w.reconciliation.placed("cmd-press", { tabId: 9, documentId: "doc-9-0" });
   const items = await area.get(null);
   assert.deepEqual(items["fluxiq.inFlight.cmd-press"], { commandId: "cmd-press", actionType: "web.dom.click", committing: true, startedAt: 500, place: { tabId: 9, documentId: "doc-9-0" } });
-  assert.equal(items["fluxiq.commandSeen.cmd-press"], 500, "and the id is remembered as received");
+  assert.deepEqual(items["fluxiq.commandSeen.cmd-press"], { at: 500, committing: true }, "and the id is remembered as received, with whether its act can last");
 });
 
 test("a typing that submits commits, one that does not sets a state, and the typed value is never kept", async () => {
@@ -70,7 +70,8 @@ test("after a restart, a lost press is reported unknown and a lost typing a fail
 });
 
 test("a late copy of a command answered not_seen is refused as one that never reached the page", async () => {
-  const w = worker(clientGatewayMemoryArea());
+  // Session storage outlives the worker, so the browser vouches for what it never received.
+  const w = worker({ ...clientGatewayMemoryArea(), durable: true });
   assert.deepEqual(await w.reconciliation.reconcile("cmd-press"), { commandId: "cmd-press", state: "not_seen" });
   assert.equal(await w.reconciliation.answerRepeat("cmd-press"), "refused");
   const [refused] = w.sent;

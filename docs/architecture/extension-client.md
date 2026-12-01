@@ -504,7 +504,7 @@ accepted and is refined with the tab and Chrome's `documentId` just before
 - **A repeated command id.** An `execute_action` whose id this worker already
   has an answer for is answered with it and never reaches the page: nothing
   while the command is still running (its own result answers), the result
-  just sent (the last 16 are remembered), the interrupted result for a record
+  just sent (kept until Core retires the command), the interrupted result for a record
   an earlier worker left, or the result still waiting in the offline queue
   (`GatewaySession.queuedActionResult`).
 - **A dropped socket without a restart** leaves the running command's record
@@ -512,9 +512,20 @@ accepted and is refined with the tab and Chrome's `documentId` just before
   offline, and the queue is flushed on the next `session_ready`.
 
 An id answered `not_seen` is refused from then on with the domain's
-`webAutomationNotSeenActionResult`. A browser without `chrome.storage.session`
-(Firefox before 115) keeps the records in Core's memory area: a repeated id is still answered, but a worker that
-stops takes its records with it. The client declares the behaviour as
+`webAutomationNotSeenActionResult`. Core's question may carry the session the command was sent
+on, its action type and its parameters (`ServerCommandChannel` passes them to `reconcile` and
+notes each session from `session_ready` and from every message's envelope). Core tells the
+extension a command is settled with `server.retire_commands`, which the channel hands to
+`reconciliation.retire`; until then the extension keeps its answer and received mark for the
+command, with no count limit. The `chrome.storage.session` area is marked `durable`
+(`in-flight/record-area.ts`). A browser without it (Firefox before 115) keeps the records in
+Core's memory area, which is not marked durable: a repeated id is still answered, but a worker
+that stops takes its records with it, so for a command from a session it never held the client
+answers `unknown`, with `lasting` from the domain's committing rule, instead of `not_seen`.
+Core settles `unknown` with `lasting: false` as a retryable failure that did nothing
+(`client_gateway.command_unknown_not_lasting`); the output dispatcher reads that result as an
+interrupted act (`client/interrupted-action/dispatch-reading.ts`), and a typed submit, or any act
+the domain counts as committing, stays `unknown` whatever Core said. The client declares the behaviour as
 `web.actions.reconcile` version 1 (`domain/src/runtime/capabilities.ts`).
 
 **A command under a host lease** (automation-project-agents plan). Core grants

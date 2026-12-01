@@ -77,15 +77,20 @@ function harness(area: ClientGatewayStorageArea, queued: readonly ClientGatewayA
   return { channel: new ServerCommandChannel(deps), reconciliation, log, sent, runtimeStatus };
 }
 
-function reconcileRequest(commandId: string): ReconcileRequest {
-  return { id: `m-${commandId}`, type: "server.reconcile_command", protocolVersion: "0.1", timestamp: 1, payload: { commandId } } as ReconcileRequest;
+/** The stand-in for `chrome.storage.session`: it outlives the worker, so it is marked durable as `../record-area.ts` marks the real one. */
+function sessionArea(): ClientGatewayStorageArea {
+  return { ...clientGatewayMemoryArea(), durable: true };
 }
 
-async function ask(h: ReturnType<typeof harness>, commandId: string): Promise<unknown> {
+function reconcileRequest(commandId: string, question: Omit<ReconcileRequest["payload"], "commandId"> = {}): ReconcileRequest {
+  return { id: `m-${commandId}`, type: "server.reconcile_command", protocolVersion: "0.1", timestamp: 1, payload: { commandId, ...question } } as ReconcileRequest;
+}
+
+async function ask(h: ReturnType<typeof harness>, commandId: string, question: Omit<ReconcileRequest["payload"], "commandId"> = {}): Promise<unknown> {
   h.log.length = 0;
   h.sent.length = 0;
   const status = h.runtimeStatus.current();
-  await h.channel.handleMessage(reconcileRequest(commandId));
+  await h.channel.handleMessage(reconcileRequest(commandId, question));
   assert.deepEqual(h.log, ["send client.reconcile_result"], "answered, and nothing else ran");
   assert.deepEqual(h.runtimeStatus.current(), status, "no runtime status opened or closed");
   return h.sent[0]?.payload;
@@ -100,13 +105,13 @@ async function sendResult(h: ReturnType<typeof harness>): Promise<ClientGatewayA
 }
 
 test("running: a command still being carried out here is answered running", async () => {
-  const h = harness(clientGatewayMemoryArea());
+  const h = harness(sessionArea());
   await h.reconciliation.begin(begun, { tabId: 3 });
   assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "running" });
 });
 
 test("landed: a command whose result was sent -- and lost on the way -- is answered with that result", async () => {
-  const h = harness(clientGatewayMemoryArea());
+  const h = harness(sessionArea());
   await h.reconciliation.begin(begun, { tabId: 3 });
   const result = await sendResult(h);
   assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "landed", result });
@@ -114,28 +119,49 @@ test("landed: a command whose result was sent -- and lost on the way -- is answe
 
 test("landed: a result still waiting in the offline queue is the one answered", async () => {
   const queued: ClientGatewayActionResult = { commandId: "cmd-queued", status: "succeeded", startedAt: 100, completedAt: 150 };
-  const h = harness(clientGatewayMemoryArea(), [queued]);
+  const h = harness(sessionArea(), [queued]);
   assert.deepEqual(await ask(h, "cmd-queued"), { commandId: "cmd-queued", state: "landed", result: queued });
 });
 
 test("unknown: a record an earlier worker left without a result", async () => {
-  const area = clientGatewayMemoryArea();
+  const area = sessionArea();
   await harness(area).reconciliation.begin(begun, { tabId: 3 });
   const after = harness(area);
-  assert.deepEqual(await ask(after, "cmd-press"), { commandId: "cmd-press", state: "unknown" });
+  assert.deepEqual(await ask(after, "cmd-press"), { commandId: "cmd-press", state: "unknown", lasting: true });
 });
 
 test("unknown, never not_seen: a command an earlier worker received and answered, whose result this worker no longer holds", async () => {
-  const area = clientGatewayMemoryArea();
+  const area = sessionArea();
   const before = harness(area);
   await before.reconciliation.begin(begun, { tabId: 3 });
   await sendResult(before);
   const after = harness(area);
-  assert.deepEqual(await ask(after, "cmd-press"), { commandId: "cmd-press", state: "unknown" });
+  assert.deepEqual(await ask(after, "cmd-press"), { commandId: "cmd-press", state: "unknown", lasting: true });
+});
+
+test("retired: once Core says a command is settled for good, the browser forgets exactly that one", async () => {
+  const area = sessionArea();
+  const h = harness(area);
+  await h.reconciliation.begin(begun, { tabId: 3 });
+  await sendResult(h);
+  await h.reconciliation.begin({ commandId: "cmd-other", actionType: "web.dom.click" }, { tabId: 3 });
+  await h.channel.handleMessage({ id: "m-retire", type: "server.retire_commands", protocolVersion: "0.1", timestamp: 1, payload: { commandIds: ["cmd-press"] } } as ClientGatewayServerMessage);
+  assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "not_seen" });
+  assert.deepEqual(await ask(h, "cmd-other"), { commandId: "cmd-other", state: "running" });
+  assert.deepEqual(Object.keys(await area.get(null)).filter((key) => key.endsWith("cmd-press")), []);
+});
+
+test("a browser without session storage never answers not_seen for a command sent before its worker started", async () => {
+  const h = harness(clientGatewayMemoryArea());
+  await h.channel.handleMessage({ id: "m-ping", type: "server.ping", protocolVersion: "0.1", timestamp: 1, sessionId: "session-now", payload: { nonce: "n" } } as ClientGatewayServerMessage);
+  assert.deepEqual(await ask(h, "cmd-old", { sessionId: "session-before", actionType: "web.dom.type", parameters: { text: "x" } }), { commandId: "cmd-old", state: "unknown", lasting: false });
+  assert.deepEqual(await ask(h, "cmd-old-submit", { sessionId: "session-before", actionType: "web.dom.type", parameters: { text: "x", submit: true } }), { commandId: "cmd-old-submit", state: "unknown", lasting: true });
+  assert.deepEqual(await ask(h, "cmd-bare"), { commandId: "cmd-bare", state: "unknown" });
+  assert.deepEqual(await ask(h, "cmd-new", { sessionId: "session-now" }), { commandId: "cmd-new", state: "not_seen" });
 });
 
 test("not_seen: a command this browser never received, and a copy arriving afterwards is refused, not run", async () => {
-  const h = harness(clientGatewayMemoryArea());
+  const h = harness(sessionArea());
   assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "not_seen" });
 
   h.log.length = 0;
@@ -150,7 +176,7 @@ test("not_seen: a command this browser never received, and a copy arriving after
 });
 
 test("a command that has arrived but not yet begun is running, so Core is never told not_seen for it", async () => {
-  const h = harness(clientGatewayMemoryArea());
+  const h = harness(sessionArea());
   assert.equal(await h.reconciliation.answerRepeat("cmd-press"), undefined, "a new id may run");
   assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "running" });
 });
