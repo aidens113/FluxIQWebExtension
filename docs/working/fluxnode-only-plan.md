@@ -33,7 +33,7 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 
     The live check waits for t1109's real-site Lab.
   - **Docs:** `docs/fluxnodes/guides/replay-and-offline-building.md` (Core), linked from the FluxNodes index and the Core README.
-  - **Follow-ups (t1125):** the run result gains a failed status; explore-mode drafts pay twice; the web engine fails a toggled control; judge confirmation of a web lasting act; recording the starting screen in Core rather than on the wire; replay making an accepted offer optional; build lifecycle hooks (after t1124); dead stores and leftovers.
+  - **Follow-ups (t1125, running, `fxwork/t1125/`, brief `fluxnode-only-plan/briefs/t1125-supervisor.md` in its tree):** the run result gains a failed status; explore-mode drafts pay twice; the web engine fails a toggled control; judge confirmation of a web lasting act; recording the starting screen in Core rather than on the wire; replay making an accepted offer optional; build lifecycle hooks (after t1124); dead stores and leftovers.
   - **Lead's decisions on phase B's questions, not the user's words:**
     - Members import a Flow into their own home project only.
     - A long API-key run moves to the person's newer valid session, re-checked at each key release.
@@ -89,7 +89,8 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - a restarted host forgets which handles it printed;
   - the page view prints nothing for a non-control element with only an accessible name ("the model gets the entire page");
   - `page-find/run-description.ts` is dead, and comments in `vocabulary.ts` and `schema-version.ts` are stale.
-- **The shared Core and the flat lanes still lag dev.** `fxwork/!FluxIQ` is at `da86f5928`, without t1113 or t1117, and the lanes are at downstream dev before t1113. Both are synced together at the first quiet moment, before any further Lab or lane test run.
+- **The shared Core and the idle lanes hold dev (2026-12-01).** `fxwork/!FluxIQ` is at Core dev `15f361bcd` (installed and built). t1015, t1059, t1060 and t1061 are at downstream dev `bb4b6ed9b`, with their install and rebuild recorded in `full-page-model-input-plan/reports/lane-rebuild-2026-12-01.md`. t1109 keeps its uncommitted work untouched; it is rebriefed from dev onto FluxNode runs rather than merged.
+- **Task-tool defect found (not yet fixed).** `pnpm task sync-core` and task starts refuse to move the shared Core while a process is "working inside it". From Git Bash they count the asking shell itself: Git Bash's two bash processes do not form a Windows parent chain to the asker, and the shell's command line names the lane path. Run from PowerShell, with the lane given as a relative path, the check sees only real outside processes. Fix in `scripts/worktree/processes-using-roots.mjs` (the asker's chain should include its own shell), with a test.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
 ## Target (all of it, done properly: the user put completeness before the clock, 2026-11-30)
