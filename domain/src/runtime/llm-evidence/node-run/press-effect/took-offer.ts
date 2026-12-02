@@ -12,6 +12,13 @@
 // here, where that claim is made: a press that took the offer is a step of the
 // Flow like any other, never one the Flow runs only when a layer is there.
 //
+// **And Core is told (t1125).** The press's draft statement says `tookOffer`
+// (`../run.ts`). Core's test from the start can make a step it finds missing
+// optional (Core `runtime/flow-authoring/draft/sometimes-present.ts`); it never
+// does for a step that says this, so a site that remembers the offer taken
+// cannot turn the press into one the Flow skips. Core learns only that the press
+// took an offer, never what the control looked like.
+//
 // **Only the client's own capture decides.** The control's meaning is read
 // from the retained capture the press was made on (`../../control-intent/`):
 // its words, its acting controls and whether it belongs to a consent layer,

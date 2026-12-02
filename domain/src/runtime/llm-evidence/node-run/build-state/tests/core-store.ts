@@ -33,3 +33,13 @@ export function coreBuildStateOwner(domainBuildState = new AutomationStudioDomai
 export function coreBuildStateStore(owner: CoreBuildStateOwner = coreBuildStateOwner()): AutomationStudioDomainBuildState {
   return automationStudioDomainBuildState(owner, WEB_AUTOMATION_DOMAIN_ID);
 }
+
+/** `store` as the domain reaches it, counting the reads that reach it (t1125: what shows a memory was let go and read back). */
+export function countingBuildStateStore(store: AutomationStudioDomainBuildState = coreBuildStateStore()): { store: AutomationStudioDomainBuildState; reads: { count: number } } {
+  const reads = { count: 0 };
+  const get: AutomationStudioDomainBuildState["get"] = (scope, key) => {
+    reads.count += 1;
+    return store.get(scope, key);
+  };
+  return { store: { domainId: store.domainId, get, put: (scope, key, value) => store.put(scope, key, value), drop: (scope, key) => store.drop(scope, key) }, reads };
+}

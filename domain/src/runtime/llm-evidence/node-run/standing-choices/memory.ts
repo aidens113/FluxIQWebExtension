@@ -32,7 +32,8 @@
 // cannot resolve it keeps the last.
 //
 // Held per build in this process and written through to Core's store, as every
-// build memory is (`../build-state/`); a fresh opening of a round forgets it.
+// build memory is (`../build-state/`), until Core ends the build (t1125); a
+// fresh opening of a round forgets it.
 
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import type { WebLlmPageEvidence } from "../../sanitize";
@@ -40,8 +41,6 @@ import { createWebNodeBuildMemory, type WebNodeBuildKey, type WebNodeBuildStateP
 import { present } from "../../present";
 import { webPageChoiceLines } from "./page-choices";
 
-/** How many builds this process remembers at once, as the other build memories do. */
-const REMEMBERED_BUILDS = 16;
 /** How many pages one build remembers choices on; the oldest is let go first. */
 const REMEMBERED_PAGES = 24;
 /** How many controls one page remembers; the oldest is let go first. */
@@ -73,7 +72,7 @@ export type WebNodeStandingChoices = {
 type Remembered = Map<string, Map<string, Control>>;
 
 export function createWebNodeStandingChoices(persistence?: WebNodeBuildStatePersistence): WebNodeStandingChoices {
-  const builds = createWebNodeBuildMemory<Remembered>({ name: "web.standing-choices", bound: REMEMBERED_BUILDS, encode, decode, persistence });
+  const builds = createWebNodeBuildMemory<Remembered>({ name: "web.standing-choices", encode, decode, persistence });
   return {
     restore: (build) => builds.restore(build),
     opening(build, opening) {

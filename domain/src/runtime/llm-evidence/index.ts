@@ -99,7 +99,7 @@ export {
   type WebLlmStructurePaginationMode
 } from "./structure";
 export { webLlmStateDigest } from "./state-digest";
-export { projectWebRepairCandidates, validateWebRuntimeTargetOverrideEvidence, type WebRepairCandidateMatch, type WebRepairCandidateProjection, type WebRepairCandidateRefusal } from "./target";
+export { projectWebRepairCandidates, type WebRepairCandidateMatch, type WebRepairCandidateProjection, type WebRepairCandidateRefusal } from "./target";
 export {
   WEB_LLM_TOOL_REJECTION_CODES,
   WEB_LLM_TOOL_REJECTION_REASONS,

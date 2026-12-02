@@ -6,4 +6,5 @@ export type { WebTraceStateCallKind } from "./call-label";
 export { webTraceStateReadAnswer } from "./answer-reading";
 export { webTraceStateIsOneTimeLayerAct } from "./one-time-layer";
 export { webTraceStateHandleScope } from "./run-handles";
+export { webTraceStateStatedTogglePresses } from "./stated-toggle";
 export { webTraceStateComputeRead, webTraceStateRecordedAnswerFits, webTraceStateUnansweredCall } from "./row-computer";

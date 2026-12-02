@@ -118,7 +118,6 @@ function registeredWith(fails: Fails): { registry: AutomationStudioHarnessOption
   registry.register(webAutomationRecoveryHarnessOptionBundle(present<WebRecoveryHarnessContext>({
     gateway,
     scopePolicy: { kind: "same_scope" },
-    retainSelectors: () => undefined,
     extractionHandles: createWebLlmExtractionHandles(),
     restamp: (scope, binding) => stable.restamp(scope, binding),
     projectEvidence: undefined,

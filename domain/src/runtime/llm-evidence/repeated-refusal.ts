@@ -45,27 +45,26 @@
 // run beside others is a build of its own here, by its call scope, so its
 // opening lets go of its own slots and no other brief's.
 //
+// **Held while the build runs** (t1125). Every (build, tool) slot is kept until
+// its build's next opening or until Core ends the build (`ended`, told by the
+// runtime's `buildEnded`), whichever comes first. Until t1125 the newest 16
+// slots across every build were kept (`REMEMBERED_ANSWERS`), so a process
+// serving more builds at once forgot a running build's last refusal and missed
+// its repeat.
+//
 // The reason a repeat is filed under is Core's (`AUTOMATION_STUDIO_REPEATED_ANSWER_REASON`),
 // because Core reads it back off its trace rows.
 
 import { AUTOMATION_STUDIO_REPEATED_ANSWER_REASON } from "fluxiq/automation";
 import type { JsonValue } from "fluxiq/core";
 import type { WebLlmEvidenceToolExecution } from "./capture";
+import { webNodeSlotOfEndedBuild, type WebNodeEndedBuild } from "./node-run/build-state";
 import {
   rejectionDetail,
   WEB_LLM_TOOL_RESULT_SCHEMA_VERSION,
   type WebLlmToolRejection,
   type WebLlmToolRejectionDetail
 } from "./tool-rejection";
-
-/**
- * How many (build, tool) slots are remembered at once.
- *
- * Small on purpose: this compares one answer with the one before it, so a slot
- * holds a single serialization and the oldest is let go. A build that has moved
- * on to another flow has nothing to repeat.
- */
-const REMEMBERED_ANSWERS = 16;
 
 export type WebLlmRepeatedRefusals = {
   /**
@@ -80,6 +79,8 @@ export type WebLlmRepeatedRefusals = {
    * of what an earlier exploration's model was told.
    */
   startedOver(scope: string): void;
+  /** Core ended `build`: every slot of it, under every brief, is let go (header). */
+  ended(build: WebNodeEndedBuild): void;
 };
 
 export function createWebLlmRepeatedRefusals(): WebLlmRepeatedRefusals {
@@ -98,7 +99,7 @@ export function createWebLlmRepeatedRefusals(): WebLlmRepeatedRefusals {
       const said = JSON.stringify(answer.evidence);
       const before = given.get(key);
       const times = before?.said === said ? before.times + 1 : 1;
-      remember(given, key, { said, times });
+      given.set(key, { said, times });
       if (times < 2) return answer;
       // Written onto the packet this call just built rather than rebuilt around
       // it. Nothing else holds a reference to it, and rebuilding would mean
@@ -113,6 +114,9 @@ export function createWebLlmRepeatedRefusals(): WebLlmRepeatedRefusals {
     startedOver(scope) {
       const opened = slot(scope, "");
       for (const key of [...given.keys()]) if (key.startsWith(opened)) given.delete(key);
+    },
+    ended(build) {
+      for (const key of [...given.keys()]) if (webNodeSlotOfEndedBuild(key, build)) given.delete(key);
     }
   };
 }
@@ -172,14 +176,4 @@ function refusalPacket(evidence: JsonValue): WebLlmToolRejection | undefined {
   if (evidence === null || typeof evidence !== "object" || Array.isArray(evidence)) return undefined;
   const packet = evidence as unknown as WebLlmToolRejection;
   return packet.schemaVersion === WEB_LLM_TOOL_RESULT_SCHEMA_VERSION && packet.ok === false ? packet : undefined;
-}
-
-/** Keep this slot as the newest entry, and let the oldest go past the bound. */
-function remember(given: Map<string, { said: string; times: number }>, key: string, answer: { said: string; times: number }): void {
-  given.delete(key);
-  given.set(key, answer);
-  for (const oldest of given.keys()) {
-    if (given.size <= REMEMBERED_ANSWERS) break;
-    given.delete(oldest);
-  }
 }

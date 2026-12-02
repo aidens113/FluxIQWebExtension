@@ -30,8 +30,8 @@ test("an exploration's call and a Flow step's call of the same element have one 
   assert.equal(webTraceStateCanonicalKey(explored()), webTraceStateCanonicalKey(flowStep()));
 });
 
-test("declares exactly its six normalisations", () => {
-  assert.deepEqual(WEB_TRACE_STATE_NORMALISATIONS.map((normalisation) => normalisation.id), ["target_form", "wait_fields", "new_tab", "run_handles", "run_clock", "read_asks"]);
+test("declares exactly its seven normalisations", () => {
+  assert.deepEqual(WEB_TRACE_STATE_NORMALISATIONS.map((normalisation) => normalisation.id), ["target_form", "wait_fields", "new_tab", "run_handles", "run_clock", "read_asks", "stated_toggle"]);
   assert.equal(webTraceStateDomain.normalisations, WEB_TRACE_STATE_NORMALISATIONS);
 });
 

@@ -670,6 +670,24 @@ keeps a build's values until the engine ends the build (`startBuild` and
 with `automationStudioDomainBuildState(fluxiq, "web-automation")`
 (`domain/src/cleared-way-outs/build-state-source.ts`, asked lazily).
 
+**A build's memories live in the process while the build runs, and no longer
+(t1125).** Core runs each build through `runAutomationStudioDomainBuild`
+(`domain-build-state/build-lifetime.ts`): `startBuild`, the build, `endBuild`,
+and then the bound evidence runtime's `buildEnded({ projectId, flowId,
+buildId })` (the port is `AutomationStudioDomainBuildEndedPort`,
+`domain-build-state/build-ended.ts`). It is called once per build, however the
+build ended (finished, failed or thrown), even when `endBuild` failed. The
+web runtime's `buildEnded` (`domain/src/runtime/llm-evidence/tools.ts`) tells
+the build memories' persistence (`ended`), which every memory listens to
+(`onEnded`, `node-run/build-state/memory.ts`): each lets go of the build under
+every brief, and the build's next use reads the store again. It also drops the
+build's repeated-refusal counts (`repeated-refusal.ts`) and this process's copy
+of the cleared way-outs the Flow's record holds (below). No memory counts
+builds any more: until t1125 each held the 16 builds it served most recently
+(`REMEMBERED_BUILDS`), and the repeated-refusal memory the newest 16 (build,
+tool) slots (`REMEMBERED_ANSWERS`). A call outside every build (no `buildId`)
+is never ended, and is keyed by its project and Flow as before.
+
 Each memory writes through to scope `{ projectId, flowId, buildId }` under
 `web.arrival`, `web.shown-addresses`, `web.held-literals`, `web.own-layers`,
 `web.printed-handles` or `web.handle-floor`. A brief's key ends in
@@ -703,7 +721,20 @@ resolves after a restart. A failed write or a refused read is recorded under
 the Flow as `web.cleared-way-outs` with its reason, and the Flow's next
 evidence call carries it on its diagnostic beside the build memories'. The
 output dispatcher keeps each way-out with the Flow named by the command
-context or Core's build frame.
+context or Core's build frame. When a build of the Flow ends (t1125), the
+registry waits for its writes, then lets go of this process's copy of every
+way out the Flow's record took (`ended`); the next lookup reads the record. A
+way out the record failed to take, or one kept with no Flow, stays in the
+process, since nothing else holds it.
+
+Since t1125 the domain keeps no packet for a repair's target check. Core no
+longer calls `validateTargetOverrideEvidence` or passes `handleEvidence` to
+`resolvePlanNodeParameters` (both are still optional in Core's binding type,
+with no caller since t1114 B8b removed the recovery path). So the
+explored-packet stores (`shown-packets/`), both lookups, the override check
+(`target/override.ts` and the equivalence and renamed-control readings only it
+used), the retention keys and the recovery options' `retainSelectors` were
+removed with their tests.
 
 ## The Model's Instructions
 

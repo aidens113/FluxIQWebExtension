@@ -68,8 +68,8 @@
 // which is what every answered layer was before this memory.
 //
 // Forgotten when Core opens a fresh round, as arrival is (`../arrival.ts`); a
-// round that continues a Flow forgets nothing. Bounded in this process like
-// arrival, and for the same reason, and kept in Core's durable build state as
+// round that continues a Flow forgets nothing. Held in this process while the
+// build runs, like arrival (t1125), and kept in Core's durable build state as
 // well (`../build-state/`, t728), so a host restarted mid-build keeps it.
 
 import type { JsonValue } from "fluxiq/core";
@@ -78,9 +78,6 @@ import { createWebNodeBuildMemory, type WebNodeBuildKey, type WebNodeBuildStateP
 import { webIsLayer } from "../layer";
 import type { WebNodeLayerAct } from "./act";
 import { webLayersOpenedBy } from "./opened-by";
-
-/** How many builds this process remembers at once, as arrival remembers them. */
-const REMEMBERED_BUILDS = 16;
 
 export type WebNodeOwnLayers = {
   /** Read this build's layers back from Core's store when this process holds none of them (`../build-state/memory.ts`). */
@@ -96,7 +93,6 @@ export type WebNodeOwnLayers = {
 export function createWebNodeOwnLayers(persistence?: WebNodeBuildStatePersistence): WebNodeOwnLayers {
   const builds = createWebNodeBuildMemory<Set<string>>({
     name: "web.own-layers",
-    bound: REMEMBERED_BUILDS,
     // The layers' handles, and nothing else.
     encode: (held): JsonValue => [...held],
     decode: (stored) => (Array.isArray(stored) ? new Set(stored.filter((layer): layer is string => typeof layer === "string")) : undefined),

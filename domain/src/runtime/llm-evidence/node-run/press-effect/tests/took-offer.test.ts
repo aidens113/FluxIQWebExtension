@@ -18,8 +18,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AutomationStudioFlowDraftStep } from "fluxiq/automation";
-import type { JsonObject } from "fluxiq/core";
+import { automationStudioFlowDraftDryRunGate, type AutomationStudioFlowDraftStep } from "fluxiq/automation";
+import type { JsonObject, JsonValue } from "fluxiq/core";
 import { jobBoardPage, jobBoardSaveJobSpec, webFluxNodeLane, WEB_FLUXNODE_OWNER, type JobBoardPage, type WebFluxNodeLane, type WebScriptedDecision } from "../../../../../tests/web-fluxnode";
 import { webLlmShownPageText } from "../../../shown-page";
 
@@ -96,6 +96,7 @@ test("a consent layer's own response, declared with nothing lasting, is drafted 
   assert.equal(noticeOpen, false);
   assert.equal(ran.draft?.control, "Accept all");
   assert.equal(ran.draft?.interruption, true);
+  assert.equal(ran.draft?.tookOffer, undefined);
 });
 
 for (const [label, words, kind, why] of [
@@ -110,8 +111,10 @@ for (const [label, words, kind, why] of [
   assert.equal(noticeOpen, false);
   assert.equal(ran.draft?.control, words);
   assert.equal(ran.draft?.effect, "mutate");
-  // What it is not: the step a Flow runs only when the layer is there.
+  // What it is not: the step a Flow runs only when the layer is there. What it is: a press that took an offer, which
+  // Core never makes optional on a later replay either (t1125).
   assert.equal(ran.draft?.interruption, undefined, JSON.stringify(ran.draft));
+  assert.equal(ran.draft?.tookOffer, true, JSON.stringify(ran.draft));
 });
 
 test("an intent written beside the call is refused before anything is pressed", { timeout: 120_000 }, async () => {
@@ -204,6 +207,50 @@ for (const [label, words, kind, answers] of [
     assert.equal(notice.interruption, answers ? true : undefined, JSON.stringify(notice));
     // What the capture said the control means is never written into the Flow.
     assert.equal(/controlIntent|responseOnly/u.test(JSON.stringify(steps)), false, JSON.stringify(steps));
+  } finally {
+    await lane.close();
+  }
+});
+
+// The offer is gone when the Flow runs again: the site remembers the subscription, so the test from the start never
+// sees the notice. Core's replay may make a step it finds missing optional (`sometimes-present.ts`); a step that took
+// an offer is never one, so the saved Flow keeps the press as a step it always runs (t1125 item 6).
+test("a FluxNode run whose Subscribe offer is gone when its Flow runs again keeps the press a step the Flow always runs", { timeout: 300_000 }, async () => {
+  const page = noticePage("Subscribe", "promotion");
+  const lane = await webFluxNodeLane({ label: "fluxiq-way-out-run-offer-gone", actionTypes: ACTIONS, page });
+  try {
+    const { steps } = await exploreWithNotice(lane, "job-board.fluxiq-way-out-run-offer-gone", "Subscribe");
+    // The notice stayed closed for the rest of the run, the test from the start included.
+    assert.equal(page.noticeOpen(), false);
+    const notice = steps.find((step) => step.control === "Subscribe");
+    assert.ok(notice, `the saved Flow holds the notice's press: ${JSON.stringify(steps.map((step) => step.control))}`);
+    assert.equal(notice.tookOffer, true, JSON.stringify(notice));
+    assert.equal(notice.interruption, undefined, JSON.stringify(notice));
+    assert.equal(notice.routing, undefined, JSON.stringify(notice));
+    // The saved Flow, run from its start by Core's test through this domain's replay on the same site. The notice
+    // does not come back: the press's target is gone from the very page it acted on, which this domain answers
+    // `remembered` (`../../missing-target.ts`). That passes, and the press stays a step the Flow always runs. A
+    // target missing anywhere else is `unreproducible`, the route Core could make optional, and Core never does for
+    // a step that took an offer (Core `runtime/llm/node-tools/tests/dry-run-gate.test.ts`).
+    const tested = structuredClone(steps);
+    const refusals: JsonValue[] = [];
+    const fromTheStart = automationStudioFlowDraftDryRunGate({
+      enabled: true,
+      steps: tested,
+      executeTool: async (call) => await lane.runNode(call.value),
+      accountEvidence: (value) => JSON.stringify(value).length,
+      showEvidence: (entry) => { if (entry.toolId === "core.dry_run") refusals.push(entry.value); },
+      targetMoved: () => undefined
+    });
+    assert.equal(await fromTheStart(), undefined, JSON.stringify(refusals));
+    assert.equal(page.noticeOpen(), false);
+    const replayed = tested.find((step) => step.control === "Subscribe");
+    assert.ok(replayed, JSON.stringify(tested.map((step) => step.control)));
+    assert.deepEqual({ status: replayed.replayed?.status, resultCode: replayed.replayed?.resultCode }, { status: "replayed", resultCode: "core.replay.remembered" }, JSON.stringify(replayed.replayed));
+    assert.equal(replayed.tookOffer, true);
+    assert.equal(replayed.routing, undefined, JSON.stringify(replayed));
+    assert.notEqual(replayed.replayed?.madeOptional, true, JSON.stringify(replayed.replayed));
+    assert.deepEqual(tested.filter((step) => step.routing !== undefined), [], "the test made no step optional");
   } finally {
     await lane.close();
   }

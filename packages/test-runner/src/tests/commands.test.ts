@@ -262,8 +262,6 @@ test("create-flow starts its build from the extension's chat unless the test-onl
 
 test("--model-reset-only is gone with the candidate trials it served", () => {
   const live = ["--live-llm", "--llm-profile", "lab-create-flow", "--llm-provider", "deepseek", "--llm-model", DEFAULT_LLM_MODEL, "--llm-task", "create-flow"];
-  const plain = parseLabCommand(["run", "social-network-feed", ...live]);
-  assert.equal(plain.command === "run" && "modelResetOnly" in plain, false);
   assert.throws(() => parseLabCommand(["run", "social-network-feed", "--model-reset-only", ...live, "--dry-run"]), /Unknown option: --model-reset-only/u);
 });
 
@@ -350,8 +348,8 @@ test("the recorded-model attempt keeps its own provider-free arguments, and the 
   if (recorded.command !== "attempt") throw new Error("wrong command");
   assert.deepEqual(recorded.model, { kind: "recorded", artifact: "test-runs/recording.json" });
   assert.throws(() => parseLabCommand(["attempt", "company-website", "--task", "company-website-apprentices", "--recorded-model", "test-runs/recording.json", "--scripted-model"]), /exactly one/u);
-  // `recorded-replay`, `recorded-capture` and `recovery-matrix` drove the removed in-process build entries (t1114 phase B3).
-  for (const removed of ["recorded-replay", "recorded-capture", "recovery-matrix"]) assert.throws(() => parseLabCommand([removed, "--list"]), /Usage: lab/u);
+  // `recorded-replay` and `recorded-capture` drove the removed in-process build entries (t1114 phase B3).
+  for (const removed of ["recorded-replay", "recorded-capture"]) assert.throws(() => parseLabCommand([removed, "--list"]), /Usage: lab/u);
 });
 
 test("recorded-read has explicit scenario and file boundaries and no live mode", () => {

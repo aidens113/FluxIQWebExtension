@@ -18,8 +18,6 @@ export { webLlmPageText } from "./page-text";
 export { webLlmPageTree, type WebLlmPageTree } from "./page-tree";
 export { webLlmPageView } from "./evidence-view";
 export { publishedWebLlmPage, type WebLlmPublishedPage } from "./published-page";
-export { webLlmPageRetentionKey } from "./retention-key";
-export { webLlmResultRetentionKey } from "./result-retention-key";
 export { WEB_LLM_PAGE_SCHEMA_VERSION } from "./schema-version";
 export { webLlmShownPageText } from "../shown-page";
 export { webLlmStructureMarkers } from "./structure-markers";

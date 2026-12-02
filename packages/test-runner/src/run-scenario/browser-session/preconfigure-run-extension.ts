@@ -7,7 +7,7 @@
 // fresh profile's configured address is the product default,
 // `http://127.0.0.1:3000`. The run's network guard rightly refuses that
 // address: no one runs a Core there for the run. So since the reader landed
-// (2026-11-16), every `lab run`, saved-Flow replay and recovery-matrix case
+// (2026-11-16), every `lab run` and saved-Flow replay
 // ended before its Flow with `Deterministic browser network policy blocked 1
 // unexpected destination(s): request:http://127.0.0.1:3000/.well-known/fluxiq`
 // (t968, matrix cases 1 and 14). The guard is not loosened to an address no one

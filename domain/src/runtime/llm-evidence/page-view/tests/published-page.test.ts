@@ -1,10 +1,9 @@
-// The published page: what is kept from the packet, what is now only in the
-// page's lines, and the key it is retained by.
+// The published page: what is kept from the packet, and what is now only in
+// the page's lines.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { publishedWebLlmPage } from "../published-page";
-import { webLlmPageRetentionKey } from "../retention-key";
 import { WEB_LLM_PAGE_SCHEMA_VERSION } from "../schema-version";
 import { webLlmPageViewText } from "../joined-text";
 import { fixturePacket } from "./packet-fixture";
@@ -62,11 +61,4 @@ test("a failure packet's marks are carried as they are", () => {
   assert.equal(missing.failedTargetMissing, true);
   const unknown = publishedWebLlmPage(fixturePacket([], { failedTargetUnknown: true }));
   assert.equal(unknown.failedTargetUnknown, true);
-});
-
-test("the retention key is the location, a space, and the page text", () => {
-  const published = publishedWebLlmPage(fixturePacket([{ tag: "button", name: "Go" }]));
-  assert.equal(webLlmPageRetentionKey(published), `${published.location} ${webLlmPageViewText(published.pageView)}`);
-  const other = publishedWebLlmPage(fixturePacket([{ tag: "button", name: "Stop" }]));
-  assert.notEqual(webLlmPageRetentionKey(other), webLlmPageRetentionKey(published));
 });

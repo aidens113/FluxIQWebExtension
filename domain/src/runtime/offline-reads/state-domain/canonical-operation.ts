@@ -1,6 +1,6 @@
 // One canonical form for a web call, so an exploration's call and a Flow step's call
 // compare as what they are. The live wire stays as it is: each path keeps sending what it
-// sends, and this is how the rule reads both. Six normalisations, each declared, and
+// sends, and this is how the rule reads both. Seven normalisations, each declared, and
 // nothing else:
 //
 // - `target_form`: a Flow step's call writes the recorded element twice more than an
@@ -23,20 +23,28 @@
 //   the rows it rejected, which is `recordedAnswerFits`'s to check; and `extractList.now`,
 //   the instant relative dates are judged at, only on a read with no date to judge.
 //   An instant on a read that does judge a date is `run_clock`'s (`./run-handles.ts`).
+// - `stated_toggle`: a press's `parameters.ensureState`, only where its own element does
+//   not show that state (`./stated-toggle.ts`). There the client presses, so it is the press
+//   an exploration recorded plain, the one a Flow's stated toggle was drafted from (t1125).
+//   On an element that already shows it nothing is pressed, and it stays a different call.
 //
 // Never normalised, because each is a real difference: row identity
 // (`element.context.record`, `listPosition`), `where`, `text`, `url`, `value`,
-// `checked`, `ensureState`, and every other parameter. `siblingKey` alone leaves row
-// identity out, to say two acts are one act on two rows of a list.
+// `checked`, `ensureState` everywhere `stated_toggle` does not reach, and every other
+// parameter. `siblingKey` alone leaves row identity out, to say two acts are one act on
+// two rows of a list.
 
 import type { ClientGatewayTraceOperation, ClientGatewayTraceStateNormalisation } from "fluxiq/client-gateway";
 import { automationStudioRecordConditionComparesDates, type AutomationStudioRecordConditionTest } from "fluxiq/components/automation";
 import type { JsonObject } from "fluxiq/core";
 import { webAutomationExtractListRequestValue } from "../../../actions/extraction";
 import { adaptedTargetSupersedesRecording } from "../../../output-nodes";
+import { webTraceStateStatedTogglePresses } from "./stated-toggle";
 
 const WAIT_FIELDS: readonly string[] = ["timeoutMs", "checkWaitMs"];
 const NEW_TAB = "newTab";
+const PRESS = "web.dom.click";
+const STATED_STATE = "ensureState";
 const READ_ASKS: readonly string[] = ["rejectedSamples", "recordOutput"];
 const ROW_IDENTITY: readonly string[] = ["record", "listPosition"];
 
@@ -46,7 +54,8 @@ export const WEB_TRACE_STATE_NORMALISATIONS: readonly ClientGatewayTraceStateNor
   Object.freeze({ id: "new_tab", why: "parameters.newTab says which tab, not which page" }),
   Object.freeze({ id: "run_handles", why: "parameters.browserTabId and browserFrameId are minted per run, so each is read as where it stands in the run; a tab the run opened still differs" }),
   Object.freeze({ id: "run_clock", why: "extractList.now inside the time the recording spans is the recording's own clock, which a simulated run stands on; an instant outside it stays a different read" }),
-  Object.freeze({ id: "read_asks", why: "rejectedSamples, recordOutput, extractList.answer, and extractList.now on a read with no date to judge: asked beside the read, and they change no row it keeps" })
+  Object.freeze({ id: "read_asks", why: "rejectedSamples, recordOutput, extractList.answer, and extractList.now on a read with no date to judge: asked beside the read, and they change no row it keeps" }),
+  Object.freeze({ id: "stated_toggle", why: "a press's ensureState where its own element does not show that state: the client presses there, so it is the plain press it was drafted from; on an element already showing it nothing is pressed and it stays a different call" })
 ]);
 
 export function webTraceStateCanonicalKey(operation: ClientGatewayTraceOperation): string {
@@ -67,6 +76,7 @@ function canonicalForm(operation: ClientGatewayTraceOperation): CanonicalForm {
   delete parameters[NEW_TAB];
   for (const field of READ_ASKS) delete parameters[field];
   if (isRecord(parameters.extractList)) parameters.extractList = withoutReadAsks(parameters.extractList);
+  if (actionType === PRESS && webTraceStateStatedTogglePresses(parameters)) delete parameters[STATED_STATE];
   if (!namesSameElement(target, parameters)) return { actionType, target, parameters: parameters as JsonObject };
   if (isRecord(target)) {
     if (parameters.selector === undefined && target.selector !== undefined) parameters.selector = target.selector;

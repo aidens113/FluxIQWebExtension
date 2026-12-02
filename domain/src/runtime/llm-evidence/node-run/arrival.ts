@@ -76,19 +76,15 @@
 // (the observation node) is not held: it reads the page as it stands, because
 // it runs nothing and is never a step of the Flow (`./run.ts`).
 //
-// **Bounded in this process like the repeated-refusal memory**
-// (`../repeated-refusal.ts`, REMEMBERED_ANSWERS), and for the same reason: a
-// build that has moved on has nothing to remember here. A build let go here is
-// read back from Core's store if it calls again (`./build-state/memory.ts`).
+// **Held in this process while the build runs**, and let go when Core ends it
+// (t1125, `./build-state/memory.ts`): a build that has ended has nothing to
+// remember here.
 
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { isJsonRecord } from "../untrusted-json";
 import { createWebNodeBuildMemory, type WebNodeBuildKey, type WebNodeBuildStatePersistence, type WebNodeOpening } from "./build-state";
 import { webRunnableNode } from "./catalog";
 import { webMovesThePage } from "./start-location";
-
-/** How many builds this process remembers at once. */
-const REMEMBERED_BUILDS = 16;
 
 /** One call as Core's opening keys are read off it: the value it carries, and the opening Core's frame marks it with, if any. */
 export type WebNodeOpeningCall = { value: JsonObject; opening: WebNodeOpening | undefined };
@@ -200,7 +196,6 @@ export type WebNodeArrivals = {
 export function createWebNodeArrivals(persistence?: WebNodeBuildStatePersistence): WebNodeArrivals {
   const reached = createWebNodeBuildMemory<true>({
     name: "web.arrival",
-    bound: REMEMBERED_BUILDS,
     encode: () => true,
     decode: (stored) => (stored === true ? true : undefined),
     persistence
