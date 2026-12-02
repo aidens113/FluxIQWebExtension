@@ -1,15 +1,21 @@
 # FluxIQ Web Automation: User Guide
 
-FluxIQ uses AI to build and adapt your automation, then reuses what it learns
-so routine runs can execute without repeatedly relying on AI.
+FluxIQ uses AI to build your automation once, then reuses what it learns. The
+first time you ask for a task, FluxIQ explores the page live and saves a Flow.
+It then tests that Flow against recordings of what it saw, without touching the
+site or calling AI. After that, running the same task again replays the Flow
+with no AI calls. If a site changes and a run breaks, FluxIQ repairs the Flow
+and saves the repair. Recordings and this offline testing are on by default, and
+you can turn either off in the FluxIQ panel.
 
 It has two parts that work together:
 
 - **The FluxIQ runtime.** It runs on your computer, serves the FluxIQ web app
-  at `http://127.0.0.1:3000`, and stores your automations.
-- **The FluxIQ browser extension.** It records what you show it, reads the pages
-  you automate, and carries out each step in your browser. It talks only to
-  the runtime you pair it with.
+  (the panel) at `http://127.0.0.1:3000`, and stores your automations. The
+  panel is where you add your AI key, change settings and manage projects.
+- **The FluxIQ browser extension.** It shows the chat and your projects, reads
+  the pages you automate, and carries out each step in your browser. It talks
+  only to the runtime you pair it with.
 
 | Guide | What it covers |
 | --- | --- |
@@ -31,3 +37,7 @@ Each minimum is set by an API the extension needs. Chrome and Edge 116 added
 the side-panel behaviour the toolbar button uses. Firefox 128 added page-level
 content scripts, which FluxIQ uses to handle a page's own `alert`, `confirm` and
 `prompt` dialogs during a run.
+
+To see how replay and offline building work in detail, read
+[replay and offline building](https://github.com/aidens113/FluxIQ/blob/main/docs/fluxnodes/guides/replay-and-offline-building.md)
+in the FluxIQ Core repository.

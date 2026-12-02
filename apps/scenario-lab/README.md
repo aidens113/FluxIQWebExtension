@@ -4,6 +4,12 @@ Deterministic loopback-only websites for extension and FluxIQ end-to-end tests.
 The lab has no production dependencies and creates an isolated in-memory state
 store for each server process.
 
+This package only serves fixture sites and their oracles. It runs no FluxIQ
+code. The test runner's Flow lane builds and replays a Flow only as a FluxNode
+run through `@fluxiq/sdk`, with recordings and the offline engine on. These
+sites are for provider-free and fixture checks, and a test can read a site's
+final state from the controller API below.
+
 ## Commands
 
 ```powershell

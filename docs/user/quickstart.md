@@ -55,11 +55,12 @@ FluxIQ uses your own AI key, from Anthropic (Claude) or DeepSeek, to build
 automations and adapt them. FluxIQ adds no charge of its own: the provider
 bills your account directly for the calls FluxIQ makes.
 
-You add the key once, in the web app or in the extension, and both show it
-straight away. In the web app open **Settings**: **AI keys** is at the top
-(`/settings#ai-keys`); the assistant beside every page and **Home** show the same
-card. In the extension, open **Settings** (the gear button) and find **Model**,
-or use the card in the empty chat.
+You add the key once, in the FluxIQ panel (the web app). The extension shows
+whether a key is ready but does not take a key itself: its **AI key** card, in
+its **Settings** (the gear button) and in the empty chat, says where things
+stand and opens the panel at **AI keys** when you need to add or change it. In
+the panel, open **Settings**: **AI keys** is at the top (`/settings#ai-keys`);
+the assistant beside every page and **Home** show the same card.
 
 1. Choose **Add a key**.
 2. Pick the provider (**Anthropic (Claude)** or **DeepSeek**), paste the key,
@@ -83,48 +84,37 @@ The card always says where things stand, with the one thing to do next:
   choose **Try now**.
 - **Update FluxIQ**: this FluxIQ is too old for your key.
 
-You can see which key and model a flow uses in that flow's **Settings**, under
-**AI Provider**. The same section has the **Adaptation** switch:
+Two settings in the panel decide how FluxIQ learns. Both are on by default, and
+you can turn either off in the panel:
 
-- **On (the default).** When a page changes, FluxIQ may use AI to find a way
-  through. It then saves what it learned, so later runs do not need AI there.
-- **Off.** FluxIQ only replays steps it has already learned and never calls
-  your AI provider. If a page has changed, the run stops instead.
+- **Recordings.** FluxIQ keeps a recording of each run that explores or repairs
+  a Flow, and tests the Flow against them.
+- **Offline testing.** After a live run, FluxIQ tests the Flow against every
+  recording without touching the site and without calling AI.
+
+With both off, FluxIQ still runs your task, but it does not keep recordings or
+test offline.
 
 ## 4. Create an automation (about 2 minutes)
 
-Automations live in a web automation project, and the extension only works
-with that kind of project. Create one first:
+Projects are created and managed in the FluxIQ panel, not in the extension. The
+extension shows all your projects: use the project switcher at the top of its
+panel to choose one, and **Manage projects in the FluxIQ panel** in **Settings**
+to add or change them. It also shows the Flow being worked on.
 
-- From **Get started**, choose **Describe an automation** (or another start
-  button). Get started works in the installed web automation domain, so the
-  project it creates is a web automation project.
-- Or, on the FluxIQ home page, under **Domains**, open **Web Automation**,
-  then **Automation Studio**, choose **Create project**, give it a name, and
-  choose **Create project**.
+Open the page you want to automate in a normal tab, and keep that tab in front.
+The quickest way to build is the panel's **Chat**: describe what you want in
+your own words and send it. FluxIQ works the steps out on the page you have
+open and shows each step in the chat with its reasoning. While it works, the
+header above the box shows the time and cost so far and a **Stop** button. It
+ends with the result, and a line saying what it saved for next time.
 
-A project created from the plain **Automation Studio** entry on the home page
-is not a web automation project. With one of those open, the panel's chat says
-"this project is not one".
-
-Then open the page you want to automate in a normal tab, and keep that tab
-in front. The quickest way to build is the panel's **Chat**: describe what
-you want in your own words and send it. FluxIQ works the steps out on the
-page you have open and shows each step in the chat with its reasoning. While
-it works, the header above the box shows the time and cost so far and a
-**Stop** button. It ends with the result, and a line saying what it saved
-for next time.
-
-You can also create an automation in Automation Studio and
-write what you want it to do in **Instructions**. Every automation needs a
-written task, including a saved automation that has none before its next run.
-Then choose any support you need:
+Every automation needs a written task. Then choose any support you need:
 
 - **Describe an automation.** Tell FluxIQ what you want done, in your own
   words. For example: "Search this store for a USB-C cable and add the
   cheapest one to the cart."
-- **Show me how.** Choose **Show me how** beside the message box (or **Show
-  FluxIQ how** under **New automation** on the **Automations** tab). The panel
+- **Show me how.** Choose **Show me how** beside the message box. The panel
   asks **What should FluxIQ learn from this?**; answer in a sentence and
   choose **Start described recording**. Do the task once in the tab, then
   choose **Stop recording**. The recording is attached to your next message
@@ -134,24 +124,25 @@ Then choose any support you need:
   collect. Use the extension to pick a list and inspect the rows and columns.
   A described recording can supplement the instructions for the scraper.
 
-Select a model in the automation's **Settings**, then build and test it in
-**Steps**. When it does what you want, save it. The written task defines the
-automation; recording titles, descriptions and captured actions do not replace it.
+The written task defines the automation; recording titles, descriptions and
+captured actions do not replace it.
 
 **It worked if** the automation runs from start to finish and ends in the
 result you expected.
 
 ## 5. Run it again
 
-Run the saved automation again. FluxIQ replays the steps it learned, and
-routine runs do not call AI at all. You can pause, stop or take over a run
-from the panel at any time.
+Ask for the same task again. A task FluxIQ has already learned runs again as a
+replay: it follows the saved Flow and makes no AI calls. You can pause, stop or
+take over a run from the panel at any time. To see how replay works, read
+[replay and offline
+building](https://github.com/aidens113/FluxIQ/blob/main/docs/fluxnodes/guides/replay-and-offline-building.md).
 
-Sometimes a site changes, and a step can no longer find its target. With
-adaptation on, FluxIQ first works out why the step failed, then looks for
-another way to reach the same result. It checks that the new way works and
-saves it as part of the automation. The next run reuses the saved step, with
-no AI call.
+Sometimes a site changes, and a step can no longer find its target. FluxIQ
+then repairs the Flow: it works out why the step failed, finds another way to
+reach the same result, checks that the new way works, and saves the repair. The
+next run replays the repaired Flow with no AI calls. If you turned recordings
+and offline testing off, FluxIQ cannot test the repair offline.
 
 ## Where next
 
