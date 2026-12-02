@@ -1,7 +1,5 @@
 import { DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_PROVIDER, defaultLlmModelForProvider, isLlmProvider, assertLlmExecutionProfile, llmActionConsequences, type LlmActionConsequence, type LlmExecutionProfile, type LlmTaskKind } from "@fluxiq-web-extension/test-contracts";
 import { requireSafePersistentWorkspaceName, type FluxIQTargetMode } from "./target-config.js";
-import { LAB_ANSWER_FIRST_AUTHORING_MODE, LAB_AUTHORING_MODE_FLAG, labAuthoringModeValue, labAuthorsAnswerFirst } from "./live-llm/index.js";
-import { parseRecoveryMatrixCommand, type RecoveryMatrixCommand } from "./recovery-matrix/index.js";
 import { refuseRecordingOnlyFlow } from "./flow-lane/recording-only/index.js";
 import { demonstrationOptions } from "./flow-lane/creation/recorded-evidence/demonstration/index.js";
 import { parseFluxNodeHostProofCommand, type FluxNodeHostProofCommand } from "./fluxnode-host-proof/index.js";
@@ -16,10 +14,9 @@ export type BenchTargetMode = Extract<TargetMode, "isolated" | "persistent-isola
 export type LabCommand =
   // `instructionTaskId` and `dryRun` exist only with `llm.task` `create-flow`: the live instruction task to build from, and a provider-free check that the run would start.
   // `directApiBuild` (`--direct-api-build`) exists only with it too: the test-only build through Core's endpoint instead of the extension's chat, never counted as a pass.
-  // `modelResetOnly` (`--model-reset-only`) exists only with it too: a candidate build whose trials start from the model's own reset, with no Lab fixture reset between them (t472).
-  // `replays` exists only with `llm.task` `create-flow`: present, the run approves and applies the repair its Flow's playback produced and replays the applied Flow that many times.
+  // `replays` exists only with `llm.task` `create-flow`: present, that many more FluxNode runs of the saved Flow follow the first, each proven to continue from what the one before saved.
   // Bare `--flow` asked for the recording-built Flow lane, which t519 retired; it is refused while the command is parsed.
-  | { command: "run"; scenarioId: string; seed?: number; evidence?: EvidenceMode; workflowId?: string; variantId?: string; target?: TargetMode; workspace?: string; flowId?: string; freshLogin?: true; llm?: LlmExecutionProfile; instructionTaskId?: string; dryRun?: true; directApiBuild?: true; modelResetOnly?: true; demonstrationId?: string; demonstrationProbe?: true; replays?: number; livePanel?: false }
+  | { command: "run"; scenarioId: string; seed?: number; evidence?: EvidenceMode; workflowId?: string; variantId?: string; target?: TargetMode; workspace?: string; flowId?: string; freshLogin?: true; llm?: LlmExecutionProfile; instructionTaskId?: string; dryRun?: true; directApiBuild?: true; demonstrationId?: string; demonstrationProbe?: true; replays?: number; livePanel?: false }
   // A live matrix ran the retired recording-built Flow lane, and `--live-llm` with it is refused while the command is parsed.
   | { command: "matrix"; scenarioIds?: string[]; all: boolean; repeat: number; evidence?: EvidenceMode; target?: TargetMode; workspace?: string; flowId?: string; freshLogin?: true; livePanel?: false }
   | { command: "bench"; resumeBenchId: string }
@@ -37,14 +34,10 @@ export type LabCommand =
   // `tracing: false` (`--no-tracing`) starts Core with client gateway tracing off, for the off-versus-on overhead measurement; absent, it is on as for every Lab Core.
   | { command: "replay"; scenarioId: string; workspace: string; flowId: string; projectId?: string; instructionTaskId?: string; variantId?: string; seed?: number; tracing?: false }
   // One attempt at a task from the real extension chat, scored on its answer: `lab attempt` (`attempt-lane/live/`). `model` is a scripted server (provider-free) or a live provider run.
-  | { command: "attempt"; scenarioId: string; taskId: string; authoringMode: string; model: { kind: "scripted" } | { kind: "recorded"; artifact: string } | { kind: "live"; llm: LlmExecutionProfile }; attempts: number; restartBetween?: true; humanness?: number; dryRun?: true }
-  // The state-aware recovery plan's provider-free acceptance matrix: `lab recovery-matrix` (`recovery-matrix/command.ts`).
-  | { command: "recorded-replay"; inputFile: string; outputFile: string }
+  | { command: "attempt"; scenarioId: string; taskId: string; model: { kind: "scripted" } | { kind: "recorded"; artifact: string } | { kind: "live"; llm: LlmExecutionProfile }; attempts: number; restartBetween?: true; humanness?: number; dryRun?: true }
   // With `--task`, the task's recorded reads judged by its oracle through today's reader and Core's data stage (`recorded-attempt-replay/read-oracle/`, t990).
   | { command: "recorded-read"; scenarioId: string; inputFile: string; outputFile: string; taskId?: string }
-  | { command: "recorded-capture"; scenarioId: string; taskId: string; evidenceDirectory: string }
   | { command: "offline-preflight"; scenarioId: string; taskId: string; evidenceDirectory: string }
-  | RecoveryMatrixCommand
   | FluxNodeHostProofCommand;
 
 const KEBAB_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
@@ -61,13 +54,7 @@ export function parseLabCommand(argv: string[]): LabCommand {
     if (!inputFile || !outputFile || (taskId !== undefined && !KEBAB_ID.test(taskId))) throw new Error("lab recorded-read requires SCENARIO [--task TASK] --input FILE --out FILE");
     return { command, scenarioId, inputFile, outputFile, ...(taskId === undefined ? {} : { taskId }) };
   }
-  if (command === "recorded-replay") {
-    rejectUnknownOptions(args, ["--input", "--out"]);
-    const inputFile = option(args, "--input"), outputFile = option(args, "--out");
-    if (!inputFile || !outputFile) throw new Error("lab recorded-replay requires --input FILE --out FILE");
-    return { command, inputFile, outputFile };
-  }
-  if (command === "offline-preflight" || command === "recorded-capture") {
+  if (command === "offline-preflight") {
     rejectUnknownOptions(args, ["--task", "--evidence"]);
     const scenarioId = positional(args, 0, "scenario ID"), taskId = option(args, "--task"), evidenceDirectory = option(args, "--evidence");
     if (!taskId || !KEBAB_ID.test(taskId) || !evidenceDirectory) throw new Error(`lab ${command} requires SCENARIO --task TASK --evidence DIRECTORY`);
@@ -84,11 +71,10 @@ export function parseLabCommand(argv: string[]): LabCommand {
     return { command, scenarioId, ...optionalSeed(args), ...(target.target ? { target: target.target } : {}), ...(target.workspace ? { workspace: target.workspace } : {}), ...(target.freshLogin ? { freshLogin: true } : {}), ...livePanel };
   }
   if (command === "run") {
-    rejectUnknownOptions(args, ["--seed", "--evidence", "--workflow", "--variant", "--target", "--workspace", "--flow", "--fresh-login", "--instruction-task", "--dry-run", "--direct-api-build", "--model-reset-only", "--demonstration", "--demonstration-probe", "--replays", "--no-live-panel", ...llmOptionNames]);
+    rejectUnknownOptions(args, ["--seed", "--evidence", "--workflow", "--variant", "--target", "--workspace", "--flow", "--fresh-login", "--instruction-task", "--dry-run", "--direct-api-build", "--demonstration", "--demonstration-probe", "--replays", "--no-live-panel", ...llmOptionNames]);
     const { livePanel, rest: withoutLivePanel } = livePanelOption(args);
     const { present: directApiBuild, rest: withoutDirectApi } = flagOption(withoutLivePanel, "--direct-api-build");
-    const { present: modelResetOnly, rest: withoutDirect } = flagOption(withoutDirectApi, "--model-reset-only");
-    const { present: demonstrationProbe, rest: withoutProbe } = flagOption(withoutDirect, "--demonstration-probe");
+    const { present: demonstrationProbe, rest: withoutProbe } = flagOption(withoutDirectApi, "--demonstration-probe");
     const { flowLane, rest: withoutFlow } = flowLaneOption(withoutProbe);
     if (flowLane) refuseRecordingOnlyFlow();
     const { dryRun, rest } = dryRunOption(withoutFlow);
@@ -97,7 +83,7 @@ export function parseLabCommand(argv: string[]): LabCommand {
     const target = targetOptions(rest);
     const variant = optionalVariant(rest);
     const demonstration = demonstrationOptions(rest, { probe: demonstrationProbe, dryRun, directApiBuild, instructionTaskId: option(rest, "--instruction-task"), live: llm !== undefined });
-    const creation = creationOptions(rest, llm, { dryRun, directApiBuild, modelResetOnly, livePanel: livePanel.livePanel !== false, demonstration: demonstration.demonstrationId !== undefined });
+    const creation = creationOptions(rest, llm, { dryRun, directApiBuild, livePanel: livePanel.livePanel !== false, demonstration: demonstration.demonstrationId !== undefined });
     const replays = replaysOption(rest, llm);
     // A created Flow is built for the task's variant and run on it; no other run arms one.
     if (variant.variantId && !creation) throw new Error("--variant requires --live-llm --llm-task create-flow: a variant is armed only before a created Flow's run");
@@ -178,7 +164,6 @@ export function parseLabCommand(argv: string[]): LabCommand {
     const out = option(args, "--out");
     return { command, runDirectory: positional(args, 0, "run directory"), ...(out === undefined ? {} : { outDirectory: out }) };
   }
-  if (command === "recovery-matrix") return parseRecoveryMatrixCommand(args);
   if (command === "compare") {
     rejectUnknownOptions(args, ["--halves", "--sequential"]);
     if (args.filter(value => value === "--halves").length > 1) throw new Error("--halves may only be specified once");
@@ -192,12 +177,12 @@ export function parseLabCommand(argv: string[]): LabCommand {
     if (reports.length !== 2 || first === undefined || second === undefined) throw new Error(COMPARE_USAGE);
     return { command, baselineReport: first, candidateReport: second, sharedLoad: !args.includes("--sequential") };
   }
-  throw new Error("Usage: lab interactive <scenario> [--target isolated|persistent-isolated|existing] [--workspace NAME] [--fresh-login] [--no-live-panel] | run <scenario> [--no-live-panel] [--workflow ID] [--target isolated|persistent-isolated|existing|clone] [--workspace NAME] [--flow ID] [--fresh-login] [--seed N] [--evidence MODE] [--replays N (with --live-llm --llm-task create-flow)] [--direct-api-build (test-only, with --llm-task create-flow; never a pass)] [--model-reset-only (with --llm-task create-flow --authoring-mode candidate: no Lab fixture reset between trials)] | matrix (--all|--scenarios-json JSON) [--no-live-panel] [--target isolated|persistent-isolated|existing|clone] [--workspace NAME] [--flow ID] [--fresh-login] [--repeat N] [--evidence MODE] | bench --corpus ID [--repeat N] [--target isolated|persistent-isolated] [--workspace NAME] [--evidence MODE] [--shards N [--jobs N]] | bench --resume BENCH_ID | replay <scenario> --workspace NAME --flow ID [--project ID] [--instruction-task ID] [--variant ID] [--seed N] [--no-tracing] | attempt <scenario> --task ID --authoring-mode answer-first (--scripted-model | --live-llm --llm-max-cost-usd N) [--attempts N (default 4: one exploring attempt and three deterministic; 1 is diagnosis only and never passes) [--restart-between (N >= 2)]] [--dry-run] | auth status|clear | clone-cache status|refresh|clear | inspect <run-id> | flow-chart <run-dir> [--out DIR] | compare <baseline-report> <candidate-report> [--sequential] | compare <report> --halves | recovery-matrix --list|--ready|--case ID|--row N");
+  throw new Error("Usage: lab interactive <scenario> [--target isolated|persistent-isolated|existing] [--workspace NAME] [--fresh-login] [--no-live-panel] | run <scenario> [--no-live-panel] [--workflow ID] [--target isolated|persistent-isolated|existing|clone] [--workspace NAME] [--flow ID] [--fresh-login] [--seed N] [--evidence MODE] [--replays N (with --live-llm --llm-task create-flow)] [--direct-api-build (test-only, with --llm-task create-flow; never a pass)] | matrix (--all|--scenarios-json JSON) [--no-live-panel] [--target isolated|persistent-isolated|existing|clone] [--workspace NAME] [--flow ID] [--fresh-login] [--repeat N] [--evidence MODE] | bench --corpus ID [--repeat N] [--target isolated|persistent-isolated] [--workspace NAME] [--evidence MODE] [--shards N [--jobs N]] | bench --resume BENCH_ID | replay <scenario> --workspace NAME --flow ID [--project ID] [--instruction-task ID] [--variant ID] [--seed N] [--no-tracing] | attempt <scenario> --task ID (--scripted-model | --live-llm --llm-max-cost-usd N) [--attempts N (default 4: one exploring attempt and three deterministic; 1 is diagnosis only and never passes) [--restart-between (N >= 2)]] [--dry-run] | auth status|clear | clone-cache status|refresh|clear | inspect <run-id> | flow-chart <run-dir> [--out DIR] | compare <baseline-report> <candidate-report> [--sequential] | compare <report> --halves");
 }
 
 /**
- * `lab attempt`. It drives Answer First's attempt, so it names that mode as a live run
- * must, and it takes exactly one model: `--scripted-model`, which is provider-free and
+ * `lab attempt`. It drives FluxNode runs (Core's one authoring mode is answer-first, so no
+ * mode is named), and it takes exactly one model: `--scripted-model`, which is provider-free and
  * takes no LLM option, or `--live-llm`, the paid form, whose profile and task default to
  * what this command always is. Only `--live-llm` counts as live. `--attempts N` (any whole
  * number from 1; default 4, for a scripted and a live model alike) runs the task's exploring attempt
@@ -231,23 +216,21 @@ function parseAttemptCommand(args: string[]): Extract<LabCommand, { command: "at
   const scenarioId = positional(rest, 0, "scenario ID");
   const taskId = option(rest, "--task");
   if (taskId === undefined || !KEBAB_ID.test(taskId)) throw new Error("lab attempt requires --task with a lowercase kebab-case task ID");
-  const authoringMode = option(rest, LAB_AUTHORING_MODE_FLAG);
-  if (!labAuthorsAnswerFirst(authoringMode)) throw new Error(`lab attempt drives the answer-first attempt, so it needs ${LAB_AUTHORING_MODE_FLAG} ${LAB_ANSWER_FIRST_AUTHORING_MODE}`);
   const live = rest.includes("--live-llm");
   if (Number(scripted) + Number(recorded !== undefined) + Number(live) !== 1) throw new Error("lab attempt takes exactly one of --scripted-model, --recorded-model FILE or --live-llm --llm-max-cost-usd N");
   if (recorded !== undefined) {
-    if (llmOptionNames.some((name) => name !== LAB_AUTHORING_MODE_FLAG && rest.includes(name))) throw new Error("--recorded-model takes no live LLM options");
-    return { command: "attempt", scenarioId, taskId, authoringMode: authoringMode!, model: { kind: "recorded", artifact: recorded }, attempts, ...(restartBetween ? { restartBetween: true as const } : {}), ...humanness, ...(dryRun ? { dryRun: true as const } : {}) };
+    if (llmOptionNames.some((name) => rest.includes(name))) throw new Error("--recorded-model takes no live LLM options");
+    return { command: "attempt", scenarioId, taskId, model: { kind: "recorded", artifact: recorded }, attempts, ...(restartBetween ? { restartBetween: true as const } : {}), ...humanness, ...(dryRun ? { dryRun: true as const } : {}) };
   }
   if (scripted) {
-    const present = llmOptionNames.filter((name) => name !== LAB_AUTHORING_MODE_FLAG && rest.includes(name));
+    const present = llmOptionNames.filter((name) => rest.includes(name));
     if (present.length > 0) throw new Error(`--scripted-model takes no LLM options, and ${present.join(", ")} is one`);
-    return { command: "attempt", scenarioId, taskId, authoringMode: authoringMode!, model: { kind: "scripted" }, attempts, ...(restartBetween ? { restartBetween: true as const } : {}), ...humanness, ...(dryRun ? { dryRun: true as const } : {}) };
+    return { command: "attempt", scenarioId, taskId, model: { kind: "scripted" }, attempts, ...(restartBetween ? { restartBetween: true as const } : {}), ...humanness, ...(dryRun ? { dryRun: true as const } : {}) };
   }
   const named = [...rest, ...(rest.includes("--llm-profile") ? [] : ["--llm-profile", "lab-attempt"]), ...(rest.includes("--llm-task") ? [] : ["--llm-task", "create-flow"])];
   const llm = llmOptions(named)!;
   if (llm.task !== "create-flow") throw new Error("lab attempt starts from the extension's chat, which builds: --llm-task must be create-flow");
-  return { command: "attempt", scenarioId, taskId, authoringMode: authoringMode!, model: { kind: "live", llm }, attempts, ...(restartBetween ? { restartBetween: true as const } : {}), ...humanness, ...(dryRun ? { dryRun: true as const } : {}) };
+  return { command: "attempt", scenarioId, taskId, model: { kind: "live", llm }, attempts, ...(restartBetween ? { restartBetween: true as const } : {}), ...humanness, ...(dryRun ? { dryRun: true as const } : {}) };
 }
 
 export function expandMatrix(command: Extract<LabCommand, { command: "matrix" }>, allScenarioIds: string[]): Array<{ scenarioId: string; repeatIndex: number }> {
@@ -259,8 +242,6 @@ const llmOptionNames = [
   "--live-llm", "--llm-profile", "--llm-provider", "--llm-model", "--llm-task", "--llm-permit",
   "--llm-max-input-tokens", "--llm-max-output-tokens", "--llm-max-total-tokens",
   "--llm-max-calls", "--llm-max-run-tokens", "--llm-timeout-ms", "--llm-max-retries", "--llm-max-cost-usd", "--llm-cost-ceiling-usd",
-  // The authoring mode of the run's Core (`./live-llm/authoring-mode-env.ts`): only a live run builds, so only a live run names it.
-  LAB_AUTHORING_MODE_FLAG,
 ] as const;
 
 function llmOptions(args: string[]): LlmExecutionProfile | undefined {
@@ -282,9 +263,6 @@ function llmOptions(args: string[]): LlmExecutionProfile | undefined {
   // line in the repository.
   const model = option(args, "--llm-model") ?? defaultLlmModelForProvider(provider);
   const task = required("--llm-task");
-  // Refused here, by Core's own resolver, rather than when Core starts.
-  if (args.filter(value => value === LAB_AUTHORING_MODE_FLAG).length > 1) throw new Error(`${LAB_AUTHORING_MODE_FLAG} may only be specified once`);
-  labAuthoringModeValue(args);
   if (!["create-flow", "refine-recording", "edit-flow", "diagnose", "adapt", "repair"].includes(task)) throw new Error("--llm-task is invalid");
   const cost = option(args, "--llm-max-cost-usd");
   const maxEstimatedCostUsd = cost === undefined ? undefined : Number(cost);
@@ -365,18 +343,18 @@ function livePanelOption(args: string[]): { livePanel: { livePanel?: false }; re
  * belong to `--llm-task create-flow` alone, which builds its Flow from an
  * instruction task rather than from the run's recording.
  */
-function creationOptions(args: string[], llm: LlmExecutionProfile | undefined, flags: { dryRun: boolean; directApiBuild: boolean; modelResetOnly: boolean; livePanel: boolean; demonstration: boolean }): { instructionTaskId?: string; dryRun?: true; directApiBuild?: true; modelResetOnly?: true } | undefined {
+function creationOptions(args: string[], llm: LlmExecutionProfile | undefined, flags: { dryRun: boolean; directApiBuild: boolean; livePanel: boolean; demonstration: boolean }): { instructionTaskId?: string; dryRun?: true; directApiBuild?: true } | undefined {
   const taskId = option(args, "--instruction-task");
   // A demonstration dry run builds nothing, so it needs no model and no live profile: it records, attaches and judges, then stops before Send.
   const demonstrationDryRun = llm === undefined && flags.demonstration && flags.dryRun;
   if (llm?.task !== "create-flow" && !demonstrationDryRun) {
-    if (taskId !== undefined || flags.dryRun || flags.directApiBuild || flags.modelResetOnly) throw new Error("--instruction-task, --dry-run, --direct-api-build and --model-reset-only require --live-llm --llm-task create-flow");
+    if (taskId !== undefined || flags.dryRun || flags.directApiBuild) throw new Error("--instruction-task, --dry-run and --direct-api-build require --live-llm --llm-task create-flow");
     return undefined;
   }
   if (taskId !== undefined && !KEBAB_ID.test(taskId)) throw new Error("--instruction-task must be a lowercase kebab-case task ID");
   // The build is started by typing the instruction into the extension's chat beside the page, so the chat has to be on screen.
   if (!flags.directApiBuild && !flags.livePanel) throw new Error("--llm-task create-flow starts its build from the extension's chat window, which --no-live-panel hides: drop --no-live-panel, or pass --direct-api-build for a test-only run that is never counted as a pass");
-  return { ...(taskId === undefined ? {} : { instructionTaskId: taskId }), ...(flags.dryRun ? { dryRun: true as const } : {}), ...(flags.directApiBuild ? { directApiBuild: true as const } : {}), ...(flags.modelResetOnly ? { modelResetOnly: true as const } : {}) };
+  return { ...(taskId === undefined ? {} : { instructionTaskId: taskId }), ...(flags.dryRun ? { dryRun: true as const } : {}), ...(flags.directApiBuild ? { directApiBuild: true as const } : {}) };
 }
 /**
  * A created-Flow flag that takes no value, given at most once.
@@ -385,12 +363,8 @@ function creationOptions(args: string[], llm: LlmExecutionProfile | undefined, f
  *   Core's build endpoint itself, as before 2026-10-01, instead of typing the
  *   instruction into the extension's chat. A run started with it is never
  *   counted as a pass.
- * - `--model-reset-only` (t472): a candidate build's Core gets no start hook,
- *   so each trial starts from what the model's own reset (t462) left rather
- *   than from the Lab's fixture reset. For runs meant to prove that reset;
- *   without it every candidate build, live or not, keeps the fixture reset.
  */
-function flagOption(args: string[], flag: "--direct-api-build" | "--model-reset-only" | "--demonstration-probe" | "--no-tracing" | "--scripted-model" | "--restart-between"): { present: boolean; rest: string[] } {
+function flagOption(args: string[], flag: "--direct-api-build" |"--demonstration-probe" | "--no-tracing" | "--scripted-model" | "--restart-between"): { present: boolean; rest: string[] } {
   const count = args.filter(value => value === flag).length;
   if (count > 1) throw new Error(`${flag} may only be specified once`);
   return { present: count === 1, rest: args.filter(value => value !== flag) };

@@ -94,16 +94,11 @@ async function scriptedSide(input: AttemptCommandInput, evidence: string, log: (
   };
 }
 
-/** `--authoring-mode VALUE` was a flag of the removed build modes; Core no longer takes it, so the Lab's own flag is not passed on. */
-function withoutAuthoringMode(argv: readonly string[]): readonly string[] {
-  return argv.flatMap((value, index) => (value === "--authoring-mode" || argv[index - 1] === "--authoring-mode" ? [] : [value]));
-}
-
 async function liveSide(input: AttemptCommandInput, llm: Extract<AttemptCommand["model"], { kind: "live" }>["llm"]): Promise<ModelSide> {
   const live = await beginLiveLlmRun({ profile: llm, repositoryRoot: input.repositoryRoot, environment: input.environment, targetMode: "isolated", costCeilingSources: { args: input.argv, environment: input.environment } });
   live.assertChatBuildable();
   return {
-    live, standIns: [], environment: input.environment, args: withoutAuthoringMode(input.argv),
+    live, standIns: [], environment: input.environment, args: input.argv,
     authorize: (topology, control) => live.chatBuildAuthorizer(control, topology)(),
   };
 }

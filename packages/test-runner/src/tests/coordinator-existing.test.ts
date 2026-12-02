@@ -219,12 +219,12 @@ test("an isolated topology traces its Core's client gateway by default, and pass
 });
 
 test("an owned Core receives its caller's model, lower purse and mode with provider secrets removed", async () => {
-  const args = ["--live-llm", "--llm-provider", "anthropic", "--llm-model", "claude-haiku-5-5", "--authoring-mode", "project"];
+  const args = ["--live-llm", "--llm-provider", "anthropic", "--llm-model", "claude-haiku-5-5"];
   const providerSecrets = Object.fromEntries(PROVIDER_SECRET_ENVIRONMENT_VARIABLES.map(name => [name, "fake-provider-secret"]));
   const environment: NodeJS.ProcessEnv = { ...providerSecrets, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.08", FLUXIQ_LLM_DEFAULT_MODEL: "deepseek-v4-pro", FLUXIQ_AUTHORING_MODE: "legacy" };
   const core = await isolatedCoreEnvironment(undefined, { args: [...args, "--llm-cost-ceiling-usd", "0.06"], environment });
   assert.equal(core.FLUXIQ_LLM_DEFAULT_MODEL, "claude-haiku-5-5");
-  assert.equal(core.FLUXIQ_AUTHORING_MODE, "project");
+  assert.equal(core.FLUXIQ_AUTHORING_MODE, AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT, "a stale launcher value cannot choose a mode: Core has one");
   assert.equal(core.FLUXIQ_LLM_RUN_COST_CEILING_USD, "0.06");
   assert.equal(core[LAB_COST_CEILING_SCOPE_ENV], "test");
   for (const [name, value] of Object.entries(providerSecrets)) {

@@ -166,7 +166,7 @@ test("a default-Claude dry run honors the caller's model, purse, mode and fake k
   lowerChatMax[lowerChatMax.indexOf("--llm-max-cost-usd") + 1] = "0.04";
   const refusedChatMax = await captureCli(lowerChatMax, environment);
   assert.equal(refusedChatMax.code, 1);
-  assert.match(refusedChatMax.stderr, /cannot reach the Flow the chat makes/u);
+  assert.match(refusedChatMax.stderr, /cannot reach the run the chat starts/u);
 });
 
 test("a create-flow dry run resolves the task, plans the build and starts nothing", async (t) => {
