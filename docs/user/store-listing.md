@@ -22,9 +22,9 @@ build checks the cap.
 >
 > Describe a task in plain words, show FluxIQ how by doing it once, or point at the data you want from a page. FluxIQ builds a runnable automation, lets you test it, and runs it whenever you need.
 >
-> When a site changes and a step can no longer find its way, FluxIQ works out what went wrong, finds another route, checks that the result is still correct, and saves what it learned. The next run reuses that fix without calling AI again, so routine runs stay fast and cheap.
+> When a site changes and a step can no longer find its way, FluxIQ works out what went wrong, finds another route, checks that the result is still correct, and saves what it learned. A task FluxIQ has already learned runs again with no AI calls, so routine runs stay fast and cheap.
 >
-> This extension is the browser half of FluxIQ. It works together with the FluxIQ runtime, which you run on your own computer. The extension sends page data only to the runtime you pair it with. It has no analytics, no telemetry, and no remote code. AI features use your own DeepSeek API key.
+> This extension is the browser half of FluxIQ. It works together with the FluxIQ runtime, which you run on your own computer. The extension sends page data only to the runtime you pair it with. It has no analytics, no telemetry, and no remote code. AI features use your own Anthropic (Claude) or DeepSeek API key, which you add in the FluxIQ panel.
 >
 > Requires the FluxIQ runtime. See the install guide.
 
@@ -60,7 +60,7 @@ never transfers them for unrelated purposes. Link the published
 1. The side panel connected, with a site open.
 2. A recording in progress.
 3. A run in progress, showing its step list.
-4. An adaptation proposal after a page change.
+4. A finished run in the chat, with its result and what it saved.
 5. The extraction picker selecting a table.
 
 **Icons.** The build renders the 16, 32, 48 and 128 px icons

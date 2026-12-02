@@ -560,3 +560,14 @@ The only hook proposed is a `commit-msg` hook requiring the `Task:` trailer on
   It is therefore unmerged work, not a stale pointer, and must not be deleted as
   part of branch hygiene until someone decides whether those 4 commits are
   wanted. Owner: user, or supervisor once the commits are reviewed.
+
+### 2026-12-01 - The task tool no longer counts its own shell (t1126)
+- Owner: worker-heavy (cause, fix, tests); lead (decision on the cd rule, verification). Brief and report: `agent-git-workflow-plan/{briefs,reports}/t1126-asker-shell.md`.
+- Cause: from Git Bash, `pnpm task sync-core` (and a task start that moves the shared Core) refused every time. Bash forks to run pnpm, and the fork execs the sh shim, then exits. The Windows parent chain from the task's node process ends at that dead pid, so the asking bash processes were never recognised as the asker. Their command line `cd \"<lane>\"` also matched only because an escaped quote was read as a slash.
+- Changed: `scripts/worktree/{process-list.mjs,processes-using-roots.mjs,msys-process-parents.mjs}` and tests.
+  - The listing also reads MSYS's own process table (its `ps.exe`), giving each process its POSIX parent. The asker is everything reachable through either link, and a parent that started after its child is ignored.
+  - A process counts when its command line names a path below a root, or when it changes directory into a root (cd, Set-Location, pushd, cd /d, -C, --dir).
+  - Escaped quotes are unescaped, not turned into slashes.
+- Validation:
+  - Lead: `node --test scripts/worktree/tests/*.test.mjs scripts/task/tests/*.test.mjs` -> "# tests 160, # pass 160, # fail 0"; `node scripts/structure-audit.mjs` -> "passed (245 warning(s), 524 baselined)".
+  - Worker, live from Git Bash in a lane: dev's code refused with "2 running process(es) ... bash.exe"; the fixed code passed with no blocking process; with another shell running `cd \"<lane>\" && sleep 45`, it refused with "3 running process(es)", as it should.

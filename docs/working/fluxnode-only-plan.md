@@ -33,7 +33,7 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 
     The live check waits for t1109's real-site Lab.
   - **Docs:** `docs/fluxnodes/guides/replay-and-offline-building.md` (Core), linked from the FluxNodes index and the Core README.
-  - **Follow-ups (t1125):** the run result gains a failed status; explore-mode drafts pay twice; the web engine fails a toggled control; judge confirmation of a web lasting act; recording the starting screen in Core rather than on the wire; replay making an accepted offer optional; build lifecycle hooks (after t1124); dead stores and leftovers.
+  - **Follow-ups (t1125, running, `fxwork/t1125/`, brief `fluxnode-only-plan/briefs/t1125-supervisor.md` in its tree):** the run result gains a failed status; explore-mode drafts pay twice; the web engine fails a toggled control; judge confirmation of a web lasting act; recording the starting screen in Core rather than on the wire; replay making an accepted offer optional; build lifecycle hooks (after t1124); dead stores and leftovers.
   - **Lead's decisions on phase B's questions, not the user's words:**
     - Members import a Flow into their own home project only.
     - A long API-key run moves to the person's newer valid session, re-checked at each key release.
@@ -89,7 +89,8 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - a restarted host forgets which handles it printed;
   - the page view prints nothing for a non-control element with only an accessible name ("the model gets the entire page");
   - `page-find/run-description.ts` is dead, and comments in `vocabulary.ts` and `schema-version.ts` are stale.
-- **The shared Core and the flat lanes still lag dev.** `fxwork/!FluxIQ` is at `da86f5928`, without t1113 or t1117, and the lanes are at downstream dev before t1113. Both are synced together at the first quiet moment, before any further Lab or lane test run.
+- **The shared Core and the idle lanes hold dev (2026-12-01).** `fxwork/!FluxIQ` is at Core dev `15f361bcd` (installed and built). t1015, t1059, t1060 and t1061 are at downstream dev `bb4b6ed9b`, with their install and rebuild recorded in `full-page-model-input-plan/reports/lane-rebuild-2026-12-01.md`. t1109 keeps its uncommitted work untouched; it is rebriefed from dev onto FluxNode runs rather than merged.
+- **Task-tool defect found (not yet fixed).** `pnpm task sync-core` and task starts refuse to move the shared Core while a process is "working inside it". From Git Bash they count the asking shell itself: Git Bash's two bash processes do not form a Windows parent chain to the asker, and the shell's command line names the lane path. Run from PowerShell, with the lane given as a relative path, the check sees only real outside processes. Fix in `scripts/worktree/processes-using-roots.mjs` (the asker's chain should include its own shell), with a test.
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
 ## Target (all of it, done properly: the user put completeness before the clock, 2026-11-30)
@@ -242,3 +243,31 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - Core: `FLUXIQ_TEST_GROUP=parallel vitest run` over the fluxnode service, answer-first, environments, programs/_shared, fluxnode-api, runtime/llm, client-gateway and conversations -> "663 passed, 5309 passed"; `real-sql` -> "122 passed, 664 passed"; `pnpm --filter fluxiq check` -> exit 0; `node scripts/structure-audit.mjs` -> "passed (445 warning(s), 1325 baselined)".
   - Downstream `pnpm test` (the day's second downstream sweep): domain "# tests 3417, # pass 3417, # fail 0"; extension "# tests 4299, # pass 4299, # fail 0"; scenario-lab "1043, 1043, 0"; every other package 0 failing. test-runner did not build; after w4, `test-runner:build` exit 0 and `node --test dist/**/*.test.js` -> "# tests 2482, # pass 2475, # fail 2" (both fixed, re-run "70 of 70").
   - `pnpm --filter @fluxiq-web-extension/domain check` -> exit 0; `--filter @fluxiq-web-extension/extension check` -> exit 0; downstream audit -> "passed (245 warning(s), 524 baselined)".
+
+### 2026-12-01 - Phase D: the hand-written docs and READMEs pass (t1127)
+- Owner: sub-supervisor with one Opus and five Sonnet workers; lead (decisions, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1127-docs-pass.md`; inventory updated (`reports/docs-inventory.md`, Part D).
+- Changed:
+  - Core: `README.md`, `CONTRIBUTING.md`, every package README, `docs/README.md`, `docs/fluxnodes/**` (guides, examples, reference), `docs/integrations/**` and `docs/operations/**`. New pages `docs/fluxnodes/examples/connecting-to-servers.md` and `docs/fluxnodes/guides/defining-an-environment.md`.
+  - Downstream: `README.md`, `apps/extension/README.md`, `apps/scenario-lab/README.md`, `domain/README.md`, and `docs/user/{README,quickstart,privacy-policy,store-listing}.md`.
+  - `docs/architecture/**` is left to the tasks that change the code it describes.
+- Validation: run by the lead on the branches.
+  - The docs example checker (each TypeScript block typechecked against the built packages, scratchpad harness) -> 85 blocks, "typecheck: PASS".
+  - The README link checker -> "links checked: 245; broken: 0".
+  - No em dash in any changed file.
+  - Core audit -> "passed (446 warning(s), 1325 baselined)"; downstream audit -> "passed (245 warning(s), 524 baselined)".
+- Lead's decisions on its findings:
+  - The SDK gains `allowUnencryptedConnection`, as decided in phase B (to t1125).
+  - The old recording client export, `registerRecordingDomain` and a wrong `z` comment are removed or fixed (t1125).
+  - The panel's dead Adaptation switch goes in settings phase E5.
+  - Core ships a small sample environment, so its own quick start runs without the web extension (its own task).
+  - A guide on enrolling a FluxIQ key for a panel or hosted workspace is to be written.
+  - The privacy policy's effective date is set at first publication, so no change note is needed.
+
+### 2026-12-01 - Keys and access guide (t1129)
+- Owner: worker (guide and links); lead (re-scope, wording, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1129-sample-environment.md`.
+- Changed: Core `docs/fluxnodes/guides/keys-and-access.md` (new), `README.md` and `docs/fluxnodes/README.md` (links; model keys are added under Settings > AI keys, as the panel names it).
+- Not done here: the built-in sample environment for Core's quick start, which needs files t1125 is changing. It follows t1125 as its own task.
+- Found: the panel has no screen for enrolling an API key; a developer must call `/api/keys`. That contradicts the user's rule that the panel owns keys (2026-11-27), so it is a product gap with its own task.
+- Validation:
+  - Worker: the docs example checker on the new guide -> "blocks checked: 6", "typecheck: PASS"; the link checker on the three docs -> "links checked: 53; broken: 0".
+  - Lead: Core `node scripts/structure-audit.mjs` -> "passed (446 warning(s), 1325 baselined)", after the wording fix.
