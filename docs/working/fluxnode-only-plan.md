@@ -1,7 +1,7 @@
 # FluxNode-Only Plan
 
 Status: Active
-Status detail: Phase A done; phase B built and being finished, then phase C (t1114); dev sweeps t1117 (Core, merged) and t1120 (downstream, running). The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
+Status detail: Phases A, B and C (provider-free) done and merged 2026-12-01 (t1114); follow-ups next (t1125), then phase D docs, phase E settings and the live check after t1109. The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
 Created: 2026-11-30
 Last updated: 2026-12-01
 Owner: Senior supervisor agent
@@ -17,9 +17,23 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - The two doors differ in goal, scope, result check, task key, where the Flow is saved and whether runs persist.
   - `AutomationStudioRuntimeBundles` has no production caller, so one process serves one environment.
   - Offline simulation and the framework draft appear only in non-default authoring modes.
-- **Phase B built, being finished; phase C next (2026-12-01).** Phase B's first supervisor ran out of context with most of the work built. It is committed on the t1114 branches (local only until the environment scope check lands). The lead merged both dev branches in, t1113 and t1117 included.
-  - **Built:** one engine entry, held by an `engine-entry` structure rule; the old endpoints and modes removed; the FluxNode service acting as the person, with runs kept across restarts; an authenticated panel mount; the chat as a FluxNode wrapper reaching Core only through `@fluxiq/sdk`; recordings kept per Flow; the offline engine on by default.
-  - **A second supervisor** (brief `fluxnode-only-plan/briefs/phase-b2-supervisor.md`) is making the merged tree pass and doing the hand-overs (T1 scope check, T2 consequence table, `runtime.ts` wiring). It also has two attempt defects, the downstream `domain:build` break, phase C (provider-free proof with measured model calls) and the replay-and-offline guide.
+- **FluxNode runs are the only way into the engine (t1114, merged 2026-12-01).**
+  - **Built:**
+    - one engine entry, held by an `engine-entry` structure rule, also in-process (the public service type has no engine method);
+    - the old endpoints, modes and the Lab commands that drove them removed;
+    - the FluxNode service acting as the person, with runs kept across restarts, take over and hand back, evidence, Flow import and export, and run-this-Flow;
+    - an authenticated panel mount;
+    - the chat as a FluxNode wrapper reaching Core only through `@fluxiq/sdk`;
+    - the environment scope checked at every FluxNode start (closing the last open review finding);
+    - recordings kept per Flow, and the offline engine on by default for every environment.
+  - **Phase C (provider-free), measured model calls:**
+    - web job-board fixture: exploration 4, offline engine 0, replays 0 (also 0 after import into a fresh instance);
+    - kiosk environment: 5 decisions and the judge, then an offline engine that repaired two recordings and deleted a replaced one with 0 calls;
+    - later replays: 0 calls everywhere.
+
+    The live check waits for t1109's real-site Lab.
+  - **Docs:** `docs/fluxnodes/guides/replay-and-offline-building.md` (Core), linked from the FluxNodes index and the Core README.
+  - **Follow-ups (t1125):** the run result gains a failed status; explore-mode drafts pay twice; the web engine fails a toggled control; judge confirmation of a web lasting act; recording the starting screen in Core rather than on the wire; replay making an accepted offer optional; build lifecycle hooks (after t1124); dead stores and leftovers.
   - **Lead's decisions on phase B's questions, not the user's words:**
     - Members import a Flow into their own home project only.
     - A long API-key run moves to the person's newer valid session, re-checked at each key release.
@@ -220,3 +234,11 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - Before the merge: apps/web `FLUXIQ_TEST_GROUP=real-sql vitest run` -> "25 passed, 158 passed"; the two newly marked web files in `real-sql` -> "2 passed, 64 passed".
   - Worker: readback "10002" 34828/26110/19930 ms before, 3667/3311/2311 ms after; store operation 21-52 ms before, 0.5-0.6 ms after; `pnpm --filter fluxiq check` and `--filter @fluxiq/web check` -> exit 0.
   - Core `node scripts/structure-audit.mjs` -> "passed (592 warning(s), 1747 baselined)".
+
+### 2026-12-01 - FluxNode runs are the only way into the engine (t1114)
+- Owner: three sub-supervisors in turn (phase A; phase B; phase B2 and C) with about 60 worker lanes, Sonnet and Opus; four more workers for the merge's last reds (w1-w4); lead (decisions, merges of dev, verification). Briefs `fluxnode-only-plan/briefs/{phase-a-supervisor,phase-b2-supervisor}.md` and `briefs/phase-b3/`; reports `fluxnode-only-plan/reports/{phase-a,phase-b,phase-b2}.md`, `reports/phase-b3/`.
+- Changed: Core `packages/{contracts,fluxiq,sdk,ui-components,client-gateway-websocket}`, `apps/web`, `scripts/structure-audit` (engine-entry rule), `docs/fluxnodes/**`, `docs/architecture/**`; contracts 0.35.0, fluxiq 0.67.0, sdk 0.5.0, ui-components 0.19.0, client-gateway-websocket 0.8.0. Downstream `apps/extension`, `packages/test-runner`, `packages/test-contracts`, `domain/src/{host.ts,tests/**,runtime/llm-evidence/**,io/tests,runtime/tests}`, `scripts/lab/live-guards`, the mirrored engine-entry rule, `.structure-baseline.json` (11 lowered, 55 removed).
+- Validation: run by the lead on the branches with both dev branches merged in.
+  - Core: `FLUXIQ_TEST_GROUP=parallel vitest run` over the fluxnode service, answer-first, environments, programs/_shared, fluxnode-api, runtime/llm, client-gateway and conversations -> "663 passed, 5309 passed"; `real-sql` -> "122 passed, 664 passed"; `pnpm --filter fluxiq check` -> exit 0; `node scripts/structure-audit.mjs` -> "passed (445 warning(s), 1325 baselined)".
+  - Downstream `pnpm test` (the day's second downstream sweep): domain "# tests 3417, # pass 3417, # fail 0"; extension "# tests 4299, # pass 4299, # fail 0"; scenario-lab "1043, 1043, 0"; every other package 0 failing. test-runner did not build; after w4, `test-runner:build` exit 0 and `node --test dist/**/*.test.js` -> "# tests 2482, # pass 2475, # fail 2" (both fixed, re-run "70 of 70").
+  - `pnpm --filter @fluxiq-web-extension/domain check` -> exit 0; `--filter @fluxiq-web-extension/extension check` -> exit 0; downstream audit -> "passed (245 warning(s), 524 baselined)".
