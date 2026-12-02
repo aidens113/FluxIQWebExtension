@@ -209,6 +209,20 @@ Quick start gaps: no install of Core or the SDK; no "start a local engine or poi
 4. P5 text to change: Core `flow-authoring.md` L164-166, `llm-flow-bootstrap.md` L3915-3920 and the `look` step dispositions, `evidence-window.md` L45-52 and L241-262, `package-boundaries.md` L906-925; downstream `page-evidence.md` (look, "No Limits" heading) and `extension-client.md` L2916-2945.
 5. Generated files (`framework-reference.md`, both copies) change only by `pnpm docs:reference`.
 
+---
+
+# Part D. Update after the docs pass (t1127, 2026-12-01)
+
+The docs pass rewrote the READMEs and non-architecture docs listed in `reports/t1127-docs-pass.md`. Where today's code differs from what Parts A to C assumed:
+
+- **Connection.** The hosted example is `FluxIQ.connect({ url, credential: { kind: "api-key", key } })`, not `{ url, apiKey }` (`apiKey` is a Node-only private-key option). The SDK takes `https://` anywhere and `http://` only on this computer, and it has **no** `allowUnencryptedConnection`. Only `createEnvironmentClient` has it, which also refuses the `api-key` credential today. `docs/architecture/environments.md` ("The SDK uses the same option name") and the plan's phase B decision say otherwise.
+- **Spec fields are not environment-defined yet.** `runtime` is the environment definition's `runtime` field (not its `id`). `fluxNodeScopeSchema` validates only `sites`, `apps` and `acts`. Core checks `start` only for `web`.
+- **Exports.** `registerEnvironment` comes from `fluxiq/automation`. `z` is not exported there, although a comment in `defineEnvironment`'s source says it is. `@fluxiq/client-gateway-websocket` still exports `FluxIQAutomationStudioWebSocketClient`, the recording facade. `registerRecordingDomain` still exists. The extension's recording messages (`client.start_recording` and the rest) are still live.
+- **Web environment.** It is still the `web-automation` domain, not on `defineEnvironment`. `pnpm dev` still starts the panel with the web host module. `fluxiq dev` serves only the environment named by `FLUXIQ_HOST_MODULE`.
+- **Keys.** The extension has no key entry: its key card opens the panel.
+- **Adaptation switch.** The panel's AI Provider settings still show an Adaptation switch (`apps/web/src/features/automation-studio/settings/AiProviderSettingsSection.tsx`), but no FluxNode or Answer First code reads `adaptationMode`. The privacy policy no longer promises that switching it off stops provider calls.
+- **Whole-page request.** A whole-page request exists (`domain/src/runtime/llm-evidence/full-page/`). The privacy policy now discloses that it includes hidden elements and their attributes.
+
 Outcome: Done
 Changed: C:/Users/osrs_/FluxStuff/!FluxIQWebExtension/docs/working/fluxnode-only-plan/reports/docs-inventory.md
 Validation: not run (read-only inventory)

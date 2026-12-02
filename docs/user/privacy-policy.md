@@ -33,12 +33,16 @@ your runtime:
   in the extension's connection settings. If you do, the data goes to the
   address you set.
 - **To the AI provider you configure, through your runtime.** When FluxIQ
-  creates or adapts an automation, your runtime sends a bounded, sanitized
-  description of the relevant page to that provider, using your own API key.
-  In this release, the only provider is DeepSeek. DeepSeek's own privacy policy
-  covers what it does with that data. You can turn adaptation off for a flow
-  (see the [quickstart](quickstart.md)). A flow with adaptation off never calls
-  the provider.
+  creates or repairs an automation, your runtime sends the current page as
+  FluxIQ reads it to that provider, using your own API key. That is the page's
+  visible text, controls, links and their labels, in full and not a sample.
+  When the model asks for the whole page, hidden elements and their attributes
+  are included too. Values that look like secrets (tokens, passwords, card numbers) are replaced
+  by a marker before anything is sent, and fields that hold a secret are not
+  described at all. The providers you can use are Anthropic (Claude) and
+  DeepSeek, and the provider's own privacy policy covers what it does with
+  that data. A saved automation that runs again as a replay makes no AI calls,
+  so it sends nothing to the provider.
 - **Nothing is sent to the extension's developers.** The extension has no
   analytics, telemetry, crash reporting or advertising, and it loads no remote
   code.

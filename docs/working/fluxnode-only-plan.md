@@ -243,3 +243,22 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - Core: `FLUXIQ_TEST_GROUP=parallel vitest run` over the fluxnode service, answer-first, environments, programs/_shared, fluxnode-api, runtime/llm, client-gateway and conversations -> "663 passed, 5309 passed"; `real-sql` -> "122 passed, 664 passed"; `pnpm --filter fluxiq check` -> exit 0; `node scripts/structure-audit.mjs` -> "passed (445 warning(s), 1325 baselined)".
   - Downstream `pnpm test` (the day's second downstream sweep): domain "# tests 3417, # pass 3417, # fail 0"; extension "# tests 4299, # pass 4299, # fail 0"; scenario-lab "1043, 1043, 0"; every other package 0 failing. test-runner did not build; after w4, `test-runner:build` exit 0 and `node --test dist/**/*.test.js` -> "# tests 2482, # pass 2475, # fail 2" (both fixed, re-run "70 of 70").
   - `pnpm --filter @fluxiq-web-extension/domain check` -> exit 0; `--filter @fluxiq-web-extension/extension check` -> exit 0; downstream audit -> "passed (245 warning(s), 524 baselined)".
+
+### 2026-12-01 - Phase D: the hand-written docs and READMEs pass (t1127)
+- Owner: sub-supervisor with one Opus and five Sonnet workers; lead (decisions, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1127-docs-pass.md`; inventory updated (`reports/docs-inventory.md`, Part D).
+- Changed:
+  - Core: `README.md`, `CONTRIBUTING.md`, every package README, `docs/README.md`, `docs/fluxnodes/**` (guides, examples, reference), `docs/integrations/**` and `docs/operations/**`. New pages `docs/fluxnodes/examples/connecting-to-servers.md` and `docs/fluxnodes/guides/defining-an-environment.md`.
+  - Downstream: `README.md`, `apps/extension/README.md`, `apps/scenario-lab/README.md`, `domain/README.md`, and `docs/user/{README,quickstart,privacy-policy,store-listing}.md`.
+  - `docs/architecture/**` is left to the tasks that change the code it describes.
+- Validation: run by the lead on the branches.
+  - The docs example checker (each TypeScript block typechecked against the built packages, scratchpad harness) -> 85 blocks, "typecheck: PASS".
+  - The README link checker -> "links checked: 245; broken: 0".
+  - No em dash in any changed file.
+  - Core audit -> "passed (446 warning(s), 1325 baselined)"; downstream audit -> "passed (245 warning(s), 524 baselined)".
+- Lead's decisions on its findings:
+  - The SDK gains `allowUnencryptedConnection`, as decided in phase B (to t1125).
+  - The old recording client export, `registerRecordingDomain` and a wrong `z` comment are removed or fixed (t1125).
+  - The panel's dead Adaptation switch goes in settings phase E5.
+  - Core ships a small sample environment, so its own quick start runs without the web extension (its own task).
+  - A guide on enrolling a FluxIQ key for a panel or hosted workspace is to be written.
+  - The privacy policy's effective date is set at first publication, so no change note is needed.
