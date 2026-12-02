@@ -218,14 +218,14 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
   3. thread read-back, run again, carry on and the person-needed card pointed at the FluxNode's Flow and its `person_needed` events, with the chat answering them;
   4. FluxNode runs persisted, not held only in memory, so the chat's history survives a restart;
   5. a stable canonical name from the person's words, so "the same request runs with zero calls" holds under name plus spec hash.
-- The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver. A FluxNode's `runtime` selects its environment through `registerEnvironment`, which is what `AutomationStudioRuntimeBundles` was built for and never got, so one process can serve several environments.
+- The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver. One process serving several environments at once (a FluxNode's `runtime` choosing among registered ones) waits until a second environment exists: the MVP has only the web (cut 2026-12-02, approved by the user).
 - Node parameters bound to `$row` (refused in phase 1), so row-bound steps work for every environment.
 - A task that asks for no data completes without a `core.set_result_processing` call (phase 1 found act-only tasks must send `process: null`).
 - Before any of this relies on simulation: trace whether the default Answer First attempt runs the offline simulation and the framework draft the user's rules call for, and if not, bring them into it.
 - Proof: the eight recorded real pages render with no lost text or controls and comparable estimated tokens; the extension and domain suites; one reviewed live run.
 
 ### Phase 3: Words and public contracts
-- Element to environment node across Core (`ElementFingerprint`, `elementMatcher`, `StateElementKind`, the `selector` kind to an opaque locator), with a converter so saved Flows keep working.
+- Element to environment node across Core (`ElementFingerprint`, `elementMatcher`, `StateElementKind`, the `selector` kind to an opaque locator). No converter for Flows saved under the old names: nobody outside uses FluxIQ yet, so saved test Flows re-explore once (the user, 2026-12-02: "no backwards compatability").
 - Public contracts (compatibility note and version bumps): FluxNode scope and start owned by the environment (`sites` and `checkWebStart` leave Core; `apps` is enforced), task results without `{site, pages}`, no `server.set_active_tab`, open client types.
 
 ### Phase 4: The rest of the phase 0 audit
@@ -302,4 +302,10 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 - Owner: lead.
 - Changed: this document (the old phase 5, screenshots and coordinate targets for apps with no node tree, removed; the user's words in Current State, item 10).
 - Why: the user never asked for it and the lead found no MVP need, since every MVP page has a DOM the node tree covers.
+- Validation: `node scripts/structure-audit.mjs --rule working-docs` -> "passed (0 warning(s), 2 baselined)".
+
+### 2026-12-02 - MVP cut: no multi-environment serving, no Flow converter
+
+- Owner: lead, after the user asked "is there anything else in the plan not really needed for mvp? other than features i explicitely asked for like core being only accessible via fluxnodes regardless of client".
+- Changed: phase 2 no longer makes one process serve several environments (only the web exists for the MVP); phase 3 builds no converter for Flows saved under the old names (nobody outside uses FluxIQ yet). The user approved: "no backwards compatability, rest are good".
 - Validation: `node scripts/structure-audit.mjs --rule working-docs` -> "passed (0 warning(s), 2 baselined)".
