@@ -67,27 +67,18 @@
 // restarted mid-build does not refuse a link its model was shown before the
 // restart.
 //
-// **What the stored copy keeps** (t737). Core refuses a value past 64 KiB
-// (`AUTOMATION_STUDIO_DOMAIN_BUILD_STATE_LIMITS.maxValueBytes`), and a page of
-// a thousand links passes that, after which every write was refused and a
-// restart knew only what the build was shown before. So the stored copy keeps,
-// within `STORED_BYTES` (three quarters of Core's bound, leaving room in the
-// build's 256 KiB scope for its other memories): every typed text it can,
-// newest first, then the addresses most recently shown, newest first. An
-// address shown again counts as newly shown. This process still forgets
-// nothing; only the copy a restarted host reads back is bounded. Forgetting an
-// address can only refuse more, never allow more, and what a build was shown
-// longest ago is what it is least likely to go to next: a refused navigation
-// tells the model to use a link from the packet, and the packet it then looks
-// at is remembered again. Splitting the set over several keys was not chosen:
-// they would share that one 256 KiB scope with arrival and the other memories,
-// whose writes Core would then refuse as the scope filled.
+// **The stored copy is the whole memory** (t1124). Core refused a value past
+// 64 KiB, and a page of a thousand links passes that, so from t737 the stored
+// copy kept only the typed texts and the most recently shown addresses that fit
+// under it, and a restarted host refused a link its model had been shown.
+// Core now keeps a value of any size until the build ends, so every address
+// and every typed text is stored, and a restarted host refuses exactly what
+// this process refuses.
 
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import type { WebLlmSnapshotBinding } from "../sanitize";
 import { rejectionDetail, type WebLlmToolRejectionDetail } from "../tool-rejection";
-import { AUTOMATION_STUDIO_DOMAIN_BUILD_STATE_LIMITS } from "fluxiq/automation";
-import { createWebNodeBuildMemory, webNodeStoredPrefix, type WebNodeBuildKey, type WebNodeBuildStatePersistence } from "./build-state";
+import { createWebNodeBuildMemory, type WebNodeBuildKey, type WebNodeBuildStatePersistence } from "./build-state";
 import type { WebRunnableNode } from "./catalog";
 import { WEB_NAVIGATION_ACTION } from "./start-location";
 
@@ -101,8 +92,6 @@ const REMEMBERED_BUILDS = 16;
 // than that pushed earlier ones out, and a navigation to a link the model had
 // been shown was refused as unshown.
 const TYPE_ACTION = "web.dom.type";
-/** The most the stored copy of one build's memory takes, as Core counts bytes (header, "What the stored copy keeps"). */
-const STORED_BYTES = Math.floor((AUTOMATION_STUDIO_DOMAIN_BUILD_STATE_LIMITS.maxValueBytes * 3) / 4);
 
 /**
  * The ways to get where the refused navigation meant to go, in this domain's
@@ -215,18 +204,13 @@ function keep(held: BuildMemory, address: Address): void {
 }
 
 /**
- * A build's memory as Core stores it: each address as `[path, [[key, value], ...]]`,
- * oldest first, and the texts typed, newest first. Nothing else. Within
- * `STORED_BYTES`, typed texts first and then the newest addresses (header).
+ * A build's memory as Core stores it, whole (header): each address as
+ * `[path, [[key, value], ...]]`, oldest first, and the texts typed, newest
+ * first. Nothing else.
  */
 function encoded(held: BuildMemory): JsonValue {
-  // `{"addresses":,"typed":}` around the two lists.
-  const frame = JSON.stringify({ addresses: [], typed: [] }).length - 4;
-  const typed = webNodeStoredPrefix(held.typed, STORED_BYTES - frame - 2);
-  const typedBytes = new TextEncoder().encode(JSON.stringify(typed)).length;
-  const newest: JsonValue[] = [...held.addresses.values()].reverse().map((address) => [address.path, address.query.map(([key, value]) => [key, value])]);
-  const addresses = webNodeStoredPrefix(newest, STORED_BYTES - frame - typedBytes).reverse();
-  return { addresses, typed };
+  const addresses: JsonValue[] = [...held.addresses.values()].map((address) => [address.path, address.query.map(([key, value]) => [key, value])]);
+  return { addresses, typed: [...held.typed] };
 }
 
 /** The memory a stored value holds; an entry that is not one is skipped, and a value that is not one at all is none. */

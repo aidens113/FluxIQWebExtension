@@ -1,8 +1,9 @@
-// t470: the ways out a client pressed are kept on this domain's server half under a random reference, bounded, one
-// registry per FluxIQ instance.
+// t470: the ways out a client pressed are kept on this domain's server half under a random reference, one registry
+// per FluxIQ instance. t1124: every one of them, whole, for as long as its Flow, and a failure to keep one is recorded.
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { AutomationStudioDomainBuildState } from "fluxiq/automation";
 import { createWebAutomationClearedWayOuts, webAutomationClearedWayOutsOf } from "..";
 import { coreBuildStateOwner, coreBuildStateStore } from "../../runtime/llm-evidence/node-run/build-state/tests/core-store";
 
@@ -20,11 +21,11 @@ test("a kept way out is found by its reference, as a copy, and an unknown refere
   assert.notEqual(registry.keep(wayOut(1)), reference);
 });
 
-test("the oldest ways out are let go past the bound", () => {
+test("every way out this process kept is found, however many (t1124)", () => {
   const registry = createWebAutomationClearedWayOuts();
-  const references = Array.from({ length: 257 }, (_, n) => registry.keep(wayOut(n)));
-  assert.equal(registry.get(references[0]!), undefined);
-  assert.deepEqual(registry.get(references[256]!), wayOut(256));
+  const references = Array.from({ length: 600 }, (_, n) => registry.keep(wayOut(n)));
+  assert.deepEqual(registry.get(references[0]!), wayOut(0));
+  assert.deepEqual(registry.get(references[599]!), wayOut(599));
 });
 
 test("each owner has a registry of its own, the same one every time", () => {
@@ -53,34 +54,63 @@ test("a way out kept for a Flow is found after a restart, for that Flow only, an
   assert.equal(await after.find(unscoped, FLOW), undefined);
 });
 
-test("a host restarted twice keeps what each kept before it, newest within the bound", async () => {
+test("a host restarted twice keeps every way out each host kept for the Flow, the first as well as the last (t1124)", async () => {
   const store = coreBuildStateStore();
   const first = createWebAutomationClearedWayOuts(() => store);
   const references = Array.from({ length: 200 }, (_, n) => first.keep(wayOut(n), FLOW));
   await first.settled();
   const second = createWebAutomationClearedWayOuts(() => store);
-  references.push(...Array.from({ length: 100 }, (_, n) => second.keep(wayOut(200 + n), FLOW)));
+  references.push(...Array.from({ length: 200 }, (_, n) => second.keep(wayOut(200 + n), FLOW)));
   await second.settled();
 
   const third = createWebAutomationClearedWayOuts(() => store);
-  assert.deepEqual(await third.find(references[299]!, FLOW), wayOut(299));
-  assert.deepEqual(await third.find(references[150]!, FLOW), wayOut(150));
-  // Past the bound of 256, the oldest went first.
-  assert.equal(await third.find(references[0]!, FLOW), undefined);
+  for (const n of [0, 1, 150, 299, 399]) assert.deepEqual(await third.find(references[n]!, FLOW), wayOut(n), `way out ${n}`);
+  assert.deepEqual(first.failed(FLOW), []);
+  assert.deepEqual(second.failed(FLOW), []);
 });
 
-test("a way out too large to store is still named in this process, and the Flow's record keeps the rest", async () => {
+test("a way out of 1 MiB is kept whole for the Flow and found after a restart (t1124)", async () => {
   const store = coreBuildStateStore();
   const registry = createWebAutomationClearedWayOuts(() => store);
-  const kept = registry.keep(wayOut(1), FLOW);
-  const large = { url: "https://shop.test/large", element: { tagName: "button", visibleText: "x".repeat(70 * 1024) } };
-  const huge = registry.keep(large, FLOW);
+  const large = { url: "https://shop.test/large", element: { tagName: "button", visibleText: "x".repeat(1024 * 1024) } };
+  const reference = registry.keep(large, FLOW);
   await registry.settled();
-  assert.deepEqual(registry.get(huge), large);
+  assert.deepEqual(registry.failed(FLOW), []);
+  assert.deepEqual(await createWebAutomationClearedWayOuts(() => store).find(reference, FLOW), large);
+});
 
-  const restarted = createWebAutomationClearedWayOuts(() => store);
-  assert.deepEqual(await restarted.find(kept, FLOW), wayOut(1));
-  assert.equal(await restarted.find(huge, FLOW), undefined);
+test("a write the store fails is recorded for its Flow with its reason, once, and this process still names the way out (t1124)", async () => {
+  const full = (): Error => Object.assign(new Error("no space left on the device"), { code: "ENOSPC" });
+  const failing: AutomationStudioDomainBuildState = { domainId: "web-automation", get: async () => undefined, put: async () => { throw full(); }, drop: async () => { throw full(); } };
+  const registry = createWebAutomationClearedWayOuts(() => failing);
+  const one = registry.keep(wayOut(1), FLOW);
+  registry.keep(wayOut(2), FLOW);
+  await registry.settled();
+  assert.deepEqual(registry.get(one), wayOut(1));
+  assert.deepEqual(registry.failed({ ...FLOW, flowId: "flow.other" }), []);
+  assert.deepEqual(registry.failed(FLOW), [{ name: "web.cleared-way-outs", reason: "ENOSPC" }]);
+  // Taken once: the record is cleared by whoever reports it.
+  assert.deepEqual(registry.failed(FLOW), []);
+});
+
+test("a stored way out Core refuses to read names none, and the refusal is recorded (t1124)", async () => {
+  const { AutomationStudioDomainBuildStateRefusal } = await import("fluxiq/automation");
+  const refusing: AutomationStudioDomainBuildState = {
+    domainId: "web-automation",
+    get: async () => { throw new AutomationStudioDomainBuildStateRefusal("domain_build_state.document_invalid", "record"); },
+    put: async () => undefined,
+    drop: async () => false
+  };
+  const registry = createWebAutomationClearedWayOuts(() => refusing);
+  assert.equal(await registry.find("way-out.0123456789abcdef0123456789abcdef", FLOW), undefined);
+  assert.deepEqual(registry.failed(FLOW), [{ name: "web.cleared-way-outs", reason: "domain_build_state.document_invalid" }]);
+});
+
+test("a Flow's ways out stored as one list before t1124 are still found by their references", async () => {
+  const store = coreBuildStateStore();
+  const reference = "way-out.0123456789abcdef0123456789abcdef";
+  await store.put(FLOW, "web.cleared-way-outs", [[reference, wayOut(9)], ["not-an-entry"]]);
+  assert.deepEqual(await createWebAutomationClearedWayOuts(() => store).find(reference, FLOW), wayOut(9));
 });
 
 test("an owner carrying Core's store keeps its ways out there, for another owner over the same storage to find", async () => {

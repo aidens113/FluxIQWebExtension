@@ -4,8 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
-import type { JsonValue } from "fluxiq/core";
+import { AutomationStudioDomainBuildStateRefusal, runWithAutomationStudioEvidenceBuildScope, type AutomationStudioDomainBuildState } from "fluxiq/automation";
 import { createWebNodeBuildMemory, createWebNodeBuildStatePersistence, webNodeBuildOf, type WebNodeBuildKey } from "..";
 import { coreBuildStateStore } from "./core-store";
 
@@ -77,7 +76,7 @@ test("briefs run side by side keep apart, and a call outside every build keeps n
   assert.equal(second.memory.get(unbuilt), undefined);
 });
 
-test("writes go out in order and the last one stands; a value Core refuses leaves the stored copy and this process's memory as they were", async () => {
+test("writes go out in order and the last one stands, and a memory of 1 MiB is stored whole and read back after a restart (t1124)", async () => {
   const store = coreBuildStateStore();
   const first = words(store);
   const held = first.memory.entry(BUILD, () => []);
@@ -88,13 +87,63 @@ test("writes go out in order and the last one stands; a value Core refuses leave
   await first.persistence.settled();
   assert.deepEqual(await store.get({ ...FLOW, buildId: "build.one" }, "test.words"), ["one", "two", "three"]);
 
-  // Past Core's 64 KiB bound on one value: refused, and nothing fails here.
-  held.push("x".repeat(70 * 1024));
+  // Far past the 64 KiB Core refused before t1124.
+  held.push("x".repeat(1024 * 1024));
   first.memory.saved(BUILD);
   await first.persistence.settled();
-  assert.equal(first.memory.get(BUILD)?.length, 4);
-  const stored = await store.get({ ...FLOW, buildId: "build.one" }, "test.words") as JsonValue[];
-  assert.deepEqual(stored, ["one", "two", "three"]);
+  assert.deepEqual(first.persistence.failed(BUILD), []);
+  const restarted = words(store);
+  await restarted.memory.restore(BUILD);
+  assert.deepEqual(restarted.memory.get(BUILD), ["one", "two", "three", "x".repeat(1024 * 1024)]);
+});
+
+/** A store whose every write fails as `failure` does, and whose reads find nothing. */
+function failingStore(failure: () => Error): AutomationStudioDomainBuildState {
+  return { domainId: "web-automation", get: async () => undefined, put: async () => { throw failure(); }, drop: async () => { throw failure(); } };
+}
+
+test("a write that fails is recorded for its build with its reason, and this process's memory still answers (t1124)", async () => {
+  const disk = Object.assign(new Error("the disk is full"), { code: "ENOSPC" });
+  const first = words(failingStore(() => disk));
+  first.memory.entry(BUILD, () => []).push("kept here");
+  first.memory.saved(BUILD);
+  await first.persistence.settled();
+  assert.deepEqual(first.persistence.failed(BUILD), [{ name: "test.words", reason: "ENOSPC" }]);
+  // Said once: the record is taken by whoever reports it.
+  assert.deepEqual(first.persistence.failed(BUILD), []);
+  assert.deepEqual(first.memory.get(BUILD), ["kept here"]);
+
+  // A failure with no code of its own is named by its kind; a forget that fails is recorded as a write is.
+  const plain = words(failingStore(() => new TypeError("no")));
+  plain.memory.entry(BUILD, () => []).push("a");
+  plain.memory.forget(BUILD);
+  await plain.persistence.settled();
+  assert.deepEqual(plain.persistence.failed(BUILD), [{ name: "test.words", reason: "TypeError" }]);
+});
+
+test("a key Core refuses is recorded with Core's code, for that build alone (t1124)", async () => {
+  const store = coreBuildStateStore();
+  const persistence = createWebNodeBuildStatePersistence(() => store);
+  // A memory name Core's key format refuses.
+  persistence.write(BUILD, "not a key", () => 1);
+  persistence.write({ ...BUILD, buildId: "build.two" }, "test.fine", () => 2);
+  await persistence.settled();
+  assert.deepEqual(persistence.failed({ ...BUILD, buildId: "build.two" }), []);
+  assert.deepEqual(persistence.failed({ ...BUILD, callScope: "brief-2" }), [{ name: "not a key", reason: "domain_build_state.key_invalid" }]);
+  assert.equal(await store.get({ ...FLOW, buildId: "build.two" }, "test.fine"), 2);
+});
+
+test("a stored copy Core refuses to read is none to restore, and is recorded (t1124)", async () => {
+  const refusing: AutomationStudioDomainBuildState = {
+    domainId: "web-automation",
+    get: async () => { throw new AutomationStudioDomainBuildStateRefusal("domain_build_state.document_invalid", "record"); },
+    put: async () => undefined,
+    drop: async () => false
+  };
+  const { memory, persistence } = words(refusing);
+  await memory.restore(BUILD);
+  assert.equal(memory.get(BUILD), undefined);
+  assert.deepEqual(persistence.failed(BUILD), [{ name: "test.words", reason: "domain_build_state.document_invalid" }]);
 });
 
 test("a build let go past the bound in this process is read back from the store when it calls again", async () => {

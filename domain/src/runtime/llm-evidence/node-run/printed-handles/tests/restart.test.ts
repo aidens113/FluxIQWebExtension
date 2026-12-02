@@ -88,6 +88,43 @@ test("a handle saved before the restart never presses another control: the one w
   assert.notEqual(shownHandle(gone.evidence, "Archive"), shown.keep, "Archive never takes Keep's number");
 });
 
+/** A long record page: `count` buttons, each its own words, so the page's printed numbering passes 64 KiB. */
+function longPage(count: number) {
+  const clicked: string[] = [];
+  const words = (index: number) => `Open record ${index} of the archive with its full history and every attachment kept beside it`;
+  const button = (index: number): JsonObject => ({ tagName: "button", selector: `#record-${index}`, visibleText: words(index), accessibleName: words(index), bounds: { x: 10, y: 10 + index * 30, width: 600, height: 24 } });
+  const gateway: WebLlmEvidenceGateway = {
+    eligibleSessionIds: () => ["session.one"],
+    executeAction: async (_sessionId, command) => {
+      if (command.actionType === "web.dom.click") {
+        clicked.push(String(command.parameters.selector ?? (command.parameters.target as JsonObject | undefined)?.selector ?? ""));
+        return { status: "succeeded", payload: { validation: { status: "passed", expected: "the press lands", actual: "it landed" }, url: PAGE } };
+      }
+      if (command.actionType !== "web.dom.capture_snapshot") return { status: "succeeded" };
+      const elements = Array.from({ length: count }, (_unused, index) => button(index));
+      return { status: "succeeded", payload: { snapshot: { url: PAGE, title: "Archive", viewport: { width: 800, height: 600, scrollX: 0, scrollY: 0 }, interactiveElements: elements } } };
+    }
+  };
+  return { gateway, clicked, words };
+}
+
+test("a page whose printed-handle numbering is past 64 KiB keeps it across a restart, and a handle printed on it presses its own control (t1124)", async () => {
+  const page = longPage(400);
+  const store = coreBuildStateStore();
+  // Room for the whole page in the model's view, so every one of its handles is printed.
+  const view = { tokenAllowance: 10_000_000 };
+  const before = createWebAutomationLlmEvidenceRuntime(page.gateway, undefined, () => store, view);
+  const opened = await call(before, "call.opening", { node: SNAPSHOT, parameters: {}, consequences: [] }, "fresh");
+  const last = shownHandle(opened.evidence, page.words(399));
+  const stored = await store.get({ ...PROJECT, buildId: BUILD }, "web.printed-handles");
+  assert.ok(new TextEncoder().encode(JSON.stringify(stored ?? null)).length > 64 * 1024, "the numbering is past the 64 KiB Core refused before t1124");
+
+  const after = createWebAutomationLlmEvidenceRuntime(page.gateway, undefined, () => store, view);
+  const pressed = await press(after, "call.last", last);
+  assert.equal(pressed.resultCode, "web.action.succeeded", `no refusal for a printed handle: ${JSON.stringify(pressed.evidence).slice(0, 300)}`);
+  assert.deepEqual(new Set(page.clicked), new Set(["#record-399"]));
+});
+
 test("with nothing stored, a fresh host refuses a handle it never printed, and presses nothing (the safe fallback)", async () => {
   const page = recordPage();
   const shown = await shownBeforeRestart(page, coreBuildStateStore());

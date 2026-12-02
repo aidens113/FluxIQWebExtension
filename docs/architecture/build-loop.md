@@ -661,37 +661,49 @@ read's address or the start location); or reach a page a typed search reached
 by typing the search into the site's own search field and submitting it, never
 by writing the page's address.
 
-The memories also outlive the process. Core owns a durable, size-bounded
-domain build state (`runtime/flow-authoring/domain-build-state/`, exported from
-`fluxiq/automation`) that keeps values opaque under the Flow; the domain
-reaches it with `automationStudioDomainBuildState(fluxiq, "web-automation")`
-(`domain/src/cleared-way-outs/build-state-source.ts`, asked lazily). Each memory writes
-through to scope `{ projectId, flowId, buildId }` under `web.arrival`,
-`web.shown-addresses`, `web.held-literals` or `web.own-layers` (with
-`:<callScope>` for a brief, except `web.shown-addresses`, which is one key for
-the whole build), in order and coalesced, and a call's writes settle
-before its answer returns (`node-run/build-state/persistence.ts`,
-`memory.ts`). The in-process memory stays authoritative: a write Core refuses
-leaves the last stored copy, and after a restart a memory is read back the
-first time its build calls again. A memory that can grow past Core's 64 KiB
-value bound stores a bounded copy instead of having its writes refused
-(`node-run/build-state/stored-prefix.ts`, t737): `web.shown-addresses` keeps,
-within three quarters of that bound, every typed text it can and then the
-most recently shown addresses (a page's own location counts as newer than its
-links, and an address shown again as newly shown). Forgetting an old address
-after a restart can only refuse a navigation, never allow one; the set is not
-split over several keys because they would share the build's 256 KiB scope
-with the other memories. A stopped build that is continued later gets a new
+The memories also outlive the process. Core owns a durable domain build state
+(`runtime/flow-authoring/domain-build-state/`, exported from
+`fluxiq/automation`) that keeps values opaque under the Flow, one record per
+key, with no bound on a value's size, a build's keys or a Flow's builds. It
+keeps a build's values until the engine ends the build (`startBuild` and
+`endBuild`, called at each build's start and end; t1124). The domain reaches it
+with `automationStudioDomainBuildState(fluxiq, "web-automation")`
+(`domain/src/cleared-way-outs/build-state-source.ts`, asked lazily).
+
+Each memory writes through to scope `{ projectId, flowId, buildId }` under
+`web.arrival`, `web.shown-addresses`, `web.held-literals`, `web.own-layers`,
+`web.printed-handles` or `web.handle-floor`. A brief's key ends in
+`:<callScope>`, except `web.shown-addresses` and the printed handles, which are
+one key for the whole build. Writes go out in order and coalesced, and a call's
+writes settle before its answer returns (`node-run/build-state/persistence.ts`,
+`memory.ts`). Every memory is stored whole: `web.shown-addresses` keeps every
+address and typed text, and `web.printed-handles` the numbering of every
+printed handle, however large the page. The t737 byte budget
+(`stored-prefix.ts`) is gone with Core's bound.
+
+The in-process memory stays authoritative. A write that fails leaves the last
+stored copy, and after a restart a memory is read back the first time its build
+calls again. A failure is never swallowed. Each failed write, and each stored
+copy Core refuses to read, is recorded for its build with its reason code. The
+call that settles the build's writes then carries it on its diagnostic as
+`buildStateUnsaved` (the keys) and `buildStateReasons` (the codes, same order;
+`node-run/build-state/failure-diagnostic.ts`). Core records that diagnostic on
+the call's row of the run. A stopped build that is continued later gets a new
 `buildId`, so its build-scoped memories start empty.
 
 Cleared way-outs -- the references of popups a press cleared, which Core hands
 back for a trial -- are kept per Flow rather than per build
-(`domain/src/cleared-way-outs/registry.ts`): Flow scope with no `buildId`, key
-`web.cleared-way-outs`, at most 256 entries and 60 KiB, oldest first out.
-`find(reference, flow)` reads the process cache, then the Flow's record, so a
-cleared control's handle still resolves after a restart. The output dispatcher
-keeps each way-out with the Flow named by the command context or Core's build
-frame.
+(`domain/src/cleared-way-outs/registry.ts`). Each is in Flow scope with no
+`buildId`, as a record of its own, `web.cleared-way-out:<reference>`. Every
+one is kept, whole, in the process and in the Flow's state, for as long as the
+Flow, since any later run of it may name one. Records written before t1124 as
+one list (`web.cleared-way-outs`) are still read. `find(reference, flow)` reads
+the process, then the Flow's records, so a cleared control's handle still
+resolves after a restart. A failed write or a refused read is recorded under
+the Flow as `web.cleared-way-outs` with its reason, and the Flow's next
+evidence call carries it on its diagnostic beside the build memories'. The
+output dispatcher keeps each way-out with the Flow named by the command
+context or Core's build frame.
 
 ## The Model's Instructions
 
