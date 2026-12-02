@@ -33,7 +33,18 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 
     The live check waits for t1109's real-site Lab.
   - **Docs:** `docs/fluxnodes/guides/replay-and-offline-building.md` (Core), linked from the FluxNodes index and the Core README.
-  - **Follow-ups (t1125, running, `fxwork/t1125/`, brief `fluxnode-only-plan/briefs/t1125-supervisor.md` in its tree):** the run result gains a failed status; explore-mode drafts pay twice; the web engine fails a toggled control; judge confirmation of a web lasting act; recording the starting screen in Core rather than on the wire; replay making an accepted offer optional; build lifecycle hooks (after t1124); dead stores and leftovers.
+  - **Follow-ups merged (t1125, 2026-12-02; report `fluxnode-only-plan/reports/t1125-supervisor.md`):**
+    - a run that fails ends `failed` with `endingCode` (`offline_engine_failed`, `pipeline_failed`, `run_failed`) and a plain cause; a person's Stop stays `stopped`;
+    - explore-mode drafts drop a known start's unrun steps; a step that took an offer is never optional on replay;
+    - the web trace-state rule ignores `ensureState` where the control already shows it (`stated_toggle`);
+    - Core's own page look runs as Core's move, so the judge and Continue see the before and after states again (broken since 2026-11-28);
+    - the trace records the starting screen Core already holds; the wire field is gone;
+    - builds end through one lifetime helper with a `buildEnded` hook, and every build count is gone from the domain;
+    - `close()` stops running builds where they stand, and a lasting act is on record as may-have-landed before it is sent;
+    - dead code removed; 60 deleted-but-live Core test files restored; the SDK gains `allowUnencryptedConnection`.
+    - Measured: web job-board 4 / 0 / 0 / 0 calls (unchanged); the new toggle proof 4 / 0 / 0.
+    - Lead's decision: Carry on while a run waits for a person carries the same attempt on (t1114 B14), accepted.
+  - **Follow-ups round 2 (next task):** a replay of work already done ends `stopped` after 1 call instead of returning the result; a restart with withheld secret inputs ends `failed` and must instead wait for the person to give them again; 42 Core tests still drive the removed service door; the judge gets no separate before page.
   - **Lead's decisions on phase B's questions, not the user's words:**
     - Members import a Flow into their own home project only.
     - A long API-key run moves to the person's newer valid session, re-checked at each key release.
@@ -72,7 +83,6 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - **Kept connections.** The commerce ledger and environment store keep one connection (21-52 ms down to about 0.5 ms an operation), and the web server closes them on shutdown.
   - **apps/web test groups.** apps/web now runs its tests through Core's groups and guard: files that open real SQLite, the cause of the load-only locks, run in the real-sql group.
   - **Still open:** `browser-export` is deleted by t1114. The apps/web login route's 10 s hook timeout under the full parallel run is not yet traced.
-- **Next in Core:** the domain build state refuses or silently drops state past fixed sizes (`domain-build-state/limits.ts`), found by t1122. It gets its own task.
 - **Downstream dev is green outside t1114's files (t1118, t1120, 2026-12-01).**
   - **The sweep:** the day's downstream full sweep failed domain 116, extension 41, scenario-lab 6 and test-runner 48. The test-runner count is void: its `domain/dist` was rebuilt mid-run. t1120 fixed every reachable failure at its cause.
   - **Three product regressions from t1103:**
@@ -83,14 +93,9 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - **Lagging tests:** the rest were tests behind complete capture (t1106), explicit handles and the retired look (t1103), and schema v5.
   - **Left for t1114 (19):** `recovery-selector-hints` (9), `domain/src/tests/{safety,domain}` (4), `web-panel-host` (1), `carried-service-repair` (2), `carried-row-service-repair` (1), and test-runner `current-page` and `live-launch-default-mode` (2).
   - **The scenario-lab failures** (6, among them a dining fixture with two identical links) did not reproduce on a re-run.
-- **Open questions from the sweep (lead to trace, full-page plan):**
-  - rejected-row samples no longer reach the exploring model;
-  - since t1106 the model never sees a read's rows, so it cannot follow an address only a row holds, and the user's rule wants a token-bounded preview of output;
-  - a restarted host forgets which handles it printed;
-  - the page view prints nothing for a non-control element with only an accessible name ("the model gets the entire page");
-  - `page-find/run-description.ts` is dead, and comments in `vocabulary.ts` and `schema-version.ts` are stale.
+- **The sweep's open questions** (rows the model never saw, named elements, printed handles across a restart, dead page-find code) were closed by t1122 (full-page plan).
 - **The shared Core and the idle lanes hold dev (2026-12-01).** `fxwork/!FluxIQ` is at Core dev `15f361bcd` (installed and built). t1015, t1059, t1060 and t1061 are at downstream dev `bb4b6ed9b`, with their install and rebuild recorded in `full-page-model-input-plan/reports/lane-rebuild-2026-12-01.md`. t1109 keeps its uncommitted work untouched; it is rebriefed from dev onto FluxNode runs rather than merged.
-- **Task-tool defect found (not yet fixed).** `pnpm task sync-core` and task starts refuse to move the shared Core while a process is "working inside it". From Git Bash they count the asking shell itself: Git Bash's two bash processes do not form a Windows parent chain to the asker, and the shell's command line names the lane path. Run from PowerShell, with the lane given as a relative path, the check sees only real outside processes. Fix in `scripts/worktree/processes-using-roots.mjs` (the asker's chain should include its own shell), with a test.
+- **Task-tool defect fixed (t1126).** `pnpm task sync-core` and task starts from Git Bash no longer count the asking shell as a process working inside the shared Core (agent-git-workflow-plan ledger).
 - **Earlier:** phase A (audit and design) under one sub-supervisor on paired task t1114 (`fxwork/t1114/`), brief `fluxnode-only-plan/briefs/phase-a-supervisor.md`.
 
 ## Target (all of it, done properly: the user put completeness before the clock, 2026-11-30)
@@ -271,3 +276,21 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 - Validation:
   - Worker: the docs example checker on the new guide -> "blocks checked: 6", "typecheck: PASS"; the link checker on the three docs -> "links checked: 53; broken: 0".
   - Lead: Core `node scripts/structure-audit.mjs` -> "passed (446 warning(s), 1325 baselined)", after the wording fix.
+
+### 2026-12-02 - FluxNode follow-ups (t1125)
+- Owner: sub-supervisor with lanes a to l (Opus for c, d, e, f, g; Sonnet for the rest); lead (decisions, one regression fix, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1125-supervisor.md`, worker reports under `reports/t1125/`.
+- Changed: Core contracts 0.36.0 (`failed` status, ending codes), sdk 0.6.0 (`failed`, `allowUnencryptedConnection`), ui-components 0.20.0, client-gateway-websocket 0.9.0 (the automation-studio client removed), fluxiq 0.69.0 (build lifetime and `buildEnded`, starting screen from the view store, Core's own look, offer-taken steps, close mid-attempt, dead code, 60 restored test files); downstream `stated_toggle`, build-ended memories, dead shown-packet and override code, orphaned Lab commands; Core docs for the five endings and plain connections.
+- Lead's fix: the build entry's dynamic import of the attempt tracker registered a build for cancellation one tick late, so a Stop pressed as a build started was lost. The team's validation ran `npx vitest run`, which leaves out the real-sql group where the test lives. Fixed with a static import; round 2 makes a run without a group impossible to miss.
+- Lead's decisions: Carry on while a run waits for a person carries the same attempt on (t1114 B14), accepted. A restart with withheld secret inputs ending `failed` is a new failure ending, so round 2 makes it wait for the person instead.
+- Validation: run by the lead on both branches with dev merged in.
+  - Core `tsc --noEmit -p .` in `packages/fluxiq` (8 GB) -> exit 0, before and after the fix.
+  - Core `node ../../scripts/vitest-groups.mjs --groups=parallel,real-sql` over every changed directory -> parallel "1337 passed | 1 skipped (1338)", 11189 tests; real-sql "1 failed | 274 passed" (the lost Stop), then after the fix "275 passed (275)", 1660 tests, and parallel `src/framework/automation-service` "360 passed (360)".
+  - contracts, sdk, ui-components, client-gateway-websocket `tsc` exit 0 and `vitest run` -> 155, 24, 137, 46 files passed.
+  - apps/web `vitest-groups --groups=parallel,real-sql src/server/connect src/app/api/fluxnode` -> "8 passed (8)" and "1 passed (1)".
+  - Core `structure-audit.mjs` -> "passed (455 warning(s), 1325 baselined)".
+  - Downstream `pnpm --filter @fluxiq-web-extension/domain check` -> exit 0 (after rebuilding Core's libraries); `apps/extension pnpm check` -> exit 0; `structure-audit.mjs` -> "passed (243 warning(s), 524 baselined)".
+  - `test-domain.mjs runtime/llm-evidence/ cleared-way-outs/ runtime/offline-reads/ src/tests/web-fluxnode io/tests/gateway-output-dispatcher` -> "# pass 1970", "# fail 0"; `provider-free-run.test.mjs` -> "# pass 4"; worktree scripts -> "# pass 93".
+  - Model calls, `test-domain.mjs ten-scenario-offline-proof toggle-offline-proof judged-lasting-act` -> `{"exploringRunModelCalls":4,"offlineEngineModelCalls":0,"replayModelCalls":0}`, `{"importedReplayModelCalls":0}`, and `"alreadySavedReplay":{"status":"stopped","path":"replayed","modelCalls":1}` (round 2, item 1).
+  - Docs: `check-docs.mjs` -> "blocks checked: 33", "typecheck: PASS"; `check-links.mjs` -> "links checked: 94; broken: 0".
+- Not verified: no live, Lab or browser run; full suites wait for the day's sweep.
+- Follow-up: round 2 (replay of done work, secret-input restart, 42 tests, the judge's before page, the test-group guard); the offline act guard and the `controlIntent` companion go to environment phase 2.
