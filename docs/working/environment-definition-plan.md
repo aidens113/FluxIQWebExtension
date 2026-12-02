@@ -1,9 +1,9 @@
 # Environment Definition Plan
 
 Status: Active
-Status detail: Phase 1 (Core API, environment-node identity, view, wiring, provider-free proof) built 2026-11-30 and merged 2026-12-01 after two review fix rounds (t1113); reconcile state across restarts follows as its own task; phases 2-5 planned.
+Status detail: Phase 1 (Core API, environment-node identity, view, wiring, provider-free proof) built 2026-11-30 and merged 2026-12-01 after two review fix rounds (t1113); reconcile state across restarts follows as its own task; phases 2-4 planned (the screenshot phase removed on the user's word, 2026-12-02).
 Created: 2026-11-30
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 Owner: Senior supervisor agent
 Scope: One `defineEnvironment` through which any environment (web, Android, desktop, custom) plugs into FluxIQ Core; a Core-owned, weight-declared identity system for environment nodes; Core-minted ids as the only identifier the model sees; then the web domain's move onto it and the removal of every web concept from Core's logical parts.
 Paired document: ../!FluxIQ/docs/working/environment-definition-plan.md (t1113)
@@ -21,6 +21,7 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
   7. Then: "when defining the environment, the CLIENT should determinie which envrionmentnode attributes a model sees. For instance web client would want visibleText visible to LLM." All node data is now attributes; the definition's `attributes` table gives each one a matching weight and an opt-in `showToModel` (with `modelFormat`), replacing the fixed role/text/value fields (sent to the t1113 supervisor the same day).
   8. Then, asked: "when building flows automatically and all that, the state based engine for automated iteration of flow building and testing works with fluxnodes in the exact same way on web as any otehr client right?" Lead's answer: that is the requirement and not yet true. The build loop parses web addresses for task keys and scope, the offline simulation finds targets through the web domain's resolver, the build and repair guidance teaches web, and a FluxNode's runtime-to-environment selection is untraced. Phase 1 acceptance 7 now proves parity on the made-up environment, and phases 2 to 4 remove the web-only pieces.
   9. And: "in fact the web client should just be using fluxnodes in general right?" Lead's answer: yes. A chat request becomes a FluxNode run (goal from the message, start at the current view, scope the current target, outputs only when asked), so every client has one path for build, test, simulation, save and replay. Phase 2 carries the change.
+  10. On 2026-12-02, about a phase 5 for environments with no node tree (screenshots and coordinate targets), which a lead had added: "i never asked for screenshot based detection. REmove that from plan for now unless you can cite a reason that would be genuinely useful for mvp". The lead found no MVP reason (every MVP page has a DOM the node tree covers), so the phase is removed. Do not plan screenshot or coordinate targets unless the user asks. The user then gave the principle (now in both AGENTS.md files): "the point is that devs/official client handle tthe inputs and outputs (via client) and we handle that automation in core with what is presented" "via a standardized data structure (environment nodes for instance)". A client turns what it shows into environment nodes; Core never perceives an environment itself.
 - **Path map (read-only agent, 2026-11-30; the lead verified the three load-bearing claims):**
   - **One engine already, two doors.** The chat (`flow-bootstrap-requests/generate.ts:132`) and the FluxNode runner (`fluxnode/run-fluxnode.ts`) are the only production callers of `generateFlowBootstrapAdaptation`, the Answer First entry, which has been the default authoring mode since 2026-11-27 (`authoring-mode.ts:52`).
   - **What differs between the doors:**
@@ -217,21 +218,18 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
   3. thread read-back, run again, carry on and the person-needed card pointed at the FluxNode's Flow and its `person_needed` events, with the chat answering them;
   4. FluxNode runs persisted, not held only in memory, so the chat's history survives a restart;
   5. a stable canonical name from the person's words, so "the same request runs with zero calls" holds under name plus spec hash.
-- The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver. A FluxNode's `runtime` selects its environment through `registerEnvironment`, which is what `AutomationStudioRuntimeBundles` was built for and never got, so one process can serve several environments.
+- The offline simulation resolves targets through Core's identity engine on recorded environment views, not a domain resolver. One process serving several environments at once (a FluxNode's `runtime` choosing among registered ones) waits until a second environment exists: the MVP has only the web (cut 2026-12-02, approved by the user).
 - Node parameters bound to `$row` (refused in phase 1), so row-bound steps work for every environment.
 - A task that asks for no data completes without a `core.set_result_processing` call (phase 1 found act-only tasks must send `process: null`).
 - Before any of this relies on simulation: trace whether the default Answer First attempt runs the offline simulation and the framework draft the user's rules call for, and if not, bring them into it.
 - Proof: the eight recorded real pages render with no lost text or controls and comparable estimated tokens; the extension and domain suites; one reviewed live run.
 
 ### Phase 3: Words and public contracts
-- Element to environment node across Core (`ElementFingerprint`, `elementMatcher`, `StateElementKind`, the `selector` kind to an opaque locator), with a converter so saved Flows keep working.
+- Element to environment node across Core (`ElementFingerprint`, `elementMatcher`, `StateElementKind`, the `selector` kind to an opaque locator). No converter for Flows saved under the old names: nobody outside uses FluxIQ yet, so saved test Flows re-explore once (the user, 2026-12-02: "no backwards compatability").
 - Public contracts (compatibility note and version bumps): FluxNode scope and start owned by the environment (`sites` and `checkWebStart` leave Core; `apps` is enforced), task results without `{site, pages}`, no `server.set_active_tab`, open client types.
 
 ### Phase 4: The rest of the phase 0 audit
 - The 24 logic moves and 27 renames; Core's model guidance becomes neutral, with the web guidance moved into the web environment's `guidance`, proved by the web model input staying the same on recorded runs; Core test fixtures recorded from web runs replaced by the made-up environment; `web-vocabulary` ratcheted to zero.
-
-### Phase 5: Environments without a node tree
-- Image views (screenshots) and coordinate targets, for apps that expose no accessibility tree.
 
 ## Phase 1 Acceptance (provider-free)
 
@@ -298,3 +296,16 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
   - Before the dev merge: extension `test-extension.mjs background/connection` -> "# pass 421, # fail 0"; domain `test-domain.mjs client/reconcile client/interrupted-action` -> "# pass 11, # fail 0".
   - The reviewer's probes against the final code: every defect assertion now fails (restarted answers `unknown` with `lasting: true`, late results filed as `late`, the acknowledgement names the queued result `reporting: ["C"]`); one prune over 10,000 kept commands and 1,500 sessions takes 0.2 ms (17.3 ms before).
   - Core `node scripts/structure-audit.mjs` -> "passed (592 warning(s), 1747 baselined)".
+
+### 2026-12-02 - Screenshot phase removed on the user's word
+
+- Owner: lead.
+- Changed: this document (the old phase 5, screenshots and coordinate targets for apps with no node tree, removed; the user's words in Current State, item 10).
+- Why: the user never asked for it and the lead found no MVP need, since every MVP page has a DOM the node tree covers.
+- Validation: `node scripts/structure-audit.mjs --rule working-docs` -> "passed (0 warning(s), 2 baselined)".
+
+### 2026-12-02 - MVP cut: no multi-environment serving, no Flow converter
+
+- Owner: lead, after the user asked "is there anything else in the plan not really needed for mvp? other than features i explicitely asked for like core being only accessible via fluxnodes regardless of client".
+- Changed: phase 2 no longer makes one process serve several environments (only the web exists for the MVP); phase 3 builds no converter for Flows saved under the old names (nobody outside uses FluxIQ yet). The user approved: "no backwards compatability, rest are good".
+- Validation: `node scripts/structure-audit.mjs --rule working-docs` -> "passed (0 warning(s), 2 baselined)".

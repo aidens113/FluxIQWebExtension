@@ -1,12 +1,12 @@
 # Settings Plan
 
 Status: Active
-Status detail: Design written (t1128, design only, no code); waits for the lead's approval and the user's answer on which layers may set access settings before phase E1 starts.
+Status detail: Design written (t1128) and approved by the lead with an MVP cut (no compatibility layers, no run-page settings panel, 2026-12-02); E1 next; which layers may set access settings waits on the user.
 Created: 2026-12-01
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 Owner: Senior supervisor agent
 Scope: Phase E of the FluxNode-only plan: one registry of every FluxIQ setting, one resolver over seven layers (default, self-host file, panel workspace, panel project, client, FluxNode, run), the self-host settings file, overrides on both client paths, and a record of every effective value and its layer on each run.
-Paired document: ../!FluxIQ/docs/working/settings-plan.md (the lead creates it when Core work starts; Core will own the registry contract)
+Paired document: ../!FluxIQ/docs/working/settings-plan.md (Core owns the registry contract)
 Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, with the user's words), [ui-unification-plan.md](./ui-unification-plan.md) (the panel owns configuration)
 
 ## Current State
@@ -41,12 +41,17 @@ Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, w
   - **Merge rules per entry:** `replace` (highest layer wins, the usual case); `lowest` for ceilings; `entries` for the prompt and tool maps. Plus a `fallback` key, which is how humanness keeps "a starting value never overrides a stored level".
   - **Wire shapes stay.** A FluxNode's `options` and `overrides` keep their field names and nesting. The registry generates their schemas, so the spec's canonical form and hash do not move and saved Flows still replay with zero calls.
   - **The self-host file** is `fluxiq.settings.json`, given by `fluxiq dev --settings <file>` or `FLUXIQ_SETTINGS_FILE`, never found by searching. It is validated at start, with every problem reported at once as `<file>: settings.<key>: <problem>`. Its values feed the existing `server` layer: `FLUXNODE_SETTING_SOURCES` keeps its seven values, and its `from` names the file.
-  - **The legacy behaviour variables** become aliases into the file layer. The server refuses to start when the file and an alias disagree.
-  - **Provenance:** each FluxNode run stores `settings` (every effective value, its layer and its source) on its record and result. `result.offline.settings` stays, derived from it. The panel's run page and the SDK CLI show it.
+  - **The behaviour variables** move to the file: no aliases (MVP scope below).
+  - **Provenance:** each FluxNode run stores `settings` (every effective value, its layer and its source) on its record and result. `result.offline.settings` stays, derived from it. No panel display for the MVP (below).
+- **MVP scope (2026-12-02; the lead proposed it after the user asked "is there anything else in the plan not really needed for mvp?", and the user approved: "no backwards compatability, rest are good"):** nobody outside uses FluxIQ yet, so no backward-compatibility layer is built. Where the design below says otherwise, this wins:
+  - no legacy variable aliases: each behaviour variable (`FLUXIQ_LLM_DEFAULT_MODEL`, the cost ceiling pair, the trace switch) moves into the file and its variable read is deleted; the Lab writes the file (E9) in the same unit;
+  - no reader for old `automation.offline-settings` records and no alias route: the new route replaces the offline route outright;
+  - no "Settings this run used" panel on the run page (E7's `RunSettings.tsx`); the run's record keeps its settings, the Lab's guard and the SDK CLI read them;
+  - kept because they cost nothing extra: the wire shapes of `options` and `overrides`, so spec hashes do not move.
 - **Not done:** all of it. Nothing is built.
 - **Next:**
-  1. The lead reviews this plan, answers the open questions it can, and asks the user the access question (Open Questions 1).
-  2. The lead creates the Core paired document and starts phase E1 on a paired task (`pnpm task start <slug> --worktree` with a Core worktree).
+  1. The access question is with the user (Open Questions 1).
+  2. E1 starts on a paired task; the Core paired document exists (`../!FluxIQ/docs/working/settings-plan.md`).
   3. Phases E1 to E3 are serial (contracts, then the runtime, then the file).
   4. E4 (the FluxNode service), E6 (the SDK) and E8 (server-only settings) can then run in parallel: they touch disjoint files.
   5. E5 (the engine readers) follows E4.
@@ -161,7 +166,6 @@ type SettingDefinition<T> = {
   fallback?: string;           // another key whose value stands when no layer set this one
   carrier?: "options" | "overrides" | "context" | "none"; // which existing request field carries it
   scopes?: readonly ("flow" | "task" | "person")[]; // finer panel scopes this key reads
-  aliases?: readonly string[]; // legacy environment variables that feed the server layer
   secret?: false;              // a setting is never a secret; a secret is a *File path setting
 };
 ```
@@ -180,7 +184,7 @@ type SettingDefinition<T> = {
   - `models.explore` (`judge` and `repair` stay readable and unused, as today), `deadlines.llmCallMs`, `deadlines.judgeMs`, `deadlines.personWaitMs`, `deadlines.modelSilence.baseMs`, `deadlines.modelSilence.capMs`, `retryWaits.backoffMs`, `retryWaits.perNodeMs`, `retryWaits.perRunMs`, `pace.minStepGapMs` (carrier `overrides`);
   - `judgeCriteria` (carrier `overrides`; it replaces as a whole, as today).
 - **Behaviour, `entries`:** `prompts` and `tools`. They merge by id, and a higher layer's entry replaces a lower one whole; `{ mode: "default" }` drops it, which is today's run-over-spec rule extended to every layer. Their refusals stay in `C/fluxnode/overrides/refusals.ts`: locked sections, append-only sections and tools, and safety words. The same refusals now apply at every layer.
-- **Behaviour, `lowest`:** `budgetCeilingUsd`. This is new, so the purse keeps today's arithmetic. It merges a Flow's chosen limit (the project layer at Flow scope) with the Lab ceiling (the server layer, alias `FLUXIQ_LLM_RUN_COST_CEILING_USD` while `_SCOPE=test`) and any layer that sets one. The purse is `min(budgetUsd, budgetCeilingUsd)`, exactly `budget-usd.ts` today.
+- **Behaviour, `lowest`:** `budgetCeilingUsd`. This is new, so the purse keeps today's arithmetic. It merges a Flow's chosen limit (the project layer at Flow scope) with the Lab ceiling (the server layer: the file's test ceiling, which replaces `FLUXIQ_LLM_RUN_COST_CEILING_USD` with `_SCOPE=test`) and any layer that sets one. The purse is `min(budgetUsd, budgetCeilingUsd)`, exactly `budget-usd.ts` today.
 - **Behaviour, finer scopes:**
   - `startingHumanness`: client (`context.humanness`, kept as its carrier), panel at person scope, workspace and file.
   - `humanness` gets `fallback: "startingHumanness"` and `scopes: ["flow", "task"]`, so the order is run option, then task, then Flow, then starting value, then person. That is `C/humanness/resolve.ts` unchanged.
@@ -261,7 +265,7 @@ resolveSettings(input: {
 
   Start prints `Settings file: <path> (N values)`. A path given but missing stops the start with that path.
 - **Read once, at start.** It is loaded by `F/platform/server-settings/load-file.ts` and bound into the server layer. A change needs a restart, and the panel says so beside each file value. Values for the server half are applied before the instance opens, because folders and ports come from it.
-- **Legacy variables.** Each entry's `aliases` feed the server layer when the file does not set the key, so every existing deployment and the Lab keep working. When both set the key to different values, the start refuses: `FLUXIQ_LLM_DEFAULT_MODEL says claude-sonnet-5-5 but fluxiq.settings.json settings.model says claude-haiku-5-5; keep one.`
+- **Legacy variables: none (MVP scope, Current State).** Each behaviour variable moves into the file and its read is deleted; the Lab writes the file instead.
 - **How the panel shows file values.** A new Settings section, "Engine settings" (`W/features/settings-page/engine-settings/`), replaces `W/features/settings-page/offline/`. For each behaviour and access setting it shows:
   - the effective value;
   - its layer, in plain words ("Core's default", "this server's settings file (fluxiq.settings.json)", "this workspace", "this project");
@@ -289,7 +293,7 @@ resolveSettings(input: {
 
 - **Resolving once.** `run-fluxnode.ts` resolves once, before the attempt starts:
   - the server layer comes from the service binding;
-  - the panel layers come from the generalised panel store (`F/framework/settings/panel-store.ts`, record kind `automation.settings`, still reading old `automation.offline-settings` records so stored values keep their effect);
+  - the panel layers come from the generalised panel store (`F/framework/settings/panel-store.ts`, record kind `automation.settings`; old `automation.offline-settings` records are not read, MVP scope);
   - the client, FluxNode and run layers come from the request.
 - **The run's frame.** `F/runtime/run-overrides/` becomes `F/runtime/run-settings/`: one frame holding the resolved values, under the same `Symbol.for` store pattern. `automationStudioSetting(key)` returns the frame's value, or outside any run the server layer over the default. Every reader in the table above calls it; nothing calls `process.env` for a registered key. `automationStudioOverriddenText` and `automationStudioJudgeCriteriaText` keep their signatures and read the frame.
 - **The caller options** (`caller-options.ts`) are built from the resolved values. The two-layer `resolveFluxNodeOptions` and `resolveFluxNodeOverrides` go once their callers move (E4); `fluxNodeOverridesDigest` is kept and computed over the resolved `overrides` group, so `overridesDigest` and the judge digest stay comparable.
@@ -301,7 +305,7 @@ resolveSettings(input: {
   - A value is never a secret: the registry refuses secret-format settings.
 - **On the result and the record.** `FluxNodeRunResult.settings` is optional, so the change is additive, and the run record stores it (`run-store/record.ts`, `snapshot.ts`). `result.offline.settings` stays, filled from it.
 - **Shown in the run's details:**
-  - the panel's run page (`W/features/runs/detail/RunPage.tsx`, new `RunSettings.tsx` beside it): "Settings this run used", with values that are not Core's default first, each with its layer in plain words, and "Show all";
+  - not the panel run page for the MVP (Current State, MVP scope);
   - the SDK's `fluxiq runs` and `fluxiq inspect` (`S/cli/runs-command.ts`, `inspect-command.ts`).
 
   The panel's run page lists attempt runs. The FluxNode run id is carried onto the attempt's record (E4), so the page reads the FluxNode run's state through the FluxNode API (`C/fluxnode/http/run-state.ts`).
@@ -326,7 +330,7 @@ resolveSettings(input: {
 Each of these holds in the phase that touches it, and the phase's tests prove it:
 
 1. Every default equals today's constant, including the derived ones (model, judge deadline).
-2. Legacy variables keep working as aliases. The Lab, which sets `FLUXIQ_LLM_DEFAULT_MODEL` and the cost ceiling variables, runs unchanged.
+2. No legacy variables (MVP scope): the Lab moves from `FLUXIQ_LLM_DEFAULT_MODEL` and the cost ceiling variables to the file in the same unit (E9).
 3. Stored offline records keep their values; Flow humanness, the Flow cost limit and per-call cost keep their reading paths through the registry's Flow scope.
 4. A spec's canonical form, hash and overrides digest are unchanged on fixtures taken before E1.
 5. `result.offline.settings` keeps its shape. `FLUXNODE_SETTING_SOURCES` keeps its seven values.
@@ -344,11 +348,11 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
   - **Accept:** narrow checks green; no runtime file changed.
 - **E2. The runtime pieces (Core; Sonnet).**
   - **Owns:** `F/framework/settings/**` (new: the panel store, binding, caller layers, run resolver); `F/runtime/run-settings/**` (new); `F/framework/automation-service/service/offline-settings/**` (absorbed, then deleted once E4 moves its callers; until then its exports re-export the new ones).
-  - **Tests:** the store reads old `automation.offline-settings` records; it writes and clears per key; resolve-for-run matches `offline-settings/tests/resolve.test.ts` for the offline pair.
+  - **Tests:** the store writes and clears per key (no reader for old `automation.offline-settings` records, MVP scope); resolve-for-run matches `offline-settings/tests/resolve.test.ts` for the offline pair.
   - **Accept:** narrow checks green.
 - **E3. The self-host file (Core; Sonnet).**
-  - **Owns:** `F/platform/server-settings/**` (new: load, validate, alias, refuse); `F/server/cli/{dev-arguments,run-dev}.ts`; `F/framework/index.ts` (the `settingsFile` option); `F/programs/_shared/runtime.ts` (the server layer bind); `W/lib/fluxiq.ts` (`FLUXIQ_SETTINGS_FILE`); `packages/fluxiq/schemas/fluxiq.settings.schema.json` (generated); `K/config/**`, `K/plan/render/**`.
-  - **Tests:** every error message in the table above; a file and alias disagreeing; a missing file; the flag over the variable; the schema equal to the registry; cloud renders the file and the variable.
+  - **Owns:** `F/platform/server-settings/**` (new: load, validate, refuse); `F/server/cli/{dev-arguments,run-dev}.ts`; `F/framework/index.ts` (the `settingsFile` option); `F/programs/_shared/runtime.ts` (the server layer bind); `W/lib/fluxiq.ts` (`FLUXIQ_SETTINGS_FILE`); `packages/fluxiq/schemas/fluxiq.settings.schema.json` (generated); `K/config/**`, `K/plan/render/**`.
+  - **Tests:** every error message in the table above; a missing file; each moved variable no longer read; the flag over the variable; the schema equal to the registry; cloud renders the file and the variable.
   - **Accept:** narrow checks green; `fluxiq dev --settings <fixture>` prints the line and serves.
 - **E4. The FluxNode service and provenance (Core; Opus, since it is where behaviour could change silently).**
   - **Owns:** `F/framework/automation-service/service/fluxnode/{run-fluxnode,caller-options,overrides-frame,fluxnode-run,result-of,target-of}.ts`, `fluxnode/offline/**`, `fluxnode/run-store/**`, `fluxnode/pipeline/run-fluxnode-pipeline.ts`, `fluxnode/run-context/**`; the attempt record's FluxNode run id.
@@ -362,17 +366,17 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
   - **Owns:** `S/connection/{connect-options,checked-client-settings,link-to-server}.ts`, `S/node/connect-options.ts`, `S/client/{run-types,split-run-overrides,build-run-request,start-run-body}.ts`, `S/define/{types,overrides-input}.ts`, `S/cli/{runs-command,inspect-command,help-text}.ts`, `packages/sdk/package.json` (minor bump).
   - **Tests:** an access key refused at connect and at run with the message above; any behaviour key reaches the request at the right carrier; the CLI prints a run's settings.
 - **E7. The panel (Core apps/web; Sonnet, after E4).**
-  - **Owns:** `W/app/api/panel/settings/route.ts` (new; the offline route becomes an alias, then goes); `W/features/settings-page/engine-settings/**` (new; replaces `offline/`); `W/features/runs/detail/{RunPage,RunSettings}.tsx`; `W/lib/app-route-iam/contracts.ts`; the IAM catalog (regenerated).
+  - **Owns:** `W/app/api/panel/settings/route.ts` (new; replaces the offline route outright); `W/features/settings-page/engine-settings/**` (new; replaces `offline/`); `W/lib/app-route-iam/contracts.ts`; the IAM catalog (regenerated).
   - **Tests:** the route's IAM for the behaviour and access actions; file values shown with their source; a locked key with no control; the run page lists settings.
   - **Accept:** narrow checks; a manual look at the Settings page and one run's page on `pnpm dev`, which needs the user's authorisation to manage the panel.
 - **E8. Server-only settings (Core; Sonnet, parallel with E5).**
   - **Owns:** `F/platform/profile/resolve/**`, `F/framework/index.ts` folder reads (after E3 merges), `F/runtime/llm/step-log/directory.ts`, `F/runtime/recording/gateway-trace/environment.ts`, `F/flows/authoring/model/authoring-mode/`, `W/lib/model-provider-admission/resolve.ts`, `W/lib/workspaces/{manager-limits,primary-workspace-id,create-tenant}.ts`, `W/server/{provisioning-listener,environments}/**` (their environment readers only).
-  - **Change:** each reads its key through the server layer, file first, then its alias.
+  - **Change:** each reads its key through the server layer (the file), and its old environment variable read is deleted.
   - **Tests:** each resolver's existing tests green; one file-over-default case per resolver.
 - **E9. Downstream (this repository; Sonnet).**
   - **Owns:** `packages/test-runner/src/live-llm/{default-model-env,cost-ceiling-env,build-cost-ceiling}.ts`, `packages/test-runner/src/flow-lane/fluxnode-run/{client-settings,offline-settings-on}.ts`, `scripts/lab/live-guards/**`, `scripts/lab/live-campaign/lab-run/command.mjs`.
   - **Change:**
-    - The Lab writes a per-run `fluxiq.settings.json` (model, test ceiling, scope) instead of variables. The aliases make this optional, but the file is the documented path.
+    - The Lab writes a per-run `fluxiq.settings.json` (model, test ceiling, scope) instead of variables. No alias remains, so this lands in the same unit as E3.
     - The live guard reads `result.settings` and refuses on any layer turning the offline pair off.
     - The extension needs no change. Its client settings, if it ever sends any, go through `FluxIQ.connect({ settings })`.
   - **Tests:** the guard's and the runner's tests; `node scripts/structure-audit.mjs`.
@@ -416,3 +420,9 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
 4. **Decided by the lead: delete them,** with the panel fields that edit them, in E5. A switch that does nothing misleads people. Saved Flows that still carry these fields read without error and ignore them.
 5. **Decided by the lead: accepted** (person scope inside the panel workspace layer; no eighth layer).
 6. **Decided by the lead: accepted:** `fluxiq.settings.json`, given only by `fluxiq dev --settings` or `FLUXIQ_SETTINGS_FILE`, never searched for. The README shows both.
+
+### 2026-12-02 - Approved with an MVP cut; E1 next
+
+- Owner: lead, after the user asked "is there anything else in the plan not really needed for mvp? other than features i explicitely asked for like core being only accessible via fluxnodes regardless of client".
+- Changed: Current State "MVP scope"; phases E2, E3, E7, E8 and E9 and the design text: no legacy variable aliases, no reader for old offline-settings records, no alias route, no run-page settings panel. The user approved: "no backwards compatability, rest are good". The Core paired document now exists.
+- Validation: `node scripts/structure-audit.mjs --rule working-docs` -> "passed (0 warning(s), 2 baselined)".
