@@ -16,14 +16,14 @@ Related: [page-diff-delivery-plan.md](./page-diff-delivery-plan.md) (superseded 
   - **Named elements:** an element that is not a control but carries an author-written name now prints in the page view (`page-view/element/authored-name.ts`), as "the entire page, no exceptions" requires.
   - **Printed handles across a restart:** a restarted host restores the handles it printed, with their numbering. A handle whose control is gone is still refused.
   - **Removed, and repaired:** the unanswered rejected-sample request and the browser collector, and the look's `page-find/` module, are removed (the readers old recordings need stay); two domain test files that failed to load now run, and a load failure now counts as a failure in both runners (t1123).
-  - **Core work these found:**
-    - Core's domain build state refuses or silently drops state past fixed sizes (64 KiB per value, 256 KiB and 64 keys per build, 16 builds per Flow), so a page whose handle numbering is larger is not kept across a restart. Its own task follows.
-    - Core's re-run row comparison reads rows from model-visible evidence, where complete rows no longer are. It goes to t1114, which owns those files.
+  - **Core work these found, now done:**
+    - The domain build state no longer caps or drops state, records every failed write, and lives by each build's lifecycle (t1124).
+    - The re-run row comparison reads the captured rows (t1114).
+- **A lasting act's done mark survives a restart (t1124, 2026-12-01).** Under load a draft-save write (since t1075) could overwrite the mark, so the next Core could read an achieved act as not done. After an achieved ending every write goes out marked, in order, one final marked write reaches both stores, and `close()` drains task-memory writes. A restart during a still-running attempt is t1125's.
 
 - **t1112 presenter verified and integrating (2026-11-30, Claude lead):** the resumable JSON walker (`walk.ts`, with `fragments.ts` on it, proved fragment-identical against a frozen copy of the old generator) and the token-bounded presenter (`runtime/model-presentation/`, reusing the UTF-8 bytes / 3 estimator) are built; the lead reran 452 contracts record-set and 45 presenter, real-graph and data-graph tests, fresh package checks and both audits. Versions contracts 0.31.0 / fluxiq 0.64.0. Not yet wired to model tools, completion feedback, the judges or transport: that is the next dependent unit. Report `reports/phase5-output-presentation.md`.
 
-- **Lanes lag dev (2026-12-01):** the shared Core and the flat lanes were last synced after t1115; they are brought to dev together before any further Lab or lane test run (fluxnode-only-plan Current State). t1109 is held, to be rebriefed onto FluxNode runs after t1114.
-
+- **t1109 is held,** to be rebriefed onto FluxNode runs now that t1114 has landed; lanes lag dev (fluxnode-only-plan Current State).
 - **t1110 canonical result data graph integrated (2026-11-30, Claude lead; merged and pushed in both repositories):** final gates passed on the frozen sources (worker report `reports/t1110-final-gates.md`), and the lead reran them: 68/68 canonical cases, 12/12 shared selection/JSON cases, the emitted public smoke (complete undeclared text in private nested output, none in the serialized result) and both full structure audits without baseline growth. Versions fluxiq 0.63.0 / contracts 0.30.1. Next in this plan: model edit/run/inspect tools and save/replay over the graph, t1112 presentation (API proposal in progress), then t1109 real-site runtime. The Core contamination work moves to `environment-definition-plan.md` (user, 2026-11-30: no web concept in Core's logical parts).
 
 - **Selection correction independently verified:** lead12/12 contracts cases passed7.89s and68/68 canonical cases passed158.69s after t1111 synchronization. Row selection now preserves all safe fields regardless of comparator-schema completeness; explicit excluded fields remain absent from computed output even with no selection, while immutable originals remain intact. Final types, normal0.63.0/0.30.1 outputs and corrected public-entry smoke precede graph integration. t1112 separately owns the neutral presentation module; host/tools/save/replay and actual public bound-input evidence remain pending.
@@ -514,3 +514,13 @@ Their key metric is total tokens per correctly completed workflow, including ret
   - `EXTENSION_TEST_BUILD_LABEL=t1122-lead node scripts/test-extension.mjs content/extraction content/actions/tests/extract-list shared/tests/extraction-continuation` -> "# tests 629, # pass 629, # fail 0".
   - Before the merge: the wider domain set -> "# tests 1526, # pass 1517, # fail 9", the 9 in t1114's `recovery-selector-hints`.
   - Worker: domain check and extension check exit 0. `node scripts/structure-audit.mjs` -> "passed (268 warning(s), 579 baselined)".
+
+### 2026-12-01 - Build state without caps, lifecycle and a durable done mark (t1124)
+- Owner: worker-heavy (build state, cleared ways out, done-mark durability), worker (lifecycle wiring); lead (decisions, verification). Briefs `full-page-model-input-plan/briefs/t1124-{build-state,lifecycle,done-mark-durability}.md`; reports beside them.
+- Changed:
+  - Core `runtime/flow-authoring/domain-build-state/**` (one record per value, no size or count caps, lifecycle, own SQLite pool), `framework/automation-service/service.ts` (startBuild/endBuild around each build, close drains), `service/answer-first/{run-acts/act-writes.ts,attempt/{remember,run-attempt,state,draft-save,index}.ts,task-memory/store.ts}`, `docs/architecture/automation-studio/llm-flow-bootstrap.md`; fluxiq 0.68.0; structure baseline lowered (17 lowered, 422 removed).
+  - Downstream `domain/src/cleared-way-outs/registry.ts`, `domain/src/runtime/llm-evidence/{tools.ts,node-run/build-state/**,node-run/printed-handles/memory.ts,node-run/shown-addresses.ts}`, `docs/architecture/build-loop.md`.
+- Validation: run by the lead on the branches with both dev branches (t1114) merged in.
+  - Core `FLUXIQ_TEST_GROUP=parallel vitest run src/framework/automation-service src/runtime/flow-authoring/domain-build-state` -> "357 passed, 2325 passed"; `real-sql` -> "166 passed, 988 passed | 1 skipped"; `pnpm --filter fluxiq check` -> exit 0; audit -> "passed (446 warning(s), 1325 baselined)".
+  - Downstream `DOMAIN_TEST_BUILD_LABEL=t1124-lead node scripts/test-domain.mjs cleared-way-outs runtime/llm-evidence` -> "# tests 1913, # pass 1913, # fail 0"; domain check exit 0; audit -> "passed (245 warning(s), 524 baselined)".
+  - Worker: the done-mark test fails with each part of the fix off and passes with it; `act-scope.test.ts` 5 of 5 beside a loaded real-sql run; the close test fails with the drain removed.
