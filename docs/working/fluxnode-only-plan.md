@@ -262,3 +262,12 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - Core ships a small sample environment, so its own quick start runs without the web extension (its own task).
   - A guide on enrolling a FluxIQ key for a panel or hosted workspace is to be written.
   - The privacy policy's effective date is set at first publication, so no change note is needed.
+
+### 2026-12-01 - Keys and access guide (t1129)
+- Owner: worker (guide and links); lead (re-scope, wording, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1129-sample-environment.md`.
+- Changed: Core `docs/fluxnodes/guides/keys-and-access.md` (new), `README.md` and `docs/fluxnodes/README.md` (links; model keys are added under Settings > AI keys, as the panel names it).
+- Not done here: the built-in sample environment for Core's quick start, which needs files t1125 is changing. It follows t1125 as its own task.
+- Found: the panel has no screen for enrolling an API key; a developer must call `/api/keys`. That contradicts the user's rule that the panel owns keys (2026-11-27), so it is a product gap with its own task.
+- Validation:
+  - Worker: the docs example checker on the new guide -> "blocks checked: 6", "typecheck: PASS"; the link checker on the three docs -> "links checked: 53; broken: 0".
+  - Lead: Core `node scripts/structure-audit.mjs` -> "passed (446 warning(s), 1325 baselined)", after the wording fix.
