@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AUTOMATION_STUDIO_DOMAIN_BUILD_STATE_LIMITS, runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
+import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_RUN_NODE_TOOL_ID, type WebLlmEvidenceGateway } from "../..";
 import type { WebLlmSnapshotBinding } from "../../sanitize";
@@ -566,14 +566,13 @@ function library() {
   };
 }
 
-// What a build was shown, as Core's store keeps it across a restart (t728),
-// within Core's 64 KiB bound on one value (t737).
+// What a build was shown, as Core's store keeps it across a restart (t728).
 //
 // Before t737 the whole set was written as one value; a build shown more than
 // 64 KiB of addresses had every later write refused, so a restarted host knew
-// only what the build had been shown before it crossed the bound. The stored
-// copy now keeps the texts the build typed and its most recently shown
-// addresses within a byte budget under that bound. Synthetic addresses only.
+// only what the build had been shown before it crossed the bound. t737 then
+// stored only the newest addresses that fit under it. Since t1124 Core bounds
+// no value, and the stored copy is the whole memory. Synthetic addresses only.
 
 const SHOP_BUILD: WebNodeBuildKey = { projectId: "project.shop", flowId: "flow.shop", buildId: "build.one", callScope: undefined };
 const SHOP_SCOPE = { projectId: "project.shop", flowId: "flow.shop", buildId: "build.one" };
@@ -657,36 +656,35 @@ test("briefs of one build run side by side share one memory, here and in the one
   assert.equal(goes(restarted.addresses, otherBuild, shopItem(1)), false);
 });
 
-test("a build shown more than 64 KiB of addresses still stores its newest ones, and a restarted shopHost may follow them", async () => {
+test("a build shown far more than 64 KiB of addresses stores every one of them, and a restarted shopHost may follow any (t1124)", async () => {
   const store = coreBuildStateStore();
   const first = shopHost(store);
   first.addresses.ran(SHOP_BUILD, { actionType: SHOP_TYPE, parameters: { text: "mug" }, read: undefined, location: SHOP_START });
-  // Two pages, together far past Core's bound on one value.
+  // Two pages, together far past the 64 KiB Core refused on one value before t1124.
   first.addresses.saw(SHOP_BUILD, shopPage(SHOP_START, Array.from({ length: 600 }, (_unused, index) => shopItem(index))));
   first.addresses.saw(SHOP_BUILD, shopPage(`${SHOP}/catalog?q=mug`, Array.from({ length: 600 }, (_unused, index) => shopItem(1_000 + index))));
   await first.persistence.settled();
+  assert.deepEqual(first.persistence.failed(SHOP_BUILD), []);
   // The process itself forgets nothing.
   assert.equal(shopGoes(first.addresses, shopItem(0)), true);
 
-  const stored = await store.get(SHOP_SCOPE, "web.shown-addresses");
-  assert.notEqual(stored, undefined);
-  // Within three quarters of Core's bound on one value, the share this memory takes (`../shown-addresses.ts`).
-  assert.ok(storedBytes(stored) <= (AUTOMATION_STUDIO_DOMAIN_BUILD_STATE_LIMITS.maxValueBytes * 3) / 4);
+  const stored = await store.get(SHOP_SCOPE, "web.shown-addresses") as { addresses: JsonValue[]; typed: string[] } | undefined;
+  assert.ok(storedBytes(stored) > 64 * 1024);
+  // Both pages' 1 200 links and the two pages themselves.
+  assert.equal(stored?.addresses.length, 1_202);
 
   const restarted = shopHost(store);
   await restarted.addresses.restore(SHOP_BUILD);
-  // The newest page and its links survive the restart, and so does the typed text: the search may run again with other words.
-  assert.equal(shopGoes(restarted.addresses, shopItem(1_599)), true);
-  assert.equal(shopGoes(restarted.addresses, shopItem(1_300)), true);
+  // Every link survives the restart, the oldest as well as the newest, and so does the typed text: the search may run again with other words.
+  for (const index of [0, 1, 599, 1_000, 1_300, 1_599]) assert.equal(shopGoes(restarted.addresses, shopItem(index)), true, `item ${index}`);
   assert.equal(shopGoes(restarted.addresses, `${SHOP}/catalog?q=mug`), true);
   assert.equal(shopGoes(restarted.addresses, `${SHOP}/catalog?q=cup`), true);
+  // What was never shown is refused after the restart as before it.
   assert.equal(shopGoes(restarted.addresses, `${SHOP}/catalog?sort=price`), false);
-  // The oldest were left out of the stored copy: refused, never wrongly allowed.
-  assert.equal(shopGoes(restarted.addresses, shopItem(0)), false);
   assert.equal(shopGoes(restarted.addresses, `${SHOP}/catalog/item/made-up/999`), false);
 });
 
-test("an address shown again counts as newly shown, so a shopPage the build keeps returning to is kept", async () => {
+test("an address shown again, before or after many others, is kept across a restart with all the rest", async () => {
   const store = coreBuildStateStore();
   const first = shopHost(store);
   first.addresses.saw(SHOP_BUILD, shopPage(SHOP_START, [shopItem(0)]));
@@ -699,5 +697,6 @@ test("an address shown again counts as newly shown, so a shopPage the build keep
   await restarted.addresses.restore(SHOP_BUILD);
   assert.equal(shopGoes(restarted.addresses, shopItem(0)), true);
   assert.equal(shopGoes(restarted.addresses, shopItem(5_000)), true);
-  assert.equal(shopGoes(restarted.addresses, shopItem(1)), false);
+  assert.equal(shopGoes(restarted.addresses, shopItem(1)), true);
+  assert.equal(shopGoes(restarted.addresses, shopItem(1_200)), true);
 });

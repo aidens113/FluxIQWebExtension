@@ -9,9 +9,10 @@
 // restart. Each change is written through (`saved`); a fresh opening forgets
 // both copies (`forget`).
 //
-// Bounded per process as every build memory always was (`REMEMBERED_BUILDS` in
-// each): a build let go here stays in the store, and is read back if it calls
-// again. Core bounds what it keeps per Flow on its side.
+// Held per process for a bounded number of builds (`REMEMBERED_BUILDS` in
+// each), which is a cache and loses nothing: a build let go here stays in the
+// store, and is read back if it calls again. Core keeps a build's memories
+// whole until the engine ends the build (t1124).
 
 import type { JsonValue } from "fluxiq/core";
 import { webNodeBuildSlot, type WebNodeBuildKey } from "./build-key";

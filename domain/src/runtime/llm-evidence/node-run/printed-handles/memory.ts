@@ -18,15 +18,14 @@
 // a number above every one spent before the restart. So a printed handle either names its own control or is
 // refused; it never names another.
 //
-// **Where, and its bound.** Like what a build was shown (`../shown-addresses.ts`, t728/t743), in Core's durable
+// **Where, and for how long.** Like what a build was shown (`../shown-addresses.ts`, t728/t743), in Core's durable
 // domain build state, keyed by the build without its brief's call scope, read back by the first call after a
-// restart. Core bounds that store (`fluxiq` `runtime/flow-authoring/domain-build-state/limits.ts`,
-// `AUTOMATION_STUDIO_DOMAIN_BUILD_STATE_LIMITS`): one value at most 64 KiB, one build's values together at most
-// 256 KiB and 64 keys, and 16 builds per Flow, the oldest dropped. A write past a bound is refused whole and the
-// copy before it stays (`../build-state/persistence.ts` keeps going). Nothing here trims to fit: a numbering past
-// the bound is not stored, a restarted host then knows only the spent count from the earlier small value, and
-// every pre-restart handle is refused as before -- safely, never pressing another control. Lifting that is
-// Core's bound to change.
+// restart. Until t1124 Core refused a value past 64 KiB, so a large page's numbering was never stored and a
+// restarted host refused every handle it had printed. Core now keeps every value whole, of any size, until the
+// engine ends the build (t1124), so the numbering of any page survives a restart. A write that still fails (a
+// store that fails) leaves the copy before it, and is recorded on the call (`../build-state/persistence.ts`):
+// a restarted host then knows only what was stored, and refuses a handle it cannot place -- safely, never
+// pressing another control.
 
 import type { JsonValue } from "fluxiq/core";
 import { canonicalWebLlmTargetHandle } from "../../handle-spelling";

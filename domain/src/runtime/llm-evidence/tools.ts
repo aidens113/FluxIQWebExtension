@@ -50,7 +50,7 @@ import { observeWebLlmResult } from "./result-observation";
 import { observeWebStartState } from "./start-state";
 import { webLlmClearedControlHandles } from "./way-out-handles";
 import { createWebAutomationClearedWayOuts, webAutomationBuildStateSource, webAutomationClearedWayOutsOf, type WebAutomationClearedWayOuts } from "../../cleared-way-outs";
-import { createWebNodeBuildStatePersistence, webNodeBuildOf, webNodeBuildSlot, type WebNodeBuildStateSource } from "./node-run/build-state";
+import { createWebNodeBuildStatePersistence, webNodeBuildOf, webNodeBuildSlot, webNodeBuildStateDiagnostic, type WebNodeBuildStateSource } from "./node-run/build-state";
 import { createWebNodePrintedHandles } from "./node-run/printed-handles";
 import { webFailureRepairParameters } from "./repairable-parameters";
 import { webLlmTargetsUnchanged } from "./target";
@@ -318,12 +318,17 @@ export function createWebAutomationLlmEvidenceRuntime(
       // detection's column `at` -- is what a candidate may name from it
       // (`./plan-resolution/target-packets.ts` `printed`, t378 W13). A refusal
       // hands back the handle the call named, which that does not print.
+      //
+      // The answer is also what carries, once this call's writes have gone out,
+      // any build memory Core's store failed to keep (`finally`, below; t1124).
+      const returned: { answer?: WebLlmEvidenceToolExecution } = {};
       const answered = (answer: WebLlmEvidenceToolExecution): WebLlmEvidenceToolExecution => {
         // A repeat is judged on what the call answered, before its page is
         // published under the capture's source: every capture has a source of
         // its own (`./page-view/retained/`), so the same refusal on the same
         // page would never read the same twice (t1120).
         const judged = repeatedRefusals.answered(webNodeBuildSlot(build), input.toolId, answer);
+        returned.answer = judged;
         const binding = returnedEvidence.get(evidenceScope(input, sessionId));
         judged.evidence = retainedViews.project({ projectId: input.projectId, flowId: input.flowId, sessionId }, judged.evidence, binding);
         const evidence = judged.evidence;
@@ -406,6 +411,15 @@ export function createWebAutomationLlmEvidenceRuntime(
         printedHandles.saw(build, { projectId: input.projectId, flowId: input.flowId });
         // What this call changed in the build's memories is in Core's store before its answer is (never rejects).
         await persistence.settled();
+        // A memory the store failed to keep, or would not give back, is said on the answer, where Core records the
+        // call in the run (`./node-run/build-state/failure-diagnostic.ts`, t1124): the build's own, and the Flow's
+        // cleared ways out (`../../cleared-way-outs/registry.ts`). A call that threw leaves them for the next call.
+        const answer = returned.answer;
+        if (answer !== undefined) {
+          const failures = [...persistence.failed(build), ...clearedWayOuts.failed({ projectId: input.projectId, flowId: input.flowId })];
+          const diagnostic = webNodeBuildStateDiagnostic(answer.diagnostic, failures);
+          if (diagnostic !== undefined) answer.diagnostic = diagnostic;
+        }
       }
     },
     async captureStateDigest(input) {

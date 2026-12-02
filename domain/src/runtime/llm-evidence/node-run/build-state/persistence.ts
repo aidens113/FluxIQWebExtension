@@ -2,25 +2,32 @@
 // (t728, audit finding 8).
 //
 // Each memory a build keeps across calls (`../arrival.ts`,
-// `../shown-addresses.ts`, `../held-literals/`, `../own-layers/`) lived in this
-// process alone, so a restarted host forgot them mid-build. Core owns durable
-// state (`automationStudioDomainBuildState`), so each memory is written there
-// as it changes, under its build (`buildId`), with the brief's `callScope` in
-// its key when briefs run side by side, and read back when this process has
-// none for that build.
+// `../shown-addresses.ts`, `../held-literals/`, `../own-layers/`,
+// `../printed-handles/`) lived in this process alone, so a restarted host
+// forgot them mid-build. Core owns durable state
+// (`automationStudioDomainBuildState`), so each memory is written there as it
+// changes, under its build (`buildId`), with the brief's `callScope` in its key
+// when briefs run side by side, and read back when this process has none for
+// that build. Core keeps every value whole, of any size, until the build ends
+// (t1124), so nothing here trims a memory to fit.
 //
 // **Ordered and coalesced.** Writes of one key go out one at a time in the
 // order they were made, and a write queued behind a running one is replaced by
 // a newer one: what reaches the store last is the memory as it last stood. A
 // value is encoded when it goes out, not when it is queued.
 //
-// **Best effort.** The in-process memory stays the authority while the process
-// lives. A write Core refuses (a value past its bounds, a full scope) or a
-// store that fails leaves the stored copy as it was, which costs exactly what
-// a restart cost before this store existed. Nothing is logged: values are
-// opaque, and a refusal's code says nothing a reader of the build could act on.
-// Reading is stricter: a stored copy Core refuses to read is none to restore,
-// and any other failure to read is the call's, never taken for an empty memory.
+// **A failure is recorded, never swallowed** (t1124). The in-process memory
+// stays the authority while the process lives, so a write Core refuses (a
+// name outside its format) or a store that fails leaves this process answering
+// as before, and the stored copy as it was: what a restarted host then knows is
+// less, and it refuses rather than guesses (`../printed-handles/`). Until t1124
+// that was all, and nobody was told. Now each failed write, and each stored
+// copy Core refuses to read, is recorded with its reason under its build, and
+// the call that settles the build's writes takes the record (`failed`) and
+// carries it where the run's record of that call is kept (`../../tools.ts`).
+// Values are opaque, so a reason is the refusal's or the error's code, never
+// its message. Any other failure to read is the call's own, never taken for an
+// empty memory.
 //
 // A call with no build (`./build-key.ts`) keeps nothing durable.
 
@@ -31,21 +38,35 @@ import { webNodeBuildSlot, type WebNodeBuildKey } from "./build-key";
 /** Where the store comes from: asked when first needed, since a host registers the domain after it builds the runtime. */
 export type WebNodeBuildStateSource = () => AutomationStudioDomainBuildState | undefined;
 
+/** One memory the store did not keep, or would not give back: its key in the store, and why, as a code. */
+export type WebNodeBuildStateFailure = { name: string; reason: string };
+
 export type WebNodeBuildStatePersistence = {
-  /** The stored value of memory `name` for `build`, or undefined when none is stored or Core refuses to read it. */
+  /** The stored value of memory `name` for `build`, or undefined when none is stored or Core refuses to read it (recorded). */
   read(build: WebNodeBuildKey, name: string): Promise<JsonValue | undefined>;
   /** Queue memory `name` of `build` to be stored as `encode` gives it when the write goes out. */
   write(build: WebNodeBuildKey, name: string, encode: () => JsonValue): void;
   /** Queue memory `name` of `build` to be removed from the store. */
   drop(build: WebNodeBuildKey, name: string): void;
-  /** Resolves once every queued write has gone out. Never rejects. */
+  /** Resolves once every queued write has gone out. Never rejects: a write that failed is recorded (`failed`). */
   settled(): Promise<void>;
+  /** The failures recorded for `build` (every brief of it) since they were last taken, each once; taking them clears them. */
+  failed(build: WebNodeBuildKey): WebNodeBuildStateFailure[];
 };
 
 type Queue = { next: (() => Promise<unknown>) | undefined; running: Promise<void> | undefined };
 
 export function createWebNodeBuildStatePersistence(source: WebNodeBuildStateSource): WebNodeBuildStatePersistence {
   const queues = new Map<string, Queue>();
+  // Failures by build, whichever brief's write met them: the build is what a run records them under.
+  const failures = new Map<string, WebNodeBuildStateFailure[]>();
+  const recorded = (build: WebNodeBuildKey, name: string, error: unknown): void => {
+    const slot = buildOf(build);
+    const held = failures.get(slot) ?? [];
+    const reason = reasonOf(error);
+    if (!held.some((failure) => failure.name === name && failure.reason === reason)) held.push({ name, reason });
+    failures.set(slot, held);
+  };
   const scopeOf = (build: WebNodeBuildKey): AutomationStudioDomainBuildStateScope | undefined =>
     build.buildId === undefined ? undefined : { projectId: build.projectId, flowId: build.flowId, buildId: build.buildId };
   const keyOf = (build: WebNodeBuildKey, name: string): string => (build.callScope === undefined ? name : `${name}:${build.callScope}`);
@@ -66,8 +87,9 @@ export function createWebNodeBuildStatePersistence(source: WebNodeBuildStateSour
         queue.next = undefined;
         try {
           await next();
-        } catch {
-          /* best-effort: the in-process memory stays the authority, and a lost write costs only what a restart forgets (header) */
+        } catch (error) {
+          // The in-process memory stays the authority; the failure is recorded for the call that settles this build (header).
+          recorded(build, key, error);
         }
       }
       queue.running = undefined;
@@ -85,9 +107,12 @@ export function createWebNodeBuildStatePersistence(source: WebNodeBuildStateSour
       try {
         return await store.get(scope, key);
       } catch (error) {
-        // A stored copy Core refuses to read (`document_invalid`) is none to restore, and Core refuses the
-        // write that would overwrite it as well. Any other failure is a fault of the store, and is the call's.
-        if (error instanceof AutomationStudioDomainBuildStateRefusal) return undefined;
+        // A stored copy Core refuses to read (`document_invalid`) is none to restore, and is recorded as a failure.
+        // Any other failure is a fault of the store, and is the call's.
+        if (error instanceof AutomationStudioDomainBuildStateRefusal) {
+          recorded(build, key, error);
+          return undefined;
+        }
         throw error;
       }
     },
@@ -103,6 +128,25 @@ export function createWebNodeBuildStatePersistence(source: WebNodeBuildStateSour
         if (running.length === 0) return;
         await Promise.all(running);
       }
+    },
+    failed(build) {
+      const slot = buildOf(build);
+      const held = failures.get(slot) ?? [];
+      failures.delete(slot);
+      return held;
     }
   };
+}
+
+/** One build, whichever brief of it: what failures are recorded under. */
+function buildOf(build: WebNodeBuildKey): string {
+  return [build.projectId, build.flowId, build.buildId ?? ""].join("\u0000");
+}
+
+/** Why a store call failed, as a code: a refusal's own, an error's system code, or else the kind of error it was. Never its message. */
+function reasonOf(error: unknown): string {
+  const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+  if (typeof code === "string" && code.length > 0) return code;
+  if (error instanceof Error) return error.name;
+  return typeof error;
 }
