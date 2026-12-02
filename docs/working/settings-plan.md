@@ -57,7 +57,7 @@ Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, w
   - Pointer entries (`models.keys`, `models.keyChoice`, `iam.policies` at default and workspace; `tenancy.isolation` at default and server) are the worker's reading, accepted.
 - **Next:**
   1. The access question is with the user (Open Questions 1).
-  2. E3 (the self-host file) is next; E4, E6 and E8 in parallel after.
+  2. E3 (the self-host file) is running as t1137 (`fxwork/t1137/`, brief `settings-plan/briefs/t1137-e3.md` in its tree); E4, E6 and E8 in parallel after.
   3. Phases E1 to E3 are serial (contracts, then the runtime, then the file).
   4. E4 (the FluxNode service), E6 (the SDK) and E8 (server-only settings) can then run in parallel: they touch disjoint files.
   5. E5 (the engine readers) follows E4.
