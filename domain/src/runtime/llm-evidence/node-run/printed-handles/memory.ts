@@ -33,9 +33,6 @@ import type { WebLlmTargetPackets, WebLlmTargetScope } from "../../plan-resoluti
 import type { WebLlmStableHandleEntry, WebLlmStableHandlesHeld, WebLlmStableTargetHandles } from "../../stable-handles";
 import { createWebNodeBuildMemory, type WebNodeBuildKey, type WebNodeBuildStatePersistence } from "../build-state";
 
-/** How many builds this process remembers at once, as the other build memories do. */
-const REMEMBERED_BUILDS = 16;
-
 type Printed = { held: WebLlmStableHandlesHeld; printed: string[] };
 type Floor = { spent: number };
 
@@ -47,8 +44,9 @@ export type WebNodePrintedHandles = {
 };
 
 export function createWebNodePrintedHandles(persistence: WebNodeBuildStatePersistence | undefined, stores: { stable: WebLlmStableTargetHandles; targets: WebLlmTargetPackets }): WebNodePrintedHandles {
-  const handles = createWebNodeBuildMemory<Printed>({ name: "web.printed-handles", bound: REMEMBERED_BUILDS, encode: encodedPrinted, decode: decodedPrinted, persistence });
-  const floors = createWebNodeBuildMemory<Floor>({ name: "web.handle-floor", bound: REMEMBERED_BUILDS, encode: (floor) => ({ spent: floor.spent }), decode: decodedFloor, persistence });
+  // Held while the build runs and let go when Core ends it, as every build memory is (`../build-state/memory.ts`, t1125).
+  const handles = createWebNodeBuildMemory<Printed>({ name: "web.printed-handles", encode: encodedPrinted, decode: decodedPrinted, persistence });
+  const floors = createWebNodeBuildMemory<Floor>({ name: "web.handle-floor", encode: (floor) => ({ spent: floor.spent }), decode: decodedFloor, persistence });
   return {
     async restore(build, scope) {
       const flowBuild = shared(build);

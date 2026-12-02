@@ -81,13 +81,13 @@ import type { RunPerturbation } from "./perturbations/index.js";
  */
 const BLANK_TAB_URL = "about:blank";
 
-/** `evidence` overrides the manifest's `evidencePolicy`; `workflowId` and `variantId` select what `resolveScenarioWorkflow` resolves, and a `creation` run passes its request's own. `livePanel: false` (`--no-live-panel`) keeps the extension panel from being shown beside a headed run's page. `perturbation` is a fault the run suffers on purpose (`perturbations/`), armed where the extension is connected and opened; `snapshots/perturbation.json` records when it fired and what the extension and Core reported after. Absent, the run is unchanged. `replays` (`--replays N`): N further runs of the saved Flow after its judged whole run, each proven to continue from the Flow before it. `modelResetOnly` (`--model-reset-only`) has no effect: Core runs no candidate trials since t1114, so there is no reset between trials to leave out; it is accepted only until the command line drops the flag. */
+/** `evidence` overrides the manifest's `evidencePolicy`; `workflowId` and `variantId` select what `resolveScenarioWorkflow` resolves, and a `creation` run passes its request's own. `livePanel: false` (`--no-live-panel`) keeps the extension panel from being shown beside a headed run's page. `perturbation` is a fault the run suffers on purpose (`perturbations/`), armed where the extension is connected and opened; `snapshots/perturbation.json` records when it fired and what the extension and Core reported after. Absent, the run is unchanged. `replays` (`--replays N`): N further runs of the saved Flow after its judged whole run, each proven to continue from the Flow before it. */
 export type RunScenarioOptions = { repositoryRoot: string; fluxiqRepositoryRoot: string; runsDirectory: string; scenarioId: string; seed?: number; evidence?: EvidenceMode; workflowId?: string; variantId?: string; creation?: CreatedFlowRequest; environment?: NodeJS.ProcessEnv; target?: FluxIQTargetConfiguration; runId?: string; benchReceipt?: BenchReceiptMetadata; live?: LiveLlmRun; replays?: number; livePanel?: boolean;
   /** The same caller arguments used to plan a CLI run; omitted callers retain process defaults. */
   args?: readonly string[];
   /** How a `creation` run starts its first FluxNode run: `chat`, the default and the only way it can pass, types the task's instruction into the extension's chat window; `direct-api` (`--direct-api-build`, test-only) has the Lab run the task as a FluxNode of its own through the SDK, and is never counted as a pass. */
   buildEntry?: "chat" | "direct-api";
-  modelResetOnly?: boolean; perturbation?: RunPerturbation;
+  perturbation?: RunPerturbation;
   /** The recorded-evidence lane (t770-D1): the person first records this scripted demonstration in the extension and attaches it to the chat message. With `dryRun` the run stops once it is attached and its own extract judged -- no model, no message sent. */
   demonstration?: Readonly<{ demonstration: ScenarioDemonstration; dryRun: boolean }> };
 /**

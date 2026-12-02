@@ -35,8 +35,8 @@
 // step runs on the address and the fingerprint the Flow saved, never on the
 // screened remains.
 //
-// Bounded in this process like the other build memories (`../arrival.ts`), and
-// kept in Core's durable build state as well (`../build-state/`, t728), so a
+// Held in this process while the build runs, like the other build memories
+// (`../build-state/memory.ts`, t1125), and kept in Core's durable build state as well (`../build-state/`, t728), so a
 // host restarted mid-round still knows what the Flow it continues holds.
 
 import type { JsonObject, JsonValue } from "fluxiq/core";
@@ -46,8 +46,6 @@ import { isJsonRecord } from "../../untrusted-json";
 import { createWebNodeBuildMemory, type WebNodeBuildKey, type WebNodeBuildStatePersistence, type WebNodeOpening } from "../build-state";
 import { webRunnableNode } from "../catalog";
 
-/** How many builds this process remembers at once. */
-const REMEMBERED_BUILDS = 16;
 /** The parameters whose request is the Flow's when its `item` is. */
 const LIST_REQUESTS: ReadonlySet<string> = new Set(["extractList", "nextPage"]);
 /** The parameters a step names the element it acts on in. */
@@ -84,7 +82,7 @@ type Held = {
 };
 
 export function createWebNodeHeldLiterals(persistence?: WebNodeBuildStatePersistence): WebNodeHeldLiterals {
-  const builds = createWebNodeBuildMemory<Held>({ name: "web.held-literals", bound: REMEMBERED_BUILDS, encode: encoded, decode: decoded, persistence });
+  const builds = createWebNodeBuildMemory<Held>({ name: "web.held-literals", encode: encoded, decode: decoded, persistence });
   return {
     restore: (build) => builds.restore(build),
     opening(build, opening) {

@@ -35,7 +35,7 @@ export type TopologyOptions = {
   scenarioEntrypoint?: string;
   /** One Lab instance's copy of the web panel host; defaults to the path domain/package.json declares. */
   hostModulePath?: string;
-  /** False for a `--model-reset-only` candidate build: its Core gets no fixture reset between trials (`environment.ts`, t470, t472). Absent, the reset. */
+  /** False leaves Core's fixture without a reset between trials (`environment.ts`). Absent, the reset. */
   candidateTrialFixtureReset?: boolean;
   /**
    * Receives the run's logs directory when startup fails, after the run's

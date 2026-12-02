@@ -8,10 +8,8 @@ import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../../../constants";
 import type { WebLlmEvidenceGateway } from "../../capture";
 import { present } from "../../present";
-import type { WebLlmSnapshotBinding } from "../../sanitize";
 import { createWebLlmExtractionHandles } from "../../structure";
 import type { WebRecoveryHarnessContext } from "../execute";
-import { publishedWebLlmPage } from "../../page-view";
 import { shownPageLines } from "../../page-view/tests/shown-page-lines";
 import { createWebLlmStableTargetHandles } from "../../stable-handles";
 import {
@@ -80,8 +78,8 @@ test("retired recovery detection and description are neither offered nor dispatc
   assert.deepEqual(commands, []);
 });
 
-test("the opening look returns the compact view naming elements by opaque handle, moves nothing, and keeps its selectors for the repair", async () => {
-  const { registry, commands, retained } = registeredWith();
+test("the opening look returns the compact view naming elements by opaque handle, and moves nothing", async () => {
+  const { registry, commands } = registeredWith();
 
   const evidence = await execute(registry, OPENING, {});
 
@@ -91,12 +89,6 @@ test("the opening look returns the compact view naming elements by opaque handle
   assert.deepEqual(shownPageLines(evidence).map((line) => line.target), ["t1", "t2", "t3"]);
   assert.equal(JSON.stringify(evidence).includes("#delete"), false);
   assert.deepEqual(commands, ["web.dom.capture_snapshot"]);
-  // The packet behind the page the model was shown is the one retained, with
-  // the selectors behind its handles, so a repair naming one of them gets its
-  // hint back.
-  assert.equal(retained.length, 1);
-  assert.deepEqual(publishedWebLlmPage(retained[0]!.evidence), evidence);
-  assert.equal(retained[0]!.selectors.get("t2"), "#delete");
 });
 
 // FluxIQ does not refuse a control on its own judgement of what it looks like.
@@ -106,8 +98,8 @@ test("the opening look returns the compact view naming elements by opaque handle
 // a matter of permission carried by Core and put to the person (the seam is in
 // `../../press.ts`). Until Core carries it, the press is made: pinning that here
 // is what stops a word list being quietly put back in its place.
-test("presses the control it is asked to, whatever it says, and retains only what the model was shown", async () => {
-  const { registry, commands, retained } = registeredWith();
+test("presses the control it is asked to, whatever it says", async () => {
+  const { registry, commands } = registeredWith();
   await execute(registry, OPENING, {});
 
   const pressed = await run(registry, "web.recovery.press", { target: "t2", consequences: [] });
@@ -115,9 +107,6 @@ test("presses the control it is asked to, whatever it says, and retains only wha
   assert.equal((pressed as { resultCode: string }).resultCode, "web.action.succeeded");
   assert.equal((pressed as { effectApplied: boolean }).effectApplied, true);
   assert.equal(commands.filter((command) => command === "web.dom.click").length, 1);
-  // The pre-press capture is not a packet the model saw; the recapture is.
-  assert.equal(retained.length, 2);
-  assert.deepEqual(publishedWebLlmPage(retained[1]!.evidence), (pressed as { evidence: unknown }).evidence);
 });
 
 // A handle means something only against a packet this exploration returned.
@@ -219,13 +208,11 @@ function registered(): AutomationStudioHarnessOptionRegistry {
 function registeredWith(overrides: { scopePolicy?: { kind: "same_scope" } | { kind: "allowlist"; scopes: string[] }; sleep?: () => Promise<void> } = {}): {
   registry: AutomationStudioHarnessOptionRegistry;
   commands: string[];
-  retained: WebLlmSnapshotBinding[];
   setTitle(title: string): void;
   /** The page the browser is on from now on, and whether it still shows the "Delete item" button. */
   setPage(url: string, withDelete: boolean): void;
 } {
   const commands: string[] = [];
-  const retained: WebLlmSnapshotBinding[] = [];
   let title = "Fixture";
   let location = "https://example.test/start";
   let withDelete = true;
@@ -245,7 +232,6 @@ function registeredWith(overrides: { scopePolicy?: { kind: "same_scope" } | { ki
   registry.register(webAutomationRecoveryHarnessOptionBundle(present<WebRecoveryHarnessContext>({
     gateway,
     scopePolicy: overrides.scopePolicy ?? { kind: "same_scope" },
-    retainSelectors: (binding) => { retained.push(binding); },
     extractionHandles: createWebLlmExtractionHandles(),
     restamp: (scope, binding) => handles.restamp(scope, binding),
     projectEvidence: undefined,
@@ -256,7 +242,7 @@ function registeredWith(overrides: { scopePolicy?: { kind: "same_scope" } | { ki
     location = url;
     withDelete = kept;
   };
-  return { registry, commands, retained, setTitle: (next) => { title = next; }, setPage };
+  return { registry, commands, setTitle: (next) => { title = next; }, setPage };
 }
 
 function resolution(overrides: Partial<AutomationStudioHarnessOptionResolution> = {}): AutomationStudioHarnessOptionResolution {

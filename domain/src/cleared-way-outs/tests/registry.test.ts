@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { AutomationStudioDomainBuildState } from "fluxiq/automation";
 import { createWebAutomationClearedWayOuts, webAutomationClearedWayOutsOf } from "..";
-import { coreBuildStateOwner, coreBuildStateStore } from "../../runtime/llm-evidence/node-run/build-state/tests/core-store";
+import { coreBuildStateOwner, coreBuildStateStore, countingBuildStateStore } from "../../runtime/llm-evidence/node-run/build-state/tests/core-store";
 
 const wayOut = (n: number) => ({ url: `https://shop.test/${n}`, element: { tagName: "button", visibleText: "OK" } });
 
@@ -119,4 +119,36 @@ test("an owner carrying Core's store keeps its ways out there, for another owner
   await webAutomationClearedWayOutsOf(storage).settled();
   const restarted = coreBuildStateOwner(storage.programs.automationStudio.domainBuildState);
   assert.deepEqual(await webAutomationClearedWayOutsOf(restarted).find(reference, FLOW), wayOut(7));
+});
+
+// t1125: a way out belongs to its Flow, not to the build that pressed it, so it outlives the build; this process lets
+// its own copy go when Core ends the build and reads the Flow's record again when the way out is next named.
+test("a way out outlives the build that pressed it: Core's end of the build lets this process's copy go, and the Flow's next lookup reads it back (t1125)", async () => {
+  const owner = coreBuildStateOwner();
+  const { store, reads } = countingBuildStateStore(coreBuildStateStore(owner));
+  const registry = createWebAutomationClearedWayOuts(() => store);
+  const build = { ...FLOW, buildId: "build.requests" };
+  await owner.programs.automationStudio.domainBuildState.startBuild(build);
+  const reference = registry.keep(wayOut(3), FLOW);
+  const unscoped = registry.keep(wayOut(4));
+  const otherFlow = registry.keep(wayOut(5), { ...FLOW, flowId: "flow.other" });
+  await registry.settled();
+
+  await owner.programs.automationStudio.domainBuildState.endBuild(build);
+  await registry.ended(build);
+  assert.equal(registry.get(reference), undefined, "this process no longer holds the build's Flow's way out");
+  assert.deepEqual(await registry.find(reference, FLOW), wayOut(3), "the Flow's record outlived the build");
+  assert.equal(reads.count, 1);
+  // A way out with no Flow has no record to come back from, and one of another Flow is not this build's: both stay.
+  assert.deepEqual(registry.get(unscoped), wayOut(4));
+  assert.deepEqual(registry.get(otherFlow), wayOut(5));
+});
+
+test("a way out the Flow's record failed to keep stays in this process after its build ends, since nothing else holds it (t1125)", async () => {
+  const failing: AutomationStudioDomainBuildState = { domainId: "web-automation", get: async () => undefined, put: async () => { throw Object.assign(new Error("full"), { code: "ENOSPC" }); }, drop: async () => false };
+  const registry = createWebAutomationClearedWayOuts(() => failing);
+  const reference = registry.keep(wayOut(6), FLOW);
+  await registry.ended({ ...FLOW, buildId: "build.requests" });
+  assert.deepEqual(registry.get(reference), wayOut(6));
+  assert.deepEqual(await registry.find(reference, FLOW), wayOut(6));
 });

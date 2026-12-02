@@ -125,6 +125,7 @@ export function webWrittenStep(input: WebWrittenStepInput): WebLlmEvidenceToolEx
     replay: webNodeReplayStatement({ location: input.location, payload: undefined, reads: false }),
     control: input.control,
     interruption: undefined,
+    tookOffer: undefined,
     written: true,
     // Never ran, so it flipped nothing (`./press-effect/toggle.ts`), read no list
     // (`./list-read/code.ts`), changed no line (`./press-effect/change/statement.ts`)

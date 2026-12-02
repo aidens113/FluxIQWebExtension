@@ -6,7 +6,6 @@ import {
   bindWebAutomationLlmEvidenceRuntime,
   createWebAutomationLlmEvidenceRuntime,
   webRunnableNodeIds,
-  sanitizeWebLlmSnapshot,
   WEB_LLM_DETECT_STRUCTURE_TOOL_ID,
   WEB_LLM_ENTER_FIELD_TOOL_ID,
   WEB_LLM_INSPECT_TOOL_ID,
@@ -202,53 +201,6 @@ test("a failure packet lists every element and every repair candidate, however m
   assert.ok(shownPageLines(evidence).every((line) => line.words?.endsWith("x".repeat(80))), "no text is cut");
 });
 
-test("a repair on a packet this runtime issued gets its selector hint back, without the packet ever carrying one", async () => {
-  // The packet an LLM reads carries no selector. The runtime that issued it
-  // still holds the binding, so when Core hands that same packet back to be
-  // validated, the resolved repair can carry the selector as a hint beside the
-  // fingerprint. The hint travels domain-to-domain and is never shown to a model.
-  const runtime = createWebAutomationLlmEvidenceRuntime({
-    eligibleSessionIds: () => ["session.one"],
-    executeAction: async () => ({ status: "succeeded", payload: { snapshot: {
-      url: "https://example.test/form",
-      interactiveElements: [
-        { tagName: "button", selector: "#place-order", visibleText: "Place order" },
-        { tagName: "input", selector: "#coupon", name: "Coupon" },
-      ],
-    } } }),
-  });
-
-  const evidence = await runtime.captureSanitizedFailureEvidence({
-    projectId: "project.one",
-    flowId: "flow.one",
-    runId: "run.failed",
-    failedAction: { attemptId: "attempt.failed", nodeId: "node.click", definitionId: "web.output.dom-click", status: "failed", route: "failed" },
-  });
-  assert.doesNotMatch(JSON.stringify(evidence), /selector|#place-order|#coupon/u);
-
-  const clickAction = { nodeId: "node.click", definitionId: "web.output.dom-click", recordedTarget: { element: { tagName: "button", visibleText: "Place order" } } };
-  assert.deepEqual(runtime.validateTargetOverrideEvidence(evidence as unknown as JsonObject, { handles: { element: "t1" } }, clickAction), {
-    status: "resolved",
-    target: { handles: { element: "t1" }, handleResolution: "named", tagName: "button", visibleText: "Place order", selector: "#place-order" },
-    control: { name: "Place order", kind: "button" },
-  });
-
-  // A page this runtime never issued names no packet it kept, and the compact
-  // view holds no element to check a handle against (t223), so the repair is
-  // refused rather than guessed at.
-  const foreign = { ...evidence, location: "https://example.test/other" };
-  assert.deepEqual(runtime.validateTargetOverrideEvidence(foreign as unknown as JsonObject, { handles: { element: "t1" } }, clickAction), { status: "absent", reason: "evidence_unrecognized" });
-
-  // A structured packet of the shape this domain handed out before t223 is
-  // still checked against its own elements, fingerprint-only.
-  const legacy = { schemaVersion: "web-llm-evidence.v2", trust: "untrusted-page-evidence", location: "https://example.test/form", truncated: false, elements: [{ target: "t1", tag: "button", text: "Place order" }] };
-  assert.deepEqual(runtime.validateTargetOverrideEvidence(legacy as unknown as JsonObject, { handles: { element: "t1" } }, clickAction), {
-    status: "resolved",
-    target: { handles: { element: "t1" }, handleResolution: "named", tagName: "button", visibleText: "Place order" },
-    control: { name: "Place order", kind: "button" },
-  });
-});
-
 // Core tells the model to fill one handle per repairable parameter the failure
 // evidence offers. Before the packet named one, a live repair of a recorded
 // click was refused for naming some other key (`run-mu4tfxld-e78debce`).
@@ -283,28 +235,6 @@ test("post-failure evidence names the parameter a repair fills, and nothing for 
   // Naming the parameters is not naming the control.
   assert.equal(recorded.failedTargetUnknown, true);
   assert.doesNotMatch(JSON.stringify(recorded), /#place-order|selector/u);
-});
-
-test("a packet this domain did not issue is refused as unrecognized, before the target is read", () => {
-  const runtime = createWebAutomationLlmEvidenceRuntime({ eligibleSessionIds: () => [], executeAction: async () => ({ status: "failed" }) });
-  // The control this row's own packet describes: what the recording addressed
-  // has to be the control the last line expects the repair to resolve to, or
-  // the refusal under test is not the one the row is about.
-  const clickAction = { nodeId: "node.click", definitionId: "web.output.dom-click", recordedTarget: { element: { tagName: "button", visibleText: "Go" } } };
-  const issued = sanitizeWebLlmSnapshot({ url: "https://example.test/form", interactiveElements: [{ tagName: "button", selector: "#go", visibleText: "Go" }] });
-  const unrecognized = { status: "absent", reason: "evidence_unrecognized" };
-  const issuedPacket = issued as unknown as JsonObject;
-  const packets: JsonObject[] = [
-    { ...issuedPacket, schemaVersion: "web-llm-evidence.v1" },
-    { ...issuedPacket, elements: "t1" },
-    { schemaVersion: "web-llm-evidence.v2" },
-    {},
-  ];
-  for (const packet of packets) {
-    assert.deepEqual(runtime.validateTargetOverrideEvidence(packet, { handles: { element: "t1" } }, clickAction), unrecognized, JSON.stringify(packet));
-  }
-  // The issued packet itself is recognized and resolved.
-  assert.equal(runtime.validateTargetOverrideEvidence(issuedPacket, { handles: { element: "t1" } }, clickAction).status, "resolved");
 });
 
 test("post-failure evidence is the whole page, with no byte gate of its own", async () => {
@@ -515,18 +445,12 @@ function listSite() {
   return { gateway, commands, unreadable: () => { unreadable = true; } };
 }
 
-test("actions and both public repair paths refuse a hidden preview handle until its range is published", async () => {
+test("an action refuses a hidden preview handle until its range is published", async () => {
   const site = listSite();
   const runtime = createWebAutomationLlmEvidenceRuntime(site.gateway, undefined, undefined, { tokenAllowance: 500 });
   const call = (callId: string, toolId: string, value: JsonObject) => runtime.executeTool({ ...scope, callId, toolId, value });
   const initial = await call("initial", WEB_LLM_RUN_NODE_TOOL_ID, capture);
   assert.doesNotMatch(shownPageText(initial.evidence), /Open record 40/u);
-  const failedAction = { nodeId: "saved.click", definitionId: "web.output.dom-click", recordedTarget: { element: { tagName: "button", visibleText: "Open record 40 with complete fields" } } };
-  assert.deepEqual(runtime.validateTargetOverrideEvidence(initial.evidence as JsonObject, { handles: { element: "t81" } }, failedAction), { status: "absent", reason: "handle_not_issued" });
-  const repair = (evidence: JsonObject) => runtime.resolvePlanNodeParameters({ ...scope, nodeDefinitionId: "web.output.dom-click", parameters: { target: { handle: "t81" } }, declaredConsequences: [], permission: async () => ({ permitted: true as const }), handleEvidence: evidence });
-  const hiddenRepair = await repair(initial.evidence as JsonObject);
-  assert.equal(hiddenRepair.status, "refused");
-  if (hiddenRepair.status === "refused") assert.ok(hiddenRepair.issueCodes.includes("web.handle.unknown"));
   const refused = await call("hidden.action", WEB_LLM_RUN_NODE_TOOL_ID, { node: "web.output.dom-click", parameters: { target: { handle: "t81" } }, consequences: [] });
   assert.equal(refused.resultCode, "web.action.rejected.target_unobserved");
   assert.equal(site.commands.includes("web.dom.click"), false);
@@ -540,8 +464,6 @@ test("actions and both public repair paths refuse a hidden preview handle until 
   const handle = shownHandle(expanded.evidence, "Open record 40 with complete fields");
   assert.match(shownPageText(expanded.evidence), new RegExp(`^  ${handle} button`, "mu"));
   assert.equal((expanded.evidence as JsonObject).pageView && ((expanded.evidence as JsonObject).pageView as JsonObject).source, view.source);
-  assert.equal(runtime.validateTargetOverrideEvidence(expanded.evidence as JsonObject, { handles: { element: handle } }, failedAction).status, "resolved");
-  assert.equal((await repair(expanded.evidence as JsonObject)).status, "resolved");
   const applied = await call("expanded.action", WEB_LLM_RUN_NODE_TOOL_ID, { node: "web.output.dom-click", parameters: { target: { handle } }, consequences: [] });
   assert.equal(applied.effectApplied, true);
   assert.equal(site.commands.filter((command) => command === "web.dom.click").length, 1);

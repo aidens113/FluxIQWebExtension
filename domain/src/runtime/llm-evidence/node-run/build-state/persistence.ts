@@ -30,10 +30,20 @@
 // empty memory.
 //
 // A call with no build (`./build-key.ts`) keeps nothing durable.
+//
+// **When Core ends a build** (t1125) it removes the build's values and then
+// tells this domain (`buildEnded`, `../../tools.ts`), which tells this
+// persistence (`ended`). Every memory written through it hears that
+// (`onEnded`, `./memory.ts`) and lets go of the build in this process, so the
+// memories need no count of builds to bound them: each is held while its build
+// runs, and anything asked for afterwards is read from the store again. The
+// build's failures nobody has taken go too: no call of it is left to carry
+// them.
 
 import { AutomationStudioDomainBuildStateRefusal, type AutomationStudioDomainBuildState, type AutomationStudioDomainBuildStateScope } from "fluxiq/automation";
 import type { JsonValue } from "fluxiq/core";
 import { webNodeBuildSlot, type WebNodeBuildKey } from "./build-key";
+import type { WebNodeEndedBuild } from "./ended-build";
 
 /** Where the store comes from: asked when first needed, since a host registers the domain after it builds the runtime. */
 export type WebNodeBuildStateSource = () => AutomationStudioDomainBuildState | undefined;
@@ -52,6 +62,10 @@ export type WebNodeBuildStatePersistence = {
   settled(): Promise<void>;
   /** The failures recorded for `build` (every brief of it) since they were last taken, each once; taking them clears them. */
   failed(build: WebNodeBuildKey): WebNodeBuildStateFailure[];
+  /** Core ended `build` (header): its untaken failures go, and every memory listening lets go of it in this process. */
+  ended(build: WebNodeEndedBuild): void;
+  /** `listener` hears every build Core ends, as `ended` is told it. */
+  onEnded(listener: (build: WebNodeEndedBuild) => void): void;
 };
 
 type Queue = { next: (() => Promise<unknown>) | undefined; running: Promise<void> | undefined };
@@ -60,7 +74,8 @@ export function createWebNodeBuildStatePersistence(source: WebNodeBuildStateSour
   const queues = new Map<string, Queue>();
   // Failures by build, whichever brief's write met them: the build is what a run records them under.
   const failures = new Map<string, WebNodeBuildStateFailure[]>();
-  const recorded = (build: WebNodeBuildKey, name: string, error: unknown): void => {
+  const endedListeners: Array<(build: WebNodeEndedBuild) => void> = [];
+  const recorded =(build: WebNodeBuildKey, name: string, error: unknown): void => {
     const slot = buildOf(build);
     const held = failures.get(slot) ?? [];
     const reason = reasonOf(error);
@@ -134,6 +149,13 @@ export function createWebNodeBuildStatePersistence(source: WebNodeBuildStateSour
       const held = failures.get(slot) ?? [];
       failures.delete(slot);
       return held;
+    },
+    ended(build) {
+      failures.delete(buildOf({ projectId: build.projectId, flowId: build.flowId, buildId: build.buildId, callScope: undefined }));
+      for (const listener of endedListeners) listener(build);
+    },
+    onEnded(listener) {
+      endedListeners.push(listener);
     }
   };
 }

@@ -65,7 +65,8 @@
 // **Kept across a restart** (t728). What a build was shown and typed is kept in
 // Core's durable build state as well as here (`./build-state/`), so a host
 // restarted mid-build does not refuse a link its model was shown before the
-// restart.
+// restart. This process holds it while the build runs and lets it go when Core
+// ends the build (t1125, `./build-state/memory.ts`).
 //
 // **The stored copy is the whole memory** (t1124). Core refused a value past
 // 64 KiB, and a page of a thousand links passes that, so from t737 the stored
@@ -82,8 +83,6 @@ import { createWebNodeBuildMemory, type WebNodeBuildKey, type WebNodeBuildStateP
 import type { WebRunnableNode } from "./catalog";
 import { WEB_NAVIGATION_ACTION } from "./start-location";
 
-/** How many builds this process remembers at once, as arrival remembers them. */
-const REMEMBERED_BUILDS = 16;
 // A build remembers every address it was shown, every text it typed and every
 // address a read returned, for as long as the build lasts (a new build of the
 // flow has a new id and starts empty, t743). Until 2026-09-30 it kept the newest 512
@@ -125,7 +124,7 @@ export type WebNodeShownAddresses = {
 };
 
 export function createWebNodeShownAddresses(persistence?: WebNodeBuildStatePersistence): WebNodeShownAddresses {
-  const builds = createWebNodeBuildMemory<BuildMemory>({ name: "web.shown-addresses", bound: REMEMBERED_BUILDS, encode: encoded, decode: decoded, persistence });
+  const builds = createWebNodeBuildMemory<BuildMemory>({ name: "web.shown-addresses", encode: encoded, decode: decoded, persistence });
   const memory = (build: WebNodeBuildKey): BuildMemory => builds.entry(shared(build), () => ({ addresses: new Map<string, Address>(), typed: [] }));
   // Written through only when something new was remembered: most packets show addresses the build already has.
   const changing = (build: WebNodeBuildKey, change: (held: BuildMemory) => void): void => {

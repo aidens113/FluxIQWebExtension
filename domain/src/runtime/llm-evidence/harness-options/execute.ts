@@ -26,12 +26,11 @@ import { automationStudioEvidenceBuildScope } from "fluxiq/automation";
 //
 // A target handle is bound through a packet this exploration returned, or the
 // page as it is now where that still gives the handle to an element; never
-// before this exploration has shown a page at all. Every packet returned is
-// also handed to the runtime's retention, so a repair that names one of its
-// handles -- Core writes it `explored.N:tM` and strips the qualifier before
-// asking -- finds the structured packet and the selector hint behind exactly
-// that control. What the model is handed is the compact view of the packet
-// (`web-llm-page.v5`, `../page-view/`), and the retention is keyed by it.
+// before this exploration has shown a page at all. What the model is handed is
+// the compact view of the packet (`web-llm-page.v5`, `../page-view/`). Until
+// t1125 every packet returned was also handed to the runtime's retention, for
+// a repair Core asked the target check about; Core no longer asks, so nothing
+// is retained for it.
 //
 // A robot check met by any option -- a look of one, a press or an entry that
 // raises one, a navigation that lands on one -- comes back marked
@@ -85,19 +84,6 @@ export type WebRecoveryHarnessContext = {
   /** Core's policy, compared against opaque scope strings this domain supplies. */
   scopePolicy: AutomationStudioExplorationScopePolicy;
   /**
-   * The runtime's selector retention, handed every packet an option returns.
-   * Core asks the target check about an explored packet without saying where
-   * it came from, so the selectors behind its handles must already be where
-   * that check looks. Required: a bundle that retained nothing would resolve
-   * every explored repair without its hint, and nothing would say so.
-   *
-   * Handed each packet once, under the page as the model read it: the
-   * published view where `projectEvidence` makes one, else the page itself.
-   * `scope` is the project and Flow the option ran for, which is the build the
-   * runtime keeps the packet for (`../shown-packets/`, t1114).
-   */
-  retainSelectors: (binding: WebLlmSnapshotBinding, shownAs: JsonObject | undefined, scope: { projectId: string; flowId: string }) => unknown;
-  /**
    * The runtime's extraction-handle store, shared with authoring, so a handle a
    * recovery's detection issued resolves through `resolveExtractionHandle` and
    * the plan resolver for the same project and Flow.
@@ -122,16 +108,9 @@ export type WebRecoveryHarnessContext = {
 export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessContext): Record<WebRecoveryHarnessOptionId, AutomationStudioHarnessOptionImplementation> {
   const returned = new Map<string, WebLlmSnapshotBinding>();
   const sleep = context.sleep ?? defaultSleep;
-  // Every packet an option hands the model: the one a later target is bound
-  // through, and one the repair check can find the selectors of. Where the
-  // runtime publishes the page (`projectEvidence`), the model reads the
-  // published view and never the page as captured, so the packet is retained
-  // once, under that view, by `publication` below; retaining it here as well
-  // kept a second entry no repair could ever name, and that is what made a
-  // window of 24 entries hold twelve pages (t1114).
+  // Every packet an option hands the model: the one a later target is bound through.
   const shown = (input: Handled, binding: WebLlmSnapshotBinding): WebLlmSnapshotBinding => {
     returned.set(input.scopeKey, binding);
-    if (!context.projectEvidence) context.retainSelectors(binding, undefined, input.request);
     return binding;
   };
   // The packet a target handle was copied from. Before this exploration has
@@ -147,11 +126,7 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
   };
   const publication = (handled: Handled, answer: WebLlmEvidenceToolExecution) => {
     const binding = returned.get(handled.scopeKey);
-    if (context.projectEvidence) {
-      answer.evidence = context.projectEvidence(handled.request, handled.sessionId, answer.evidence, binding);
-      const evidence = answer.evidence;
-      if (binding && typeof evidence === "object" && evidence !== null && !Array.isArray(evidence) && evidence.pageView !== undefined && evidence.pageView !== null) context.retainSelectors(binding, evidence, handled.request);
-    }
+    if (context.projectEvidence) answer.evidence = context.projectEvidence(handled.request, handled.sessionId, answer.evidence, binding);
     return answer;
   };
   const run = (handler: (input: Handled) => Promise<WebLlmEvidenceToolExecution>): AutomationStudioHarnessOptionImplementation =>

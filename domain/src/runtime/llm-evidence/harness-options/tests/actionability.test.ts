@@ -5,7 +5,7 @@ import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../../../constants";
 import { WEB_AUTOMATION_FAILURE_CODES } from "../../../failure";
 import { actAndCapture, type WebLlmEvidenceGateway, type WebLlmEvidenceToolExecution } from "../../capture";
-import { sanitizeWebLlmSnapshotWithBindings, type WebLlmSnapshotBinding } from "../../sanitize";
+import { sanitizeWebLlmSnapshotWithBindings } from "../../sanitize";
 import { RecoverableToolRejection } from "../../tool-rejection";
 import { createWebLlmExtractionHandles } from "../../structure";
 import { createWebLlmStableTargetHandles } from "../../stable-handles";
@@ -21,7 +21,6 @@ function laboratory(kind: "button" | "checkbox" | "field" | "select", facts: Arr
   const stable = createWebLlmStableTargetHandles();
   let acts = 0;
   let location = "https://example.test/start";
-  const retained: WebLlmSnapshotBinding[] = [];
   const snapshot = (): JsonObject => ({
     url: location, title: "Fixture",
     interactiveElements: [
@@ -49,7 +48,7 @@ function laboratory(kind: "button" | "checkbox" | "field" | "select", facts: Arr
   };
   const registry = new AutomationStudioHarnessOptionRegistry();
   registry.register(webAutomationRecoveryHarnessOptionBundle({
-    gateway, scopePolicy: { kind: "same_scope" }, retainSelectors: (binding) => { retained.push(binding); },
+    gateway, scopePolicy: { kind: "same_scope" },
     extractionHandles: createWebLlmExtractionHandles(), restamp: (scope, binding) => stable.restamp(scope, binding), sleep: async () => {}
   }));
   let sequence = 0;
@@ -57,7 +56,7 @@ function laboratory(kind: "button" | "checkbox" | "field" | "select", facts: Arr
     await registry.execute({ ...REQUEST, callId: `call.${++sequence}`, optionId, value }, {
       scope: { kind: "domain", domainId: WEB_AUTOMATION_DOMAIN_ID }, stage: "gather", allowSideEffectsWithoutPolicy: true
     }) as WebLlmEvidenceToolExecution;
-  return { gateway, run, retained, acts: () => acts, current: () => sanitizeWebLlmSnapshotWithBindings(snapshot()) };
+  return { gateway, run, acts: () => acts, current: () => sanitizeWebLlmSnapshotWithBindings(snapshot()) };
 }
 
 test("recovery press, text entry, select and navigation retain per-call controls without putting them on pages", async () => {
@@ -71,7 +70,6 @@ test("recovery press, text entry, select and navigation retain per-call controls
     assert.equal(result.effectApplied, true);
     assert.deepEqual(result.actionability, MEASURED);
     assert.doesNotMatch(JSON.stringify(result.evidence), /"actionability"/u);
-    assert.equal(lab.retained.some((page) => "actionability" in page), false);
   }
   const lab = laboratory("button");
   const moved = await lab.run("web.recovery.navigate_in_scope", { url: "https://example.test/next" });
@@ -86,7 +84,7 @@ test("a fresh checkbox restoration replaces the first click measurement even whe
   assert.equal(lab.acts(), 2);
   assert.equal(pressed.effectApplied, true);
   assert.equal(pressed.actionability, undefined);
-  assert.equal(lab.retained.some((page) => "actionability" in page), false);
+  assert.doesNotMatch(JSON.stringify(pressed.evidence), /"actionability"/u);
 });
 
 test("a successful action's later observation cannot become unacted or transient evidence about that action", async () => {

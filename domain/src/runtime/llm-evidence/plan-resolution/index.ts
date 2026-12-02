@@ -46,8 +46,6 @@ export {
   type WebLlmTargetResolution,
   type WebLlmTargetScope
 } from "./target-packets";
-// One packet's handles alone, for a step a repair wrote from it (t429).
-export { webLlmPacketTargets } from "./packet-targets";
 // The handles a result printed, and whether it carries the page view whose element lines alone print them (t1120).
 export { webLlmPrintedTargetHandles, webLlmResultCarriesPageView } from "./printed";
 // What one Flow's exploration was shown, kept after it moved on, for a candidate submission (t358).

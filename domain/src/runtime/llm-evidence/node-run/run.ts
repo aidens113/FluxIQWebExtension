@@ -219,7 +219,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
         false,
         WEB_LLM_INSPECT_RESULT_CODE,
         undefined,
-        present<WebNodeDraftStatement>({ actionId: node.definitionId, effect: "observe", input: safeCall(value, parameters), ranWith: nodeCall(value, parameters), proposes: false, replay: undefined, control: undefined, interruption: undefined, written: undefined, toggle: undefined, reads: undefined, changed: undefined, conditions: undefined, chosen: undefined }),
+        present<WebNodeDraftStatement>({ actionId: node.definitionId, effect: "observe", input: safeCall(value, parameters), ranWith: nodeCall(value, parameters), proposes: false, replay: undefined, control: undefined, interruption: undefined, tookOffer: undefined, written: undefined, toggle: undefined, reads: undefined, changed: undefined, conditions: undefined, chosen: undefined }),
         // A look that worked refuses nothing, so it says neither why it refused
         // nor which node it would have named: the draft statement beside it
         // already carries `actionId`, and a successful call is not the row a
@@ -501,9 +501,11 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     // `./own-layers/memory.ts`); then, whichever layers this act opened -- tied to its control, or after a commit -- are
     // the build's own from here on (`./own-layers/opened-by.ts`). Never a look, a navigation or a read, and never a
     // press that declared nothing lasting and took what its layer offered: an interruption is answered through its
-    // way out, never its offer (`./press-effect/took-offer.ts`, t1114).
+    // way out, never its offer (`./press-effect/took-offer.ts`, t1114). Such a press is told to Core as `tookOffer`, so
+    // a replay that later finds the offer gone never makes the step optional either (t1125).
     const pressedOnPage = node.effect === "mutate" && !webMovesThePage(node);
-    const interruption = pressedOnPage && !webPressTookOffer(current, handle, declared) && webAnsweredLayer(current?.evidence, after?.evidence, handle, (layer) => run.layers.owns(buildOf(run), layer));
+    const tookOffer = pressedOnPage && webPressTookOffer(current, handle, declared);
+    const interruption = pressedOnPage && !tookOffer && webAnsweredLayer(current?.evidence, after?.evidence, handle, (layer) => run.layers.owns(buildOf(run), layer));
     if (pressedOnPage) run.layers.acted(buildOf(run), current?.evidence, after?.evidence, { handle, actionType: node.actionType, parameters: written, answered: interruption ? true : undefined });
     // The page, with what the node did to it written on the same result rather
     // than around it. One shape, the one every other page has: the compact
@@ -592,6 +594,9 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
         // optional, so a playback that meets no such layer skips it. Absent
         // otherwise, and never on a look, a navigation or a read.
         interruption: interruption ? true : undefined,
+        // The press took what was offered, by this domain's own reading of the capture it was made on
+        // (`./press-effect/took-offer.ts`): Core never makes such a step optional when a later replay does not find it.
+        tookOffer: tookOffer ? true : undefined,
         written: undefined,
         // The press flipped whether its control is chosen, under the control's handle: Core
         // takes it out with a later press that flips it back (`./press-effect/toggle.ts`).
@@ -674,6 +679,7 @@ function refusal(
     // No outcome said what it acted on, so neither does the draft.
     control: undefined,
     interruption: undefined,
+    tookOffer: undefined,
     written: undefined,
     toggle: undefined,
     reads: undefined,
@@ -720,7 +726,7 @@ function refusal(
 function personDraft(record: WebNodeCallRecord): WebNodeDraftStatement {
   const input = record.standing?.input ?? safeCall(record.call ?? {}, record.parameters ?? {});
   if (!record.acted || record.standing === undefined) {
-    return present<WebNodeDraftStatement>({ actionId: record.actionId, effect: "observe", input, ranWith: undefined, proposes: false, replay: undefined, control: undefined, interruption: undefined, written: undefined, toggle: undefined, reads: undefined, changed: undefined, conditions: undefined, chosen: undefined });
+    return present<WebNodeDraftStatement>({ actionId: record.actionId, effect: "observe", input, ranWith: undefined, proposes: false, replay: undefined, control: undefined, interruption: undefined, tookOffer: undefined, written: undefined, toggle: undefined, reads: undefined, changed: undefined, conditions: undefined, chosen: undefined });
   }
   return present<WebNodeDraftStatement>({
     actionId: record.actionId,
@@ -731,6 +737,7 @@ function personDraft(record: WebNodeCallRecord): WebNodeDraftStatement {
     replay: record.standing.replay,
     control: record.standing.control,
     interruption: undefined,
+    tookOffer: undefined,
     written: undefined,
     toggle: undefined,
     reads: record.standing.reads,

@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateWebRuntimeTargetOverrideEvidence } from "..";
-import { elementFillsRepairableParameter, webFailureRepairParameters } from "../repairable-parameters";
+import { webFailureRepairParameters } from "../repairable-parameters";
 import { sanitizeWebLlmSnapshotWithBindings } from "../sanitize";
 
-// Whether a correct repair of identity-drift's `renamed-redesign` could pass
-// this domain's own evidence check. In that rendering the matcher refuses Save
-// outright (-0.104 against the 0.35 floor, measured in Chromium by
-// `apps/extension/e2e/content/tests/identity-resolution.spec.ts`), so the only
-// way the run completes is a `temporary_target_override` Core first hands to
-// `validateWebRuntimeTargetOverrideEvidence`.
+// What the failure packet of identity-drift's `renamed-redesign` shows. In that
+// rendering the matcher refuses Save outright (-0.104 against the 0.35 floor,
+// measured in Chromium by
+// `apps/extension/e2e/content/tests/identity-resolution.spec.ts`). Until t1125
+// this file also held this domain's check of a repair's target override
+// (`validateTargetOverrideEvidence`), which Core no longer calls and which went
+// with it.
 //
 // The snapshot below is what the content script captured for that page in
 // Chromium on 2026-09-16 (`harness.capture()`), with the layout fields the
@@ -107,19 +107,6 @@ const capturedRenamedRedesign = {
 const failurePacket = () => sanitizeWebLlmSnapshotWithBindings(capturedRenamedRedesign, {
   failedAction: { repairParameters: webFailureRepairParameters({ definitionId: "builtin.policy.action" }) }
 });
-/**
- * Save as the recording captured it on the unarmed page: the id, the test id
- * and the label the redesign drops, the submit type, and the form it sits in.
- * Core passes this beside the failed action's identity, and without it the
- * check cannot tell a renamed Save from another control in Save's place.
- */
-const RECORDED_SAVE = {
-  tagName: "button", selector: "#save-settings", id: "save-settings", testId: "save-changes", text: "Save changes", visibleText: "Save changes",
-  accessibleName: "Save changes", implicitRole: "button", context: FORM_SECTION,
-  attributes: { id: "save-settings", class: "btn btn-primary", type: "submit", "data-testid": "save-changes" }
-};
-const clickAction = { nodeId: "save-changes", definitionId: "web.output.dom-click", recordedTarget: { element: RECORDED_SAVE } };
-const override = (handle: string) => ({ handles: { element: handle } });
 
 test("the failure packet shows the renamed Save as the page's one submit control, by its accessible name and never by selector", () => {
   const { evidence, selectors } = failurePacket();
@@ -142,95 +129,3 @@ test("the failure packet shows the renamed Save as the page's one submit control
   assert.equal(evidence.elements.find((element) => element.name === "Workspace name" && element.tag === "input")?.value, "Workspace 121");
 });
 
-test("accepts an override naming the renamed Save, and resolves it fingerprint first", () => {
-  const { evidence, selectors } = failurePacket();
-  const resolvedSave = {
-    status: "resolved",
-    target: {
-      handles: { element: "t2" },
-      handleResolution: "named",
-      tagName: "button",
-      implicitRole: "button",
-      // The accessible name, which Core's matcher weighs above visible text. The
-      // packet omits visible text that repeats the name, so the fingerprint does too.
-      accessibleName: "Apply changes",
-      // The rest of what the packet published for the control (t425): its class
-      // tokens, each its own signal, and the attributes that describe it.
-      classNames: ["ui-button", "ui-button--accent"],
-      attributes: { type: "submit" },
-      selector: RENAMED_SAVE_SELECTOR,
-      metadata: { controlType: "submit", formId: "settings-form" }
-    },
-    // What the repair names, for a permission request (t059): the accessible
-    // name the packet printed, and one plain word for what it is.
-    control: { name: "Apply changes", kind: "button" }
-  };
-  assert.deepEqual(validateWebRuntimeTargetOverrideEvidence(evidence, override("t2"), clickAction, selectors), resolvedSave);
-  // The same repair as the live lane asks for it: a recorded click, named by
-  // the output its policy node dispatches.
-  const recordedClick = { nodeId: "save-changes", definitionId: "builtin.policy.action", outputId: "web.dom.click", recordedTarget: { element: RECORDED_SAVE } };
-  assert.deepEqual(validateWebRuntimeTargetOverrideEvidence(evidence, override("t2"), recordedClick, selectors), resolvedSave);
-});
-
-test("refuses an override naming a handle it was never shown, or anything on the page a click cannot use", () => {
-  const { evidence, selectors } = failurePacket();
-  // Three controls a click can use are described -- Discard, the renamed Save
-  // and the text field -- and a handle that resolves to none of them is refused
-  // as one the packet never issued. Nothing is put in its place.
-  const clickable = evidence.elements.filter((element) => elementFillsRepairableParameter(element, "clickable")).map((element) => element.target);
-  assert.deepEqual(clickable, ["t1", "t2", "t3"]);
-  const unpressable = evidence.elements.filter((element) => !clickable.includes(element.target)).map((element) => element.target);
-  assert.ok(unpressable.length > 0, "the packet described nothing a click cannot use");
-  for (const handle of ["save-changes", "#save-settings", "Save changes", "t0", "t99"]) {
-    assert.deepEqual(validateWebRuntimeTargetOverrideEvidence(evidence, override(handle), clickAction, selectors), { status: "absent", reason: "handle_not_issued" }, handle);
-  }
-  for (const handle of unpressable) {
-    assert.deepEqual(validateWebRuntimeTargetOverrideEvidence(evidence, override(handle), clickAction, selectors), { status: "absent", reason: "handle_incompatible" }, handle);
-  }
-  // An invented parameter is refused whatever handle rides with it.
-  assert.deepEqual(validateWebRuntimeTargetOverrideEvidence(evidence, { handles: { element: "t2", button: "t2" } }, clickAction, selectors), { status: "absent", reason: "parameter_not_offered" });
-});
-
-// The two controls this check used to accept. Both are on the page, both are
-// things a click can use, and neither is Save: Discard changes is the reset
-// beside it -- the scenario's pressable wrong answer -- and the workspace name
-// field is not a button at all. The judgement is now the domain's, not the
-// scenario oracle's after the fact.
-test("refuses the reset beside Save and the field above it, as controls that do something else", () => {
-  const { evidence, selectors } = failurePacket();
-  const notEquivalent = { status: "absent", reason: "target_not_equivalent" };
-  assert.deepEqual(validateWebRuntimeTargetOverrideEvidence(evidence, override("t1"), clickAction, selectors), notEquivalent);
-  assert.deepEqual(validateWebRuntimeTargetOverrideEvidence(evidence, override("t3"), clickAction, selectors), notEquivalent);
-});
-
-// identity-drift's `save-and-exit`: Save is gone and a different action stands
-// in its slot, alone in the form, carrying nothing but its own text. The live
-// run proposed it (`run-mu4y3pm6-5d09061a`), which is the whole task: the
-// control is pressable, it is in Save's place, and pressing it leaves the
-// workspace as well as saving it.
-/** Save's slot with the lone `<button>Save changes and exit</button>` in it: no id, no test id, no type. */
-const SAVE_AND_EXIT_SELECTOR = "main > form > section:nth-of-type(1) > div > button";
-
-const capturedSaveAndExit = {
-  ...capturedRenamedRedesign,
-  interactiveElements: capturedRenamedRedesign.interactiveElements
-    .filter((element) => !("testId" in element) || element.testId !== "discard-changes")
-    .map((element) => element.selector === RENAMED_SAVE_SELECTOR
-      ? { tagName: "button", selector: SAVE_AND_EXIT_SELECTOR, text: "Save changes and exit", visibleText: "Save changes and exit", accessibleName: "Save changes and exit", implicitRole: "button", context: FORM_SECTION }
-      : element)
-};
-
-test("refuses Save changes and exit, the different action standing in Save's slot", () => {
-  const { evidence, selectors } = sanitizeWebLlmSnapshotWithBindings(capturedSaveAndExit, {
-      failedAction: { repairParameters: webFailureRepairParameters({ definitionId: "builtin.policy.action" }) }
-  });
-  const saveAndExit = evidence.elements.filter((element) => element.name === "Save changes and exit");
-  assert.equal(saveAndExit.length, 1, "the packet describes the one control in Save's slot");
-  // It is the form's only button, so what refuses it is its name and not its
-  // place: it does what Save did and then something else.
-  assert.deepEqual(evidence.elements.filter((element) => element.tag === "button").map((element) => element.name), ["Save changes and exit"]);
-  assert.deepEqual(
-    validateWebRuntimeTargetOverrideEvidence(evidence, override(saveAndExit[0]!.target), clickAction, selectors),
-    { status: "absent", reason: "target_not_equivalent" }
-  );
-});

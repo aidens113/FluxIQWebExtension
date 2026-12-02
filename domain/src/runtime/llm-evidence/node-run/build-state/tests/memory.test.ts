@@ -1,22 +1,21 @@
 // A build memory held here and written through to Core's store (`../memory.ts`,
 // `../persistence.ts`, t728), keyed by the build Core frames the call with
-// (`../build-key.ts`).
+// (`../build-key.ts`), and let go here when Core ends the build (t1125).
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AutomationStudioDomainBuildStateRefusal, runWithAutomationStudioEvidenceBuildScope, type AutomationStudioDomainBuildState } from "fluxiq/automation";
 import { createWebNodeBuildMemory, createWebNodeBuildStatePersistence, webNodeBuildOf, type WebNodeBuildKey } from "..";
-import { coreBuildStateStore } from "./core-store";
+import { coreBuildStateOwner, coreBuildStateStore, countingBuildStateStore } from "./core-store";
 
 const FLOW = { projectId: "project.one", flowId: "flow.one" };
 const BUILD: WebNodeBuildKey = { ...FLOW, buildId: "build.one", callScope: undefined };
 
 /** A memory of a list of words, as each build memory is made. */
-function words(store: ReturnType<typeof coreBuildStateStore>) {
+function words(store: AutomationStudioDomainBuildState) {
   const persistence = createWebNodeBuildStatePersistence(() => store);
   const memory = createWebNodeBuildMemory<string[]>({
     name: "test.words",
-    bound: 2,
     encode: (held) => [...held],
     decode: (stored) => (Array.isArray(stored) ? stored.filter((word): word is string => typeof word === "string") : undefined),
     persistence
@@ -146,17 +145,59 @@ test("a stored copy Core refuses to read is none to restore, and is recorded (t1
   assert.deepEqual(persistence.failed(BUILD), [{ name: "test.words", reason: "domain_build_state.document_invalid" }]);
 });
 
-test("a build let go past the bound in this process is read back from the store when it calls again", async () => {
-  const store = coreBuildStateStore();
+test("forty builds served by one process each keep their memory here, with no count of builds letting one go (t1125)", async () => {
+  const { store, reads } = countingBuildStateStore();
   const { memory, persistence } = words(store);
-  const builds = ["build.a", "build.b", "build.c"].map((buildId): WebNodeBuildKey => ({ ...FLOW, buildId, callScope: undefined }));
+  const builds = Array.from({ length: 40 }, (_, n): WebNodeBuildKey => ({ ...FLOW, buildId: `build.${n}`, callScope: undefined }));
   for (const build of builds) {
     memory.entry(build, () => []).push(build.buildId!);
     memory.saved(build);
   }
   await persistence.settled();
-  // Bound 2: the first build is no longer held here.
-  assert.equal(memory.get(builds[0]!), undefined);
-  await memory.restore(builds[0]!);
-  assert.deepEqual(memory.get(builds[0]!), ["build.a"]);
+  for (const build of builds) {
+    await memory.restore(build);
+    assert.deepEqual(memory.get(build), [build.buildId], build.buildId);
+  }
+  // Every one was still held: none was read back from the store.
+  assert.equal(reads.count, 0);
+});
+
+test("a build Core ended is let go here under every brief, and its next use reads the store again (t1125)", async () => {
+  const { store, reads } = countingBuildStateStore();
+  const { memory, persistence } = words(store);
+  const brief: WebNodeBuildKey = { ...BUILD, callScope: "brief-2" };
+  const other: WebNodeBuildKey = { ...BUILD, buildId: "build.two" };
+  for (const [build, word] of [[BUILD, "build"], [brief, "brief"], [other, "other"]] as const) {
+    memory.entry(build, () => []).push(word);
+    memory.saved(build);
+  }
+  await persistence.settled();
+
+  persistence.ended({ ...FLOW, buildId: "build.one" });
+  assert.equal(memory.get(BUILD), undefined);
+  assert.equal(memory.get(brief), undefined);
+  // Another build of the same Flow is not this one.
+  assert.deepEqual(memory.get(other), ["other"]);
+
+  // This store still holds the ended build's values, so the next use finds them there.
+  await memory.restore(BUILD);
+  await memory.restore(brief);
+  assert.equal(reads.count, 2);
+  assert.deepEqual(memory.get(BUILD), ["build"]);
+  assert.deepEqual(memory.get(brief), ["brief"]);
+});
+
+test("after Core's own end of a build, which drops its values, the build's next use finds nothing (t1125)", async () => {
+  const owner = coreBuildStateOwner();
+  const { memory, persistence } = words(coreBuildStateStore(owner));
+  const ended = { ...FLOW, buildId: "build.one" };
+  await owner.programs.automationStudio.domainBuildState.startBuild(ended);
+  memory.entry(BUILD, () => []).push("napkins");
+  memory.saved(BUILD);
+  await persistence.settled();
+
+  await owner.programs.automationStudio.domainBuildState.endBuild(ended);
+  persistence.ended(ended);
+  await memory.restore(BUILD);
+  assert.equal(memory.get(BUILD), undefined);
 });

@@ -8,4 +8,3 @@ export { recordedModelSide } from "./model-side.js";
 export { runRecordedReadCommand } from "./read-parity/index.js";
 export { runRecordedOracleCommand } from "./read-oracle/index.js";
 export type { RecordedAttemptArtifact, RecordedExchange, ReplayDivergence } from "./types.js";
-export { runRecordedReplayCommand, runRecordedCaptureCommand } from "./removed-commands.js";

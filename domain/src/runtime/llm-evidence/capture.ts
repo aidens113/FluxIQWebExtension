@@ -222,6 +222,14 @@ export type WebLlmEvidenceToolExecution = {
      */
     interruption?: true;
     /**
+     * The press took what was offered rather than declining or closing it, by
+     * this domain's reading of the capture it was made on
+     * (`./node-run/press-effect/took-offer.ts`). Core never makes such a step
+     * optional when a later replay does not find it. `true` only; never beside
+     * `interruption`.
+     */
+    tookOffer?: true;
+    /**
      * The step was written, not run: `core.run_node` with `write: true` checked
      * and resolved it as a live call would and stopped before its command
      * (`./node-run/written-step.ts`, t252 D1). `true` only, and only beside the

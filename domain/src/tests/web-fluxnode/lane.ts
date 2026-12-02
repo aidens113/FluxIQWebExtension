@@ -154,6 +154,8 @@ export async function webFluxNodeLane(options: WebFluxNodeLaneOptions) {
   const unscripted: string[] = [];
   /** The requests the script had no answer for, for a failing test to say what the run was asking. */
   const unscriptedRequests: AutomationStudioLlmTaskRequest[] = [];
+  /** The requests the judge was asked with, so a test can read what it was shown. */
+  const judgeRequests: AutomationStudioLlmTaskRequest[] = [];
   let running: string | undefined;
   const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2, estimatedCostUsd: 0 };
   const provider: AutomationStudioLlmProvider = {
@@ -167,6 +169,7 @@ export async function webFluxNodeLane(options: WebFluxNodeLaneOptions) {
       }
       if (request.taskKind === "loop_verification" && script.judged < script.judge.length) {
         asked.push({ taskKind: request.taskKind, source, scripted: true, at: Date.now() });
+        judgeRequests.push(request);
         const diagnosis = script.judge[script.judged]!;
         script.judged += 1;
         return { response: { kind: "diagnosis", summary: "Judged the run.", diagnosis }, usage };
@@ -192,7 +195,7 @@ export async function webFluxNodeLane(options: WebFluxNodeLaneOptions) {
   let drafted = 0;
 
   return {
-    fluxiq, page, commands, reconciled, asked, unscripted, unscriptedRequests, nativeRuntime,
+    fluxiq, page, commands, reconciled, asked, unscripted, unscriptedRequests, judgeRequests, nativeRuntime,
     /** The last few evidence entries the first unscripted request carried: what the run had just been told. */
     unscriptedTail(entries = 3, toolId?: string): string {
       const loop = (unscriptedRequests[0]?.context as { evidenceLoop?: { evidence?: Array<{ toolId?: unknown }> } } | undefined)?.evidenceLoop;

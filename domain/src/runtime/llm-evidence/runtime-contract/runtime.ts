@@ -8,9 +8,8 @@ import type {
   AutomationStudioFlowScriptExamples,
   AutomationStudioFlowScriptGuidance,
   AutomationStudioLlmDomainSystemInstructions,
-  AutomationStudioRuntimeTargetOverrideTarget
+  AutomationStudioDomainBuildStateBuild
 } from "fluxiq/automation";
-import type { WebTargetCheckFailedAction, WebTargetCheckValidation } from "./target-check";
 import type { JsonObject } from "fluxiq/core";
 import type { WebLlmEvidenceToolExecution, WebLlmEvidenceToolRequest } from "../capture";
 import type { WebLlmCallWords } from "../node-run";
@@ -124,9 +123,16 @@ export type WebAutomationLlmEvidenceRuntime = {
   stateDigestsOnCalls?: true;
   /** Private capture authority for continuing an ordered action list. */
   validateActionContinuation?: AutomationStudioLlmActionContinuation | undefined;
-  /** The page at a failure, as the model reads every page (`web-llm-page.v3`); the structured packet is retained for the target check. */
+  /** The page at a failure, as the model reads every page (`web-llm-page.v3`). */
   captureSanitizedFailureEvidence(input: WebLlmFailureEvidenceRequest): Promise<WebLlmPublishedPage>;
-  validateTargetOverrideEvidence(evidence: JsonObject, target: AutomationStudioRuntimeTargetOverrideTarget, failedAction: WebTargetCheckFailedAction): WebTargetCheckValidation;
+  /**
+   * Core's build-ended hook (Core `domain-build-state/build-ended.ts`, t1125):
+   * called once per build, after Core removed the build's values, however the
+   * build ended. Every memory this runtime held for the build in this process
+   * goes, and anything asked of it again is read from Core's store
+   * (`./node-run/build-state/`, `../../cleared-way-outs/`).
+   */
+  buildEnded(build: AutomationStudioDomainBuildStateBuild): Promise<void>;
   /**
    * What an extraction handle the detection tool issued stands for: the
    * `web.dom.extract_list` request, the page and the frame. The one way to turn
@@ -148,11 +154,6 @@ export type WebAutomationLlmEvidenceRuntime = {
    * (`plan-resolution/step-permission.ts`): a step that would lastingly do
    * something the run is not permitted answers `needs_permission`, and a step
    * that presses without saying what pressing would do is refused.
-   *
-   * A step a repair wrote comes with `handleEvidence`, the one packet its
-   * handles were issued in, and resolves from that packet alone
-   * (`plan-resolution/packet-targets.ts`, t429); a packet this runtime did not
-   * keep resolves nothing.
    */
-  resolvePlanNodeParameters(input: WebPlanNodeResolutionInput & { handleEvidence?: JsonObject | undefined }): Promise<WebPlanNodeResolution>;
+  resolvePlanNodeParameters(input: WebPlanNodeResolutionInput): Promise<WebPlanNodeResolution>;
 };

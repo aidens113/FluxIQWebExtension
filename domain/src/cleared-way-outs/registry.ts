@@ -26,6 +26,14 @@
 // Records written before t1124 as one list (`web.cleared-way-outs`) are still
 // read when a reference has no record of its own.
 //
+// **This process lets its copy go when the build ends** (t1125). A way out
+// outlives the build that pressed it, but this process needs its own copy only
+// while that build runs. When Core ends a build (the evidence runtime's
+// `buildEnded`, `../runtime/llm-evidence/tools.ts`), every way out of that
+// build's Flow that the Flow's record holds is let go here (`ended`), and the
+// Flow's next lookup reads the record (`find`). One the record failed to take,
+// or one kept with no Flow, has nowhere else to come back from, so it stays.
+//
 // **A failure is recorded, never swallowed** (t1124). This process's copy
 // still answers when a write fails or a stored copy is refused, but each such
 // failure is recorded under its Flow with its reason, as the build memories
@@ -62,13 +70,17 @@ export type WebAutomationClearedWayOuts = {
   settled(): Promise<void>;
   /** The failures recorded for `flow` since they were last taken, each once; taking them clears them. */
   failed(flow: WebAutomationClearedWayOutFlow): WebAutomationClearedWayOutFailure[];
+  /** Core ended `build`: once every write has gone out, each way out its Flow's record holds is let go here (header). */
+  ended(build: WebAutomationClearedWayOutFlow & { buildId: string }): Promise<void>;
 };
 
 export function createWebAutomationClearedWayOuts(buildState: () => AutomationStudioDomainBuildState | undefined = () => undefined): WebAutomationClearedWayOuts {
   const kept = new Map<string, WebAutomationClearedWayOut>();
   const writes = new Set<Promise<void>>();
   const failures = new Map<string, WebAutomationClearedWayOutFailure[]>();
-  const recorded = (flow: WebAutomationClearedWayOutFlow, error: unknown): void => {
+  // The references each Flow's record took, by Flow: what this process may let go when a build of that Flow ends.
+  const stored = new Map<string, Set<string>>();
+  const recorded =(flow: WebAutomationClearedWayOutFlow, error: unknown): void => {
     const slot = flowSlot(flow);
     const held = failures.get(slot) ?? [];
     const reason = reasonOf(error);
@@ -82,8 +94,11 @@ export function createWebAutomationClearedWayOuts(buildState: () => AutomationSt
       const store = flow === undefined ? undefined : buildState();
       if (flow !== undefined && store !== undefined) {
         const write = store.put({ projectId: flow.projectId, flowId: flow.flowId }, `${KEY_PREFIX}${reference}`, structuredClone(wayOut) as unknown as JsonValue)
-          // This process's copy still answers; the failure is recorded for the Flow's next call (header).
-          .catch((error: unknown) => recorded(flow, error));
+          .then(
+            () => { stored.set(flowSlot(flow), (stored.get(flowSlot(flow)) ?? new Set<string>()).add(reference)); },
+            // This process's copy still answers; the failure is recorded for the Flow's next call (header).
+            (error: unknown) => recorded(flow, error)
+          );
         writes.add(write);
         void write.finally(() => writes.delete(write));
       }
@@ -119,6 +134,12 @@ export function createWebAutomationClearedWayOuts(buildState: () => AutomationSt
       const held = failures.get(slot) ?? [];
       failures.delete(slot);
       return held;
+    },
+    async ended(build) {
+      while (writes.size > 0) await Promise.all([...writes]);
+      const slot = flowSlot(build);
+      for (const reference of stored.get(slot) ?? []) kept.delete(reference);
+      stored.delete(slot);
     }
   };
 }

@@ -9,13 +9,17 @@
 // restart. Each change is written through (`saved`); a fresh opening forgets
 // both copies (`forget`).
 //
-// Held per process for a bounded number of builds (`REMEMBERED_BUILDS` in
-// each), which is a cache and loses nothing: a build let go here stays in the
-// store, and is read back if it calls again. Core keeps a build's memories
-// whole until the engine ends the build (t1124).
+// Held for as long as the build runs, with no count of builds (t1125): when
+// Core ends a build it removes the build's values and tells this domain, and
+// every memory lets go of that build here, under every brief (`onEnded`,
+// `./persistence.ts`). Anything asked of it afterwards is read from the store
+// again. Until t1125 each memory held the 16 builds it served most recently
+// (`REMEMBERED_BUILDS`), so a process serving more builds at once let a
+// running build's memory go and read it back on its next call.
 
 import type { JsonValue } from "fluxiq/core";
 import { webNodeBuildSlot, type WebNodeBuildKey } from "./build-key";
+import { webNodeSlotOfEndedBuild } from "./ended-build";
 import type { WebNodeBuildStatePersistence } from "./persistence";
 
 export type WebNodeBuildMemory<T> = {
@@ -23,7 +27,7 @@ export type WebNodeBuildMemory<T> = {
   restore(build: WebNodeBuildKey): Promise<void>;
   /** `build`'s memory, or undefined when it has none. */
   get(build: WebNodeBuildKey): T | undefined;
-  /** `build`'s memory, made from `empty` when it has none, as the newest kept. */
+  /** `build`'s memory, made from `empty` when it has none. */
   entry(build: WebNodeBuildKey, empty: () => T): T;
   /** `build`'s memory changed: write it through. */
   saved(build: WebNodeBuildKey): void;
@@ -34,8 +38,6 @@ export type WebNodeBuildMemory<T> = {
 export function createWebNodeBuildMemory<T>(options: {
   /** The memory's name in the store, unique among this domain's memories. */
   name: string;
-  /** How many builds this process holds at once. */
-  bound: number;
   encode(memory: T): JsonValue;
   /** The memory a stored value holds, or undefined for a value that is not one. */
   decode(stored: JsonValue): T | undefined;
@@ -44,15 +46,11 @@ export function createWebNodeBuildMemory<T>(options: {
   const held = new Map<string, T>();
   // Builds whose stored copy this process has read, or knows is gone: never read again while held.
   const known = new Set<string>();
-  const newest = (slot: string, memory: T): void => {
-    held.delete(slot);
-    held.set(slot, memory);
-    for (const oldest of held.keys()) {
-      if (held.size <= options.bound) break;
-      held.delete(oldest);
-      known.delete(oldest);
-    }
-  };
+  // A build Core ended is let go here, under every brief, and its next use reads the store (header).
+  options.persistence?.onEnded((build) => {
+    for (const slot of [...held.keys()]) if (webNodeSlotOfEndedBuild(slot, build)) held.delete(slot);
+    for (const slot of [...known]) if (webNodeSlotOfEndedBuild(slot, build)) known.delete(slot);
+  });
   return {
     async restore(build) {
       const slot = webNodeBuildSlot(build);
@@ -61,13 +59,13 @@ export function createWebNodeBuildMemory<T>(options: {
       known.add(slot);
       if (stored === undefined || held.has(slot)) return;
       const memory = options.decode(stored);
-      if (memory !== undefined) newest(slot, memory);
+      if (memory !== undefined) held.set(slot, memory);
     },
     get: (build) => held.get(webNodeBuildSlot(build)),
     entry(build, empty) {
       const slot = webNodeBuildSlot(build);
       const memory = held.get(slot) ?? empty();
-      newest(slot, memory);
+      held.set(slot, memory);
       return memory;
     },
     saved(build) {

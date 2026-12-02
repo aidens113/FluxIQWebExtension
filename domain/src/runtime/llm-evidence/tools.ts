@@ -38,12 +38,10 @@ import { createWebNodeArrivals, createWebNodeHeldLiterals, createWebNodeOwnLayer
 import {
   createWebLlmTargetPackets,
   resolveWebPlanNodeParameters,
-  webLlmPrintedTargetHandles,
   WEB_LLM_ROW_CONTEXT_KEYS
 } from "./plan-resolution";
-import { publishedWebLlmPage, webLlmPageRetentionKey, webLlmResultRetentionKey, WEB_LLM_MODEL_VIEW_ALLOWANCE } from "./page-view";
+import { WEB_LLM_MODEL_VIEW_ALLOWANCE } from "./page-view";
 import { createWebLlmRetainedViews } from "./page-view/retained";
-import { createWebLlmShownPackets } from "./shown-packets";
 import { present } from "./present";
 import { webLlmFullPage } from "./full-page";
 import { observeWebLlmResult } from "./result-observation";
@@ -62,12 +60,10 @@ import {
 } from "./structure";
 import {
   sanitizeWebLlmSnapshotWithBindings,
-  WEB_LLM_EVIDENCE_SCHEMA_VERSION,
-  type WebLlmPageEvidence,
   type WebLlmSanitizeOptions,
   type WebLlmSnapshotBinding
 } from "./sanitize";
-import { projectWebRepairCandidates, validateWebRuntimeTargetOverrideEvidence } from "./target";
+import { projectWebRepairCandidates } from "./target";
 import { createWebLlmRepeatedRefusals } from "./repeated-refusal";
 import { recoverable, RecoverableToolRejection, rejectionDetail, toolRejection } from "./tool-rejection";
 import { boundedIdentifier, jsonRecord } from "./untrusted-json";
@@ -151,8 +147,8 @@ export function createWebAutomationLlmEvidenceRuntime(
     webStandingChoiceAt(targetPackets.resolveObservedOn({ projectId: input.projectId, flowId: input.flowId }, handle, snapshot.evidence.location));
   const stable = (request: WebLlmEvidenceToolRequest, binding: WebLlmSnapshotBinding): WebLlmSnapshotBinding =>
     stableHandles.restamp({ projectId: request.projectId, flowId: request.flowId }, binding);
-  // Every packet an authoring tool shows the model: kept for the next repair
-  // (`retain`), for the next press or detection, and for resolving the plan.
+  // Every packet an authoring tool shows the model: kept for the next press or
+  // detection, and for resolving the plan.
   const shown = (input: WebLlmEvidenceToolRequest, sessionId: string, snapshot: WebLlmSnapshotBinding): void => {
     returnedEvidence.set(evidenceScope(input, sessionId), snapshot);
     targetPackets.remember({ projectId: input.projectId, flowId: input.flowId }, snapshot);
@@ -167,34 +163,6 @@ export function createWebAutomationLlmEvidenceRuntime(
     targetPackets.rememberLook({ projectId: input.projectId, flowId: input.flowId }, snapshot);
     addresses.saw(webNodeBuildOf(input).build, snapshot);
     choices.seen(webNodeBuildOf(input).build, snapshot.evidence, chosenAt(input, snapshot));
-  };
-  // The structured packet behind every page a build's model was shown, found
-  // again by the page as the model read it (`./page-view/retention-key.ts`),
-  // because Core hands that page back to `validateTargetOverrideEvidence`
-  // without the project or flow it came from, and the page has no elements of
-  // its own to check a handle against. Kept for as long as the build may name
-  // them, never by a count (`./shown-packets/`, t1114). A run's failure pages
-  // are kept apart: a recovery's fresh opening starts its exploration over,
-  // never the failure it explores.
-  const failurePackets = createWebLlmShownPackets();
-  const toolPackets = createWebLlmShownPackets();
-  // `shownAs` is the result the model read the packet through when it was not
-  // the page itself -- a shown-more range, or the page with its source line --
-  // so a repair naming a handle from it finds the packet behind it. Core's fresh
-  // opening of a round starts the build's packets over, once for that call,
-  // as every other memory of the build does.
-  const retain = (scope: { projectId: string; flowId: string }, binding: WebLlmSnapshotBinding, shownAs?: JsonObject): WebLlmSnapshotBinding => {
-    const { build, opening } = webNodeBuildOf(scope);
-    const slot = webNodeBuildSlot(build);
-    const call = automationStudioEvidenceBuildScope();
-    if (opening === "fresh" && call !== undefined) toolPackets.startOver(slot, call);
-    toolPackets.keep(slot, binding, retentionKey(binding, shownAs));
-    return binding;
-  };
-  // The structured packet behind a page, search or description as the model read it. Equal keys describe equal pages, so a packet from either store fits.
-  const retainedFor = (evidence: JsonObject): WebLlmSnapshotBinding | undefined => {
-    const key = webLlmResultRetentionKey(evidence);
-    return key === undefined ? undefined : failurePackets.find(key) ?? toolPackets.find(key);
   };
   return {
     domainId: WEB_AUTOMATION_DOMAIN_ID,
@@ -221,7 +189,6 @@ export function createWebAutomationLlmEvidenceRuntime(
         capture: (request) => captureEvidence(gateway, selectSession(gateway.eligibleSessionIds()), { ...request, toolId: "core.full_page", value: {} }, request.signal, undefined, { includeHidden: true }),
         restamp: (request, binding) => stable({ ...request, toolId: "core.full_page", value: {} }, binding),
         keep: (request, binding, shownPage) => {
-          retain(request, binding, shownPage);
           looked({ ...request, toolId: "core.full_page", value: {} }, binding);
           targetPackets.printed({ projectId: request.projectId, flowId: request.flowId }, shownPage);
         }
@@ -247,7 +214,6 @@ export function createWebAutomationLlmEvidenceRuntime(
     harnessOptions: webAutomationRecoveryHarnessOptionBundle({
       gateway,
       scopePolicy: { kind: "same_scope" },
-      retainSelectors: (binding, shownAs, scope) => retain(scope, binding, shownAs),
       extractionHandles,
       restamp: (scope, binding) => {
         const numbered = stableHandles.restamp(scope, binding);
@@ -331,10 +297,6 @@ export function createWebAutomationLlmEvidenceRuntime(
         returned.answer = judged;
         const binding = returnedEvidence.get(evidenceScope(input, sessionId));
         judged.evidence = retainedViews.project({ projectId: input.projectId, flowId: input.flowId, sessionId }, judged.evidence, binding);
-        const evidence = judged.evidence;
-        if (binding && typeof evidence === "object" && evidence !== null && !Array.isArray(evidence) && evidence.pageView !== null && evidence.pageView !== undefined) {
-          retain(input, binding, judged.evidence as JsonObject);
-        }
         targetPackets.printed({ projectId: input.projectId, flowId: input.flowId }, judged.evidence, judged.resultReason === undefined ? undefined : input.value);
         return judged;
       };
@@ -352,8 +314,6 @@ export function createWebAutomationLlmEvidenceRuntime(
         if (input.toolId === "web.show_more") {
           const scope = { projectId: input.projectId, flowId: input.flowId, sessionId };
           const evidence = retainedViews.expand(scope, input.value);
-          const binding = retainedViews.binding(scope);
-          if (evidence.ok === true && binding) retain(input, binding, evidence);
           return answered(toolExecution(evidence, false, evidence.ok === true ? "web.show_more.shown" : String(evidence.code)));
         }
         if (input.toolId === WEB_LLM_RUN_NODE_TOOL_ID) {
@@ -362,7 +322,7 @@ export function createWebAutomationLlmEvidenceRuntime(
             sessionId,
             request: input,
             stores: { targets: targetPackets, extractions: extractionHandles },
-            restamp: (binding) => retain(input, stable(input, binding)),
+            restamp: (binding) => stable(input, binding),
             shown: (binding) => shown(input, sessionId, binding),
             looked: (binding) => looked(input, binding),
             arrivals,
@@ -395,7 +355,7 @@ export function createWebAutomationLlmEvidenceRuntime(
           // A refusal the page caused carries the page: it is shown like any
           // other packet, so the handles on it -- the dialog's close button --
           // can be pressed next.
-          const page = error.page === undefined ? undefined : retain(input, stable(input, error.page));
+          const page = error.page === undefined ? undefined : stable(input, error.page);
           if (page !== undefined) shown(input, sessionId, page);
           const refused = withCallStates(
             toolExecution(toolRejection(error.code, page?.evidence, error.detail), false, webLlmToolRejectionResultCode(error.code), undefined, undefined, undefined, error.failure, error.actionability),
@@ -429,10 +389,8 @@ export function createWebAutomationLlmEvidenceRuntime(
       boundedIdentifier(input.callId, "callId");
       const sessionId = selectSession(gateway.eligibleSessionIds());
       // A fresh capture, sanitized by the one path every packet goes through,
-      // and then thrown away. It is deliberately not `retain`ed and not `shown`:
-      // no model is ever given it, no handle it issues is ever resolvable, and
-      // letting it into the packet windows would age out a packet the model
-      // does read. No expected origin either -- an exploration action may
+      // and then thrown away. It is deliberately not `shown`: no model is ever
+      // given it, and no handle it issues is ever resolvable. No expected origin either -- an exploration action may
       // legitimately move the page, and this has to describe wherever it landed.
       const request = present<WebLlmEvidenceToolRequest>({
         referenceNow: undefined,
@@ -495,8 +453,7 @@ export function createWebAutomationLlmEvidenceRuntime(
       const payload = jsonRecord(result.payload, "web failure evidence action payload");
       // The whole page, as every packet is: a failure packet is no longer held
       // to a byte gate of its own (t200). It leaves as the compact view every
-      // page leaves as (t223); the structured packet is retained under that
-      // view's key, so the repair's target check reads the elements behind it.
+      // page leaves as (t223).
       const binding = sanitizeWebLlmSnapshotWithBindings(payload.snapshot, present<WebLlmSanitizeOptions>({
         expectedOrigin: undefined,
         // Core's failed-action identity is an attempt, a node and a definition
@@ -509,45 +466,23 @@ export function createWebAutomationLlmEvidenceRuntime(
         failedAction: { repairParameters: webFailureRepairParameters({ definitionId: input.failedAction.definitionId }) },
       }));
       binding.evidence.repairCandidates = projectWebRepairCandidates(binding.evidence.elements, { definitionId: input.failedAction.definitionId });
-      const publication = retainedViews.publish({ projectId: input.projectId, flowId: input.flowId, sessionId }, binding);
-      // Kept for the run it failed in, beside every other failure page of that
-      // run: a repair step may name any of them (`./shown-packets/`, t1114).
-      const failed = webNodeBuildSlot({ projectId: input.projectId, flowId: input.flowId, buildId: input.runId, callScope: undefined });
-      failurePackets.keep(failed, binding, retentionKey(binding, publication as unknown as JsonObject));
-      return publication;
-    },
-    validateTargetOverrideEvidence(evidence, target, failedAction) {
-      // A structured packet, as this domain handed them out before t223: its
-      // own elements are what the handle is checked against, with no selector
-      // hint, since no packet of that shape is retained any more.
-      if (evidence.schemaVersion === WEB_LLM_EVIDENCE_SCHEMA_VERSION && Array.isArray(evidence.elements)) {
-        return validateWebRuntimeTargetOverrideEvidence(evidence as WebLlmPageEvidence, target, failedAction, undefined);
-      }
-      // A page, search or description as the model read it. Judged before the
-      // target: one this runtime did not retain is not one it can check,
-      // whatever handles its text prints.
-      const retained = retainedFor(evidence);
-      if (retained === undefined) return { status: "absent", reason: "evidence_unrecognized" };
-      const checked = validateWebRuntimeTargetOverrideEvidence(retained.evidence, target, failedAction, retained.selectors, retained.drawings);
-      const printed = webLlmPrintedTargetHandles(evidence, new Set(retained.evidence.elements.map((element) => element.target)), "line_start");
-      if (checked.status === "resolved" && Object.values(target.handles ?? {}).some((handle) => !printed.has(canonicalWebLlmTargetHandle(handle) ?? handle))) return { status: "absent", reason: "handle_not_issued" };
-      return checked;
+      return retainedViews.publish({ projectId: input.projectId, flowId: input.flowId, sessionId }, binding);
     },
     resolveExtractionHandle(input) {
       return extractionHandles.resolve({ projectId: input.projectId, flowId: input.flowId }, input.handle);
     },
     resolvePlanNodeParameters(input) {
-      if (input.handleEvidence === undefined) return resolveWebPlanNodeParameters(input, { targets: targetPackets, extractions: extractionHandles });
-      // A repair's step, from the one packet its model was shown (t429). A
-      // packet this runtime did not keep -- let go, edited, or never issued --
-      // gives its handles no meaning, and the step is refused, never saved raw.
-      const retained = retainedFor(input.handleEvidence);
-      if (retained === undefined) return Promise.resolve({ status: "refused", issueCodes: ["web.handle.unknown"] });
-      const scope = { projectId: input.projectId, flowId: input.flowId };
-      const targets = createWebLlmTargetPackets({ publication: "explicit" });
-      targets.remember(scope, retained);
-      targets.printed(scope, input.handleEvidence);
-      return resolveWebPlanNodeParameters(input, { targets, extractions: extractionHandles });
+      return resolveWebPlanNodeParameters(input, { targets: targetPackets, extractions: extractionHandles });
+    },
+    // Core ended a build, after removing its values from the store (t1125,
+    // Core `domain-build-state/build-ended.ts`): every memory this process held
+    // for it goes -- the build memories, the build's repeated-refusal counts,
+    // and this process's copy of the ways out its Flow's record holds -- and
+    // anything asked of it again is read from the store.
+    async buildEnded(build) {
+      persistence.ended(build);
+      repeatedRefusals.ended(build);
+      await clearedWayOuts.ended(build);
     },
   };
 }
@@ -581,11 +516,6 @@ function eligibleWebSessionIds(fluxiq: FluxIQ, alsoDeclaring?: string): string[]
     .filter((session) => leased === undefined ? session.managedHostId === undefined : session.sessionId === leased)
     .filter((session) => isEligibleWebSession(session, alsoDeclaring))
     .map((session) => session.sessionId);
-}
-
-/** The key a packet is found again by: the result the model read it through, else the page as published. */
-function retentionKey(binding: WebLlmSnapshotBinding, shownAs: JsonObject | undefined): string {
-  return webLlmResultRetentionKey(shownAs) ?? webLlmPageRetentionKey(publishedWebLlmPage(binding.evidence));
 }
 
 function evidenceScope(input: WebLlmEvidenceToolRequest, sessionId: string): string {
