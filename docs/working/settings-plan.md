@@ -51,7 +51,7 @@ Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, w
 - **Not done:** all of it. Nothing is built.
 - **Next:**
   1. The access question is with the user (Open Questions 1).
-  2. E1 starts on a paired task; the Core paired document exists (`../!FluxIQ/docs/working/settings-plan.md`).
+  2. E1 is running as t1133 (`fxwork/t1133/`, brief `settings-plan/briefs/t1133-e1.md` in its tree); the Core paired document exists (`../!FluxIQ/docs/working/settings-plan.md`).
   3. Phases E1 to E3 are serial (contracts, then the runtime, then the file).
   4. E4 (the FluxNode service), E6 (the SDK) and E8 (server-only settings) can then run in parallel: they touch disjoint files.
   5. E5 (the engine readers) follows E4.

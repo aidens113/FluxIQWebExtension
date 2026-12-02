@@ -11,6 +11,7 @@ Related: [full-page-model-input-plan.md](./full-page-model-input-plan.md) (phase
 
 ## Current State
 
+- **Phase 2 running as t1134 (2026-12-02, `fxwork/t1134/`, brief `environment-definition-plan/briefs/t1134-supervisor.md` in its tree):** the web onto `defineEnvironment` (Core-minted ids, the domain's handles, scorer and renderer go), `$row` bindings, act-only completion, the offline act guard and the `controlIntent` companion t1125 found. No backward compatibility; no multi-environment serving.
 - **The user's direction (2026-11-30), recorded in both AGENTS.md files:**
   1. "we need to completely remove ALL mentions of web related stuff from core ... this will be used on many platforms such as mobile, pc, and other custom clients"; "Core should really be able to autoamte ANY environment! Given simply the input environment data ..., available output actions, results from actions, and input->output mappings for the recording".
   2. Scope: "when i said any mention of web i meant in the logical core parts obviously not the control panel".

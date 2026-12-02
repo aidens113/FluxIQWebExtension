@@ -44,7 +44,7 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
     - dead code removed; 60 deleted-but-live Core test files restored; the SDK gains `allowUnencryptedConnection`.
     - Measured: web job-board 4 / 0 / 0 / 0 calls (unchanged); the new toggle proof 4 / 0 / 0.
     - Lead's decision: Carry on while a run waits for a person carries the same attempt on (t1114 B14), accepted.
-  - **Follow-ups round 2 (next task):** a replay of work already done ends `stopped` after 1 call instead of returning the result; a restart with withheld secret inputs ends `failed` and must instead wait for the person to give them again; 42 Core tests still drive the removed service door; the judge gets no separate before page.
+  - **Follow-ups round 2 (running as t1130, `fxwork/t1130/`, brief `fluxnode-only-plan/briefs/t1130-supervisor.md` in its tree; the API-key screen runs beside it as t1132):** a replay of work already done ends `stopped` after 1 call instead of returning the result; a restart with withheld secret inputs ends `failed` and must instead wait for the person to give them again; 42 Core tests still drive the removed service door; the judge gets no separate before page.
   - **Lead's decisions on phase B's questions, not the user's words:**
     - Members import a Flow into their own home project only.
     - A long API-key run moves to the person's newer valid session, re-checked at each key release.
