@@ -1,139 +1,90 @@
-// A durable (required-mode) web command whose answer never came is asked about
-// by command id before its outcome is called unknown (state-aware recovery
-// plan C8, B3; t427), exactly as an ordinary command is: the browser's kept
-// result is the command's answer, so the act is never pressed a second time
-// and the run carries on; `not_seen` is a failure that did nothing, so the
-// step is made again under a new attempt; anything uncertain stops the run
-// with the ledger `unknown`, and nothing is pressed again.
+// A web command whose answer never came is asked about by command id before its outcome is called unknown
+// (state-aware recovery plan C8, B3; t427): the browser's kept result is the command's answer, so the act is never
+// pressed a second time and the run carries on; `not_seen` is a failure that did nothing, so the step is made again
+// under a new attempt; anything uncertain stops the replay with the outcome unknown, and nothing is pressed again.
 //
-// A synthetic real SQL/service/gateway fixture, as `./required-context.ts`:
-// no browser, provider or user data.
+// Since t1114 a saved Flow runs only as a FluxNode replay (the one way into Core's engine), and Core no longer runs
+// a step in a separate "required" command mode: every web command is reconciled the same way. So the case that
+// proved "an ordinary (not required) run is reconciled too" is the first case now, and was removed as a duplicate.
+//
+// A synthetic real SQL/service/gateway fixture (`../../tests/web-fluxnode/`): no browser, provider or user data.
+// The saved Flow is the job-board fixture's: press "Search jobs", then save the first job listed.
 
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import test from "node:test";
-import { FluxIQ } from "fluxiq";
-import { CLIENT_GATEWAY_PROTOCOL_VERSION, type ClientGatewayClientMessage, type ClientGatewayReconcileAnswer } from "fluxiq/client-gateway";
-import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
-import { AutomationStudioNativeNodeRuntime } from "fluxiq/automation";
-import { createWebAutomationOutputNodeImplementationBundle, createWebAutomationOutputNodeManifest } from "../../output-nodes";
-import { createWebAutomationDomainIo } from "../web-automation-io";
-import { createWebAutomationRuntimeAdapter } from "../../runtime";
+import type { JsonObject } from "fluxiq/core";
+import { jobBoardSaveJobExport, webFluxNodeLane, type WebClientReconcileReply } from "../../tests/web-fluxnode";
 
-type ReconcileReply = Omit<ClientGatewayReconcileAnswer, "commandId">;
-
-test("a lost durable press the browser kept is taken from its kept result and never pressed again", async () => {
+test("a lost press the browser kept is taken from its kept result and never pressed again", { timeout: 300_000 }, async () => {
   const run = await lostFirstAnswerRun((commandId) => ({ state: "landed", result: { commandId, status: "succeeded", payload: { clicked: true } } }));
-  assert.equal(run.status, "succeeded", run.message);
-  assert.deepEqual(run.pressed, ["first", "second"]);
+  assert.equal(run.status, "achieved", run.detail);
+  assert.deepEqual(run.pressed, ["#search", "#save-1"]);
   assert.equal(run.asked, 1);
+  assert.equal(run.modelCalls, 0);
 });
 
-test("a lost durable press the browser never received is made again under a new attempt", async () => {
+test("a lost press the browser never received is made again under a new attempt", { timeout: 300_000 }, async () => {
   const run = await lostFirstAnswerRun(() => ({ state: "not_seen" }));
-  assert.equal(run.status, "succeeded", run.message);
-  assert.deepEqual(run.pressed, ["first", "first", "second"]);
+  assert.equal(run.status, "achieved", run.detail);
+  assert.deepEqual(run.pressed, ["#search", "#search", "#save-1"]);
   assert.equal(run.asked, 1);
+  assert.equal(run.modelCalls, 0);
 });
 
-test("a lost durable press nobody can vouch for stops the run as Outcome uncertain, is never pressed again, and keeps its page check", async () => {
+test("a lost press nobody can vouch for stops the replay as Outcome uncertain and is never pressed again", { timeout: 300_000 }, async () => {
   const run = await lostFirstAnswerRun(() => ({ state: "unknown" }));
-  assert.equal(run.status, "failed", run.message);
-  assert.equal(run.failureCode, "run.outcome_uncertain");
-  assert.match(run.message ?? "", /^Outcome uncertain: .*Nothing on the page shows whether the step took effect/u);
-  assert.deepEqual(run.pressed, ["first"]);
+  assert.notEqual(run.status, "achieved", run.detail);
+  // The replay stopped at the press; what the attempt did after it (its exploration, stopped at its first decision) pressed nothing.
+  assert.deepEqual(run.pressed, ["#search"]);
   assert.equal(run.asked, 1);
-  // The node declares no expected state, so the page check could not tell.
-  assert.deepEqual(run.first, { failureCode: "executor.required_outcome_unknown", effectCheck: "unknown" });
+  assert.match(run.flowRuns, /outcome_uncertain|outcome_unknown/u, "the replayed step's record names the unknown outcome");
 });
 
-test("an ordinary (not required) run on the same runtime path is reconciled too, before the runtime gives up", async () => {
-  const run = await lostFirstAnswerRun((commandId) => ({ state: "landed", result: { commandId, status: "succeeded", payload: { clicked: true } } }), false);
-  assert.equal(run.status, "succeeded", run.message);
-  assert.deepEqual(run.pressed, ["first", "second"]);
-  assert.equal(run.asked, 1);
-});
-
-test("a kept durable result accepts actionability inside the old open payload without another press or raw mutation", async () => {
+test("a kept result accepts actionability inside the old open payload without another press or raw mutation", { timeout: 300_000 }, async () => {
   const actionability = Object.freeze({ actionable: false, cause: "covered" } as const);
   const payload = Object.freeze({ clicked: true, actionability });
   const before = JSON.stringify(payload);
-  const run = await lostFirstAnswerRun((commandId) => ({ state: "landed", result: { commandId, status: "succeeded", payload } }));
-  assert.equal(run.status, "succeeded", run.message);
-  assert.deepEqual(run.pressed, ["first", "second"]);
+  const run = await lostFirstAnswerRun((commandId) => ({ state: "landed", result: { commandId, status: "succeeded", payload } as unknown as JsonObject }));
+  assert.equal(run.status, "achieved", run.detail);
+  assert.deepEqual(run.pressed, ["#search", "#save-1"]);
   assert.equal(run.asked, 1);
   assert.equal(JSON.stringify(payload), before);
 });
 
 /**
- * A required run (an ordinary one with `required` false) of `first -> second`,
- * each a press. The browser loses its answer to the first command it is sent
- * and answers every later one; asked what became of a command, it answers
- * `reply`.
+ * A FluxNode replay of the fixture's two presses. The browser loses its answer to the first press it is sent and
+ * answers every later command; asked what became of a command, it answers `reply`. A press the browser kept moves
+ * the page as a press would.
  */
-async function lostFirstAnswerRun(reply: (commandId: string) => ReconcileReply, required = true): Promise<{ status: string; message: string | undefined; failureCode?: string | undefined; first?: { failureCode: string | undefined; effectCheck: string | undefined }; pressed: string[]; asked: number }> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "t427-durable-reconcile-"));
-  const create = () => FluxIQ.create({ rootDir: root, domainId: WEB_AUTOMATION_DOMAIN_ID, loadEnv: false, modelProvidersEnabled: false });
-  const bootstrap = create();
+async function lostFirstAnswerRun(reply: (commandId: string) => WebClientReconcileReply): Promise<{ status: string; detail: string; pressed: string[]; asked: number; modelCalls: number; flowRuns: string }> {
+  let lost: string | undefined;
+  let losing = false;
+  const lane = await webFluxNodeLane({
+    label: "t427-durable-reconcile", actionTypes: ["web.dom.click", "web.dom.capture_snapshot", "web.browser.navigate"], capabilityMetadata: { answersReconcile: true },
+    answer: (command) => {
+      if (!losing || lost !== undefined || command.actionType !== "web.dom.click") return undefined;
+      lost = command.commandId;
+      return "lost";
+    },
+    reconcile: (commandId) => {
+      const answer = reply(commandId);
+      if (answer.state === "landed" && commandId === lost) lane.page.apply("web.dom.click", { selector: "#search" });
+      return answer;
+    }
+  });
   try {
-    await bootstrap.setup();
-  } finally {
-    await bootstrap.close();
-  }
-  const fluxiq = create();
-  const gateway = fluxiq.programs.clientGateway;
-  const pressed: string[] = [];
-  let asked = 0;
-  try {
-    fluxiq.io.register(createWebAutomationDomainIo(fluxiq));
-    fluxiq.programs.automationStudio.bindNativeNodeRuntime(new AutomationStudioNativeNodeRuntime().register(createWebAutomationOutputNodeManifest(), createWebAutomationOutputNodeImplementationBundle()));
-    // The runtime path, which a web Flow run takes: it sends the node's own timeout as the command's and bounds the wait itself.
-    fluxiq.runtime.registerAdapter(createWebAutomationRuntimeAdapter({ fluxiq }));
-    const answer = (sessionId: string, message: Pick<ClientGatewayClientMessage, "type" | "payload">) => {
-      const sent = { ...message, id: `synthetic.${message.type}.${Math.random()}`, protocolVersion: CLIENT_GATEWAY_PROTOCOL_VERSION, timestamp: Date.now() } as ClientGatewayClientMessage;
-      setTimeout(() => void gateway.receive(sessionId, sent), 1);
+    const { spec, flow } = await jobBoardSaveJobExport(lane, "job-board.save-reconciled");
+    await lane.importFlow(flow, spec);
+    losing = true;
+    const { runId, result } = await lane.run({ name: spec.name, inputs: {} });
+    const evidence = await lane.evidence(runId);
+    return {
+      status: result.status, detail: JSON.stringify(result),
+      pressed: lane.commands.filter((command) => command.actionType === "web.dom.click").map((command) => String(command.parameters.selector)),
+      asked: lane.reconciled.length, modelCalls: result.cost.calls,
+      flowRuns: JSON.stringify(evidence.attempts.map((attempt) => (attempt as { flowRuns?: unknown }).flowRuns))
     };
-    const client = gateway.connect({ socket: { send: (raw) => {
-      const message = JSON.parse(raw);
-      if (message.type === "server.reconcile_command") {
-        asked += 1;
-        answer(client.sessionId, { type: "client.reconcile_result", payload: { commandId: message.payload.commandId, ...reply(message.payload.commandId) } });
-        return;
-      }
-      if (message.type !== "server.execute_action") return;
-      pressed.push(String(message.payload.parameters?.selector ?? "").replace("#", ""));
-      if (pressed.length === 1) return;
-      answer(client.sessionId, { type: "client.action_result", payload: { commandId: message.payload.commandId, status: "succeeded", payload: { clicked: true } } });
-    } } });
-    await gateway.receive(client.sessionId, { id: "hello", protocolVersion: CLIENT_GATEWAY_PROTOCOL_VERSION, timestamp: Date.now(), type: "client.hello", payload: { clientId: "synthetic.web", clientType: "extension", capabilities: [{ id: "web.actions", kind: "action", actionTypes: ["web.dom.click"], metadata: { domainId: WEB_AUTOMATION_DOMAIN_ID, answersReconcile: true } }] } });
-    const pairing = gateway.snapshot().pairings.find((item) => item.requestedBySessionId === client.sessionId)!;
-    await gateway.approvePairing(pairing.pairingCode, { approvedByUserId: "synthetic.user" });
-    const program = fluxiq.programs.automationStudio;
-    const project = await program.createProject({ name: "Synthetic durable reconcile", domainId: WEB_AUTOMATION_DOMAIN_ID });
-    // A Flow runs only under its written task (Core t519), saved the way a person writes one.
-    await program.createFlow({ projectId: project.id, flowId: "flow.synthetic.web", name: "Synthetic" });
-    await program.saveFlowGenerationInstruction({ projectId: project.id, flowId: "flow.synthetic.web", instruction: "Press the two buttons in order." });
-    const flow = {
-      schemaVersion: "0.1" as const, flowId: "flow.synthetic.web", ownerKind: "routine" as const, ownerId: "routine.synthetic", name: "Synthetic", createdAt: 1, updatedAt: 1,
-      nodes: ["first", "second"].map((id) => ({ id, definitionId: "builtin.policy.action", parameterValues: { outputId: "web.dom.click", parameters: { selector: `#${id}` }, timeoutMs: 200 } })),
-      edges: [{ id: "next", sourceNodeId: "first", sourcePortId: "success", targetNodeId: "second", targetPortId: "in" }]
-    };
-    // The executor's retry pause does not hold the process open by itself; this does, for the run's length.
-    const keepAlive = setInterval(() => undefined, 1_000);
-    const ended = await program.runRuntimeSession({ projectId: project.id, flow, ...(required ? { commandOutcomeMode: "required" as const } : {}) }).then(
-      (session) => {
-        const first = session.trace?.attempts.find((attempt) => attempt.nodeId === "first");
-        return { status: session.status, message: session.trace?.message, failureCode: session.trace?.failure?.code, ...(first ? { first: { failureCode: first.failure?.code, effectCheck: first.effectCheck?.result } } : {}) };
-      },
-      (error: unknown) => ({ status: "threw", message: error instanceof Error ? error.message : String(error) })
-    ).finally(() => clearInterval(keepAlive));
-    return { ...ended, pressed, asked };
   } finally {
-    await fluxiq.close();
-    const owned = path.resolve(root);
-    if (path.dirname(owned) !== path.resolve(os.tmpdir()) || !path.basename(owned).startsWith("t427-durable-reconcile-")) throw new Error("nonowned cleanup");
-    await rm(owned, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    await lane.close();
   }
 }

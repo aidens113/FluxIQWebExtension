@@ -5,7 +5,8 @@
 // what it did to the pressed control's own choice -- read once
 // (`./chosen-state.ts`), said as a sentence (`./choice.ts`) and stated to the
 // draft as the control and the way it flipped (`./toggle.ts`) -- whether it
-// answered a layer that then went (`./answered-layer.ts`) or cleared one that
+// answered a layer that then went (`./answered-layer.ts`), unless it took what
+// that layer offered (`./took-offer.ts`, t1114), or cleared one that
 // covered the page (`./cleared-layer.ts`, t787), which item of a
 // repeating list it acted on (`./acted-on.ts`, t504), for a press the page
 // refused, the line the page answered with (`./notice.ts`), and, for a press
@@ -32,6 +33,7 @@ export { webPressSettled, type WebPressSettled, type WebPressSettleSteps } from 
 export { webPressedControlWords } from "./press-words";
 export { webPageUnchanged } from "./unchanged-page";
 export { webPageOwnChanges, webPressSelfChangeWatch } from "./self-change";
+export { webPressTookOffer } from "./took-offer";
 export { webPressToggle } from "./toggle";
 export { webPressToggleSignature, type WebPressToggleOutput } from "./toggle-signature";
 export { webPressMayRepeat } from "./repeat-press";

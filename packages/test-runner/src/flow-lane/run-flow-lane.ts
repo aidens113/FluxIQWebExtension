@@ -11,12 +11,13 @@ import { flowLaneObservation, type RunLaneObservation } from "./lane-observation
 import { extractionMismatchReport, extractionStepMismatches, type ExtractionDisclosureRule, type ExtractionMismatchReport } from "../run-expectations/index.js";
 import { approveRecordingFlowProposal, assertProposalCoversRecording, createRecordingFlowProposal, type RecordingFlowProposal } from "./recording-flow-proposal.js";
 import { refuseRecordingOnlyFlow } from "./recording-only/index.js";
-import { executeRecordedFlowRun, type PersistedFlowLlmExecution, type PersistedFlowRunControl, type PersistedFlowRunOutcome } from "./persisted-flow-run.js";
+import type { PersistedFlowLlmExecution, PersistedFlowRunOutcome } from "./persisted-flow-run.js";
 import { absorbedEveryFailure, assertRecoveryAsDeclared, recoveryAttribution, recoveryAttributionSnapshot, type RunRecoveryAttribution } from "./recovery-attribution.js";
 import { resetScenarioLab } from "./reset-scenario-lab.js";
 import type { RecordingProposalControl } from "./recording-flow-proposal.js";
 
-export type FlowLaneControl = PersistedFlowRunControl & RecordingProposalControl;
+/** The lane is retired (`runFlowLane` refuses); a recording-made Flow is no FluxNode's, so it could not be run through one anyway. */
+export type FlowLaneControl = RecordingProposalControl;
 
 export type FlowLaneInput = {
   control: FlowLaneControl;

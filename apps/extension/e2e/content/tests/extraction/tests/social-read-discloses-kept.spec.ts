@@ -13,10 +13,13 @@
 // `discloseText` in t752's unit C, the default since its unit C2, because such a
 // kept row was always refused, so no read that passed before reads differently.
 //
+// The run-result judge check this spec once ended with (an unsupported no held as
+// unsure) proved Core's result verifier, which no longer exists, and nothing of the
+// content script; it was removed with it.
+//
 // Rows are chosen by feed position, so the spec names no post, author or text
 // of the fixture (the pattern of `social-kept-row-disclosure.spec.ts`).
 
-import { verifyAutomationStudioRunResult, type AutomationStudioLlmProvider, type AutomationStudioRunResultSummary } from "fluxiq/automation";
 import { expect, test } from "../../../index.js";
 import type { ContentHarness } from "../../../index.js";
 
@@ -106,39 +109,6 @@ test("a read with no parameter leaves the collapsed post its condition drops unt
   expect(await isCollapsed(long), "the kept long post's own See more was pressed").toBe(false);
   for (const row of collapsed.slice(1)) expect(await isCollapsed(row.position!), `post ${row.position} the read dropped stays collapsed`).toBe(true);
   expect((reply as { extraction?: { disclosedRows?: number } }).extraction?.disclosedRows, "the summary counts the one row the read opened").toBe(1);
-
-  // The very rows proved whole above are the answer. A scripted judge objects
-  // to a reading method an earlier judge advised, naming no output defect.
-  // The real Core verifier must hold that unsupported no as unsure.
-  const summary: AutomationStudioRunResultSummary = {
-    schemaVersion: "automation-studio.run-result-summary.v1", totalRecordCount: records.length,
-    totalRefusedCount: 0, totalRowsMissingRequired: 0, recordSetCount: 1, withheld: false,
-    recordSets: [{ datasetId: "answer", recordCount: records.length, refusedCount: 0, truncated: false,
-      columns: ["position", "post", "description"], columnsWithheld: false, rowsChecked: records.length,
-      rowsMissingRequired: 0, missingRequiredColumns: [], sampleRows: records }],
-    flowShape: [{ nodeId: "read", definitionId: "extract_list" }],
-    earlierAdvice: [{ revision: 1, verdict: "no", advice: "Read each kept row's full text in the same read.",
-      followed: "changed", said: "Revision 2 changed the read named by the earlier judge." }]
-  };
-  let calls = 0;
-  const provider: AutomationStudioLlmProvider = {
-    metadata: { provider: "mock", model: "provider-free" }, estimateCostUsd: () => 0,
-    runTask: async (request) => {
-      calls += 1;
-      expect(request.context.resultSummary?.earlierAdvice).toBeDefined();
-      return { response: { kind: "diagnosis", summary: "Scripted consistency check", diagnosis: {
-        answersRequest: "no", observed: "The same read opens text, a method an earlier judge advised.",
-        changed: "Use a separate pass instead.", defects: []
-      } }, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2, estimatedCostUsd: 0 } };
-    }
-  };
-  const judged = await verifyAutomationStudioRunResult({ projectId: "diagnostic", flowId: "feed-read", runId: "build-test.consistency",
-    summary, instructions: [{ schemaVersion: "0.1", instructionId: "goal", title: "Goal",
-      body: `Return the posts at feed positions ${kept.join(", ")}, with position, post link and whole description.`,
-      scope: { kind: "flow", projectId: "diagnostic", flowId: "feed-read" }, priority: 1, status: "active",
-      requirement: "required", createdAt: 1, updatedAt: 1 }], deniedEvidenceKeys: [], provider, confirmAnswer: true });
-  expect(calls).toBe(4);
-  expect(judged.outcome).toMatchObject({ verdict: "unsure", unsupportedNo: { reasked: true } });
 
   console.info("read-discloses-kept", JSON.stringify({ rows: rows.length, collapsedAtStart: collapsed.length, kept: records.length, tookMs, disclosedRows: (reply as { extraction?: { disclosedRows?: number } }).extraction?.disclosedRows ?? null }));
 });

@@ -1,6 +1,6 @@
 import type { AttemptStandIn } from "@fluxiq-web-extension/test-contracts";
 import type { LastingView, SiteBaseline } from "../site-change/index.js";
-import type { CreatedFlowBuild } from "../build-proposal.js";
+import type { LabRunEvidence } from "../../fluxnode-run/index.js";
 import type { CreatedFlowDatasetSource } from "../judgement.js";
 
 /**
@@ -42,8 +42,8 @@ export type CreatedFlowAnswerStage = Readonly<{
   /** The site as the attempt found it, read just before it acts. */
   readBaseline(): Promise<SiteBaseline>;
   readSiteView(): Promise<LastingView>;
-  /** The attempt's stored rows, with no Flow run needed; `null` when it stored none anywhere the Lab can read. */
-  readStoredRows(build: CreatedFlowBuild | undefined): Promise<CreatedFlowDatasetSource | null>;
+  /** The attempt's stored rows, from its FluxNode run's evidence; `null` when it stored none anywhere the Lab can read. */
+  readStoredRows(run: LabRunEvidence | undefined): Promise<CreatedFlowDatasetSource | null>;
   chat: ChatAnswerPort;
   /** Declared secret values: a shown answer holding one fails, and they are compared, never kept. */
   secretValues: readonly string[];

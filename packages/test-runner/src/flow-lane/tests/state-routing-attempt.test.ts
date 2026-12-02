@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { executeRecordedFlowRun, type PersistedFlowRunControl } from "../persisted-flow-run.js";
 import { stateRoutingAttemptOf } from "../state-routing-attempt.js";
+import { outcomeOfDetail } from "./support/index.js";
 
 // Core's run detail says what the runtime made of the page when a step could
 // not run (`!FluxIQ` `service/summaries/state-routing.ts`, t250). A failed step
@@ -10,16 +10,7 @@ import { stateRoutingAttemptOf } from "../state-routing-attempt.js";
 
 const attempt = (overrides: Record<string, unknown> = {}) => ({ attemptId: "store.attempt.1", nodeId: "node.store", definitionId: "builtin.policy.action", order: 0, status: "failed", route: "failed", startedAt: 1_000, finishedAt: 1_030, ...overrides });
 
-function control(actionAttempts: unknown[]): PersistedFlowRunControl {
-  return {
-    selectExistingContext: async () => undefined,
-    startPersistedFlow: async () => ({ runId: "run.one" }),
-    runPersistedFlow: async () => ({ session: { runId: "run.one", status: "failed" } }),
-    automationStudioCall: async () => ({ runDetail: { summary: { runId: "run.one", status: "failed" }, actionAttempts, interventions: [] } }),
-  } as unknown as PersistedFlowRunControl;
-}
-
-const run = async (actionAttempts: unknown[]) => await executeRecordedFlowRun(control(actionAttempts), { projectId: "project.web", flowId: "flow.new", facilityRunId: "run-lab", actionTypes: new Map([["node.store", "web.dom.click"]]) });
+const run = async (actionAttempts: unknown[]) => await outcomeOfDetail({ summary: { runId: "run.one", status: "failed" }, actionAttempts, interventions: [] }, { actionTypes: new Map([["node.store", "web.dom.click"]]) });
 
 test("each closed shape is kept with the attempt's epoch-ms span", () => {
   for (const outcome of ["no_match", "unobserved", "no_pre_states"]) {

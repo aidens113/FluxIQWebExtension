@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { assertAutomationStudioFlowScriptGuidance, renderAutomationStudioFlowScriptFormat } from "fluxiq/automation";
+import { assertAutomationStudioFlowScriptGuidance } from "fluxiq/automation";
 import type { WebLlmEvidenceGateway } from "../../capture";
 import { createWebAutomationLlmEvidenceRuntime } from "../../tools";
 import { WEB_FLOW_SCRIPT_EXAMPLES } from "../../script-examples";
@@ -31,26 +31,10 @@ test("the actual web runtime supplies guidance independently of examples without
   const runtime = createWebAutomationLlmEvidenceRuntime(gateway);
   assert.equal(runtime.flowScriptGuidance, WEB_FLOW_SCRIPT_GUIDANCE);
   assert.deepEqual(assertAutomationStudioFlowScriptGuidance(runtime.flowScriptGuidance, runtime.domainId), WEB_FLOW_SCRIPT_GUIDANCE);
-  const first = renderAutomationStudioFlowScriptFormat(runtime.flowScriptExamples, runtime.flowScriptGuidance);
-  const second = renderAutomationStudioFlowScriptFormat(undefined, runtime.flowScriptGuidance);
+  // Core's renderer of the act section went with its script format (t1114); what stays checkable here is
+  // that the guidance is supplied apart from the examples, so the examples never carry the paragraphs.
   for (const paragraph of WEB_FLOW_SCRIPT_CONTROL_OPERATIONS) {
-    assert.ok(first.act.includes(paragraph));
-    assert.ok(second.act.includes(paragraph));
-    assert.equal(first.act.split(paragraph).length, 2);
+    assert.ok(!WEB_FLOW_SCRIPT_EXAMPLES.act!.join("\n").includes(paragraph));
   }
   assert.equal(executions, 0);
-});
-
-test("web examples alone never infer operation guidance", () => {
-  const generic = renderAutomationStudioFlowScriptFormat();
-  const examplesOnly = renderAutomationStudioFlowScriptFormat(WEB_FLOW_SCRIPT_EXAMPLES);
-  for (const paragraph of WEB_FLOW_SCRIPT_CONTROL_OPERATIONS) {
-    assert.ok(!generic.act.includes(paragraph));
-    assert.ok(!examplesOnly.act.includes(paragraph));
-  }
-  for (const guidance of [
-    { version: "empty-1" },
-    { version: "empty-1", act: {} },
-    { version: "empty-1", act: { controlOperations: [] } }
-  ]) assert.deepEqual(renderAutomationStudioFlowScriptFormat(undefined, guidance), generic);
 });

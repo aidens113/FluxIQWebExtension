@@ -311,6 +311,27 @@ export const CONFIG = {
       ],
       reason: "Every call that reaches a browser tab must pass the tab gate, which refuses FluxIQ's own pages before anything is sent, injected, captured or done there.",
       remedy: "Use the gated call from apps/extension/src/background/tab-gate (sendTabMessage, executeInTab, captureWindow, activateTab, navigateTab, reloadTab, goBackInTab, closeTab, openTab), or tabReads() for get, query and tab events."
+    },
+    {
+      // "FLUXNODES ARE THE ONLY WAY TO USE FLUXIQ CORE PERIOD" (user, 2026-11-30). Mirrors Core's engine-entry
+      // entry: no code here names the removed build and run endpoints or the engine's entry methods. Nothing is
+      // allowed, and tests are left out of the rule's reading no more than in Core (`tests: false`).
+      name: "Core engine entry",
+      names: [/^generateFlowBootstrapAdaptation$/, /^runRuntimeSession$/, /^startRuntimeSession$/],
+      // Written as pattern literals, which the rule never reads, so this file names no endpoint in a string.
+      strings: [
+        /(?:^|\/)generate-flow-bootstrap-adaptation(?:$|[/?#])/, /(?:^|\/)cancel-flow-bootstrap(?:$|[/?#])/,
+        /(?:^|\/)get-flow-bootstrap-generation-readiness(?:$|[/?#])/, /(?:^|\/)get-flow-bootstrap-failure(?:$|[/?#])/,
+        /(?:^|\/)start-runtime-session(?:$|[/?#])/, /(?:^|\/)run-runtime-session(?:$|[/?#])/,
+        /(?:^|\/)cancel-runtime-session(?:$|[/?#])/, /(?:^|\/)pause-runtime-session(?:$|[/?#])/,
+        /(?:^|\/)resume-runtime-session(?:$|[/?#])/, /(?:^|\/)get-runtime-run-control(?:$|[/?#])/,
+        /(?:^|\/)run-project-part(?:$|[/?#])/, /(?:^|\/)replay-policy-against-recording(?:$|[/?#])/,
+        /(?:^|\/)run-task-again(?:$|[/?#])/, /(?:^|\/)carry-on-task-attempt(?:$|[/?#])/
+      ],
+      allow: [],
+      tests: false,
+      reason: "FluxNodes are the only way into FluxIQ Core's build and run engine (user, 2026-11-30): this repository reaches Core through @fluxiq/sdk and the FluxNode API, and the endpoints that once started, stopped or steered engine work outside a FluxNode are gone.",
+      remedy: "Start, resume or stop a FluxNode run through @fluxiq/sdk instead."
     }
   ],
 

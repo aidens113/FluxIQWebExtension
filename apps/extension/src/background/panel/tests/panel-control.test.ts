@@ -13,6 +13,7 @@ import { ACTIVITY_MESSAGES, type ActivityOverlayPreference, type ExtensionActivi
 import { RUNTIME_MESSAGES } from "../../../shared/constants";
 import type { ExtensionStatus, FluxIQSettings, PanelRelayResponse } from "../../../shared/protocol";
 import { handlePanelControl, type PanelControlDeps } from "../panel-control";
+import { fakeClient } from "../fluxnode-run/tests/fake-client";
 
 // The fake is put back after the test: one left defined without `writable`
 // makes every later `globalThis.chrome = ...` in the same run throw "Cannot
@@ -35,6 +36,7 @@ const PANEL_TYPES = [
   RUNTIME_MESSAGES.panelConversationAnswer,
   RUNTIME_MESSAGES.panelFlowHumannessSet,
   RUNTIME_MESSAGES.panelTaskHumannessSet,
+  RUNTIME_MESSAGES.panelFluxNodeRun,
   RUNTIME_MESSAGES.panelStopRun,
   RUNTIME_MESSAGES.panelTakeOverRun,
   RUNTIME_MESSAGES.panelHandBackRun,
@@ -60,7 +62,13 @@ function harness(settings: FluxIQSettings = baseSettings, policy: AutomationStud
   const calls: Array<{ endpoint: string; payload: Record<string, unknown> }> = [];
   const overlays: ActivityOverlayPreference[] = [];
   const activityState = (overlay: ActivityOverlayPreference): ExtensionActivityState => ({ current: null, display: null, recent: [], overlay, live: true });
+  const sdk = fakeClient({ running: ["run-9"] });
   const deps: PanelControlDeps = {
+    clientSessionId: () => "gw-1",
+    fluxNode: async () => {
+      touched.push("fluxNode");
+      return sdk.client;
+    },
     relay: {
       call: async (endpoint, payload) => {
         touched.push("call");
@@ -115,7 +123,7 @@ function harness(settings: FluxIQSettings = baseSettings, policy: AutomationStud
       }
     }
   };
-  return { deps, touched, applied, opened, calls, overlays, stored: () => stored };
+  return { deps, touched, applied, opened, calls, sdkCalls: sdk.calls, overlays, stored: () => stored };
 }
 
 test("only the side panel and the popup may send any of the panel requests; every other sender is refused before anything is touched", async (t) => {
@@ -258,7 +266,7 @@ test("automation deep links preserve the HTTP(S) restriction", async (t) => {
   }
 });
 
-test("the conversation and Stop messages reach Core through the relay, and Core's payload comes back unchanged", async (t) => {
+test("the conversation messages reach Core through the relay, and Core's payload comes back unchanged", async (t) => {
   installChrome(t);
   const h = harness();
   assert.deepEqual(await handlePanelControl({ type: RUNTIME_MESSAGES.panelConversationRead, kind: "list" }, sidepanel, h.deps), {
@@ -267,25 +275,27 @@ test("the conversation and Stop messages reach Core through the relay, and Core'
   assert.deepEqual(await handlePanelControl({ type: RUNTIME_MESSAGES.panelConversationAnswer, askId: "ask-1", kind: "approve" }, sidepanel, h.deps), {
     handled: true, response: { ok: true, payload: { from: "answer-ask" } }
   });
-  assert.deepEqual(await handlePanelControl({ type: RUNTIME_MESSAGES.panelStopRun, runId: "run-1" }, popup, h.deps), {
-    handled: true, response: { ok: true, payload: { from: "cancel-runtime-session" } }
-  });
-  assert.deepEqual(h.calls.map((entry) => entry.endpoint), ["list-conversations", "answer-ask", "cancel-runtime-session"]);
+  assert.deepEqual(h.calls.map((entry) => entry.endpoint), ["list-conversations", "answer-ask"]);
 });
 
-test("Take over and Hand back reach Core's pause and resume like Stop does, and Core's payload comes back unchanged", async (t) => {
+test("Stop, Take over and Hand back are FluxNode run calls through the SDK client, and call no Core program endpoint", async (t) => {
   installChrome(t);
   const h = harness();
-  assert.deepEqual(await handlePanelControl({ type: RUNTIME_MESSAGES.panelTakeOverRun, runId: "run-1" }, sidepanel, h.deps), {
-    handled: true, response: { ok: true, payload: { from: "pause-runtime-session" } }
+  assert.deepEqual(await handlePanelControl({ type: RUNTIME_MESSAGES.panelStopRun, runId: "run-1" }, popup, h.deps), {
+    handled: true, response: { ok: true, payload: { stopped: ["run-1"], cancellationRequested: true } }
   });
-  assert.deepEqual(await handlePanelControl({ type: RUNTIME_MESSAGES.panelHandBackRun, runId: "run-1" }, popup, h.deps), {
-    handled: true, response: { ok: true, payload: { from: "resume-runtime-session" } }
-  });
-  assert.deepEqual(h.calls.map((entry) => [entry.endpoint, entry.payload.takeControl ?? entry.payload.afterManualAction]), [
-    ["pause-runtime-session", true],
-    ["resume-runtime-session", true]
-  ]);
+  assert.deepEqual(await handlePanelControl({ type: RUNTIME_MESSAGES.panelTakeOverRun, runId: "run-1" }, sidepanel, h.deps), { handled: true, response: { ok: true, payload: {} } });
+  assert.deepEqual(await handlePanelControl({ type: RUNTIME_MESSAGES.panelHandBackRun, runId: "run-1" }, popup, h.deps), { handled: true, response: { ok: true, payload: {} } });
+  assert.deepEqual(h.sdkCalls, [["stop", "run-1", "Stopped from the browser extension."], ["control", "run-1", "take_over"], ["control", "run-1", "hand_back"]]);
+  assert.deepEqual(h.calls, []);
+});
+
+test("a FluxNode run call from the panel reaches the client with the project the browser holds and its client gateway session id", async (t) => {
+  installChrome(t);
+  const h = harness();
+  const reply = await handlePanelControl({ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "task.a" } }, sidepanel, h.deps);
+  assert.deepEqual(reply, { handled: true, response: { ok: true, payload: { runId: "run-1", name: "task.a" } } });
+  assert.deepEqual(h.sdkCalls, [["startRun", { name: "task.a", context: { home: { projectId: "project-1" }, clientSessionId: "gw-1" } }]]);
 });
 
 test("the panel reads the live activity state and sets the overlay preference", async (t) => {

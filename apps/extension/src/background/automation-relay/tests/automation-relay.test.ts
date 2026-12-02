@@ -56,20 +56,19 @@ test("the automations list reads Flows, then their newest runs, and joins nothin
   ]);
 });
 
-test("a run sends only the project, the Flow and the repair intent; a test of a generated Flow sends no intent", async () => {
+const FROM_THE_CHAT = "Ask for it in the chat and FluxIQ runs it there, where you can follow it.";
+
+test("a run from the list calls no Core endpoint: it says to ask in the chat, where the FluxNode run is followed", async () => {
   const h = harness();
-  await h.send({ type: AUTOMATION_PANEL_MESSAGES.runAutomation, flowId: "flow-1", flow: { nodes: [] }, runIntent: "build_and_adapt", permittedConsequences: ["move_money"], inputs: { password: "x" } });
-  await h.send({ type: AUTOMATION_PANEL_MESSAGES.testGeneratedAutomation, flowId: "flow-2", proposalId: "p" });
-  assert.deepEqual(h.calls.map((call) => [call.endpoint, call.payload]), [
-    ["run-runtime-session", { projectId: "project-1", flowId: "flow-1", runIntent: "explore_and_adapt" }]
-  ]);
-  assert.deepEqual(await h.send({ type: AUTOMATION_PANEL_MESSAGES.runAutomation }), { ok: false, code: "invalid_request", error: "That request is missing its flowId." });
+  const reply = await h.send({ type: AUTOMATION_PANEL_MESSAGES.runAutomation, flowId: "flow-1", flow: { nodes: [] }, runIntent: "build_and_adapt", inputs: { password: "x" } });
+  assert.deepEqual(reply, { ok: false, code: "failed", error: FROM_THE_CHAT });
+  assert.equal(h.calls.length, 0);
 });
 
-test("a run never carries a humanness of the browser's own: Core resolves it from the Flow, the task and the person's starting value", async () => {
+test("a test of a generated Flow stays retired and calls nothing", async () => {
   const h = harness();
-  await h.send({ type: AUTOMATION_PANEL_MESSAGES.runAutomation, flowId: "flow-1", humanness: 40 });
-  assert.equal("humanness" in (h.calls[0]?.payload ?? {}), false);
+  assert.equal((await h.send({ type: AUTOMATION_PANEL_MESSAGES.testGeneratedAutomation, flowId: "flow-2", proposalId: "p" })).ok, false);
+  assert.equal(h.calls.length, 0);
 });
 
 test("the starting humanness is one get-my-preferences with an empty body on identity-access, answered as a number or null", async () => {
@@ -212,32 +211,6 @@ test("tasks are listed, renamed and forgotten with exactly the fields each needs
     assert.equal((await h.send(asked)).ok, false);
   }
   assert.equal(h.calls.length, 3);
-});
-
-test("a carry-on sends Core exactly the attempt and the amount, and no stray field reaches it", async () => {
-  const h = harness({ "carry-on-task-attempt": { ok: true, payload: { attemptId: "a1", budgetUsd: 1 } } });
-  assert.deepEqual(await h.send({ type: AUTOMATION_PANEL_MESSAGES.carryOnTaskAttempt, projectId: "project-7", attemptId: "a1", addUsd: 0, flowId: "flow-x", authoringMode: "candidate", authSessionId: "s" }), { ok: true, payload: { attemptId: "a1", budgetUsd: 1 } });
-  await h.send({ type: AUTOMATION_PANEL_MESSAGES.carryOnTaskAttempt, attemptId: "a1", addUsd: 0.5 });
-  assert.deepEqual(h.calls.map((call) => [call.endpoint, call.payload]), [
-    ["carry-on-task-attempt", { projectId: "project-7", attemptId: "a1", addUsd: 0 }],
-    ["carry-on-task-attempt", { projectId: "project-1", attemptId: "a1", addUsd: 0.5 }]
-  ]);
-});
-
-test("a run again sends Core exactly the project and the task, and no stray field reaches it", async () => {
-  const h = harness({ "run-task-again": { ok: true, payload: { attemptId: "a2" } } });
-  assert.deepEqual(await h.send({ type: AUTOMATION_PANEL_MESSAGES.runTaskAgain, projectId: "project-7", taskId: "task.1", flowId: "flow-x", askedAgain: true, authoringMode: "candidate", startLocation: "https://elsewhere.example/" }), { ok: true, payload: { attemptId: "a2" } });
-  assert.equal((await h.send({ type: AUTOMATION_PANEL_MESSAGES.runTaskAgain })).ok, false);
-  assert.deepEqual(h.calls.map((call) => [call.endpoint, call.payload]), [["run-task-again", { projectId: "project-7", taskId: "task.1" }]]);
-});
-
-test("a carry-on without an attempt, or with an amount that is not zero or more, never reaches Core", async () => {
-  const h = harness();
-  assert.equal((await h.send({ type: AUTOMATION_PANEL_MESSAGES.carryOnTaskAttempt, addUsd: 1 })).ok, false);
-  for (const addUsd of [undefined, "1", -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-    assert.deepEqual(await h.send({ type: AUTOMATION_PANEL_MESSAGES.carryOnTaskAttempt, attemptId: "a1", addUsd }), { ok: false, code: "invalid_request", error: "That request must say how much budget to add, zero or more." }, String(addUsd));
-  }
-  assert.equal(h.calls.length, 0);
 });
 
 test("model readiness asks the secret-keys program and keeps only kind, provider and enabled", async () => {

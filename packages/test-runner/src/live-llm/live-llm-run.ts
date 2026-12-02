@@ -1,32 +1,27 @@
 // One live provider run, from the parsed command line to the attested result.
 //
-// The runner owns a scenario run; it should not also own the Flow's LLM
-// settings, the credential's provenance, or the arithmetic of a budget. All of
-// that lives here, behind three moments the runner does understand: begin one
-// before anything starts, ready the Flow the lane just built (or is about to
-// build) for the model, and settle the accounting once the provider work is
-// done. A model call needs no grant; the only thing a run carries is its
-// intent and the consequences the operator permitted (`--llm-permit`).
+// The runner owns a scenario run; it should not also own the credential's
+// provenance or the arithmetic of a budget. All of that lives here, behind the
+// moments the runner does understand: begin one before anything starts, put
+// the run's key where the person's client reads it, and settle each FluxNode
+// run the lane followed from that run's own evidence. A model call needs no
+// grant, and a FluxNode run carries no operator permit: a lasting act is asked
+// about in the chat and answered there by the Lab's person.
 
 import { type LlmActionConsequence, type LlmExecutionProfile, type LlmUsage } from "@fluxiq-web-extension/test-contracts";
-import type { ExistingRunDetail } from "../existing-fluxiq-control.js";
 import { RunnerFailure } from "../failure.js";
-import { withSettledBuild, type CreatedFlowBuild, type CreatedFlowBuildLlm, type CreatedFlowSettledBuild, type PersistedFlowLlmExecution } from "../flow-lane/index.js";
-import { authorizeFlowLiveLlmExecution, installLiveLlmSessionKey, type LiveLlmAuthorizationControl } from "./authorize-flow.js";
+import type { LabRunEvidence } from "../flow-lane/index.js";
+import { installLiveLlmSessionKey, type LiveLlmAuthorizationControl } from "./authorize-flow.js";
 import { assertLiveLlmBudgetHeld } from "./budget.js";
 import { liveLlmBudgetFindings, type LiveLlmBudgetFinding } from "./budget/index.js";
-import { budgetOverProductFailure } from "./budget-over-product-failure.js";
 import { assertProviderCallsAsDeclared, type DeclaredProviderCalls } from "./declared-provider-calls.js";
-import { liveLlmBuildUsage } from "./build-usage.js";
 import { liveLlmBuildCostCeilingUsd } from "./build-cost-ceiling.js";
 import { liveLlmCoreDefaultModel } from "./core-default-model.js";
-import { labAuthoringModeValue } from "./authoring-mode-env.js";
-import { readLiveLlmExploration, type LiveLlmExplorationControl, type LiveLlmExplorationRecord } from "./exploration-record.js";
+import { liveLlmFluxNodeRunRecord, liveLlmFluxNodeUsage, type LiveLlmFluxNodeRunRecord } from "./fluxnode-usage.js";
 import { assertLiveLlmLaunchable, planLiveLlmExecution, type LiveLlmPlan } from "./live-llm-plan.js";
 import { assertLlmMaxCostWithinCeiling } from "./max-cost-within-ceiling.js";
-import { liveLlmObservedUsage, type LiveLlmObservedUsage } from "./observed-usage.js";
+import type { LiveLlmObservedUsage } from "./observed-usage.js";
 import { resolveLiveLlmProviderCredential, type LiveLlmProviderCredential } from "./provider-credential.js";
-import { readLiveLlmReauthor, type LiveLlmReauthorRecord } from "./reauthor-record.js";
 import { liveLlmRunSpend, type LiveLlmFlowSpendControl, type LiveLlmRunSpend } from "./flow-spend.js";
 import { LiveLlmFlowSpendReader } from "./spend-reader.js";
 import { stepLogObservedCalls } from "./call-rows.js";
@@ -36,14 +31,14 @@ import type { ProviderFailureRequestBounds } from "../provider-failure/index.js"
 export type LiveLlmRunCredentials = { projectId?: string; authorizationPassword?: string; authorizationPin?: string };
 /** The bundle, as far as this module needs one. */
 export type LiveLlmRunBundle = { writeStructured(bundlePath: string, value: unknown): Promise<unknown> };
-/**
- * What a settlement reads the run back through: the parsed detail for the
- * accounting, the raw call for the exploration record, which lives in
- * `metadata.recoveryTrace` and does not survive the client's parser, and the
- * Flow's spend as Core's purse recorded it (`./flow-spend.ts`).
- */
-type LiveLlmRunDetailReader = { getRunDetail(projectId: string, runId: string): Promise<ExistingRunDetail> } & LiveLlmExplorationControl & LiveLlmFlowSpendControl;
 type LiveLlmPublish = (details: Record<string, unknown>) => Promise<unknown>;
+
+/**
+ * Where a settlement reads the Flow's purse (`get-flow-spend`, `./flow-spend.ts`): the run's
+ * control, and the project its Flow lives in. Absent, the purse is reported unknown and the
+ * run's own evidence is the whole account.
+ */
+export type LiveLlmFluxNodeSettlementScope = { control?: LiveLlmFlowSpendControl & object; projectId?: string };
 
 /**
  * Plans and credentials a live run, or refuses. Every refusal fails closed: a
@@ -72,7 +67,7 @@ export async function beginLiveLlmRun(input: {
   const buildCostCeilingUsd = liveLlmBuildCostCeilingUsd(input.repositoryRoot, sources.args, sources.environment);
   // A typed --llm-max-cost-usd above that ceiling is refused, never clamped in silence.
   assertLlmMaxCostWithinCeiling(sources.args, buildCostCeilingUsd);
-  const plan = planLiveLlmExecution(input.profile, buildCostCeilingUsd, liveLlmCoreDefaultModel(sources.args), labAuthoringModeValue(sources.args));
+  const plan = planLiveLlmExecution(input.profile, buildCostCeilingUsd, liveLlmCoreDefaultModel(sources.args));
   assertLiveLlmLaunchable(plan);
   if (input.targetMode !== "isolated" && input.targetMode !== "persistent-isolated") {
     throw new RunnerFailure("fixture.invalid", `A live LLM run needs a Core this runner owns, and the ${input.targetMode} target's is not; use --target isolated or persistent-isolated`);
@@ -81,89 +76,14 @@ export async function beginLiveLlmRun(input: {
   return new LiveLlmRun(plan, credential);
 }
 
-/**
- * The intent a created Flow's playback runs with: `explore_and_adapt`, which
- * explores the page and tries its repair live.
- *
- * It was `diagnose_and_adapt` -- which only ever proposes a target override and
- * never executes one. The narrow intent had become the thing blocking every
- * repair: the route that takes a wrong answer back into exploration accepts
- * `explore_and_adapt` only, so under `diagnose_and_adapt` a run that answered
- * wrongly was diagnosed and then refused -- three times in
- * run-mug2h8ur-8aa317b6, with 15 of its 26 calls and $1.99 of its $2 unspent.
- */
-const CREATED_FLOW_REPAIR_PURPOSE = "explore_and_adapt" satisfies PersistedFlowLlmExecution["intent"];
-
-/**
- * What Core's result verification did on one run, as `snapshots/live-llm.json`
- * states it: the status and verdict words Core recorded, and every
- * verification call the run detail itemizes.
- *
- * Core asks whether a finished run's result answers the request, and asks a
- * `does not answer` once more with the same evidence. Those calls are paid
- * for, but they are made after the run and outside its run budget, so the
- * per-call lines and Core's accounting do not list them; until this record, a
- * bundle never said they happened (`w2-save-and-replay.md`). They are read
- * from the run's interventions, which Core marks
- * `metadata.source: "verifyAutomationStudioRunResult"`.
- *
- * Counts, closed-vocabulary words and token figures only. Core's `reason` is
- * a sentence and is left behind, as the exploration record leaves its own.
- */
-type LiveLlmVerificationRecord = {
-  /** `run-detail` when Core recorded a verification, `absent` when it recorded none, `unreadable` when the detail could not be read. */
-  source: "run-detail" | "absent" | "unreadable";
-  /** Core's `resultVerification.status`: `confirmed`, `refuted`, `unverified` or `no_result`. */
-  status: string | null;
-  basis: string | null;
-  code: string | null;
-  /** The verdict each call reached, in order, as Core recorded them. */
-  verdicts: string[];
-  /** Core's own count of the calls, where it recorded one. */
-  recordedCalls: number | null;
-  /** Verification calls the run detail itemizes. */
-  calls: number;
-  interventions: LiveLlmVerificationCall[];
-  totalEstimatedCostUsd: number;
-};
-
-type LiveLlmVerificationCall = {
-  /** 1 for the first call, 2 for the repeat of a `does not answer`. */
-  check: number | null;
-  requestId: string | null;
-  validationOk: boolean | null;
-  inputTokens: number | null;
-  outputTokens: number | null;
-  totalTokens: number | null;
-  estimatedCostUsd: number | null;
-};
-
-const VERIFICATION_SOURCE = "verifyAutomationStudioRunResult";
-const VERIFICATION_WORD = /^[a-z][a-z0-9_.:-]{1,127}$/u;
-const NO_VERIFICATION: LiveLlmVerificationRecord = { source: "absent", status: null, basis: null, code: null, verdicts: [], recordedCalls: null, calls: 0, interventions: [], totalEstimatedCostUsd: 0 };
+/** One settled FluxNode run: its record for the snapshot, and its usage as the budget reads it. */
+type SettledFluxNodeRun = { record: LiveLlmFluxNodeRunRecord; observed: LiveLlmObservedUsage };
 
 export class LiveLlmRun {
-  private observed: LiveLlmObservedUsage | undefined;
-  /** What the bounded exploration did, read at settlement; `undefined` before that. */
-  private exploration: LiveLlmExplorationRecord | undefined;
-  /** What Core's result verification did on the settled run; `undefined` before that. */
-  private verification: LiveLlmVerificationRecord | undefined;
-  /** What the settled run's re-author spent, from Core's record of it; `undefined` before that. */
-  private reauthor: LiveLlmReauthorRecord | undefined;
-  /** A created Flow's build record, kept so the repair's settlement rewrites the snapshot with it. */
-  private buildRecord: CreatedFlowBuild | undefined;
-  /** What settlements noticed that is not a failure (`reservation-findings.ts`), by phase; written to the snapshot and the settle event. */
-  private findings: Array<LiveLlmBudgetFinding & { phase: "build" | "repair" }> = [];
-  /**
-   * Where the build record's `instructedConsequences` came from: Core's build
-   * record -- its proposal or, for a build that left none, its failure
-   * diagnostic (t728) -- or neither. The Lab no longer reads it from the step
-   * log: Core publishes it on both records.
-   */
-  private instructedFrom: "proposal" | "failure_diagnostic" | null = null;
-  /** Whether a created Flow's playback was readied for the model, and what that run spent; `undefined` before it settled. */
-  private repairPrepared = false;
-  private repairObserved: LiveLlmObservedUsage | undefined;
+  /** Every FluxNode run settled so far, in the order the lane followed them. */
+  private readonly settled: SettledFluxNodeRun[] = [];
+  /** What settlements noticed that is not a failure (`reservation-findings.ts`), by run. */
+  private findings: Array<LiveLlmBudgetFinding & { runId: string }> = [];
   /** The run's step log (`steps/`), where Core writes every provider call; `undefined` for a run that keeps none. */
   private stepLogDirectory: string | undefined;
   /** The run's Flow, and its spend as Core's purse records it (`./spend-reader.ts`). */
@@ -176,13 +96,13 @@ export class LiveLlmRun {
   constructor(private readonly plan: LiveLlmPlan, private readonly credential: LiveLlmProviderCredential) {
     this.runSpend = liveLlmRunSpend(null, plan.maxTotalEstimatedCostUsd, "not_settled");
   }
-  /** The authoring mode the run's Core was started in (`./authoring-mode-env.ts`). */
+  /** The authoring mode the run's Core was started in: answer-first, the only one (`../environment.ts`). */
   get coreAuthoringMode(): LiveLlmPlan["coreAuthoringMode"] { return this.plan.coreAuthoringMode; }
 
   /**
    * Where Core logs this run's model and tool steps (`FLUXIQ_LLM_STEP_LOG_DIR`).
    * Every settlement lists the calls it holds, one row each (`call-rows.ts`);
-   * the run's totals are Core's purse's, never the log's (`flow-spend.ts`).
+   * the run's totals are Core's, never the log's.
    */
   readStepLogFrom(stepsDirectory: string): void {
     this.stepLogDirectory = stepsDirectory;
@@ -194,89 +114,55 @@ export class LiveLlmRun {
   }
 
   /**
-   * Refuses, before anything starts, what a build typed into the extension's
-   * chat cannot honor. The chat sends no operator permit with the build -- a
+   * Refuses, before anything starts, what a FluxNode run started from the
+   * extension's chat cannot honor. The chat sends no operator permit -- a
    * lasting act is asked about in the thread and answered there, by the Lab's
-   * person at the task's point -- and Core's chat builds a new Flow on its own
-   * default model. A run that permitted a consequence or chose another model
-   * would be measuring something it never asked for.
-   *
-   * **The model.** That default is what the Lab gave the run's Core
-   * (`plan.coreDefaultModel`, `FLUXIQ_LLM_DEFAULT_MODEL` from `--llm-model`,
-   * `./default-model-env.ts`), so a chat build runs on the run's model exactly
-   * when the two are equal; `--llm-model deepseek-v4-pro` gives Core that
-   * default, and the build runs on it.
-   *
-   * **The per-build ceiling.** Every build is held to one ceiling however it is
-   * started: Core's run cost ceiling as the Lab passed it to the run's Core
-   * (`plan.buildCostCeilingUsd`, `FLUXIQ_LLM_RUN_COST_CEILING_USD`), lowered by the
-   * Flow's own `maxEstimatedCostUsdPerRun` (`loop-limits/flow-bootstrap-
-   * evidence-loop.ts`, computed in `service.ts` for every
-   * `generate-flow-bootstrap-adaptation`, which is the call the chat's
-   * `flow.createHere` makes too). This run's ceiling is the same function of
-   * `--llm-max-cost-usd` (`live-llm-plan.ts`), and the direct build writes it
-   * onto the Flow. A chat build's Flow is made inside Core's command, so a
-   * ceiling the operator lowered has no Flow to be written onto and would not
-   * hold: the build would run to Core's own. Refused here, so the number a run
-   * reports as its ceiling is always the one the build was held to.
+   * person at the task's point -- and Core runs a new FluxNode on the default
+   * model the run's Core was started with (`plan.coreDefaultModel`,
+   * `FLUXIQ_LLM_DEFAULT_MODEL` from `--llm-model`, `./default-model-env.ts`)
+   * and under its per-build ceiling (`FLUXIQ_LLM_RUN_COST_CEILING_USD`). A run
+   * that permitted a consequence, chose another model or named a lower ceiling
+   * would be measuring something the chat never asked for.
    */
   assertChatBuildable(): void {
     if (!this.createsFlow) return;
-    const direct = "or pass --direct-api-build for a test-only run that is never counted as a pass";
+    const direct = "or pass --direct-api-build for a test-only run, started by the Lab through the SDK, that is never counted as a pass";
     if (this.plan.permittedConsequences.length > 0) {
-      throw new RunnerFailure("fixture.invalid", `--llm-permit ${this.plan.permittedConsequences.join(",")} cannot reach a build started from the extension's chat: the chat sends no permit, and the Lab's person answers FluxIQ's question at the task's permission point instead. Leave it out, ${direct}`);
+      throw new RunnerFailure("fixture.invalid", `--llm-permit ${this.plan.permittedConsequences.join(",")} cannot reach a FluxNode run started from the extension's chat: the chat sends no permit, and the Lab's person answers FluxIQ's question at the task's permission point instead. Leave it out, ${direct}`);
     }
     if (this.plan.model !== this.plan.coreDefaultModel) {
-      throw new RunnerFailure("fixture.invalid", `A build started from the extension's chat runs on the default model the run's Core was started with (${this.plan.coreDefaultModel}), not ${this.plan.model}. Pass --llm-model ${this.plan.model} so the Lab starts Core on it, ${direct}`);
+      throw new RunnerFailure("fixture.invalid", `A FluxNode run started from the extension's chat runs on the default model the run's Core was started with (${this.plan.coreDefaultModel}), not ${this.plan.model}. Pass --llm-model ${this.plan.model} so the Lab starts Core on it, ${direct}`);
     }
     const ceiling = this.plan.buildCostCeilingUsd;
     if (this.plan.maxTotalEstimatedCostUsd !== ceiling) {
-      throw new RunnerFailure("fixture.invalid", `A build started from the extension's chat is held to FluxIQ's per-build ceiling of $${ceiling}, and --llm-max-cost-usd ${this.plan.maxTotalEstimatedCostUsd} cannot reach the Flow the chat makes. Pass --llm-max-cost-usd ${ceiling} or --llm-cost-ceiling-usd ${this.plan.maxTotalEstimatedCostUsd}, ${direct}`);
+      throw new RunnerFailure("fixture.invalid", `A FluxNode run started from the extension's chat is held to FluxIQ's per-build ceiling of $${ceiling}, and --llm-max-cost-usd ${this.plan.maxTotalEstimatedCostUsd} cannot reach the run the chat starts. Pass --llm-max-cost-usd ${ceiling} or --llm-cost-ceiling-usd ${this.plan.maxTotalEstimatedCostUsd}, ${direct}`);
     }
   }
 
   /**
-   * The created-Flow lane's chat build hook: puts the run's key in the
-   * person's Secret Keys, so the build the extension's chat starts -- on the
-   * person's own unlocked session -- can reach the provider. The owning topology
-   * has already supplied its resolved Lab allowance to Core before startup;
-   * settlement independently checks the build against the same authorization.
+   * Puts the run's key in the person's Secret Keys, so every FluxNode run the
+   * person's client starts -- from the chat or through the SDK, on the person's
+   * own session -- can reach the provider. A connected client has model access
+   * (2026-11-14), so this is the only setup a run needs; a run whose key is
+   * missing ends `waiting_for_person` with `waitingReason: "setup"`, which the
+   * lane reports as a setup failure.
    */
   chatBuildAuthorizer(control: LiveLlmAuthorizationControl, core: LiveLlmRunCredentials): () => Promise<void> {
     return async () => {
       if (this.plan.purpose !== "build_and_adapt") throw new RunnerFailure("fixture.invalid", `A ${this.plan.purpose} run cannot build a Flow`);
-      this.assertChatBuildable();
       if (!core.authorizationPassword) throw new RunnerFailure("environment.missing", "A live LLM run needs the account password its Core was bootstrapped with, and this topology published none");
-      // The chat makes its Flow inside Core's command; the project's Flows now are what tells settlement which one it made.
-      if (core.projectId) await this.flowSpend.beforeChatBuild(control, core.projectId);
       await installLiveLlmSessionKey(control, { plan: this.plan, credentialValue: this.credential.value, authorizationPassword: core.authorizationPassword, ...(core.authorizationPin ? { authorizationPin: core.authorizationPin } : {}) });
     };
   }
 
-  /**
-   * Whether this run repairs a Flow that failed, and so whether the repair it
-   * produced can be approved, applied and replayed: `adapt`, which proposes one
-   * target override, `repair`, which explores first and whose patch Core may
-   * execute, and `create-flow`, whose built Flow's playback runs with
-   * `explore_and_adapt`. A diagnosis changes nothing, so it does not qualify.
-   */
-  get repairsFlow(): boolean {
-    return this.repairPurpose === "diagnose_and_adapt" || this.repairPurpose === "explore_and_adapt";
+  /** The purse a FluxNode the Lab defines itself (a direct run) is given: the run's whole-build allowance (`--llm-max-cost-usd`, held to Core's ceiling). */
+  get fluxNodeBudgetUsd(): number {
+    return this.plan.maxTotalEstimatedCostUsd;
   }
 
-  /**
-   * The task that produced a repair, and the intent it was produced under, for
-   * the repair lane's record. A `create-flow` run's repair comes from its
-   * playback, not its build, so `describe()`'s `build_and_adapt` would name the
-   * wrong one.
-   */
-  describeRepair(): { task: string; purpose: string } {
-    return { task: this.plan.task, purpose: this.repairPurpose };
-  }
-
-  /** The intent this run's Flow runs with: the plan's own, or a created Flow's playback intent. */
-  private get repairPurpose(): LiveLlmPlan["purpose"] {
-    return this.createsFlow ? CREATED_FLOW_REPAIR_PURPOSE : this.plan.purpose;
+  /** The task this run builds for, for the run's record. */
+  describeTask(): { task: string; purpose: string } {
+    return { task: this.plan.task, purpose: this.plan.purpose };
   }
 
   /**
@@ -290,10 +176,7 @@ export class LiveLlmRun {
 
   /**
    * The bounds the run authorized a single provider call to have, for the
-   * local provider-failure diagnostic to record beside a failure. A request
-   * refused for its size means nothing without the limit it was refused
-   * against, and the published bundle's `live-llm.json` is a different file
-   * that a reader of the diagnostic may not have.
+   * local provider-failure diagnostic to record beside a failure.
    */
   get providerRequestBounds(): ProviderFailureRequestBounds {
     return {
@@ -308,29 +191,13 @@ export class LiveLlmRun {
   }
 
   /**
-   * What the evaluation records: every provider call this run paid for -- the
-   * build's, the Flow run's own, every judge, any re-author and the chat's own
-   * -- as Core's purse counted them (`flow-spend.ts`). `calls` stays 0 until
-   * the run has settled. Where Core kept no itemised record the evaluation,
-   * which needs a number, gets the calls Core's settled phase records reported
-   * (the build's and the playback's): a floor, not a total.
+   * What the evaluation records: every provider call this run paid for, as
+   * Core's purse counted them (`flow-spend.ts`), or, where the purse kept no
+   * itemised record, the calls every settled FluxNode run's evidence counted.
+   * `calls` stays 0 until a run has settled.
    */
   get usage(): LlmUsage {
-    return { mode: "live", profileId: this.plan.profileId, calls: this.runSpend.calls ?? (this.observed?.calls ?? 0) + (this.repairObserved?.calls ?? 0) };
-  }
-
-  /** Reads the Flow's spend from Core again, so what is written and published next is what its purse holds now. */
-  private async refreshSpend(): Promise<void> {
-    this.runSpend = await this.flowSpend.read(this.plan.maxTotalEstimatedCostUsd);
-  }
-
-  /**
-   * The plan a created Flow's playback runs under: this run's own bounds, with
-   * the playback's intent in place of the build's. The operator's caps bind it
-   * exactly as they bind the build, so asking for the repair widens no limit.
-   */
-  private get repairPlan(): LiveLlmPlan {
-    return { ...this.plan, task: "repair", purpose: CREATED_FLOW_REPAIR_PURPOSE };
+    return { mode: "live", profileId: this.plan.profileId, calls: this.runSpend.calls ?? this.settled.reduce((sum, run) => sum + run.observed.calls, 0) };
   }
 
   /**
@@ -346,9 +213,9 @@ export class LiveLlmRun {
   /**
    * What the run's scenario or variant declares about provider calls, read
    * once the workflow is resolved and before anything starts. A declaration
-   * holds the Flow run to spending nothing in place of the default check that
-   * it spent something (`declared-provider-calls.ts`); it never reaches the
-   * build, whose own settlement keeps that check whatever was declared.
+   * holds a later attempt on the saved Flow to spending nothing in place of the
+   * default check; it never reaches the first attempt, which explores and must
+   * reach a provider whatever was declared.
    */
   expectProviderCalls(declared: DeclaredProviderCalls | null): void {
     this.declaredCalls = declared;
@@ -381,216 +248,59 @@ export class LiveLlmRun {
   }
 
   /**
-   * The created-Flow lane's build hook. Called once the blank Flow exists and
-   * its instruction is saved, just before the build, and answers with the
-   * consequences the operator permitted the build.
-   */
-  buildAuthorizer(control: LiveLlmAuthorizationControl, core: LiveLlmRunCredentials): (flowId: string) => Promise<CreatedFlowBuildLlm> {
-    return async (flowId: string) => {
-      if (this.plan.purpose !== "build_and_adapt") throw new RunnerFailure("fixture.invalid", `A ${this.plan.purpose} run cannot build a Flow`);
-      await this.authorize(control, core, flowId, this.plan);
-      this.flowSpend.name(control, core.projectId!, flowId);
-      return { permittedConsequences: this.plan.permittedConsequences };
-    };
-  }
-
-  /**
-   * The created-Flow lane's repair hook: readies its playback for the model,
-   * so a created Flow that fails is diagnosed and repaired like any other
-   * rather than refused for want of a model, and its result is judged. Called
-   * once the review has applied the build and just before the run. A replay
-   * carries no model, so it stays exactly as deterministic as before.
-   */
-  repairAuthorizer(control: LiveLlmAuthorizationControl, core: LiveLlmRunCredentials): (flowId: string) => Promise<PersistedFlowLlmExecution> {
-    return async (flowId: string) => {
-      await this.authorize(control, core, flowId, this.repairPlan);
-      this.flowSpend.name(control, core.projectId!, flowId);
-      this.repairPrepared = true;
-      return { intent: CREATED_FLOW_REPAIR_PURPOSE, permittedConsequences: this.plan.permittedConsequences };
-    };
-  }
-
-  /**
-   * Reads what the build spent, publishes it, and holds it to its caps, from
-   * the build's own record. The accounting is written before either check, so
-   * a build that overspent or reached no provider still leaves the evidence
-   * that says so. The snapshot carries that record as `build`: the proposal's outcome, Core's
-   * call count and totals, the evidence loop's counts, and any refusal code.
-   * A build Core says ran on another provider or model fails here too.
+   * Settles one FluxNode run the lane followed, from its own evidence: what it spent
+   * (Core's `cost` and each attempt's `spend`), the Flow's purse as Core recorded it
+   * (`get-flow-spend`, read by the Flow the evidence names), and the step log's rows.
+   * The record is written and published before any check, so a run that overspent or
+   * reached no provider still leaves the evidence that says so. Then:
    *
-   * Answers with that record and where its instructed consequences came from,
-   * so the lane keeps the same build in `flow-lane.json` as this snapshot keeps
-   * in `live-llm.json`. Both come from Core's build record: its proposal, or a
-   * failed build's diagnostic (`flow-lane/creation/build-proposal.ts`).
-   */
-  async settleBuild(build: CreatedFlowBuild, bundle: LiveLlmRunBundle, publish: LiveLlmPublish): Promise<CreatedFlowSettledBuild> {
-    // Set before anything below can throw, and carried on whatever is thrown
-    // (`withSettledBuild`): a breach or a build that reached no provider is the
-    // run that most needs its record, and flow-lane.json must hold this one too.
-    this.instructedFrom = build.instructedConsequences === null ? null : build.outcome === "failed" ? "failure_diagnostic" : "proposal";
-    this.buildRecord = build;
-    const answer: CreatedFlowSettledBuild = Object.freeze({ build, instructedConsequencesFrom: this.instructedFrom });
-    // Deliberately no declaration: a build that reached no provider proposed
-    // no Flow, so "the runtime absorbed it" can never be what happened here.
-    try {
-      // The Flow's purse counts a build its record gave no call count for (a candidate-mode build, t466).
-      await this.refreshSpend();
-      await this.settleObserved(liveLlmBuildUsage(build, this.runSpend), bundle, publish, { build });
-    } catch (error) {
-      // The breach is thrown before the lane sees the build, so a build that
-      // ended without a Flow is carried on it, or the run reads as the facility's.
-      throw withSettledBuild(budgetOverProductFailure(error, buildWithoutFlowFailure(build)), answer);
-    }
-    const { provider, model } = build.accounting ?? {};
-    if ((provider != null && provider !== this.plan.provider) || (model != null && model !== this.plan.model)) {
-      throw withSettledBuild(new RunnerFailure("runtime.behavior", `Core's Flow build ran on ${provider ?? "an unreported provider"}/${model ?? "an unreported model"}, not the authorized ${this.plan.provider}/${this.plan.model}`), answer);
-    }
-    return answer;
-  }
-
-  /**
-   * What a created Flow's repair spent, settled however its run ended. The
-   * lane calls this before it judges anything, and on a throw, so a repair
-   * whose Flow still failed -- the ordinary case -- is accounted all the same.
+   * - every run is held to the plan's caps on its own, as Core holds each attempt to its purse;
+   * - every call the step log names must have run on the authorized provider and model;
+   * - the first run explores, so it must have reached a provider, unless it is waiting for
+   *   setup (a missing model key), which the lane reports as its own ending;
+   * - a later run on the saved Flow is held to the scenario's declaration when it makes one.
    *
-   * The snapshot keeps it beside the build, never folded into it: `repair`
-   * holds the intent, the bounds it ran under and the run's own per-call record,
-   * and the campaign sums the two only where it reports a row's spend. A run
-   * detail that cannot be read is recorded as such and raises nothing; an
-   * overspend is raised, as it is for every live run. Reaching no provider is
-   * not a failure here: a repair Core refused before diagnosis calls nothing,
-   * and says why in the run's recovery record.
-   *
-   * Core's post-run result checks are filed among the run's interventions, but
-   * they are not a repair: `repair.observed` lists recovery only, the checks
-   * are `verification`'s, and they settle with an event of their own
-   * (`resultChecks`). The run's whole spend is Core's purse's, read once the
-   * run detail has named the Flow.
+   * This one settlement replaces the build and repair hooks: a repair is a later attempt
+   * whose route says so, and its spend is that run's.
    */
-  async settleRepair(control: LiveLlmRunDetailReader, input: { projectId: string; runId: string | undefined }, bundle: LiveLlmRunBundle, publish: LiveLlmPublish): Promise<void> {
-    if (!this.repairPrepared || this.repairObserved) return;
-    const plan = this.repairPlan;
-    let observed: LiveLlmObservedUsage | undefined;
-    try {
-      if (input.runId) {
-        const detail = await control.getRunDetail(input.projectId, input.runId);
-        observed = liveLlmObservedUsage(detail);
-        this.flowSpend.name(control, input.projectId, detail.summary.flowId);
-      }
-    } catch {
-      observed = undefined;
-    }
-    if (input.runId) await this.readRunRecords(control, { projectId: input.projectId, runId: input.runId });
-    await this.refreshSpend();
-    const checks = this.verification?.interventions ?? [];
-    const checksCost = checks.reduce((sum, call) => sum + (call.estimatedCostUsd ?? 0), 0);
-    const recovery = observed ? this.withoutResultChecks(observed, checks) : undefined;
-    const repair = {
-      purpose: plan.purpose,
-      runId: input.runId ?? null,
-      authorized: { ...(plan.maxTotalTokensPerRun === undefined ? {} : { maxTotalTokensPerRun: plan.maxTotalTokensPerRun }), maxEstimatedCostUsd: plan.maxEstimatedCostUsd, maxTotalEstimatedCostUsd: plan.maxTotalEstimatedCostUsd, timeoutMs: plan.timeoutMs },
-      observed: recovery ?? null,
-      ...(observed ? {} : { settlement: input.runId ? "run_detail_unreadable" : "run_not_identified" }),
-      ...(checks.length > 0 ? { resultChecks: { calls: checks.length, totalEstimatedCostUsd: Number(checksCost.toFixed(9)), record: "verification" } } : {}),
-    };
-    if (observed) this.noteFindings("repair", plan, observed);
-    await this.writeSnapshot(bundle, this.observed ?? null, { ...(this.buildRecord ? { build: this.buildRecord } : {}), repair });
-    if (!observed || !recovery) return;
-    this.repairObserved = observed;
-    const runTotal = spendSummary(this.runSpend);
-    // A playback that only had its result checked made no repair, so it publishes none; one that called nothing at all still settles as before.
-    const found = this.findings.filter((finding) => finding.phase === "repair");
-    if (recovery.calls > 0 || recovery.interventions > 0 || checks.length === 0) await publish({ repair: usageSummary(recovery), runTotal, ...(found.length ? { findings: found } : {}) });
-    if (checks.length > 0) await publish({ resultChecks: { calls: checks.length, totalEstimatedCostUsd: Number(checksCost.toFixed(9)), status: this.verification?.status ?? null }, runTotal });
-    assertLiveLlmBudgetHeld(plan, observed);
-  }
-
-  /**
-   * The playback's own usage without Core's result checks: where Core itemised
-   * the Flow's spend, the calls and cost are its purse's `runtime` phase, which
-   * Core keeps apart from its judges (no runtime phase is none spent), and the
-   * run detail's own figures where it did not; the itemized calls and the
-   * intervention count leave the checks out, matched by request id.
-   */
-  private withoutResultChecks(observed: LiveLlmObservedUsage, checks: LiveLlmVerificationRecord["interventions"]): LiveLlmObservedUsage {
-    const runtime = this.runSpend.source === "flow_purse" ? this.runSpend.phases.runtime ?? { calls: 0, estimatedCostUsd: 0 } : null;
-    const checkIds = new Set(checks.flatMap((call) => call.requestId ?? []));
-    return {
-      ...observed,
-      calls: runtime?.calls ?? observed.calls,
-      interventions: Math.max(0, observed.interventions - checks.length),
-      observedCalls: observed.observedCalls.filter((call) => call.requestId === null || !checkIds.has(call.requestId)),
-      totalEstimatedCostUsd: runtime?.estimatedCostUsd ?? observed.totalEstimatedCostUsd,
-    };
-  }
-
-  private async authorize(control: LiveLlmAuthorizationControl, core: LiveLlmRunCredentials, flowId: string, plan: LiveLlmPlan): Promise<void> {
-    if (!core.projectId) throw new RunnerFailure("environment.missing", "A live LLM run needs the project its Core created, and this topology published none");
-    if (!core.authorizationPassword) throw new RunnerFailure("environment.missing", "A live LLM run needs the account password its Core was bootstrapped with, and this topology published none");
-    await authorizeFlowLiveLlmExecution(control, {
-      projectId: core.projectId,
-      flowId,
-      plan,
-      credentialValue: this.credential.value,
-      authorizationPassword: core.authorizationPassword,
-      ...(core.authorizationPin ? { authorizationPin: core.authorizationPin } : {}),
-    });
-  }
-
-  /**
-   * The exploration and verification records, from one read of the raw run
-   * detail: both live in it, and a settlement reads it once.
-   */
-  private async readRunRecords(control: LiveLlmExplorationControl, scope: { projectId: string; runId: string }): Promise<void> {
-    let pending: Promise<unknown> | undefined;
-    const once: LiveLlmExplorationControl = {
-      automationStudioCall: (endpoint, payload, bounds) => endpoint === "get-flow-run-detail"
-        ? (pending ??= control.automationStudioCall(endpoint, payload, bounds))
-        : control.automationStudioCall(endpoint, payload, bounds),
-    };
-    this.exploration = await readLiveLlmExploration(once, scope);
-    this.verification = await readLiveLlmVerification(once, scope);
-    this.reauthor = await readLiveLlmReauthor(once, scope);
-  }
-
-  /**
-   * The build's settlement, held to the plan's caps and to having reached a
-   * provider. The scenario's declaration is deliberately not applied: it holds
-   * a Flow run to spending nothing, and never reaches the build.
-   */
-  private async settleObserved(observed: LiveLlmObservedUsage, bundle: LiveLlmRunBundle, publish: LiveLlmPublish, extra: Record<string, unknown>): Promise<void> {
-    this.observed = observed;
-    const found = this.noteFindings("build", this.plan, observed);
-    await this.writeSnapshot(bundle, observed, extra);
-    await publish({ ...usageSummary(observed), ...(found.length ? { findings: found } : {}) });
+  async settleFluxNodeRun(evidence: LabRunEvidence, phase: LiveLlmFluxNodeRunRecord["phase"], scope: LiveLlmFluxNodeSettlementScope, bundle: LiveLlmRunBundle, publish: LiveLlmPublish): Promise<void> {
+    const record = liveLlmFluxNodeRunRecord(evidence, phase);
+    const projectId = evidence.projectId ?? evidence.result?.projectId ?? scope.projectId;
+    if (scope.control && projectId && record.flowId) this.flowSpend.name(scope.control, projectId, record.flowId);
+    this.runSpend = await this.flowSpend.read(this.plan.maxTotalEstimatedCostUsd);
+    // Held to the caps on Core's own count for this run. The step log's rows are the whole Lab run's -- every FluxNode
+    // run writes into the one `steps/` -- so they itemise the snapshot and are checked for provider and model, never
+    // added into one run's totals.
+    const observed = liveLlmFluxNodeUsage(evidence);
+    const rows = await stepLogObservedCalls(this.stepLogDirectory, observed, observed.calls);
+    this.settled.push({ record, observed });
+    const found = liveLlmBudgetFindings(this.plan, observed).map((finding) => ({ ...finding, runId: record.runId }));
+    this.findings = [...this.findings.filter((finding) => finding.runId !== record.runId), ...found];
+    await this.writeSnapshot(bundle, rows ? { ...observed, ...rows } : observed);
+    await publish({ fluxNodeRun: { runId: record.runId, phase, status: record.status, path: record.path }, calls: observed.calls, totalEstimatedCostUsd: observed.totalEstimatedCostUsd, runTotal: spendSummary(this.runSpend), ...(observed.gate ? { llmGate: observed.gate } : {}), ...(found.length ? { findings: found } : {}) });
     assertLiveLlmBudgetHeld(this.plan, observed);
-    assertProviderCallsAsDeclared(this.plan, observed, null);
-  }
-
-  /** Replaces `phase`'s findings with those of `observed`, and answers them. */
-  private noteFindings(phase: "build" | "repair", plan: LiveLlmPlan, observed: LiveLlmObservedUsage): Array<LiveLlmBudgetFinding & { phase: "build" | "repair" }> {
-    const found = liveLlmBudgetFindings(plan, observed).map((finding) => ({ ...finding, phase }));
-    this.findings = [...this.findings.filter((finding) => finding.phase !== phase), ...found];
-    return found;
+    const strays = (rows?.observedCalls ?? []).filter((call) => (call.provider !== null && call.provider !== this.plan.provider) || (call.model !== null && call.model !== this.plan.model));
+    if (strays.length > 0) {
+      const stray = strays[0]!;
+      throw new RunnerFailure("runtime.behavior", `A FluxNode run's model call ran on ${stray.provider ?? "an unreported provider"}/${stray.model ?? "an unreported model"}, not the authorized ${this.plan.provider}/${this.plan.model}`, { details: { runId: record.runId, strayCalls: strays.length } });
+    }
+    const waitingForSetup = evidence.result?.status === "waiting_for_person" && evidence.result.waitingReason === "setup";
+    if (phase === "first" && !waitingForSetup) assertProviderCallsAsDeclared(this.plan, observed, null);
+    if (phase === "later" && this.declaredCalls !== null) assertProviderCallsAsDeclared(this.plan, observed, this.declaredCalls);
   }
 
   /**
    * `snapshots/live-llm.json`: what was authorized, what the run permitted, and
-   * what it spent, or `null` where that could not be read.
-   *
-   * `observed.calls` and `observed.totalEstimatedCostUsd` are the whole run's,
-   * as Core's purse recorded the Flow's spend (`flow-spend.ts`), because they
-   * are the figures every reader of this file takes as what the run cost -- the
-   * machine's spend ledger among them -- and `null` where Core holds no figure
-   * (`runSpend.source` says why). The rest of `observed` is the settled
-   * phase's, but its rows are the step log's, one per call (`call-rows.ts`);
-   * `observed.phases` and `runSpend` break the total down, and `build`,
-   * `repair` and `verification` keep each phase's own. Callers read the spend
-   * first (`refreshSpend`).
+   * what it spent. `observed` is the latest settled run's own usage, with the
+   * whole run's calls and dollars in place of its own, as Core's purse recorded
+   * the Flow's spend (`flow-spend.ts`), because they are the figures every reader
+   * of this file takes as what the run cost -- the machine's spend ledger among
+   * them -- and `null` where Core holds no figure (`runSpend.source` says why).
+   * `fluxNodeRuns` lists every FluxNode run the lane settled, each with Core's
+   * own count, so no run's spend is folded into another's.
    */
-  private async writeSnapshot(bundle: LiveLlmRunBundle, observed: LiveLlmObservedUsage | null, extra: Record<string, unknown>): Promise<void> {
+  private async writeSnapshot(bundle: LiveLlmRunBundle, observed: LiveLlmObservedUsage): Promise<void> {
     const spend = this.runSpend;
-    const stepCalls = observed ? await stepLogObservedCalls(this.stepLogDirectory, observed, spend.calls ?? observed.calls) : undefined;
     await bundle.writeStructured("snapshots/live-llm.json", {
       schemaVersion: "0.1",
       profileId: this.plan.profileId,
@@ -598,7 +308,6 @@ export class LiveLlmRun {
       model: this.plan.model,
       task: this.plan.task,
       purpose: this.plan.purpose,
-      // The mode the run's Core authored in: a created Flow is built only in `legacy`.
       coreAuthoringMode: this.plan.coreAuthoringMode,
       credentialSource: { name: this.credential.name, from: this.credential.source },
       authorized: {
@@ -608,101 +317,17 @@ export class LiveLlmRun {
         maxEstimatedCostUsd: this.plan.maxEstimatedCostUsd,
         maxTotalEstimatedCostUsd: this.plan.maxTotalEstimatedCostUsd,
       },
-      // The consequences the operator permitted (`--llm-permit`), exactly as
-      // sent with the build or the run; empty permits none.
+      // The consequences the operator permitted (`--llm-permit`); a FluxNode run carries none, so this is empty for a chat run.
       permittedConsequences: [...this.plan.permittedConsequences] as LlmActionConsequence[],
       declared: this.plan.declared,
-      // What the scenario or variant declared this run may spend, when it
-      // declared anything: written on every snapshot, spent or not, so that a
-      // run finishing with no provider call is readable as intended rather
-      // than inferred from the zero beside it. `null` for the ordinary run,
-      // which is held to reaching a provider (`declared-provider-calls.ts`).
+      // What the scenario or variant declared a later attempt may spend, when it declared anything; `null` otherwise.
       expectedProviderCalls: this.declaredCalls,
-      observed: observed ? { ...observed, ...stepCalls, calls: spend.calls, totalEstimatedCostUsd: spend.totalEstimatedCostUsd, phases: spend.phases, perBuild: spend.perBuild } : null,
-      // Every call the run made, by phase, written even when the phase this
-      // snapshot settled from could not be read.
+      observed: { ...observed, calls: spend.calls ?? this.settled.reduce((sum, run) => sum + run.observed.calls, 0), totalEstimatedCostUsd: spend.totalEstimatedCostUsd ?? this.settled.reduce((sum, run) => sum + run.observed.totalEstimatedCostUsd, 0), phases: spend.phases, perBuild: spend.perBuild },
       runSpend: spend,
-      // What the run's re-author spent, from Core's record of the run. `null`
-      // before a settlement read one.
-      reauthor: this.reauthor ?? null,
-      // What the bounded exploration did on this run, from Core's own recovery
-      // trace: counts, its outcome and the code that ended it. `null` before a
-      // settlement read one; `source` says whether Core published one at all,
-      // so an empty record is never read as "it explored nothing".
-      exploration: this.exploration ?? null,
-      // What Core's result verification did and every call it made, which the
-      // accounting above does not include. `null` before a settlement read one.
-      verification: this.verification ?? null,
-      // What the budget check noticed that is not a failure: Core's reservation
-      // undercounting a call while every declared cap held (`reservation-findings.ts`).
+      fluxNodeRuns: this.settled.map((run) => run.record),
       findings: this.findings,
-      // Where `build.instructedConsequences` was read from, on a run that
-      // settled a build: Core's build record (its proposal or its failure
-      // diagnostic), or nowhere.
-      ...(this.buildRecord ? { instructedConsequencesFrom: this.instructedFrom } : {}),
-      ...extra,
     });
   }
-}
-
-/**
- * Reads the run's result verification from Core, or says why it could not.
- * It raises nothing, for the reason `readLiveLlmExploration` gives.
- */
-async function readLiveLlmVerification(control: LiveLlmExplorationControl, scope: { projectId: string; runId: string }): Promise<LiveLlmVerificationRecord> {
-  let payload: unknown;
-  try {
-    payload = await control.automationStudioCall("get-flow-run-detail", { projectId: scope.projectId, runId: scope.runId });
-  } catch {
-    return { ...NO_VERIFICATION, source: "unreadable" };
-  }
-  const detail = asRecord(asRecord(payload)?.runDetail);
-  const recorded = asRecord(asRecord(detail?.metadata)?.resultVerification);
-  const interventions = (Array.isArray(detail?.interventions) ? detail.interventions : [])
-    .map(asRecord)
-    .filter((item): item is Record<string, unknown> => asRecord(item?.metadata)?.source === VERIFICATION_SOURCE)
-    .map(verificationCall);
-  if (!recorded && interventions.length === 0) return NO_VERIFICATION;
-  return {
-    source: "run-detail",
-    status: word(recorded?.status),
-    basis: word(recorded?.basis),
-    code: word(recorded?.code),
-    verdicts: Array.isArray(recorded?.verdicts) ? recorded.verdicts.flatMap((value) => word(value) ?? []) : [],
-    recordedCalls: amount(recorded?.calls),
-    calls: interventions.length,
-    interventions,
-    totalEstimatedCostUsd: interventions.reduce((sum, call) => sum + (call.estimatedCostUsd ?? 0), 0),
-  };
-}
-
-function verificationCall(item: Record<string, unknown>): LiveLlmVerificationCall {
-  const metadata = asRecord(item.metadata);
-  const usage = asRecord(item.tokenUsage);
-  const validation = asRecord(item.validation);
-  const cost = usage?.estimatedCostUsd;
-  return {
-    check: amount(metadata?.verificationCheck),
-    requestId: word(metadata?.requestId),
-    validationOk: typeof validation?.ok === "boolean" ? validation.ok : null,
-    inputTokens: amount(usage?.inputTokens),
-    outputTokens: amount(usage?.outputTokens),
-    totalTokens: amount(usage?.totalTokens),
-    estimatedCostUsd: typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? cost : null,
-  };
-}
-
-/** A closed-vocabulary word, or `null` for anything that is not one. Never a sentence. */
-function word(value: unknown): string | null {
-  return typeof value === "string" && VERIFICATION_WORD.test(value) ? value : null;
-}
-
-function amount(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
 
 /**
@@ -712,22 +337,4 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
  */
 function spendSummary(spend: LiveLlmRunSpend): Record<string, unknown> {
   return { calls: spend.calls, totalEstimatedCostUsd: spend.totalEstimatedCostUsd, ...(spend.perBuild.overCeiling > 0 ? { buildsOverCeiling: spend.perBuild.overCeiling, perBuildCeilingUsd: spend.perBuild.ceilingUsd } : {}), ...(spend.source === "flow_purse" ? {} : { spendSource: spend.source }) };
-}
-
-/** What a settlement publishes on the run's event stream: counts and a total, never a call. */
-function usageSummary(observed: LiveLlmObservedUsage): Record<string, unknown> {
-  return { calls: observed.calls, interventions: observed.interventions, totalEstimatedCostUsd: observed.totalEstimatedCostUsd, ...(observed.gate ? { llmGate: observed.gate } : {}) };
-}
-
-/**
- * The failure the created-Flow lane raises for a build that ended without a
- * Flow (`flow-lane/creation/lane.ts`), or `undefined` for a build that
- * proposed one or stopped to ask a person, which the lane judges itself.
- */
-function buildWithoutFlowFailure(build: CreatedFlowBuild): RunnerFailure | undefined {
-  if (build.outcome === "proposed" && build.adaptationId !== null) return undefined;
-  if (build.outcome === "permission_required" && build.permissionRequest) return undefined;
-  return new RunnerFailure("runtime.behavior", `FluxIQ did not build a Flow from the task's instruction (${build.failure?.code ?? "no proposal"})`, {
-    details: { failure: build.failure, providerCalls: build.providerCalls, providerInvocation: build.providerInvocation },
-  });
 }

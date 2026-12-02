@@ -8,10 +8,9 @@ import type {
   AutomationStudioFlowScriptExamples,
   AutomationStudioFlowScriptGuidance,
   AutomationStudioLlmDomainSystemInstructions,
-  AutomationStudioRuntimeTargetOverrideEvidenceValidation,
-  AutomationStudioRuntimeTargetOverrideFailedAction,
   AutomationStudioRuntimeTargetOverrideTarget
 } from "fluxiq/automation";
+import type { WebTargetCheckFailedAction, WebTargetCheckValidation } from "./target-check";
 import type { JsonObject } from "fluxiq/core";
 import type { WebLlmEvidenceToolExecution, WebLlmEvidenceToolRequest } from "../capture";
 import type { WebLlmCallWords } from "../node-run";
@@ -127,7 +126,7 @@ export type WebAutomationLlmEvidenceRuntime = {
   validateActionContinuation?: AutomationStudioLlmActionContinuation | undefined;
   /** The page at a failure, as the model reads every page (`web-llm-page.v3`); the structured packet is retained for the target check. */
   captureSanitizedFailureEvidence(input: WebLlmFailureEvidenceRequest): Promise<WebLlmPublishedPage>;
-  validateTargetOverrideEvidence(evidence: JsonObject, target: AutomationStudioRuntimeTargetOverrideTarget, failedAction: AutomationStudioRuntimeTargetOverrideFailedAction): AutomationStudioRuntimeTargetOverrideEvidenceValidation;
+  validateTargetOverrideEvidence(evidence: JsonObject, target: AutomationStudioRuntimeTargetOverrideTarget, failedAction: WebTargetCheckFailedAction): WebTargetCheckValidation;
   /**
    * What an extraction handle the detection tool issued stands for: the
    * `web.dom.extract_list` request, the page and the frame. The one way to turn

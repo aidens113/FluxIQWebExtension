@@ -7,7 +7,6 @@ import type { RunAllocation } from "../allocation.js";
 import { PROVIDER_SECRET_ENVIRONMENT_VARIABLES, buildFluxIQEnvironment, buildScenarioEnvironment, webPanelHostModulePath, withoutProviderSecrets } from "../environment.js";
 import { LiveLlmRun, planLiveLlmExecution } from "../live-llm/index.js";
 import { AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT } from "fluxiq/automation";
-import { createdFlowTrialsCandidates } from "../flow-lane/index.js";
 
 const allocation: RunAllocation = {
   runId: "run-a", runRoot: path.resolve("runs/run-a"), fluxiqRoot: path.resolve("runs/run-a/fluxiq-root"),
@@ -141,43 +140,12 @@ test("a new-flow chat's resolved authorization reaches Core before there is a Fl
   assert.deepEqual(keyCalls, ["snapshot", "create-key"]);
 });
 
-test("a candidate-mode Core gets the start hook on this run's own Scenario Lab reset; a legacy one never does, and none is inherited (t348)", () => {
+test("every Lab-started Core is given Core's one mode, answer-first, and never an inherited one (t1114)", () => {
   const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
-  const inherited = { FLUXIQ_CANDIDATE_START_URL: "http://127.0.0.1:1/elsewhere", FLUXIQ_CANDIDATE_START_TOKEN: "someone-elses-token" };
-  const candidate = buildFluxIQEnvironment(allocation, paths, inherited, ["--authoring-mode", "candidate"]);
-  assert.equal(candidate.FLUXIQ_AUTHORING_MODE, "candidate");
-  assert.equal(candidate.FLUXIQ_CANDIDATE_START_URL, `http://127.0.0.1:${allocation.scenarioPort}/__control/reset`, "the same reset the lane runs before playback");
-  assert.equal(candidate.FLUXIQ_CANDIDATE_START_TOKEN, allocation.controllerToken);
-  // A project build's assembled Flow is one candidate, tried the same way (W4).
-  const project = buildFluxIQEnvironment(allocation, paths, inherited, ["--authoring-mode", "project"]);
-  assert.equal(project.FLUXIQ_AUTHORING_MODE, "project");
-  assert.equal(project.FLUXIQ_CANDIDATE_START_URL, candidate.FLUXIQ_CANDIDATE_START_URL);
-  assert.equal(project.FLUXIQ_CANDIDATE_START_TOKEN, allocation.controllerToken);
-  const byDefault = buildFluxIQEnvironment(allocation, paths, inherited, []);
-  assert.equal(byDefault.FLUXIQ_AUTHORING_MODE, AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT);
-  assert.equal(byDefault.FLUXIQ_CANDIDATE_START_URL, createdFlowTrialsCandidates(AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT) ? candidate.FLUXIQ_CANDIDATE_START_URL : undefined, "the default gets this run's hook exactly when it is a trial mode, never the inherited one");
-  for (const mode of ["legacy", "answer-first"]) {
-    const legacy = buildFluxIQEnvironment(allocation, paths, inherited, ["--authoring-mode", mode]);
-    assert.equal(legacy.FLUXIQ_AUTHORING_MODE, mode);
-    assert.equal("FLUXIQ_CANDIDATE_START_URL" in legacy, false, "a legacy Core has no start hook, inherited or not");
-    assert.equal("FLUXIQ_CANDIDATE_START_TOKEN" in legacy, false);
-  }
-});
-
-// t470, t472: a --model-reset-only candidate build's trials start from the model's own reset, so its Core gets no start
-// hook, inherited or not; every other candidate-mode Core, live or not, keeps the hook, and absent means the hook.
-test("a --model-reset-only candidate build's Core gets no start hook, inherited or not, and every other candidate Core keeps it", () => {
-  const inherited = { FLUXIQ_CANDIDATE_START_URL: "http://127.0.0.1:1/elsewhere", FLUXIQ_CANDIDATE_START_TOKEN: "someone-elses-token" };
-  const modelResetOnly = buildFluxIQEnvironment(allocation, { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core", candidateTrialFixtureReset: false }, inherited, ["--authoring-mode", "candidate"]);
-  assert.equal(modelResetOnly.FLUXIQ_AUTHORING_MODE, "candidate");
-  assert.equal("FLUXIQ_CANDIDATE_START_URL" in modelResetOnly, false);
-  assert.equal("FLUXIQ_CANDIDATE_START_TOKEN" in modelResetOnly, false);
-  const projectResetOnly = buildFluxIQEnvironment(allocation, { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core", candidateTrialFixtureReset: false }, inherited, ["--authoring-mode", "project"]);
-  assert.equal("FLUXIQ_CANDIDATE_START_URL" in projectResetOnly, false, "a --model-reset-only project build's Core has no hook either");
-  const kept = buildFluxIQEnvironment(allocation, { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core", candidateTrialFixtureReset: true }, inherited, ["--authoring-mode", "candidate"]);
-  assert.equal(kept.FLUXIQ_CANDIDATE_START_URL, `http://127.0.0.1:${allocation.scenarioPort}/__control/reset`);
-  const byDefault = buildFluxIQEnvironment(allocation, { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" }, inherited, ["--authoring-mode", "candidate"]);
-  assert.equal(byDefault.FLUXIQ_CANDIDATE_START_URL, `http://127.0.0.1:${allocation.scenarioPort}/__control/reset`);
+  const child = buildFluxIQEnvironment(allocation, paths, { FLUXIQ_AUTHORING_MODE: "candidate" }, []);
+  assert.equal(AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT, "answer-first");
+  assert.equal(child.FLUXIQ_AUTHORING_MODE, "answer-first", "a stale launcher value cannot make Core refuse to start");
+  assert.equal(buildFluxIQEnvironment(allocation, paths, {}, []).FLUXIQ_AUTHORING_MODE, "answer-first", "set explicitly, never left to Core's default");
 });
 
 test("every Lab-started Core traces its client gateway unless the topology turns it off, and an inherited value never switches it (D11)", () => {

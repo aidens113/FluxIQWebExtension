@@ -3,7 +3,6 @@ import test from "node:test";
 import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_MODEL } from "@fluxiq-web-extension/test-contracts";
 import { ExistingFluxIQControlClient } from "../existing-fluxiq-control.js";
 import { RunnerFailure } from "../failure.js";
-import type { PersistedFlowLlmExecution } from "../flow-lane/index.js";
 
 const origin = "https://panel.example.test";
 const credentials = { username: "runner", password: "password-value", totp: "123456", pin: "654321" };
@@ -123,7 +122,7 @@ test("reads the persisted parent, Subflow graph, and Router ownership boundary",
   assert.deepEqual((await client.getFlowRouter("project.web", "flow.main"))?.fallback, { kind: "subflow", subflowId: "subflow.primary" });
 });
 
-test("lists, inspects, and rejects one exactly scoped Flow adaptation", async (t) => {
+test("lists and inspects one exactly scoped Flow adaptation", async (t) => {
   const requests: Array<{ endpoint: string; body: Record<string, unknown> }> = [];
   const adaptation = { adaptationId: "adaptation.pending", projectId: "project.web", flowId: "flow.main", subflowId: "subflow.primary", sourceRunId: "run.failed", status: "proposed", riskLevel: "low", patch: [{ kind: "edit_action_target", value: "discard-me" }], validationResults: [{ runId: "run.failed", status: "succeeded", detail: "discard-me" }], appliedTo: [{ kind: "action_target", id: "discard-me" }], metadata: { adaptationKind: "flow_bootstrap", privateValue: "discard-me", bootstrap: { accounting: { provider: DEFAULT_LLM_PROVIDER, model: DEFAULT_LLM_MODEL, inputTokens: 10, outputTokens: 5, totalTokens: 15, estimatedCostUsd: 0.001, raw: "discard-me" } }, phase9: { auditEvents: [{ eventType: "created", detail: { evidenceGuided: true, iterationCount: 3, traceStepCount: 3, providerCallCount: 2, decisionCount: 2, toolCallCount: 2, evidenceBytes: 1200, toolIds: ["web.capture_snapshot"], raw: "discard-me" } }] } } };
   const client = await mockedClient(t, (url, init) => {
@@ -131,21 +130,12 @@ test("lists, inspects, and rejects one exactly scoped Flow adaptation", async (t
     requests.push({ endpoint: endpoint(url), body });
     if (endpoint(url) === "list-flow-adaptations") return json({ ok: true, payload: { adaptations: [adaptation], page: { adaptations: [adaptation], total: 1, limit: 100, offset: 0 } } });
     if (endpoint(url) === "get-flow-adaptation") return json({ ok: true, payload: { adaptation } });
-    if (endpoint(url) === "review-flow-adaptation") return json({ ok: true, payload: { adaptation: { ...adaptation, status: body.action === "revert" ? "reverted" : body.action === "approve" ? "validated" : body.action === "apply" ? "applied" : "rejected" } } });
     throw new Error(`unexpected ${url.pathname}`);
   });
 
   assert.deepEqual(await client.listFlowAdaptations("project.web", "flow.main", "proposed"), [{ adaptationId: "adaptation.pending", projectId: "project.web", flowId: "flow.main", status: "proposed" }]);
   assert.deepEqual(await client.getFlowAdaptation("project.web", "flow.main", "adaptation.pending"), { adaptationId: "adaptation.pending", projectId: "project.web", flowId: "flow.main", status: "proposed", adaptationKind: "flow_bootstrap", subflowId: "subflow.primary", sourceRunId: "run.failed", riskLevel: "low", patchKinds: ["edit_action_target"], validationSucceededCount: 1, validationFailedCount: 0, appliedMutationCount: 1, accounting: { provider: DEFAULT_LLM_PROVIDER, model: DEFAULT_LLM_MODEL, inputTokens: 10, outputTokens: 5, totalTokens: 15, estimatedCostUsd: 0.001 }, evidenceLoop: { providerCallCount: 2, decisionCount: 2, traceStepCount: 3, iterationCount: 3, toolCallCount: 2, evidenceBytes: 1200, toolIds: ["web.capture_snapshot"] } });
-  assert.equal((await client.rejectFlowAdaptation({ projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin", reason: "Testing Lab cleanup" })).status, "rejected");
-  assert.equal((await client.approveFlowAdaptation({ projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin" })).status, "validated");
-  assert.equal((await client.applyFlowAdaptation({ projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin" })).status, "applied");
-  assert.equal((await client.revertFlowAdaptation({ projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin", reason: "Testing Lab repair" })).status, "reverted");
-  assert.deepEqual(requests.map(item => item.endpoint), ["list-flow-adaptations", "get-flow-adaptation", "review-flow-adaptation", "review-flow-adaptation", "review-flow-adaptation", "review-flow-adaptation"]);
-  assert.deepEqual(requests[2]?.body, { projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin", reason: "Testing Lab cleanup", action: "reject" });
-  assert.deepEqual(requests[3]?.body, { projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin", action: "approve" });
-  assert.deepEqual(requests[4]?.body, { projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin", action: "apply" });
-  assert.deepEqual(requests[5]?.body, { projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin", reason: "Testing Lab repair", action: "revert" });
+  assert.deepEqual(requests.map(item => item.endpoint), ["list-flow-adaptations", "get-flow-adaptation"]);
 });
 
 test("keeps a legacy evidence audit reviewable without inferring provider calls from trace length", async (t) => {
@@ -173,14 +163,12 @@ test("keeps a legacy evidence audit reviewable without inferring provider calls 
   assert.equal(parsed.evidenceLoop?.providerCallCount, undefined);
 });
 
-test("Flow adaptation controls fail closed on cross-scope and non-rejected responses", async (t) => {
+test("Flow adaptation listing fails closed on a cross-scope response", async (t) => {
   const client = await mockedClient(t, url => {
     if (endpoint(url) === "list-flow-adaptations") return json({ ok: true, payload: { adaptations: [{ adaptationId: "adaptation.foreign", projectId: "project.other", flowId: "flow.main", status: "proposed" }], page: { total: 1 } } });
-    if (endpoint(url) === "review-flow-adaptation") return json({ ok: true, payload: { adaptation: { adaptationId: "adaptation.pending", projectId: "project.web", flowId: "flow.main", status: "proposed", metadata: { adaptationKind: "flow_bootstrap" } } } });
     throw new Error(`unexpected ${url.pathname}`);
   });
   await assert.rejects(() => client.listFlowAdaptations("project.web", "flow.main", "proposed"), /escaped the requested parent Flow/);
-  await assert.rejects(() => client.rejectFlowAdaptation({ projectId: "project.web", flowId: "flow.main", adaptationId: "adaptation.pending", authorizationPin: "test-pin", reason: "cleanup" }), /did not reject/);
 });
 
 test("Flow adaptation listing rejects a truncated bounded page", async (t) => {
@@ -245,49 +233,11 @@ test("discovers only sanitized gateway metadata and selects existing context", a
   assert.deepEqual(requests.at(-1)?.body, { activeProjectId: "project.web", activeFlowId: "flow.one", clientId: "client.one" });
 });
 
-test("starts and runs the exact persisted Flow with deterministic non-adaptive controls", async (t) => {
-  const requests: Array<{ endpoint: string; body: Record<string, unknown> }> = [];
-  const client = await mockedClient(t, async (url, init) => {
-    const body = JSON.parse(String(init.body ?? "{}"));
-    requests.push({ endpoint: endpoint(url), body });
-    if (endpoint(url) === "start-runtime-session") return json({ ok: true, payload: { runtimeSession: { ...session, status: "queued" } } });
-    if (endpoint(url) === "run-runtime-session") return json({ ok: true, payload: { runtimeSession: session, runSummary: summary } });
-    throw new Error(`unexpected ${url.pathname}`);
-  });
-  const started = await client.startPersistedFlow({ projectId: "project.web", flowId: "flow.main" });
-  assert.equal(started.status, "queued");
-  const ran = await client.runPersistedFlow({ projectId: "project.web", flowId: "flow.main", runId: started.runId, maxSteps: 20, idempotencyKey: "test-one" });
-  assert.equal(ran.summary?.status, "succeeded");
-  assert.deepEqual(requests[0]?.body, { projectId: "project.web", flowId: "flow.main", targetKind: "flow", targetId: "flow.main" });
-  assert.deepEqual(requests[1]?.body, { projectId: "project.web", flowId: "flow.main", runId: "run.one", maxSteps: 20, idempotencyKey: "test-one", adaptiveMode: "deterministic", authorizedExternalSideEffects: false });
-  const serialized = JSON.stringify(requests);
-  assert.equal(serialized.includes(credentials.pin), false);
-  assert.equal(serialized.includes(credentials.password), false);
-  assert.equal(serialized.includes(credentials.totp), false);
-});
-
-test("forwards every live intent, explore_and_adapt included, as Core's run intent, with no grant and only the consequences permitted", async (t) => {
-  const bodies: Array<Record<string, unknown>> = [];
-  const client = await mockedClient(t, async (url, init) => {
-    if (endpoint(url) !== "run-runtime-session") throw new Error(`unexpected ${url.pathname}`);
-    bodies.push(JSON.parse(String(init.body ?? "{}")));
-    return json({ ok: true, payload: { runtimeSession: session, runSummary: summary } });
-  });
-  // Typed through the lane's own execution shape, so the client's parameter can
-  // never again be narrower than the intents the lane hands it.
-  const intents: Array<PersistedFlowLlmExecution["intent"]> = ["diagnosis_only", "diagnose_and_adapt", "explore_and_adapt"];
-  for (const intent of intents) {
-    await client.runPersistedFlow({ projectId: "project.web", flowId: "flow.main", llmExecution: { intent, permittedConsequences: [] } });
+test("the client offers no door into Core's runtime-session or proposal engine: Flows run only as FluxNodes", () => {
+  const client = new ExistingFluxIQControlClient("https://panel.example.test");
+  for (const removed of ["startPersistedFlow", "runPersistedFlow", "generateFlowBootstrapAdaptation", "approveFlowAdaptation", "applyFlowAdaptation", "rejectFlowAdaptation", "revertFlowAdaptation"]) {
+    assert.equal(removed in client, false, removed);
   }
-  assert.deepEqual(bodies.map(body => body.runIntent), intents);
-  for (const body of bodies) {
-    assert.equal(body.adaptiveMode, "manual_approval");
-    assert.equal("llmExecutionGrantId" in body, false);
-    // An empty permit sends nothing: absent permits none.
-    assert.equal("permittedConsequences" in body, false);
-  }
-  await client.runPersistedFlow({ projectId: "project.web", flowId: "flow.main", llmExecution: { intent: "explore_and_adapt", permittedConsequences: ["move_money"] } });
-  assert.deepEqual(bodies.at(-1)?.permittedConsequences, ["move_money"]);
 });
 
 test("holds an evidence-guided creation's provider calls to a whole count with no upper bound", async (t) => {
@@ -345,35 +295,13 @@ test("a build's tool calls are held to Core's own loop ceiling, not to a number 
   await assert.rejects(() => client.getFlowAdaptation("project.web", "flow.main", "adaptation.pending"), /bounded contract/u);
 });
 
-test("a Flow build answers with Core's whole envelope, so a refusal's diagnostic survives the HTTP status", async (t) => {
-  const requests: Array<{ path: string; body: unknown }> = [];
-  const diagnostic = { code: "flow_bootstrap.evidence_iteration_limit", stage: "provider_output_validation" };
-  let answer: Response = json({ ok: true, payload: { candidate: { candidateId: "candidate.new", status: "draft", verification: "not_performed", promotionAllowed: false } } });
-  const client = await mockedClient(t, (url, init) => {
-    requests.push({ path: url.pathname, body: JSON.parse(String(init.body)) });
-    return answer;
-  });
-  const input = { projectId: "project.web", flowId: "flow.blank", evidenceGuided: true as const, authoringMode: "candidate" as const, permittedConsequences: ["send_or_publish" as const] };
-  assert.deepEqual(await client.generateFlowBootstrapAdaptation(input), { status: 200, ok: true, payload: { candidate: { candidateId: "candidate.new", status: "draft", verification: "not_performed", promotionAllowed: false } } });
-  answer = json({ ok: false, error: "Flow Bootstrap generation failed (flow_bootstrap.evidence_iteration_limit).", payload: { diagnostic } }, 400);
-  assert.deepEqual(await client.generateFlowBootstrapAdaptation(input), { status: 400, ok: false, payload: { diagnostic } });
-  // An envelope that says ok on a failed status is not a success, and a body that is not JSON is an empty refusal.
-  answer = json({ ok: true, payload: {} }, 500);
-  assert.equal((await client.generateFlowBootstrapAdaptation(input)).ok, false);
-  answer = new Response("<html>gateway error</html>", { status: 502 });
-  assert.deepEqual(await client.generateFlowBootstrapAdaptation(input), { status: 502, ok: false, payload: undefined });
-  assert.deepEqual(requests[0], { path: "/api/programs/automation-studio/generate-flow-bootstrap-adaptation", body: input });
-});
-
-test("parses cancellation, run detail, action, and event DTOs without returning raw event payloads", async (t) => {
+test("parses run detail, action, and event DTOs without returning raw event payloads", async (t) => {
   const client = await mockedClient(t, url => {
-    if (endpoint(url) === "cancel-runtime-session") return json({ ok: true, payload: { runtimeSession: { ...session, status: "cancelled" } } });
     if (endpoint(url) === "get-flow-run-detail") return json({ ok: true, payload: { runDetail: { summary: { ...summary, interventionCount: 1 }, routeDecisions: [{ decisionId: "decision.one", routerId: "router.one", selectedSubflowId: "subflow.one", fallbackUsed: true }], subflows: [{ entryId: "entry.one", subflowId: "subflow.one", status: "succeeded", metadata: { graphFlowId: "flow.graph", routeDecisionId: "decision.one", private: "discard-me" } }], actionAttempts: [action], interventions: [{ interventionId: "intervention.one", kind: "diagnosis", promptVersion: "automation-studio.runtime-diagnosis.v1+stage.gather", provider: DEFAULT_LLM_PROVIDER, model: DEFAULT_LLM_MODEL, validation: { ok: true }, tokenUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15, estimatedCostUsd: 0.01 }, createdAt: 21, metadata: { requestId: "llm.request.one", private: "discard-me" }, reason: "discard-me" }], adaptationIds: [], changeProposalIds: [], metadata: { correlationId: "discard-me", runtimePatchAttempts: [{ kind: "temporary_target_override", proposalOnly: true, executed: false, preflightOk: false, issues: ["Unknown target node private-node-name"], private: "discard-me" }], llmGate: { costAccounting: { calls: 1, arbitrary: "discard-me" } } } } } });
     if (endpoint(url) === "list-flow-run-actions") return json({ ok: true, payload: { actions: [action], page: {} } });
     if (endpoint(url) === "list-flow-run-events") return json({ ok: true, payload: { events: [event], page: {} } });
     throw new Error(`unexpected ${url.pathname}`);
   });
-  assert.equal((await client.cancelRun("project.web", "run.one"))?.status, "cancelled");
   const detail = await client.getRunDetail("project.web", "run.one");
   assert.equal(detail.actionAttempts[0]?.attemptId, "attempt.one");
   assert.deepEqual(detail.routeDecisions[0], { decisionId: "decision.one", routerId: "router.one", selectedSubflowId: "subflow.one", fallbackUsed: true });
@@ -448,7 +376,7 @@ test("bounds Flow HTTP calls by timeout without leaking authentication material"
   const client = await mockedClient(t, (_url, init) => new Promise((_resolve, reject) => {
     init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
   }));
-  await assert.rejects(() => client.startPersistedFlow({ projectId: "project.web", flowId: "flow.main", timeoutMs: 10 }), error => {
+  await assert.rejects(() => client.getRunDetail("project.web", "run.one", { timeoutMs: 10 }), error => {
     const rendered = String(error) + JSON.stringify(error);
     return /timed out/.test(rendered) && !rendered.includes(credentials.password) && !rendered.includes(credentials.pin) && !rendered.includes(credentials.totp) && !rendered.includes("session=opaque");
   });
@@ -459,7 +387,7 @@ test("propagates bounded caller interruption to an in-flight Flow request", asyn
     init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
   }));
   const controller = new AbortController();
-  const pending = client.runPersistedFlow({ projectId: "project.web", flowId: "flow.main", signal: controller.signal, timeoutMs: 5_000 });
+  const pending = client.getRunDetail("project.web", "run.one", { signal: controller.signal, timeoutMs: 5_000 });
   controller.abort(new Error("caller detail must not be propagated"));
   await assert.rejects(() => pending, error => /was interrupted/.test(String(error)) && !String(error).includes("caller detail"));
 });

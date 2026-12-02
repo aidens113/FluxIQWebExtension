@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import type { ExpectedExtraction, RunExtractionRead, ScenarioStep } from "@fluxiq-web-extension/test-contracts";
 import { validateRunExtractionRead } from "@fluxiq-web-extension/test-contracts";
-import { ExistingFluxIQControlClient } from "../../existing-fluxiq-control.js";
 import { judgeFlowExtraction } from "../expectations.js";
 import { extractionReadOf, extractionReadsByNode } from "../extraction-read.js";
 import { flowLaneObservation } from "../lane-observation.js";
-import { executeRecordedFlowRun, type PersistedFlowRunControl, type PersistedFlowRunOutcome } from "../persisted-flow-run.js";
+import type { PersistedFlowRunOutcome } from "../persisted-flow-run.js";
+import { outcomeOfDetail } from "./support/index.js";
 import type { FlowRunDataset } from "../run-datasets.js";
 import { flowExtractionSnapshot, flowLaneSnapshot, type FlowLaneEvidence } from "../run-flow-lane.js";
 
@@ -251,31 +251,6 @@ function detailWithReads(): Record<string, unknown> {
 /** The first attempt as the bundle must state it: nine items seen, and a wait whose word this facility could only name as unknown. */
 const FOUND_IN_BUNDLE: RunExtractionRead = { ...FOUND, itemsSeen: 9, emptyRecords: 0, listWait: { stoppedOn: "unknown", waitedMs: 255, waitedFor: 1 } };
 
-function json(payload: unknown, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json", ...headers } });
-}
-
-/** Core as the Flow lane meets it, serving the detail above. */
-async function core(t: TestContext) {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input) => {
-    const url = new URL(String(input));
-    if (url.pathname === "/api/auth/login") return json({ ok: true }, { "set-cookie": "fluxiq_session=opaque; Max-Age=3600" });
-    if (url.pathname.endsWith("/get-flow-run-detail")) return json({ ok: true, payload: { runDetail: detailWithReads() } });
-    throw new Error(`unexpected ${url.pathname}`);
-  };
-  t.after(() => { globalThis.fetch = originalFetch; });
-  const parser = new ExistingFluxIQControlClient("https://panel.example.test");
-  await parser.login({ username: "runner", password: "password-value", totp: "123456", pin: "654321" });
-  const control: PersistedFlowRunControl = {
-    selectExistingContext: async () => { /* the lane's own call */ },
-    startPersistedFlow: async () => ({ runId: "run.one" }),
-    runPersistedFlow: async () => ({ session: { runId: "run.one", status: "succeeded" } }),
-    automationStudioCall: async () => ({ runDetail: detailWithReads() }),
-    getRunDetail: async (projectId, runId, bounds) => parser.getRunDetail(projectId, runId, bounds),
-  };
-  return { control };
-}
 
 /** The snapshot the runner writes, with nothing else in the evidence worth reading. */
 function snapshotOf(outcome: PersistedFlowRunOutcome) {
@@ -290,9 +265,9 @@ function snapshotOf(outcome: PersistedFlowRunOutcome) {
   } as unknown as FlowLaneEvidence);
 }
 
-test("every read reaches the bundle on its own attempt, including one no step judged", async (t) => {
-  const { control } = await core(t);
-  const outcome = await executeRecordedFlowRun(control, { projectId: "project.web", flowId: "flow.new", facilityRunId: "run-lab" });
+test("every read reaches the bundle on its own attempt, including one no step judged", async () => {
+  // The detail above, as a FluxNode run's evidence carries its session.
+  const outcome = await outcomeOfDetail(detailWithReads());
 
   assert.deepEqual(outcome.actions.map((action) => action.extraction), [FOUND_IN_BUNDLE, GAVE_UP_WAITING]);
   const actions = snapshotOf(outcome).actions;

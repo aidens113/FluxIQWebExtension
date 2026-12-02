@@ -1,5 +1,5 @@
 import os from "node:os";
-import { runRecordedReplayCommand, runRecordedCaptureCommand, runRecordedOracleCommand, runRecordedReadCommand } from "./recorded-attempt-replay/index.js";
+import { runRecordedOracleCommand, runRecordedReadCommand } from "./recorded-attempt-replay/index.js";
 import { runOfflinePreflight, classifyPreflight } from "./attempt-lane/preflight/index.js";
 import { offlineSourceFingerprint } from "./attempt-lane/scoreboard/index.js";
 import path from "node:path";
@@ -13,14 +13,13 @@ import { ClonePackageCache } from "./clone-cache.js";
 import { parseLabCommand, expandMatrix } from "./commands.js";
 import { inspectCoreWebBuild } from "./core-web-build/index.js";
 import { classifyRunnerFailure } from "./failure.js";
-import { assertCreatedFlowVerificationReady, assertLabModelResetOnlyApplies, createdFlowTrialsCandidates, describeCreatedFlowRequest, labCandidateTrialFixtureReset, labCandidateTrialReadiness, loadCreatedFlowRequest, loadScenarioDemonstrations, selectDemonstration } from "./flow-lane/index.js";
+import { describeCreatedFlowRequest, loadCreatedFlowRequest, loadScenarioDemonstrations, selectDemonstration } from "./flow-lane/index.js";
 import { chartRunDirectory } from "./flow-chart/index.js";
 import { inspectRun } from "./inspect.js";
 import { beginLiveLlmRun } from "./live-llm/index.js";
 import { resolveLabPaths } from "./lab-instance/index.js";
 import { runInteractiveSession } from "./interactive-session.js";
 import { assertRealisticScenarios, isRealisticScenario } from "./realistic-scenarios/index.js";
-import { recoveryMatrixStatus, runRecoveryMatrix } from "./recovery-matrix/index.js";
 import { runFluxNodeHostProof } from "./fluxnode-host-proof/index.js";
 import { runScenario } from "./run-scenario.js";
 import { replaySavedFlow } from "./saved-flow-replay/index.js";
@@ -29,7 +28,7 @@ import { loadTestEnvironment, resolveAuthScopeConfiguration, resolveCloneCacheSc
 
 export async function runCli(argv: string[], given: NodeJS.ProcessEnv = process.env): Promise<number> {
   // A scripted attempt is provider-free before anything is read: no key, and no env file of this checkout.
-  const env = ["fluxnode-host", "recorded-replay", "recorded-capture", "recorded-read", "offline-preflight"].includes(argv[0] ?? "") || argv[0] === "attempt" && (argv.includes("--scripted-model") || argv.includes("--recorded-model")) ? providerFreeEnvironment(given) : given;
+  const env = ["fluxnode-host", "recorded-read", "offline-preflight"].includes(argv[0] ?? "") || argv[0] === "attempt" && (argv.includes("--scripted-model") || argv.includes("--recorded-model")) ? providerFreeEnvironment(given) : given;
   const repositoryRoot = path.resolve(env.FLUXIQ_WEB_EXTENSION_ROOT ?? process.cwd());
   try {
     const resolvedEnvironment = await loadTestEnvironment(repositoryRoot, env);
@@ -39,13 +38,8 @@ export async function runCli(argv: string[], given: NodeJS.ProcessEnv = process.
     const command = parseLabCommand(argv);
     // Before anything the command does: a Lab run opens only the ten realistic scenarios (`realistic-scenarios/index.ts`).
     // `matrix --all` runs the realistic ones; a bench is held to its corpus's scenarios once the corpus is known.
-    if (command.command === "run" || command.command === "interactive" || command.command === "replay" || command.command === "attempt" || command.command === "fluxnode-host" || command.command === "offline-preflight" || command.command === "recorded-capture" || command.command === "recorded-read") assertRealisticScenarios([command.scenarioId], `lab ${command.command}`);
+    if (command.command === "run" || command.command === "interactive" || command.command === "replay" || command.command === "attempt" || command.command === "fluxnode-host" || command.command === "offline-preflight" || command.command === "recorded-read") assertRealisticScenarios([command.scenarioId], `lab ${command.command}`);
     if (command.command === "matrix" && command.scenarioIds) assertRealisticScenarios(command.scenarioIds, "lab matrix");
-    if (command.command === "recorded-replay") {
-      const report = await runRecordedReplayCommand({ ...command, repositoryRoot });
-      process.stdout.write(`${JSON.stringify(report)}\n`);
-      return report.status === "ran" ? 0 : 1;
-    }
     if (command.command === "recorded-read" && command.taskId !== undefined) {
       const report = await runRecordedOracleCommand({ repositoryRoot, scenarioId: command.scenarioId, taskId: command.taskId, inputFile: command.inputFile, outputFile: command.outputFile });
       process.stdout.write(`${JSON.stringify({ passed: report.passed, phase: report.phase, gap: report.gap })}
@@ -56,12 +50,6 @@ export async function runCli(argv: string[], given: NodeJS.ProcessEnv = process.
       const report = await runRecordedReadCommand({ ...command, repositoryRoot });
       process.stdout.write(`${JSON.stringify(report)}\n`);
       return report.parityPassed ? 0 : 1;
-    }
-    if (command.command === "recorded-capture") {
-      const [core, extension] = await Promise.all([offlineSourceFingerprint(fluxiqRepositoryRoot), offlineSourceFingerprint(repositoryRoot)]);
-      const report = await runRecordedCaptureCommand({ ...command, repositoryRoot, fluxiqRepositoryRoot, evidenceDirectory: path.resolve(command.evidenceDirectory), source: { core, extension } });
-      process.stdout.write(`${JSON.stringify(report)}\n`);
-      return report.complete ? 0 : 1;
     }
     if (command.command === "offline-preflight") {
       const relative = path.relative(path.join(repositoryRoot, "test-runs"), path.resolve(command.evidenceDirectory));
@@ -101,16 +89,6 @@ export async function runCli(argv: string[], given: NodeJS.ProcessEnv = process.
       const proof = await runFluxNodeHostProof(command, { repositoryRoot, fluxiqRepositoryRoot, environment: resolvedEnvironment });
       process.stdout.write(`${JSON.stringify(proof)}\n`);
       return proof.passed ? 0 : 1;
-    }
-    if (command.command === "recovery-matrix") {
-      // Provider-free and headed; every case's scenario is one of the ten realistic ones (`recovery-matrix/matrix-rows.ts`).
-      if (command.list) {
-        process.stdout.write(`${JSON.stringify({ status: recoveryMatrixStatus() })}\n`);
-        return 0;
-      }
-      const outcome = await runRecoveryMatrix({ caseIds: command.caseIds, rows: command.rows, ready: command.ready }, { repositoryRoot, fluxiqRepositoryRoot, runsDirectory, environment: resolvedEnvironment, credentialSources: [env, resolvedEnvironment] });
-      process.stdout.write(`${JSON.stringify({ matrixRunId: outcome.matrixRunId, directory: outcome.directory, cases: outcome.results.map(result => ({ caseId: result.caseId, verdict: result.verdict, reasons: result.reasons })) })}\n`);
-      return outcome.results.every(result => result.verdict === "passed") ? 0 : 1;
     }
     if (command.command === "flow-chart") return chartRunDirectory(path.resolve(command.runDirectory), command.outDirectory === undefined ? undefined : path.resolve(command.outDirectory));
     if (command.command === "inspect") { process.stdout.write(`${JSON.stringify(await inspectRun(runsDirectory, command.runId))}\n`); return 0; }
@@ -166,13 +144,6 @@ export async function runCli(argv: string[], given: NodeJS.ProcessEnv = process.
       // After the live refusals, so a missing key is reported before a missing catalog: the task, its workflow and variant, and what judges it.
       // A build typed into the extension's chat carries no permit and runs on Core's own default model; refused here, before anything starts, rather than inside the run.
       if (live?.createsFlow && !command.directApiBuild) live.assertChatBuildable();
-      // A candidate-mode created-Flow run needs a Core that test-runs candidates and the start hook the Lab gives only a Core it starts;
-      // refused here, before anything starts, and asked of the running Core again by the lane (`flow-lane/creation/readiness.ts`).
-      // The Lab resets the fixture between trials unless `--model-reset-only` asks to prove the model's own reset (t470, t472); the receipt says which.
-      // A project build (`--authoring-mode project`) is admitted on the same terms: its assembled Flow is one candidate, tested and promoted the same way.
-      assertLabModelResetOnlyApplies({ modelResetOnly: command.modelResetOnly === true, authoringMode: live?.coreAuthoringMode });
-      const candidateTrial = createdFlowTrialsCandidates(live?.coreAuthoringMode) ? labCandidateTrialReadiness({ startsCore: target.mode !== "existing", fixtureResetBetweenTrials: labCandidateTrialFixtureReset({ modelResetOnly: command.modelResetOnly === true }) }) : undefined;
-      if (live?.createsFlow) assertCreatedFlowVerificationReady(live.coreAuthoringMode, candidateTrial);
       const creation = live?.createsFlow || command.demonstrationId !== undefined ? await loadCreatedFlowRequest({ repositoryRoot, scenarioLabDist: labPaths.scenarioLabDist, scenarioId: command.scenarioId, ...(command.instructionTaskId ? { taskId: command.instructionTaskId } : {}), ...(command.workflowId ? { workflowId: command.workflowId } : {}), ...(command.variantId ? { variantId: command.variantId } : {}) }) : undefined;
       // The recorded-evidence lane: the demonstration must be the one written for this very task (`flow-lane/creation/recorded-evidence/`).
       const demonstration = command.demonstrationId === undefined ? undefined : selectDemonstration(await loadScenarioDemonstrations(labPaths.scenarioLabDist), { id: command.demonstrationId, scenarioId: command.scenarioId, taskId: creation!.task.id, probe: command.demonstrationProbe === true });
@@ -181,11 +152,11 @@ export async function runCli(argv: string[], given: NodeJS.ProcessEnv = process.
         // A target that owns its Core also reports the Core web build it would serve -- its key, and whether that build is
         // already published -- read without building, locking or creating anything; an existing target serves no build.
         const coreWeb = target.mode === "existing" ? null : await inspectCoreWebBuild(fluxiqRepositoryRoot, env);
-        process.stdout.write(`${JSON.stringify({ status: "ready", providerCallCount: 0, lane: "created-flow", buildEntry: command.directApiBuild ? "direct-api" : "chat", target: target.mode, request: creation ? describeCreatedFlowRequest(creation) : null, live: live?.describe() ?? null, ...(candidateTrial ? { candidateTrial } : {}), coreWeb })}\n`);
+        process.stdout.write(`${JSON.stringify({ status: "ready", providerCallCount: 0, lane: "created-flow", buildEntry: command.directApiBuild ? "direct-api" : "chat", target: target.mode, request: creation ? describeCreatedFlowRequest(creation) : null, live: live?.describe() ?? null, coreWeb })}\n`);
         return 0;
       }
       const selection = creation ? { ...(creation.workflowId ? { workflowId: creation.workflowId } : {}), ...(creation.variantId ? { variantId: creation.variantId } : {}), creation } : { ...(command.workflowId ? { workflowId: command.workflowId } : {}), ...(command.variantId ? { variantId: command.variantId } : {}) };
-      const result = await runScenario({ repositoryRoot, fluxiqRepositoryRoot, runsDirectory, scenarioId: command.scenarioId, ...(command.seed === undefined ? {} : { seed: command.seed }), ...selection, ...(command.evidence ? { evidence: command.evidence } : {}), ...(live ? { live } : {}), ...(command.replays === undefined ? {} : { replays: command.replays }), ...(command.livePanel === false ? { livePanel: false } : {}), ...(command.directApiBuild ? { buildEntry: "direct-api" as const } : {}), ...(command.modelResetOnly ? { modelResetOnly: true } : {}), ...(demonstration ? { demonstration: { demonstration, dryRun: command.dryRun === true } } : {}), args: argv, environment: resolvedEnvironment, target });
+      const result = await runScenario({ repositoryRoot, fluxiqRepositoryRoot, runsDirectory, scenarioId: command.scenarioId, ...(command.seed === undefined ? {} : { seed: command.seed }), ...selection, ...(command.evidence ? { evidence: command.evidence } : {}), ...(live ? { live } : {}), ...(command.replays === undefined ? {} : { replays: command.replays }), ...(command.livePanel === false ? { livePanel: false } : {}), ...(command.directApiBuild ? { buildEntry: "direct-api" as const } : {}), ...(demonstration ? { demonstration: { demonstration, dryRun: command.dryRun === true } } : {}), args: argv, environment: resolvedEnvironment, target });
       process.stdout.write(`${JSON.stringify(result)}\n`); return result.verdict === "passed" ? 0 : 1;
     }
     const target = resolveTargetConfiguration({ ...(command.target ? { cliTarget: command.target } : {}), ...(command.flowId ? { cliFlowId: command.flowId } : {}), ...(command.workspace ? { cliWorkspace: command.workspace } : {}), ...(command.freshLogin ? { cliFreshLogin: true } : {}), env: resolvedEnvironment });

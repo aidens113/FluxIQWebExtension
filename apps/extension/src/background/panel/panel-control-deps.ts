@@ -8,6 +8,7 @@ import type { FluxIQConnection } from "../connection";
 import { callCoreProgram } from "../connection/index";
 import { readSettings, writeSettings } from "../storage";
 import { chatPageLocation } from "./chat-page";
+import { connectPairedFluxNodeClient } from "./fluxnode-run";
 import { openTabForPerson, tabReads } from "../tab-gate";
 import type { PanelControlDeps } from "./panel-control";
 
@@ -34,6 +35,10 @@ export function panelControlDeps(connection: FluxIQConnection, status: () => Pro
         }
       })
     },
+    // Made per call from the credentials the connection holds now; the token stays in this worker.
+    fluxNode: () => connectPairedFluxNodeClient(connection.coreApiCredentials()),
+    // The client gateway session id Core gave this browser, as the status reports it.
+    clientSessionId: () => connection.status().sessionId,
     projects: {
       call: (endpoint, payload) => callCoreProgram(connection.coreApiCredentials(), endpoint, payload),
       ...connection.panelProjects.choice()

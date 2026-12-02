@@ -1,18 +1,20 @@
-import { randomUUID } from "node:crypto";
+import type { FluxIQ } from "@fluxiq/sdk";
 import { RunnerFailure } from "./failure.js";
 import { isBoundedHttpFailure, type FluxIQHttpOptions } from "./http-control/index.js";
 import type { ExpectedAction } from "@fluxiq-web-extension/test-contracts";
-import type {
-  ExistingFlow,
-  ExistingFluxIQControlClient,
-  ExistingGatewayDiscovery,
-  ExistingProject,
-  ExistingRunAction,
-  ExistingRunDetail,
-  ExistingRunEvent,
+import {
+  parseExistingRunActions,
+  parseExistingRunDetail,
+  parseExistingRunEvents,
+  type ExistingFlow,
+  type ExistingFluxIQControlClient,
+  type ExistingGatewayDiscovery,
+  type ExistingProject,
+  type ExistingRunAction,
+  type ExistingRunDetail,
+  type ExistingRunEvent,
 } from "./existing-fluxiq-control.js";
-import { assertFlowActions, readFlowActionTypes, type PersistedFlowAction } from "./flow-lane/index.js";
-import { flowActionTimings } from "./run-manifest/index.js";
+import { assertFlowActions, connectPanelSessionSdk, persistedFlowRunOutcomeOf, readFlowActionTypes, runLabFlowTarget, type LabFlowRunSdk, type PersistedFlowRunOutcome } from "./flow-lane/index.js";
 import { requireSecureGatewayUrl, type ExistingTargetConfiguration } from "./target-config.js";
 
 export type PersistedFlowSelection = Pick<ExistingTargetConfiguration, "projectId" | "flowId">;
@@ -25,16 +27,27 @@ export type ExistingFluxIQPreflight = {
   sessionIdentityVerified: boolean;
 };
 
+/**
+ * An existing Flow's run, as its FluxNode ran it. `runId` is the runtime session the run worked under (what Core's
+ * datasets and the run manifest are keyed by); `fluxNodeRunId` is the FluxNode run. `detail`, `actions` and `events` are
+ * that session's run detail, action records and runtime events, read from the run's evidence through the control client's
+ * own parsers; an answer-first replay writes no action records, so `actions` may be empty, and `outcome.actions` (from the
+ * trail there) is what the expectations are judged on.
+ */
 export type ExistingFlowExecution = {
   runId: string;
+  fluxNodeRunId: string;
   status: "succeeded";
   detail: ExistingRunDetail;
   actions: ExistingRunAction[];
   events: ExistingRunEvent[];
+  outcome: PersistedFlowRunOutcome;
   /** Attempt node id to the output its Flow node dispatches; empty when no expectation made it worth reading. */
   actionTypes: ReadonlyMap<string, string>;
 };
-export type ExistingFlowExecutionBounds = FluxIQHttpOptions & { cancelTimeoutMs?: number };
+/** `sdk` replaces the SDK client the run would open over the control client's panel session; a test hands in a stand-in. */
+export type ExistingFlowExecutionBounds = FluxIQHttpOptions & { cancelTimeoutMs?: number; sdk?: ExistingFlowSdk };
+export type ExistingFlowSdk = LabFlowRunSdk & Pick<FluxIQ, "getRun">;
 export type ExistingFlowCancellationReport = {
   failure: "timeout" | "abort";
   runId?: string;
@@ -71,6 +84,12 @@ export async function preflightExistingFluxIQ(
   return { project, flow, gateway, gatewayUrl, sessionIdentityVerified: identity.identityEndpointAvailable };
 }
 
+/**
+ * Runs an existing Flow as itself through the FluxNode API (`startFlowRun`, in its own project), follows it to its end,
+ * and judges it from its evidence: the run
+ * must achieve its result with no failure it did not recover from, and every expected action must be among its attempts.
+ * A node Core retried and then ran is not a fault (every node retries by rule); the run's unrecovered failure is.
+ */
 export async function executeExistingPersistedFlow(
   control: ExistingFluxIQControlClient,
   target: PersistedFlowSelection,
@@ -79,41 +98,28 @@ export async function executeExistingPersistedFlow(
   expectedActions: ExpectedAction[] = [],
   bounds: ExistingFlowExecutionBounds = {},
 ): Promise<ExistingFlowExecution> {
-  let runId: string | undefined;
+  let fluxNodeRunId: string | undefined;
   const httpBounds: FluxIQHttpOptions = { ...(bounds.signal ? { signal: bounds.signal } : {}), ...(bounds.timeoutMs === undefined ? {} : { timeoutMs: bounds.timeoutMs }) };
+  const sdk = bounds.sdk ?? await connectPanelSessionSdk(control) as ExistingFlowSdk;
   try {
-    await control.selectExistingContext(target.projectId, undefined, httpBounds);
-    const started = await control.startPersistedFlow({ projectId: target.projectId, flowId: target.flowId, inputs, authorizedDomainIds: ["web-automation"], ...httpBounds });
-    runId = started.runId;
-    const result = await control.runPersistedFlow({ projectId: target.projectId, flowId: target.flowId, runId, inputs, authorizedDomainIds: ["web-automation"], idempotencyKey: `fluxiq-lab:${facilityRunId}:${randomUUID()}`, ...httpBounds });
-    if (result.session.runId !== runId || result.session.status !== "succeeded") throw new RunnerFailure("runtime.behavior", `Persisted FluxIQ Flow finished with status ${result.session.status}`);
-    const [detail, actions, events] = await Promise.all([
-      control.getRunDetail(target.projectId, runId, httpBounds),
-      control.listRunActions(target.projectId, runId, { limit: 100, ...httpBounds }),
-      control.listRunEvents(target.projectId, runId, { limit: 100, ...httpBounds }),
-    ]);
-    if (detail.summary.flowId !== target.flowId || detail.summary.status !== "succeeded") throw new RunnerFailure("runtime.behavior", "Persisted FluxIQ Flow detail did not confirm a successful matching run");
-    if (!actions.length) throw new RunnerFailure("action.dispatch", "Persisted FluxIQ Flow produced no durable action attempts");
-    const failed = actions.find(action => action.status !== "succeeded");
-    if (failed) throw new RunnerFailure("action.dispatch", `Persisted FluxIQ Flow action ${safeId(failed.attemptId)} finished with status ${failed.status}`);
-    let actionTypes: ReadonlyMap<string, string> = new Map();
-    if (expectedActions.length) {
-      // Core records every recorded action as one `builtin.policy.action` node
-      // and drops the node's inputs, so `definitionId` reads the same for all
-      // of them and could only match an expectation by accident. The attempt's
-      // `nodeId` is the surviving link, and the Flow's own nodes carry the
-      // output each dispatches -- the join the Flow lane makes.
-      actionTypes = await readFlowActionTypes(control, target, httpBounds);
-      // The Flow lane's rule, called rather than copied, so every lane reads an
-      // expected action alike: an entry with no `outcome` is judged on the
-      // attempt's presence alone, never as `succeeded`.
-      assertFlowActions(expectedActions, expectationAttempts(actions, actionTypes));
-    }
-    return { runId, status: "succeeded", detail, actions, events, actionTypes };
+    // Read before the run, so an expectation names what the Flow's nodes dispatch rather than their shared definition.
+    const actionTypes: ReadonlyMap<string, string> = expectedActions.length ? await readFlowActionTypes(control, target, httpBounds) : new Map();
+    const evidence = await runLabFlowTarget(sdk, { projectId: target.projectId, flowId: target.flowId }, { inputs, ...(bounds.signal ? { signal: bounds.signal } : {}), onRunIdentified: (runId) => { fluxNodeRunId = runId; } });
+    const outcome = persistedFlowRunOutcomeOf(evidence, { actionTypes });
+    if (evidence.result?.status !== "achieved") throw new RunnerFailure("runtime.behavior", `Persisted FluxIQ Flow ${safeId(target.flowId)} ended ${evidence.result?.status ?? "without a result"} (run ${safeId(evidence.runId)}, facility run ${safeId(facilityRunId)})`);
+    if (outcome.failure) throw new RunnerFailure("action.dispatch", `Persisted FluxIQ Flow ${safeId(target.flowId)} met a failure it did not recover from: ${outcome.failure.category}`);
+    const attempt = evidence.attempts.find((candidate) => candidate.attemptId === evidence.result?.attemptId) ?? evidence.attempts.at(-1);
+    if (!attempt?.runDetail || !attempt.sessionRunId) throw new RunnerFailure("runtime.behavior", `Persisted FluxIQ Flow run ${safeId(evidence.runId)} kept no runtime session to read: ${outcome.fluxNode.gaps.join("; ") || "Core named no gap"}`);
+    const detail = parseExistingRunDetail(attempt.runDetail, { projectId: target.projectId, runId: attempt.sessionRunId });
+    if (detail.summary.flowId !== target.flowId) throw new RunnerFailure("runtime.behavior", "Persisted FluxIQ Flow detail did not confirm a run of the matching Flow");
+    // The Flow lane's rule, called rather than copied, so every lane reads an expected action alike: an entry with no
+    // `outcome` is judged on the attempt's presence alone, never as `succeeded`.
+    if (expectedActions.length) assertFlowActions(expectedActions, outcome.actions.map((action) => ({ ...action, actionType: safeId(action.actionType) })));
+    return { runId: attempt.sessionRunId, fluxNodeRunId: evidence.runId, status: "succeeded", detail, actions: parseExistingRunActions(attempt.actions), events: parseExistingRunEvents(attempt.runtimeEvents), outcome, actionTypes };
   } catch (error) {
     if (!isBoundedHttpFailure(error)) throw error;
     const failure = error instanceof RunnerFailure && error.details?.bounded === "timeout" ? "timeout" : "abort";
-    const report: ExistingFlowCancellationReport = { failure, ...(runId ? { runId } : {}), cancellation: runId ? await attemptCancellation(control, target.projectId, runId, bounds.cancelTimeoutMs) : "not-attempted" };
+    const report: ExistingFlowCancellationReport = { failure, ...(fluxNodeRunId ? { runId: fluxNodeRunId } : {}), cancellation: fluxNodeRunId ? await confirmStopped(sdk, fluxNodeRunId, bounds.cancelTimeoutMs) : "not-attempted" };
     if (typeof error === "object" && error !== null) cancellationReports.set(error, report);
     throw error;
   }
@@ -122,26 +128,23 @@ export async function executeExistingPersistedFlow(
 function safeId(value: string): string { return /^[A-Za-z0-9._:-]+$/.test(value) ? value : "[invalid-id]"; }
 
 /**
- * The attempts as `assertFlowActions` reads them, through `flowActionTimings`,
- * the conversion `run.json` records. The type is the output the attempt's Flow
- * node dispatches, or the definition id for a node the Flow does not declare.
- * The status is in the run vocabulary the Flow lane judges. The check reads no
- * `failure`. The type is sanitized, as every id this module names in a message is.
+ * Whether the FluxNode run a bounded failure left behind is stopped. The run door stops it on an abort; this only reads
+ * how it stands, bounded by `timeoutMs`, so a report never claims a stop Core did not record.
  */
-function expectationAttempts(actions: readonly ExistingRunAction[], actionTypes: ReadonlyMap<string, string>): PersistedFlowAction[] {
-  // `nodeId: null` is the honest answer here rather than an omission: this lane
-  // reads the existing-Flow control's action list, which is already reduced to
-  // timings and keeps no node id, so nothing in this lane could join a retried
-  // node back to its node. The Flow lane, which reads Core's attempts directly,
-  // is where a rung is attributed.
-  return flowActionTimings(actions, actionTypes).map((timing, attemptIndex) => ({ ...timing, actionType: safeId(timing.actionType), nodeId: null, attemptIndex, failure: null }));
-}
-async function attemptCancellation(control: ExistingFluxIQControlClient, projectId: string, runId: string, timeoutMs = 5_000): Promise<ExistingFlowCancellationReport["cancellation"]> {
+async function confirmStopped(sdk: ExistingFlowSdk, runId: string, timeoutMs = 5_000): Promise<ExistingFlowCancellationReport["cancellation"]> {
+  // A refused Stop (the run had already ended, say) is not the answer: how the run stands is.
+  let stopRefused: unknown;
   try {
-    const cancelled = await control.cancelRun(projectId, runId, "Test facility timeout or interruption", { timeoutMs });
-    return cancelled?.status === "cancelled" ? "confirmed" : "unconfirmed";
+    await sdk.stop(runId, "Test facility timeout or interruption");
   } catch (error) {
-    if (error instanceof RunnerFailure && error.details?.status === 404) return "unsupported";
-    return "failed";
+    stopRefused = error;
+  }
+  try {
+    const state = await Promise.race([sdk.getRun(runId).then((run) => run.state), new Promise<"unread">((resolve) => setTimeout(() => resolve("unread"), timeoutMs).unref())]);
+    if (state === "stopped") return "confirmed";
+    return stopRefused === undefined ? "unconfirmed" : "failed";
+  } catch (error) {
+    if (error instanceof Error) return "failed";
+    throw error;
   }
 }

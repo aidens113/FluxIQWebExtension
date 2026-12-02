@@ -260,23 +260,20 @@ export type PanelOpenFluxIQRequest = {
 };
 
 /**
- * `cancel-runtime-session`. With a `runId`, that run; the reply is Core's
- * `{ runtimeSession }`. Without one, every run of the project that has not
- * ended; the reply is `{ runtimeSessions }`, one Core answer per run stopped,
- * and an empty list when nothing was running.
+ * `panelStopRun`, through the SDK client's FluxNode run calls. With a `runId`, that run; the reply is
+ * `{ stopped: [runId], cancellationRequested: true }`. Without one, every run that has not ended; the reply is
+ * `{ stopped, cancellationRequested }`, `cancellationRequested` false when nothing was running.
  */
 export type PanelStopRunRequest = {
   projectId?: string | undefined;
   runId?: string | undefined;
-  /** Stops an active build of this Flow. Mutually exclusive with runId. */
+  /** The Flow whose work is stopped. Mutually exclusive with runId; a Flow's work is a run, so it stops the runs that have not ended. */
   flowId?: string | undefined;
 };
 
 /**
- * `panelTakeOverRun` (`pause-runtime-session` with `takeControl: true`) and
- * `panelHandBackRun` (`resume-runtime-session` with `afterManualAction: true`).
- * The run must be named; the project defaults to the paired one. The reply is
- * Core's run-control answer `{ runId, sessionStatus, live, runControl, progress }`.
+ * `panelTakeOverRun` and `panelHandBackRun`: a FluxNode run's `control` call (`take_over`, `hand_back`). The run
+ * must be named. The reply is `{ ok: true, payload: {} }`.
  */
 export type PanelTakeOverRunRequest = {
   projectId?: string | undefined;
@@ -287,6 +284,27 @@ export type PanelTakeOverRunRequest = {
 export type PanelHandBackRunRequest = {
   projectId?: string | undefined;
   runId: string;
+};
+
+/**
+ * `panelFluxNodeRun`: one call of a FluxNode run, made by the background's SDK client with the paired-client
+ * credential (the panel never holds it). `op` is one of: `start` (`request`: `{ name, inputs? }` or
+ * `{ resumeHandle, addBudgetUsd? }`; answers `{ runId, name }`), `events` (`runId`, `after`; answers one batch
+ * `{ events, ended }`, empty after a wait), `answer` (`runId`, `eventId`, `outcome`: done or declined, `note?`),
+ * `stop`, `control` (`action`: take_over or hand_back) and `read` (the run as it stands).
+ */
+export type PanelFluxNodeRunRequest = {
+  op: "start" | "startFlow" | "events" | "answer" | "stop" | "control" | "read";
+  runId?: string | undefined;
+  /** `startFlow`: the saved automation whose FluxNode runs. */
+  flowId?: string | undefined;
+  projectId?: string | undefined;
+  after?: number | undefined;
+  eventId?: string | undefined;
+  outcome?: "done" | "declined" | undefined;
+  note?: string | undefined;
+  action?: "take_over" | "hand_back" | undefined;
+  request?: { name?: string | undefined; resumeHandle?: string | undefined; addBudgetUsd?: number | undefined; inputs?: Record<string, unknown> | undefined } | undefined;
 };
 
 /**
@@ -336,15 +354,13 @@ export type PanelRelayResponse<TPayload = unknown> =
  * A `projectId` left out means the project this browser's session belongs to.
  *
  * Core accepts the token on these endpoints only with a narrowed request
- * (`apps/web/src/lib/program-route.ts` in FluxIQ Core): a run names a saved
- * Flow and never an inline document or external side effects, and may carry
- * only the `explore_and_adapt` intent (`runAutomation`); a proposal is generated directly, never LLM-assisted; the
+ * (`apps/web/src/lib/program-route.ts` in FluxIQ Core); the
  * AI-key snapshot answers each key's kind, provider and enabled flag only.
  */
 export const AUTOMATION_PANEL_MESSAGES = {
   /** `list-flow-summaries`, then `list-flow-runs` (`sort: "updated"`, `direction: "desc"`). Answers `{ flows, runs }`. */
   listAutomations: RUNTIME_MESSAGES.panelListAutomations,
-  /** `run-runtime-session` with `{ projectId, flowId, runIntent: "explore_and_adapt" }` and nothing else, so a changed page can be repaired with the person's own key. */
+  /** Answered with a refusal that says to run it from the chat: a run now is a FluxNode run the chat follows (`panelFluxNodeRun`), and this list waits for a finished summary a run does not give. */
   runAutomation: RUNTIME_MESSAGES.panelRunAutomation,
   /** `get-flow-run-detail` (`compact: true`), then `list-flow-adaptations` for the run's Flow. Answers `{ runDetail, adaptations }`. */
   runDetail: RUNTIME_MESSAGES.panelRunDetail,
@@ -356,19 +372,6 @@ export const AUTOMATION_PANEL_MESSAGES = {
    * `get-task-attempt`, answering `{ outcome }`. It names exactly one of them.
    */
   taskOutcomes: RUNTIME_MESSAGES.panelTaskOutcomes,
-  /**
-   * Carries a budget-out attempt on, or one a Core restart cut off, as the same attempt: `carry-on-task-attempt` with
-   * `{ projectId, attemptId, addUsd }` and nothing else. `addUsd` is above zero for an attempt that ran out and zero for
-   * one that was cut off. Answers `{ attemptId, budgetUsd }` at once, and the attempt goes on after the answer; a
-   * refusal is Core's own sentence.
-   */
-  carryOnTaskAttempt: RUNTIME_MESSAGES.panelCarryOnTaskAttempt,
-  /**
-   * A person's press of Run again on a task's answer: `run-task-again` with `{ projectId, taskId }` and nothing else. Core starts a
-   * new attempt with an empty act record, which is what that press means, and answers `{ attemptId }` at once; a refusal is Core's
-   * own sentence. Only the press can say it: no other message or field does.
-   */
-  runTaskAgain: RUNTIME_MESSAGES.panelRunTaskAgain,
   /** `list-project-tasks` with `{ projectId, limit?, cursor? }`. Answers `{ tasks, nextCursor }`, each task with its latest attempt, newest first. */
   listTasks: RUNTIME_MESSAGES.panelListTasks,
   /** `list-flow-subflows` with `{ projectId, flowId }` and the primary role: the subflow a task's "Save this" would keep. Answers `{ subflows }`, each a name, a role and a status. */
@@ -383,7 +386,7 @@ export const AUTOMATION_PANEL_MESSAGES = {
   startingHumanness: RUNTIME_MESSAGES.panelStartingHumanness,
   /** `generate-recording-proposal` (`mode: "direct"`) for the recording this browser stopped last. */
   generateFromRecording: RUNTIME_MESSAGES.panelGenerateFromRecording,
-  /** `run-runtime-session` with `{ projectId, flowId }` for the proposal's Flow: no run intent, so the test is not repaired. */
+  /** Retired with recording-only authoring; always refused. */
   testGeneratedAutomation: RUNTIME_MESSAGES.panelTestGeneratedAutomation,
   /** `review-recording-flow-proposal` with `decision: "approved"`. */
   saveGeneratedAutomation: RUNTIME_MESSAGES.panelSaveGeneratedAutomation,
@@ -403,10 +406,7 @@ export const AUTOMATION_PANEL_MESSAGES = {
   getPart: RUNTIME_MESSAGES.panelGetPart,
   /** `save-project-part` with `{ projectId, flowId, subflowId, name?, purpose? }`. Answers `{ saved: true, partId, version, status }` or `{ saved: false, code, message }`. */
   savePart: RUNTIME_MESSAGES.panelSavePart,
-  /**
-   * `run-project-part` with `{ projectId, partId, version?, inputs?, permittedConsequences?, acknowledgedRepeat?, newRunId? }`.
-   * Answers `{ runId, status, outputs, rows?, stoppedAt?, acts, modelCalls }`, or `{ refused: true, code, message, classes? }` where nothing was run.
-   */
+  /** Answered with a refusal that says to run the part from the chat: a part runs as a FluxNode run the chat follows. */
   runPart: RUNTIME_MESSAGES.panelRunPart
 } as const;
 

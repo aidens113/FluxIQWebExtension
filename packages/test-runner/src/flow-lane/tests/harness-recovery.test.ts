@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_MODEL, harnessResultReauthorRefusals, type RunHarnessRecovery, validateRunHarnessRecovery } from "@fluxiq-web-extension/test-contracts";
-import { ExistingFluxIQControlClient, type ExistingRunDetail } from "../../existing-fluxiq-control.js";
+import { parseExistingRunDetail, type ExistingRunDetail } from "../../existing-fluxiq-control.js";
 import { RunnerFailure } from "../../failure.js";
+import { harnessRecoveryOf } from "../harness-recovery.js";
 import { flowLaneObservation } from "../lane-observation.js";
-import { executeRecordedFlowRun, type PersistedFlowRunControl, type PersistedFlowRunOutcome } from "../persisted-flow-run.js";
+import type { PersistedFlowRunOutcome } from "../persisted-flow-run.js";
 import { flowLaneSnapshot, type FlowLaneEvidence } from "../run-flow-lane.js";
+import { outcomeOfDetail } from "./support/index.js";
 
 /**
  * What Core's run detail carries and a recovery record must never hold: a
@@ -75,42 +77,23 @@ const RECOVERED: RunHarnessRecovery = {
 
 const NO_RECOVERY: RunHarnessRecovery = { attempted: false, interventions: [], runtimePatchAttempts: [], adaptationIds: [], changeProposalIds: [], refusalCode: null, refusalRung: null };
 
-function json(payload: unknown, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json", ...headers } });
-}
-
 /**
- * Core as the Flow lane meets it, serving whichever detail `serve` last named.
- * The lane's own calls are fakes. `getRunDetail` is the real control client
- * parsing that same detail through a stubbed `fetch`: the parser is what this
- * reader reuses, so it is not faked. One per test, so `fetch` is stubbed and
- * restored exactly once.
+ * A FluxNode run whose evidence carries whichever session detail `serve` last named. The recovery is read from that
+ * detail through the control client's own parser (`parseExistingRunDetail`), which is not faked. Reading evidence makes
+ * no call of its own, so there is no second read to count.
  */
-async function core(t: TestContext) {
-  const calls: string[] = [];
+async function core(_t?: TestContext) {
   let detail: () => Record<string, unknown> = recoveredDetail;
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input) => {
-    const url = new URL(String(input));
-    if (url.pathname === "/api/auth/login") return json({ ok: true }, { "set-cookie": "fluxiq_session=opaque; Max-Age=3600" });
-    if (url.pathname.endsWith("/get-flow-run-detail")) return json({ ok: true, payload: { runDetail: detail() } });
-    throw new Error(`unexpected ${url.pathname}`);
+  const control = {
+    detail: () => detail(),
+    /** The same detail through the control client's parser, as a reader of the run's evidence parses it. */
+    getRunDetail: async (projectId: string, runId: string) => parseExistingRunDetail(detail(), { projectId, runId }),
   };
-  t.after(() => { globalThis.fetch = originalFetch; });
-  const parser = new ExistingFluxIQControlClient("https://panel.example.test");
-  await parser.login({ username: "runner", password: "password-value", totp: "123456", pin: "654321" });
-  const control: PersistedFlowRunControl = {
-    selectExistingContext: async () => { calls.push("select"); },
-    startPersistedFlow: async () => { calls.push("start"); return { runId: "run.one" }; },
-    runPersistedFlow: async () => { calls.push("run"); return { session: { runId: "run.one", status: "succeeded" } }; },
-    automationStudioCall: async (endpoint) => { calls.push(endpoint); return { runDetail: detail() }; },
-    getRunDetail: async (projectId, runId, bounds) => { calls.push("getRunDetail"); return parser.getRunDetail(projectId, runId, bounds); },
-  };
-  const serve = (next: () => Record<string, unknown>) => { detail = next; calls.length = 0; };
-  return { control, calls, serve };
+  const serve = (next: () => Record<string, unknown>) => { detail = next; };
+  return { control, serve };
 }
 
-const run = (control: PersistedFlowRunControl) => executeRecordedFlowRun(control, { projectId: "project.web", flowId: "flow.new", facilityRunId: "run-lab" });
+const run = (control: { detail(): Record<string, unknown> }) => outcomeOfDetail(control.detail());
 
 /** The snapshot the runner writes for `run`, with nothing else in the evidence worth reading. */
 function snapshotOf(outcome: PersistedFlowRunOutcome) {
@@ -126,12 +109,10 @@ function snapshotOf(outcome: PersistedFlowRunOutcome) {
 }
 
 test("a recovered run is recorded in full: the diagnosis, the proposal-only override and its change proposal, the executed patch and its adaptation", async (t) => {
-  const { control, calls } = await core(t);
+  const { control } = await core(t);
   const outcome = await run(control);
   assert.deepEqual(outcome.harnessRecovery, RECOVERED);
   assert.equal(outcome.harnessActivations, 2);
-  // The record is read once the detail is terminal, through the control client's own parser.
-  assert.deepEqual(calls, ["select", "start", "run", "get-flow-run-detail", "getRunDetail"]);
   assert.deepEqual(validateRunHarnessRecovery(outcome.harnessRecovery), { valid: true, value: outcome.harnessRecovery });
   // Written into `snapshots/flow-lane.json`, and carried to the evaluation by the lane's observation.
   assert.deepEqual(snapshotOf(outcome).harnessRecovery, RECOVERED);
@@ -194,7 +175,7 @@ test("nothing free-text reaches the recovery record or the snapshot written from
 
 test("a run with no recovery records no recovery, as attempted: false, without a second read", async (t) => {
   const quiet = (extra: Record<string, unknown>) => () => ({ summary: { ...summary, interventionCount: 0, adaptationCount: 0 }, routeDecisions: [], subflows: [], actionAttempts: [attempt], ...extra });
-  const { control, calls, serve } = await core(t);
+  const { control, serve } = await core(t);
   for (const [name, extra] of Object.entries({
     "lists absent": {},
     "lists empty": { interventions: [], adaptationIds: [], changeProposalIds: [], metadata: { runtimePatchAttempts: [] } },
@@ -204,7 +185,6 @@ test("a run with no recovery records no recovery, as attempted: false, without a
     serve(quiet(extra));
     const outcome = await run(control);
     assert.deepEqual(outcome.harnessRecovery, NO_RECOVERY, name);
-    assert.deepEqual(calls, ["select", "start", "run", "get-flow-run-detail"], `${name}: a provider-free run costs no second read`);
     const observation = flowLaneObservation({ flowCreated: true, oracleVerdict: "passed", run: outcome, automationFailureExpected: null });
     assert.deepEqual(observation.harnessRecovery, NO_RECOVERY, `${name}: no recovery is stated, not left unmeasured`);
     assert.equal(observation.reportedVerdict, "passed", `${name}: and it is not a failed one`);
@@ -271,15 +251,10 @@ test("a refused target override says which case it was, by Core's closed reason,
 
 test("a recovery the parser admits but the contract refuses fails before it reaches the bundle", async () => {
   // The parser's kinds and codes are closed today; this pins what happens if the two ever drift apart.
-  const control = {
-    selectExistingContext: async () => {},
-    startPersistedFlow: async () => ({ runId: "run.one" }),
-    runPersistedFlow: async () => ({ session: { runId: "run.one", status: "succeeded" } }),
-    automationStudioCall: async () => ({ runDetail: { summary: { runId: "run.one", status: "succeeded" }, actionAttempts: [attempt], interventions: [{}] } }),
-    getRunDetail: async () => ({ interventions: [{ interventionId: "one", kind: "diagnosis" as const, validationCodes: ["Not A Code"] }] }),
-  } satisfies PersistedFlowRunControl;
-  await assert.rejects(
-    () => run(control),
+  const raw = { summary: { runId: "run.one", status: "succeeded" }, actionAttempts: [attempt], interventions: [{}] };
+  const admitted = (): Pick<ExistingRunDetail, "interventions"> => ({ interventions: [{ interventionId: "one", kind: "diagnosis", validationCodes: ["Not A Code"] }] });
+  assert.throws(
+    () => harnessRecoveryOf(raw, admitted),
     (error: unknown) => error instanceof RunnerFailure
       && error.message.includes("harnessRecovery.interventions[0].validationCodes[0]")
       && !error.message.includes("Not A Code"),
@@ -292,12 +267,11 @@ test("a recovery the parser admits but the contract refuses fails before it reac
 // keeps the code, which the contract checks is a code, and never the sentence.
 test("a recovery Core's gate refused says why, by the gate's code and never its sentence", async (t) => {
   const refused = (gate: Record<string, unknown>) => () => ({ summary: { ...summary, status: "failed", interventionCount: 0, adaptationCount: 0 }, routeDecisions: [], subflows: [], actionAttempts: [attempt], interventions: [], metadata: { llmGate: gate } });
-  const { control, calls, serve } = await core(t);
+  const { control, serve } = await core(t);
   for (const code of ["llm.gate.training_mode", "llm.gate.training_budget_exhausted", "llm.gate.manual_intervention"]) {
     serve(refused({ invoked: false, code, reason: "PRIVATE-ISSUE: Core's sentence for why" }));
     const outcome = await run(control);
     assert.deepEqual(outcome.harnessRecovery, { ...NO_RECOVERY, refusalCode: code, refusalRung: "gate" }, code);
-    assert.deepEqual(calls, ["select", "start", "run", "get-flow-run-detail"], `${code}: a refused recovery costs no second read`);
     assert.equal(JSON.stringify(snapshotOf(outcome).harnessRecovery).includes("PRIVATE-ISSUE"), false, `${code}: the sentence stays behind`);
     assert.deepEqual(validateRunHarnessRecovery(outcome.harnessRecovery), { valid: true, value: outcome.harnessRecovery });
   }
@@ -483,11 +457,10 @@ test("a wrong answer Core declined to re-author says which gate closed the route
   assert.equal((await run(control)).harnessRecovery?.resultReauthor?.refusal, "flow_is_a_subflow");
 });
 
-test("a refused route is recorded for a run that spent nothing, and costs no second read", async (t) => {
-  const { control, calls, serve } = await core(t);
+test("a refused route is recorded for a run that spent nothing", async (t) => {
+  const { control, serve } = await core(t);
   serve(refutedRun({ resultReauthor: { routed: false, code: "flow_unavailable" } }, 0));
   const outcome = await run(control);
-  assert.deepEqual(calls, ["select", "start", "run", "get-flow-run-detail"]);
   assert.deepEqual(outcome.harnessRecovery, {
     ...refutedBase(0),
     resultReauthor: { routed: false, refusal: "flow_unavailable", adaptationId: null, applied: false, failureCode: null },

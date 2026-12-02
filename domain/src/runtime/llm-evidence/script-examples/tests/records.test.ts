@@ -1,23 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { acceptAutomationStudioFlowBootstrapResult, automationStudioEvidenceFlowBootstrapCompletionSchema } from "fluxiq/automation";
+import { acceptAutomationStudioFlowBootstrapResult } from "fluxiq/automation";
 import { exampleSupport } from "./support";
-import { WEB_FLOW_SCRIPT_EXAMPLES } from "../index";
-import { WEB_FLOW_SCRIPT_GUIDANCE } from "../../script-guidance";
 const { registry, resolution: EXAMPLE_RESOLUTION, blocks: exampleBlocks } = exampleSupport;
 const AUTOMATION_STUDIO_FLOW_SCRIPT_FORMAT = exampleSupport.sections.format;
 const AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT = exampleSupport.sections.state;
-const AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_COMPLETION_SCHEMA = automationStudioEvidenceFlowBootstrapCompletionSchema(undefined, WEB_FLOW_SCRIPT_EXAMPLES, WEB_FLOW_SCRIPT_GUIDANCE);
 
-describe("the format's guidance on saving values read one by one as one row", () => {
+describe("the example on saving values read one by one as one row", () => {
 
   const script = new Map(exampleBlocks(AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT)).get("Example, values read one by one, saved as one row:")!;
 
-  it("names the node, the records line and a bound value, and stays out of the legacy format", () => {
-    assert.ok((AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT)?.includes("are saved as one row by a last step `node: builtin.data.write-records` whose `records:` is a list holding one object"));
-    assert.ok((AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT)?.includes("`records: [{\"plan\": \"$step.plan.value\"}]`"));
-    assert.ok(!(AUTOMATION_STUDIO_FLOW_SCRIPT_FORMAT)?.includes("write-records"));
-    assert.ok(!(JSON.stringify(AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_COMPLETION_SCHEMA))?.includes("write-records"));
+  it("names the node, the records line and a bound value, and stays out of the base format examples", () => {
+    assert.ok(script.includes("node: builtin.data.write-records"));
+    assert.ok(script.includes("records: [{\"plan\": \"$step.plan.value\""));
+    assert.ok(!AUTOMATION_STUDIO_FLOW_SCRIPT_FORMAT.includes("write-records"));
   });
 
   it("builds as written: three reads, then one row of their values, its columns the row's keys", () => {

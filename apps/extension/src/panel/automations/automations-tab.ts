@@ -29,6 +29,8 @@ const REFRESH_MS = 30_000;
 export type AutomationsTabHooks = {
   /** The person chose `row`: open it in the chat. */
   choose(row: AutomationRowView): void;
+  /** A run the list started: follow it in the chat. */
+  followRun?(run: { runId: string; name: string }): void;
   /** The review of a recording that just ended, shown at the top. */
   readonly review: HTMLElement;
   /** Record a new automation, and extract data, shown under the list. */
@@ -63,7 +65,7 @@ export type AutomationsTab = {
 /** Builds the automations tab. */
 export function createAutomationsTab(context: PanelContext, hooks: AutomationsTabHooks): AutomationsTab {
   const request = context.store.request;
-  const controller = createAutomationsController(request, { onChange: () => draw(), download: downloadFile });
+  const controller = createAutomationsController(request, { onChange: () => draw(), download: downloadFile, ...(hooks.followRun === undefined ? {} : { followRun: hooks.followRun }) });
   const strip = createAutomationStrip(request, controller);
 
   const offline = createElement("p", { className: "card-line", text: "Connect to FluxIQ to see your automations.", hidden: true });

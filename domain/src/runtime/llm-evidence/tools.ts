@@ -43,6 +43,7 @@ import {
 } from "./plan-resolution";
 import { publishedWebLlmPage, webLlmPageRetentionKey, webLlmResultRetentionKey, WEB_LLM_MODEL_VIEW_ALLOWANCE } from "./page-view";
 import { createWebLlmRetainedViews } from "./page-view/retained";
+import { createWebLlmShownPackets } from "./shown-packets";
 import { present } from "./present";
 import { webLlmFullPage } from "./full-page";
 import { observeWebLlmResult } from "./result-observation";
@@ -84,25 +85,6 @@ export type { WebAutomationLlmEvidenceRuntime, WebLlmFailureEvidenceRequest, Web
 // A handle the authoring tools issue: numbered for the whole Flow, so up to six
 // digits (`./stable-handles.ts`), and read in either spelling, `tN` or `target.N`.
 const TARGET_HANDLE_PATTERN = WEB_LLM_TARGET_HANDLE_PATTERN;
-
-/**
- * How many shown pages' structured packets are kept so a later repair can check
- * the handle it names against the elements the model was shown, and put the
- * selector hint back. Small on purpose: this is a convenience for the
- * in-flight diagnosis, not a store. Failure pages get a window of their own:
- * the target check always needs the failure page, while an exploration returns
- * any number of pages and Core carries only the newest to the repair, so the
- * oldest explored one is the one to let go.
- *
- * Since t223 the model reads a page as the compact view, which has no element
- * objects to check a handle against, so a page that was let go cannot be
- * checked at all and is refused as unrecognized rather than guessed at. The
- * window was 8 while a let-go packet still resolved on its own fingerprint; it
- * is now Core's default exploration budget of 24 actions
- * (`AS/runtime/recovery/exploration-budget.ts`), so a recovery of default
- * length can name a handle from any page it was shown.
- */
-const RETAINED_SHOWN_PACKETS = 24;
 
 export function createWebAutomationLlmEvidenceRuntime(
   sessions: WebLlmEvidenceGateway,
@@ -186,25 +168,33 @@ export function createWebAutomationLlmEvidenceRuntime(
     addresses.saw(webNodeBuildOf(input).build, snapshot);
     choices.seen(webNodeBuildOf(input).build, snapshot.evidence, chosenAt(input, snapshot));
   };
-  // Keyed by the page as the model read it (`./page-view/retention-key.ts`),
+  // The structured packet behind every page a build's model was shown, found
+  // again by the page as the model read it (`./page-view/retention-key.ts`),
   // because Core hands that page back to `validateTargetOverrideEvidence`
   // without the project or flow it came from, and the page has no elements of
-  // its own to check a handle against.
-  const failurePackets = new Map<string, WebLlmSnapshotBinding>();
-  const toolPackets = new Map<string, WebLlmSnapshotBinding>();
+  // its own to check a handle against. Kept for as long as the build may name
+  // them, never by a count (`./shown-packets/`, t1114). A run's failure pages
+  // are kept apart: a recovery's fresh opening starts its exploration over,
+  // never the failure it explores.
+  const failurePackets = createWebLlmShownPackets();
+  const toolPackets = createWebLlmShownPackets();
   // `shownAs` is the result the model read the packet through when it was not
-  // the page itself -- a search's matches or one element's description -- so
-  // a repair naming a handle from it finds the packet behind it.
-  const retainIn = (window: Map<string, WebLlmSnapshotBinding>) => (binding: WebLlmSnapshotBinding, shownAs?: JsonObject): WebLlmSnapshotBinding => {
-    keepNewest(window, webLlmResultRetentionKey(shownAs) ?? webLlmPageRetentionKey(publishedWebLlmPage(binding.evidence)), binding);
+  // the page itself -- a shown-more range, or the page with its source line --
+  // so a repair naming a handle from it finds the packet behind it. Core's fresh
+  // opening of a round starts the build's packets over, once for that call,
+  // as every other memory of the build does.
+  const retain = (scope: { projectId: string; flowId: string }, binding: WebLlmSnapshotBinding, shownAs?: JsonObject): WebLlmSnapshotBinding => {
+    const { build, opening } = webNodeBuildOf(scope);
+    const slot = webNodeBuildSlot(build);
+    const call = automationStudioEvidenceBuildScope();
+    if (opening === "fresh" && call !== undefined) toolPackets.startOver(slot, call);
+    toolPackets.keep(slot, binding, retentionKey(binding, shownAs));
     return binding;
   };
-  const retain = retainIn(toolPackets);
-  const retainFailure = retainIn(failurePackets);
-  // The structured packet behind a page, search or description as the model read it. Equal keys describe equal pages, so a packet from either window fits.
+  // The structured packet behind a page, search or description as the model read it. Equal keys describe equal pages, so a packet from either store fits.
   const retainedFor = (evidence: JsonObject): WebLlmSnapshotBinding | undefined => {
     const key = webLlmResultRetentionKey(evidence);
-    return key === undefined ? undefined : failurePackets.get(key) ?? toolPackets.get(key);
+    return key === undefined ? undefined : failurePackets.find(key) ?? toolPackets.find(key);
   };
   return {
     domainId: WEB_AUTOMATION_DOMAIN_ID,
@@ -231,7 +221,7 @@ export function createWebAutomationLlmEvidenceRuntime(
         capture: (request) => captureEvidence(gateway, selectSession(gateway.eligibleSessionIds()), { ...request, toolId: "core.full_page", value: {} }, request.signal, undefined, { includeHidden: true }),
         restamp: (request, binding) => stable({ ...request, toolId: "core.full_page", value: {} }, binding),
         keep: (request, binding, shownPage) => {
-          retain(binding, shownPage);
+          retain(request, binding, shownPage);
           looked({ ...request, toolId: "core.full_page", value: {} }, binding);
           targetPackets.printed({ projectId: request.projectId, flowId: request.flowId }, shownPage);
         }
@@ -257,7 +247,7 @@ export function createWebAutomationLlmEvidenceRuntime(
     harnessOptions: webAutomationRecoveryHarnessOptionBundle({
       gateway,
       scopePolicy: { kind: "same_scope" },
-      retainSelectors: retain,
+      retainSelectors: (binding, shownAs, scope) => retain(scope, binding, shownAs),
       extractionHandles,
       restamp: (scope, binding) => {
         const numbered = stableHandles.restamp(scope, binding);
@@ -343,7 +333,7 @@ export function createWebAutomationLlmEvidenceRuntime(
         judged.evidence = retainedViews.project({ projectId: input.projectId, flowId: input.flowId, sessionId }, judged.evidence, binding);
         const evidence = judged.evidence;
         if (binding && typeof evidence === "object" && evidence !== null && !Array.isArray(evidence) && evidence.pageView !== null && evidence.pageView !== undefined) {
-          retain(binding, judged.evidence as JsonObject);
+          retain(input, binding, judged.evidence as JsonObject);
         }
         targetPackets.printed({ projectId: input.projectId, flowId: input.flowId }, judged.evidence, judged.resultReason === undefined ? undefined : input.value);
         return judged;
@@ -363,7 +353,7 @@ export function createWebAutomationLlmEvidenceRuntime(
           const scope = { projectId: input.projectId, flowId: input.flowId, sessionId };
           const evidence = retainedViews.expand(scope, input.value);
           const binding = retainedViews.binding(scope);
-          if (evidence.ok === true && binding) retain(binding, evidence);
+          if (evidence.ok === true && binding) retain(input, binding, evidence);
           return answered(toolExecution(evidence, false, evidence.ok === true ? "web.show_more.shown" : String(evidence.code)));
         }
         if (input.toolId === WEB_LLM_RUN_NODE_TOOL_ID) {
@@ -372,7 +362,7 @@ export function createWebAutomationLlmEvidenceRuntime(
             sessionId,
             request: input,
             stores: { targets: targetPackets, extractions: extractionHandles },
-            restamp: (binding) => retain(stable(input, binding)),
+            restamp: (binding) => retain(input, stable(input, binding)),
             shown: (binding) => shown(input, sessionId, binding),
             looked: (binding) => looked(input, binding),
             arrivals,
@@ -405,7 +395,7 @@ export function createWebAutomationLlmEvidenceRuntime(
           // A refusal the page caused carries the page: it is shown like any
           // other packet, so the handles on it -- the dialog's close button --
           // can be pressed next.
-          const page = error.page === undefined ? undefined : retain(stable(input, error.page));
+          const page = error.page === undefined ? undefined : retain(input, stable(input, error.page));
           if (page !== undefined) shown(input, sessionId, page);
           const refused = withCallStates(
             toolExecution(toolRejection(error.code, page?.evidence, error.detail), false, webLlmToolRejectionResultCode(error.code), undefined, undefined, undefined, error.failure, error.actionability),
@@ -520,7 +510,10 @@ export function createWebAutomationLlmEvidenceRuntime(
       }));
       binding.evidence.repairCandidates = projectWebRepairCandidates(binding.evidence.elements, { definitionId: input.failedAction.definitionId });
       const publication = retainedViews.publish({ projectId: input.projectId, flowId: input.flowId, sessionId }, binding);
-      retainFailure(binding, publication as unknown as JsonObject);
+      // Kept for the run it failed in, beside every other failure page of that
+      // run: a repair step may name any of them (`./shown-packets/`, t1114).
+      const failed = webNodeBuildSlot({ projectId: input.projectId, flowId: input.flowId, buildId: input.runId, callScope: undefined });
+      failurePackets.keep(failed, binding, retentionKey(binding, publication as unknown as JsonObject));
       return publication;
     },
     validateTargetOverrideEvidence(evidence, target, failedAction) {
@@ -590,19 +583,9 @@ function eligibleWebSessionIds(fluxiq: FluxIQ, alsoDeclaring?: string): string[]
     .map((session) => session.sessionId);
 }
 
-/**
- * Keep `binding` as the newest entry, re-inserted when shown again, and let the
- * oldest go past the bound. The key is the page as the model read it, so two
- * captures that read the same are one entry, the newer one; a page that was
- * recaptured differently is another key.
- */
-function keepNewest(window: Map<string, WebLlmSnapshotBinding>, key: string, binding: WebLlmSnapshotBinding): void {
-  window.delete(key);
-  window.set(key, binding);
-  for (const oldest of window.keys()) {
-    if (window.size <= RETAINED_SHOWN_PACKETS) break;
-    window.delete(oldest);
-  }
+/** The key a packet is found again by: the result the model read it through, else the page as published. */
+function retentionKey(binding: WebLlmSnapshotBinding, shownAs: JsonObject | undefined): string {
+  return webLlmResultRetentionKey(shownAs) ?? webLlmPageRetentionKey(publishedWebLlmPage(binding.evidence));
 }
 
 function evidenceScope(input: WebLlmEvidenceToolRequest, sessionId: string): string {

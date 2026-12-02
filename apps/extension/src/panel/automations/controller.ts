@@ -34,6 +34,15 @@ export type AutomationsMode = "offline" | "loading" | "fallback" | "empty" | "li
 /** A row's own message; `openFluxIQ` adds the Open FluxIQ way out beside it. */
 export type AutomationRowNotice = { sentence: string; detail?: string | undefined; openFluxIQ: boolean };
 
+/** What a started run says: it runs on, and the chat is where it is followed. */
+const STARTED = "Started. You can follow it in the chat.";
+
+/** The run the start's answer names, or undefined when it names none. */
+function startedRun(value: unknown): { runId: string; name: string } | undefined {
+  const payload = value && typeof value === "object" ? (value as { payload?: unknown }).payload as { runId?: unknown; name?: unknown } | undefined : undefined;
+  return typeof payload?.runId === "string" ? { runId: payload.runId, name: typeof payload.name === "string" ? payload.name : payload.runId } : undefined;
+}
+
 /** One automation as the panel draws it: plain words only, plus the ids its buttons send. */
 export type AutomationRowView = {
   flowId: string;
@@ -95,7 +104,7 @@ const TOO_LARGE = "Too large to export here — open it in FluxIQ.";
 /** Creates the controller; `onChange` is called after every change to `state()`. */
 export function createAutomationsController(
   request: PanelStore["request"],
-  hooks: { onChange(): void; download: SaveFile }
+  hooks: { onChange(): void; download: SaveFile; /** A run started here is followed in the chat. */ followRun?(run: { runId: string; name: string }): void }
 ): AutomationsController {
   let connected = false;
   let working = false;
@@ -326,17 +335,18 @@ export function createAutomationsController(
       if (runUnsupported) { notices.set(flowId, { sentence: "Run it in FluxIQ.", openFluxIQ: true }); hooks.onChange(); return; }
       const op = operation(); running = op; runningFlowId = flowId; notices.delete(flowId); stops.delete(flowId); hooks.onChange();
       if (!current(op) || running !== op) return;
-      let reply: RunReply | undefined;
       try {
-        const result = await request<unknown>({ type: MESSAGES.runAutomation, flowId });
+        // A run is a FluxNode run of the automation's own FluxNode: it starts here and is followed in the chat, so the answer is that it started.
+        const result = await request<unknown>({ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "startFlow", flowId });
         if (!current(op) || running !== op || !rowFor(flowId)) return;
-        reply = result.ok ? readRunReplies.run(result.value) : undefined;
-        if (reply?.run.flowId !== flowId) reply = undefined;
         if (!result.ok) {
           if (result.unsupported) runUnsupported = true;
-          notices.set(flowId, result.unsupported ? { sentence: "Run it in FluxIQ.", openFluxIQ: true } : { sentence: result.sentence, detail: result.detail, openFluxIQ: result.code === "automation.instructions_required" || result.code === "automation.instruction_led_authoring_required" });
-        } else if (!reply) notices.set(flowId, { sentence: "It ran, but FluxIQ didn't say how it went.", openFluxIQ: true });
-        else { replies.set(flowId, reply); detailsAsked.delete(reply.run.runId); }
+          notices.set(flowId, result.unsupported ? { sentence: "Run it in FluxIQ.", openFluxIQ: true } : { sentence: result.sentence, detail: result.detail, openFluxIQ: false });
+        } else {
+          const started = startedRun(result.value);
+          if (started === undefined) notices.set(flowId, { sentence: "FluxIQ's answer to starting the run could not be read.", openFluxIQ: true });
+          else { notices.set(flowId, { sentence: STARTED, openFluxIQ: false }); hooks.followRun?.(started); }
+        }
       } catch {
         if (current(op) && running === op) notices.set(flowId, { sentence: "Couldn't run this automation. Try again.", openFluxIQ: false });
       } finally {
@@ -344,7 +354,6 @@ export function createAutomationsController(
       }
       if (!current(op)) return;
       await refresh(op.owner);
-      if (current(op) && op.focus === focusRevision && reply && !detailsAsked.has(reply.run.runId) && !detailUnsupported) await loadDetail(flowId, reply.run.runId);
     },
     async stop(flowId, owner) {
       const row = rowFor(flowId);

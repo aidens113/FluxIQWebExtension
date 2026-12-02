@@ -10,8 +10,7 @@
 // failure is rethrown unchanged. A lane that threw before publishing a run has
 // no run to record, and is rethrown alone.
 
-import { liveRepairLaneFailure } from "./lane-failure.js";
-import type { LiveRepairLaneFailure } from "./run-repair-lane.js";
+import { liveRepairLaneFailure, type LiveRepairLaneFailure } from "./lane-failure.js";
 
 /** Wraps the lane's publish hook so the run it publishes is remembered first. */
 export type JudgedRunWatch<E> = (publish: (evidence: E) => Promise<void>) => (evidence: E) => Promise<void>;

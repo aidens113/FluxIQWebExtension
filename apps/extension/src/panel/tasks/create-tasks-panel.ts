@@ -7,6 +7,7 @@ import { createTasksScreen, type TasksScreen } from "@fluxiq/ui-components";
 import "@fluxiq/ui-components/styles/tasks.css";
 import type { ChatTarget } from "../chat";
 import type { PanelContext, PanelPorts } from "../shell";
+import { followRunAgain } from "./follow-run-again";
 import { extensionTasksMemory } from "./task-memory";
 import { extensionTasksPort } from "./tasks-port";
 
@@ -18,6 +19,8 @@ export type TasksPanelHost = {
   showChat(): void;
   /** Shows the Automations tab. */
   showAutomations(): void;
+  /** A run the screen started (Run again): follow it in the chat. */
+  followRun?(run: { runId: string; name: string }): void;
 };
 
 /** The tasks screen, or `undefined` when this build has no tasks to read. */
@@ -26,7 +29,7 @@ export function createTasksPanel(context: PanelContext, ports: PanelPorts, host:
   if (tasks === undefined) return undefined;
   return createTasksScreen({
     port: tasks.port,
-    results: tasks.results,
+    results: followRunAgain(tasks.results, host.followRun),
     memory: ports.taskMemory ?? extensionTasksMemory(),
     projectId: () => {
       const projectId = context.store.current()?.projectId;

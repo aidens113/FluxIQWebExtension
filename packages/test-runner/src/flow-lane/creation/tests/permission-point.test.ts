@@ -6,9 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { RunnerFailure } from "../../../failure.js";
-import type { CreatedFlowPermissionRequest } from "../build-proposal.js";
 import { parseLiveInstructionTasks, type LiveInstructionTask } from "../instruction-task.js";
-import { judgeCreatedFlowPermissionStop, permissionQuestionOf, readCreatedFlowPermissionAsks, type CreatedFlowPermissionThreadControl } from "../permission-point.js";
+import { judgeCreatedFlowPermissionStop, permissionQuestionOf, readCreatedFlowPermissionAsks, type CreatedFlowPermissionQuestion, type CreatedFlowPermissionThreadControl } from "../permission-point.js";
 
 /** Each task's declared act, as its catalog entry states it (`apps/scenario-lab/src/scenarios/<scenario>/live-tasks.ts`). */
 const DECLARED: ReadonlyArray<readonly [string, NonNullable<LiveInstructionTask["permissionPoint"]>]> = [
@@ -24,8 +23,8 @@ const DECLARED: ReadonlyArray<readonly [string, NonNullable<LiveInstructionTask[
 ];
 
 /** What Core asks when a build reaches a control whose class the run was not permitted. */
-function asked(consequence: string, controlName: string | null, missing: readonly string[] = [consequence]): CreatedFlowPermissionRequest {
-  return { actionKind: "exploration_step", verb: "press", controlName, controlKind: "button", consequences: [consequence], missing, instructed: [] };
+function asked(_consequence: string, controlName: string | null, missing: readonly string[] = [_consequence]): CreatedFlowPermissionQuestion {
+  return { controlName, missing };
 }
 
 for (const [taskId, point] of DECLARED) {

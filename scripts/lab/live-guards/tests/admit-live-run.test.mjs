@@ -122,32 +122,32 @@ test("after the stop is cleared, a debug is written and the source changes, the 
   }
 });
 
-test("start and finish entries carry the launch's authoring mode, and a failed project build does not stop a candidate build of the same task and source", async () => {
+test("start and finish entries carry the launch's authoring mode, and a failed answer-first build does not stop a candidate build of the same task and source", async () => {
   const lab = await fixture();
   try {
-    const project = [...ARGS, "--authoring-mode", "project"];
-    const admission = await lab.admit({ args: project });
-    assert.equal(admission.launch.authoringMode, "project");
+    const named = [...ARGS, "--authoring-mode", "answer-first"];
+    const admission = await lab.admit({ args: named });
+    assert.equal(admission.launch.authoringMode, "answer-first");
     const start = await recordLiveRunStart(admission, { now: lab.now(), pid: 4245 });
-    assert.equal(start.authoringMode, "project");
+    assert.equal(start.authoringMode, "answer-first");
     lab.advance(10_000);
     const runId = runIdAt(lab.now(), "000000a8");
     await lab.writeRun(runId, { startedAt: new Date(lab.now()).toISOString(), cost: 0.05 });
     const { finishes } = await recordLiveRunFinish(admission, start, { exitCode: 1, now: lab.now() });
-    assert.equal(finishes[0].authoringMode, "project");
+    assert.equal(finishes[0].authoringMode, "answer-first");
     // The exact model and provider the launch resolved to (the Lab default here, as ARGS names neither), on both entries.
     assert.deepEqual([start.provider, start.model, finishes[0].provider, finishes[0].model], ["anthropic", "claude-haiku-5-5", "anthropic", "claude-haiku-5-5"]);
     assert.deepEqual((await lab.ledger()).map((entry) => [entry.event, entry.provider, entry.model]), [["start", "anthropic", "claude-haiku-5-5"], ["finish", "anthropic", "claude-haiku-5-5"]]);
-    assert.deepEqual((await lab.ledger()).map((entry) => [entry.event, entry.authoringMode]), [["start", "project"], ["finish", "project"]]);
+    assert.deepEqual((await lab.ledger()).map((entry) => [entry.event, entry.authoringMode]), [["start", "answer-first"], ["finish", "answer-first"]]);
     await writeFile(path.join(lab.root, DEBUG_DIRECTORY, `${runId}.md`), "# debug\n", "utf8");
     lab.advance(MINUTE);
 
     // Same source, same task: another mode is another experiment; the same mode is a rerun.
     assert.deepEqual((await lab.admit({ args: [...ARGS, "--authoring-mode", "candidate"] })).refusals, []);
-    assert.deepEqual((await lab.admit({ args: project })).refusals.map((refusal) => refusal.rule), ["unchanged"]);
-    // No flag is the product's default, project, so it is a rerun of the project run above.
+    assert.deepEqual((await lab.admit({ args: named })).refusals.map((refusal) => refusal.rule), ["unchanged"]);
+    // No flag is the product's only mode, answer-first, so it is a rerun of the run above.
     const unnamed = await lab.admit();
-    assert.equal(unnamed.launch.authoringMode, "project");
+    assert.equal(unnamed.launch.authoringMode, "answer-first");
     assert.deepEqual(unnamed.refusals.map((refusal) => refusal.rule), ["unchanged"]);
   } finally {
     await lab.cleanup();
@@ -263,4 +263,19 @@ test("a printed refusal names every rule and its remedy, and the campaign reads 
   assert.equal(parsed.category, "lab.live-guard");
   assert.deepEqual(parsed.rules, ["balance", "debug"]);
   assert.equal(parsed.spentUsd, 0);
+});
+
+test("a live run with the offline engine or recordings turned off is refused before anything starts, and no override file lets it through", async () => {
+  const lab = await fixture();
+  try {
+    assert.deepEqual((await lab.admit()).refusals, []);
+    await writeFile(path.join(lab.slots, "OVERRIDE-offline"), "", "utf8");
+    for (const extra of [["--offline-engine", "off"], ["--recordings", "off"]]) {
+      const admission = await lab.admit({ args: [...ARGS, ...extra] });
+      assert.deepEqual(admission.refusals.map((refusal) => refusal.rule), ["offline"]);
+      assert.match(formatRefusals(admission.refusals).text, /would be off for this run/u);
+    }
+  } finally {
+    await lab.cleanup();
+  }
 });

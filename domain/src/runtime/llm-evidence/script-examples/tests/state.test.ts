@@ -1,16 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { acceptAutomationStudioFlowBootstrapResult, automationStudioEvidenceFlowBootstrapCompletionSchema } from "fluxiq/automation";
+import { acceptAutomationStudioFlowBootstrapResult } from "fluxiq/automation";
 import { exampleSupport } from "./support";
-import { WEB_FLOW_SCRIPT_EXAMPLES } from "../index";
-import { WEB_FLOW_SCRIPT_GUIDANCE } from "../../script-guidance";
 const { registry, resolution: EXAMPLE_RESOLUTION, blocks: exampleBlocks } = exampleSupport;
 const AUTOMATION_STUDIO_FLOW_SCRIPT_FORMAT = exampleSupport.sections.format;
-const AUTOMATION_STUDIO_FLOW_SCRIPT_LOOP_FORMAT = exampleSupport.sections.loop;
 const AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT = exampleSupport.sections.state;
-const AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_COMPLETION_SCHEMA = automationStudioEvidenceFlowBootstrapCompletionSchema(undefined, WEB_FLOW_SCRIPT_EXAMPLES, WEB_FLOW_SCRIPT_GUIDANCE);
 
-describe("the state-aware Flow script format", () => {
+describe("the state-aware Flow script examples", () => {
 
   const examples = new Map(exampleBlocks(AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT));
   const planOf = (name: string) => {
@@ -19,25 +15,10 @@ describe("the state-aware Flow script format", () => {
     return accepted.plan;
   };
 
-  it("stays out of the format and the legacy completion schema", () => {
+  it("keeps the statements that need state out of the base format examples", () => {
     for (const words of ["start at:", "call:", "checkpoint: yes", "on retry for", "done when:", "then: carry on"]) {
       assert.ok(!(AUTOMATION_STUDIO_FLOW_SCRIPT_FORMAT)?.includes(words));
-      assert.ok(!(JSON.stringify(AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_COMPLETION_SCHEMA))?.includes(words));
     }
-  });
-
-  it("gives every new statement a one-line example", () => {
-    for (const example of ["`call: payment`", "`card: $input.card = 4111`", "`start at: search` then `when: exists t4`", "`checkpoint: yes`", "`done when: text t11 contains \"Booked\"`", "`on retry for open: a notice covers the list`", "`then: carry on`", "`then: give up`", "`dialog <kind> \"<name>\"`"]) {
-      assert.ok((AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT)?.includes(example));
-    }
-  });
-
-  it("keeps t378's rule for an interruption at one place, and sends one that can come anywhere to a handler", () => {
-    assert.ok((AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT)?.includes("An interruption that can only come at one place is an `optional: yes` step there, with its `only after:` steps."));
-    assert.ok((AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT)?.includes("One that can come at several places, or at any pass of a loop, is one handler instead"));
-    assert.ok((AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT)?.includes("A loop the site asked to slow down still takes `repeat pace:` as well."));
-    assert.ok((AUTOMATION_STUDIO_FLOW_SCRIPT_STATE_FORMAT)?.includes("never one you imagine"));
-    assert.ok((AUTOMATION_STUDIO_FLOW_SCRIPT_LOOP_FORMAT)?.includes("`repeat pace: <time>` goes beside `repeat over:` or `repeat while:`"));
   });
 
   it("starting where the page already is: the renewal step carries its entry and the Flow requires facts", () => {

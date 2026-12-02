@@ -15,7 +15,7 @@
 //
 // A launch also names the authoring mode its Core is started in
 // (`--authoring-mode`), because a run in another mode is another experiment
-// (`rules/unchanged.mjs`). With no flag it is the product's default, `project`,
+// (`rules/unchanged.mjs`). With no flag it is the product's only mode, `answer-first`,
 // restated from `LAB_DEFAULT_AUTHORING_MODE` in
 // `packages/test-runner/src/live-llm/authoring-mode-env.ts` because `scripts/`
 // resolves no workspace package. A value the runner would refuse is recorded
@@ -23,8 +23,8 @@
 
 import { LIVE_LLM_DEFAULT_PROVIDER, LIVE_LLM_PROVIDER_DEFAULT_MODELS } from "../provider/index.mjs";
 
-/** The mode a launch that names none runs its Core in (the Lab's default, which is the product's). */
-const LAB_DEFAULT_AUTHORING_MODE = "project";
+/** The mode a launch that names none runs its Core in (the product's only one). */
+const LAB_DEFAULT_AUTHORING_MODE = "answer-first";
 
 /**
  * @param {string[]} args the Lab arguments, as `run-lab.mjs` received them

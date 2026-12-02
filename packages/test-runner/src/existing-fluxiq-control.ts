@@ -3,12 +3,12 @@ import { harnessPatchPermissionOutcomes, harnessRecoveryRungs, type HarnessPatch
 import { parseAutomationStudioActionPermissionRequest, type AutomationStudioActionPermissionRequest } from "fluxiq/automation/action-permissions";
 import { RunnerFailure } from "./failure.js";
 import {
-  adaptationConsequences, adaptationEvidenceLoop, array, boolean, enumeration, finite, flowSpendReading, integer, invalid, nullableText, nullableUrl, optionalRecord, positiveInteger, record, stringArray, text,
+  adaptationConsequences, adaptationEvidenceLoop, array, boolean, enumeration, finite, flowSpendReading, integer, invalid, nullableText, nullableUrl, optionalRecord, record, stringArray, text,
   type ExistingAdaptationConsequenceCrossCheck, type ExistingFlowSpend, type ExistingAdaptationConsequences, type ExistingAdaptationDeclaredAction, type ExistingAdaptationEvidenceLoop, type JsonRecord,
 } from "./existing-fluxiq-control/index.js";
-import { skippedAttemptOf, type CreatedFlowBuildRequest, type PersistedFlowActionSkip, type PersistedFlowLlmExecution } from "./flow-lane/index.js";
+// The module, not the Flow lane's barrel: the lane reads run details through this file's parser.
+import { skippedAttemptOf, type PersistedFlowActionSkip } from "./flow-lane/skipped-attempt.js";
 import { FluxIQControlClient, type FluxIQHttpOptions } from "./http-control/index.js";
-import type { ProviderFailureLog } from "./provider-failure/index.js";
 
 export type ExistingProject = { id: string; name: string; description: string; domainId?: string | null; createdAt: number; updatedAt: number };
 export type ExistingFlowSummary = { flowId: string; name: string; description?: string; sourceMode: "visual" | "code"; nodeCount: number; edgeCount: number; updatedAt: number; version?: string };
@@ -139,9 +139,6 @@ export type ExistingNodeDefinition = {
   externalSideEffect: boolean;
 };
 
-/** Core's answer to a Flow bootstrap generation, kept whole on failure because Core's diagnostic travels in `payload`. */
-export type FlowBootstrapGenerationEnvelope = { status: number; ok: boolean; payload: unknown };
-
 /** A 400 is Core refusing a value the Lab sent: the facility's contract with Core failed, not the environment (`run-musq0b1m-0472cfa0`). */
 function contractRefusal(error: unknown): never {
   if (error instanceof RunnerFailure && error.details?.status === 400) throw new RunnerFailure("facility.contract", `Core refused a value the Lab sent: ${error.message}`, { cause: error, details: error.details });
@@ -149,18 +146,6 @@ function contractRefusal(error: unknown): never {
 }
 
 export class ExistingFluxIQControlClient extends FluxIQControlClient {
-  private providerFailures: ProviderFailureLog | undefined;
-
-  /**
-   * Where a refused generation's whole reply is recorded, locally, for a run
-   * that wants to know why. Nothing is recorded until this is called, and the
-   * log the run supplies owns the redaction and the bounds; this client only
-   * hands it what arrived. See `provider-failure/provider-failure-record.ts`.
-   */
-  recordProviderFailuresTo(log: ProviderFailureLog): void {
-    this.providerFailures = log;
-  }
-
   async automationStudioCall(endpoint: string, payload: JsonRecord = {}, bounds: FluxIQHttpOptions = {}, domainId?: string): Promise<unknown> {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(endpoint)) throw new Error("Automation Studio endpoint is malformed");
     const suffix = domainId ? `?domainId=${encodeURIComponent(domainId)}` : "";
@@ -287,64 +272,6 @@ export class ExistingFluxIQControlClient extends FluxIQControlClient {
     return flowAdaptation(payload.adaptation, "adaptation", projectId, flowId, adaptationId);
   }
 
-  async rejectFlowAdaptation(input: { projectId: string; flowId: string; adaptationId: string; authorizationPin: string; reason: string }): Promise<ExistingFlowAdaptation> {
-    const payload = record(await this.automationStudioCall("review-flow-adaptation", { ...input, action: "reject" }), "review adaptation payload");
-    const adaptation = flowAdaptation(payload.adaptation, "adaptation", input.projectId, input.flowId, input.adaptationId);
-    if (adaptation.status !== "rejected") throw new RunnerFailure("runtime.behavior", "FluxIQ did not reject the requested Flow adaptation");
-    return adaptation;
-  }
-
-  async approveFlowAdaptation(input: { projectId: string; flowId: string; adaptationId: string; authorizationPin: string }): Promise<ExistingFlowAdaptation> {
-    const payload = record(await this.automationStudioCall("review-flow-adaptation", { ...input, action: "approve" }), "approve adaptation payload");
-    const adaptation = flowAdaptation(payload.adaptation, "adaptation", input.projectId, input.flowId, input.adaptationId);
-    if (adaptation.status !== "validated") throw new RunnerFailure("runtime.behavior", "FluxIQ did not validate the approved Flow adaptation");
-    return adaptation;
-  }
-
-  async applyFlowAdaptation(input: { projectId: string; flowId: string; adaptationId: string; authorizationPin: string }): Promise<ExistingFlowAdaptation> {
-    const payload = record(await this.automationStudioCall("review-flow-adaptation", { ...input, action: "apply" }), "apply adaptation payload");
-    const adaptation = flowAdaptation(payload.adaptation, "adaptation", input.projectId, input.flowId, input.adaptationId);
-    if (adaptation.status !== "applied") throw new RunnerFailure("runtime.behavior", "FluxIQ did not apply the validated Flow adaptation");
-    return adaptation;
-  }
-
-  /**
-   * One Flow bootstrap generation, answered with Core's envelope whether or not
-   * it succeeded. A refused generation carries Core's structured diagnostic in
-   * `payload` -- the stage, whether a provider was attempted, the evidence
-   * loop's counts -- which `automationStudioCall` would throw away with the
-   * response. The payload is returned unread: the caller parses it with Core's
-   * own parser and keeps only what that parser admits.
-   */
-  async generateFlowBootstrapAdaptation(input: CreatedFlowBuildRequest, bounds: FluxIQHttpOptions = {}): Promise<FlowBootstrapGenerationEnvelope> {
-    const response = await this.authenticatedResponse("/api/programs/automation-studio/generate-flow-bootstrap-adaptation", input, "POST", bounds, "runtime.behavior");
-    // Read as text, then parse. The envelope this returns is unchanged, and the
-    // raw reply is what the local provider-failure diagnostic keeps: `payload`
-    // alone drops Core's top-level refusal sentence, and a body that is not
-    // JSON at all -- a proxy page, an empty 502 -- used to leave the run with
-    // nothing but a status.
-    const raw = await response.text().catch(unreadableReplyBody);
-    const body: unknown = parsedJson(raw);
-    const envelope = body && typeof body === "object" && !Array.isArray(body) ? body as JsonRecord : {};
-    const ok = response.ok && envelope.ok === true;
-    if (!ok) {
-      this.providerFailures?.record({
-        route: "generate-flow-bootstrap-adaptation",
-        httpStatus: response.status,
-        body: raw,
-        controlRequestBytes: Buffer.byteLength(JSON.stringify(input), "utf8"),
-      });
-    }
-    return { status: response.status, ok, payload: envelope.payload };
-  }
-
-  async revertFlowAdaptation(input: { projectId: string; flowId: string; adaptationId: string; authorizationPin: string; reason: string }): Promise<ExistingFlowAdaptation> {
-    const payload = record(await this.automationStudioCall("review-flow-adaptation", { ...input, action: "revert" }), "review adaptation payload");
-    const adaptation = flowAdaptation(payload.adaptation, "adaptation", input.projectId, input.flowId, input.adaptationId);
-    if (adaptation.status !== "reverted") throw new RunnerFailure("runtime.behavior", "FluxIQ did not revert the requested Flow adaptation");
-    return adaptation;
-  }
-
   async migrateLegacyFlowRepresentation(input: { projectId: string; flowId: string; subflowId: string; authorizationPin: string }): Promise<void> {
     await this.automationStudioCall("migrate-legacy-flow-representation", input);
   }
@@ -384,64 +311,10 @@ export class ExistingFluxIQControlClient extends FluxIQControlClient {
 
   async selectExistingContext(projectId: string, clientId?: string, bounds: FluxIQHttpOptions = {}, flowId?: string): Promise<void> { await this.selectProject(projectId, clientId, bounds, flowId); }
 
-  async startPersistedFlow(input: { projectId: string; flowId: string; inputs?: JsonRecord; authorizedDomainIds?: string[] } & FluxIQHttpOptions): Promise<ExistingRuntimeSession> {
-    const payload = record(await this.automationStudioCall("start-runtime-session", { projectId: input.projectId, flowId: input.flowId, targetKind: "flow", targetId: input.flowId, ...(input.inputs ? { inputs: input.inputs } : {}), ...(input.authorizedDomainIds ? { authorizedDomainIds: input.authorizedDomainIds } : {}) }, input), "start runtime payload");
-    return runtimeSession(payload.runtimeSession, "runtimeSession", input.projectId, input.flowId);
-  }
-
-  /**
-   * `llmExecution` turns this into a run the model takes part in: it sends the
-   * run's intent and, when there are any, the consequences the operator
-   * permitted. Core refuses such a run a pre-started run id,
-   * an authorized domain, an idempotency key or any adaptive mode but
-   * `manual_approval`, so those fields are omitted here rather than left to a
-   * caller.
-   */
-  async runPersistedFlow(input: { projectId: string; flowId: string; runId?: string; inputs?: JsonRecord; maxSteps?: number; authorizedDomainIds?: string[]; idempotencyKey?: string; llmExecution?: PersistedFlowLlmExecution } & FluxIQHttpOptions): Promise<{ session: ExistingRuntimeSession; summary?: ExistingRunSummary }> {
-    if (input.llmExecution && (input.runId || input.idempotencyKey || input.authorizedDomainIds?.length)) {
-      throw new RunnerFailure("runtime.behavior", "A live LLM run cannot carry a pre-started run id, an idempotency key, or an authorized domain");
-    }
-    const payload = record(await this.automationStudioCall("run-runtime-session", {
-      projectId: input.projectId, flowId: input.flowId, ...(input.runId ? { runId: input.runId } : {}), ...(input.inputs ? { inputs: input.inputs } : {}),
-      ...(input.maxSteps === undefined ? {} : { maxSteps: positiveInteger(input.maxSteps, "maxSteps") }), ...(input.authorizedDomainIds ? { authorizedDomainIds: input.authorizedDomainIds } : {}),
-      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
-      adaptiveMode: input.llmExecution ? "manual_approval" : "deterministic", authorizedExternalSideEffects: false,
-      ...(input.llmExecution ? { runIntent: input.llmExecution.intent } : {}),
-      ...(input.llmExecution?.permittedConsequences.length ? { permittedConsequences: [...input.llmExecution.permittedConsequences] } : {}),
-    }, input), "run runtime payload");
-    const session = runtimeSession(payload.runtimeSession, "runtimeSession", input.projectId, input.flowId);
-    const summary = payload.runSummary == null ? undefined : runSummary(payload.runSummary, "runSummary");
-    if (summary && (summary.runId !== session.runId || summary.projectId !== input.projectId || summary.flowId !== input.flowId)) throw new RunnerFailure("runtime.behavior", "FluxIQ run summary did not match the requested persisted Flow");
-    return { session, ...(summary ? { summary } : {}) };
-  }
-
-  async cancelRun(projectId: string, runId: string, reason = "Cancelled by test facility", bounds: FluxIQHttpOptions = {}): Promise<ExistingRuntimeSession | null> {
-    const payload = record(await this.automationStudioCall("cancel-runtime-session", { projectId, runId, reason }, bounds), "cancel runtime payload");
-    const value = payload.runtimeSession ?? payload.session;
-    return value == null ? null : runtimeSession(value, "cancelled runtimeSession", projectId);
-  }
 
   async getRunDetail(projectId: string, runId: string, bounds: FluxIQHttpOptions = {}): Promise<ExistingRunDetail> {
     const payload = record(await this.automationStudioCall("get-flow-run-detail", { projectId, runId }, bounds), "run detail payload");
-    const detail = record(payload.runDetail, "runDetail");
-    const summary = runSummary(detail.summary, "runDetail.summary");
-    if (summary.projectId !== projectId || summary.runId !== runId) throw new RunnerFailure("runtime.behavior", "FluxIQ run detail did not match the requested run");
-    const actions = detail.actionAttempts === undefined ? [] : array(detail.actionAttempts, "runDetail.actionAttempts").map((value, index) => runAction(value, `actionAttempts[${index}]`));
-    const routeDecisions = array(detail.routeDecisions ?? [], "runDetail.routeDecisions").map((value, index) => routeDecision(value, `routeDecisions[${index}]`));
-    const subflows = array(detail.subflows ?? [], "runDetail.subflows").map((value, index) => subflowExecution(value, `subflows[${index}]`));
-    const interventions = array(detail.interventions ?? [], "runDetail.interventions").map((value, index) => runIntervention(value, `interventions[${index}]`));
-    const adaptationIds = stringArray(detail.adaptationIds ?? [], "runDetail.adaptationIds");
-    const changeProposalIds = stringArray(detail.changeProposalIds ?? [], "runDetail.changeProposalIds");
-    const metadata = optionalRecord(detail.metadata, "runDetail.metadata");
-    const llmGate = optionalRecord(metadata?.llmGate, "runDetail.metadata.llmGate");
-    const costAccounting = optionalRecord(llmGate?.costAccounting, "runDetail.metadata.llmGate.costAccounting");
-    const providerCallCount = costAccounting?.calls === undefined ? undefined : integer(costAccounting.calls, "runDetail.metadata.llmGate.costAccounting.calls");
-    const gate = llmGate === undefined ? undefined : runLlmGate(llmGate);
-    const accounting = costAccounting === undefined ? undefined : runLlmAccounting(costAccounting);
-    const callRecords = llmGate === undefined ? undefined : runProviderCalls(llmGate);
-    const runtimePatchAttempts = array(metadata?.runtimePatchAttempts ?? [], "runDetail.metadata.runtimePatchAttempts").map((value, index) => runtimePatchAttempt(value, `runDetail.metadata.runtimePatchAttempts[${index}]`));
-    const permissionRequest = runPermissionRequest(metadata?.permissionRequest);
-    return { summary, routeDecisions, subflows, actionAttempts: actions, interventions, runtimePatchAttempts, adaptationIds, changeProposalIds, ...(permissionRequest ? { permissionRequest } : {}), ...(providerCallCount === undefined ? {} : { providerCallCount }), ...(gate === undefined ? {} : { llmGate: gate }), ...(accounting === undefined ? {} : { llmAccounting: accounting }), ...(callRecords === undefined ? {} : { providerCalls: callRecords.calls, providerCallsOmitted: callRecords.omitted }) };
+    return parseExistingRunDetail(payload.runDetail, { projectId, runId });
   }
 
   /** The Flow's spend as its purse recorded it, by phase where Core itemised it (`get-flow-spend`); `null` when Core holds no record. */
@@ -458,14 +331,51 @@ export class ExistingFluxIQControlClient extends FluxIQControlClient {
   async listRunActions(projectId: string, runId: string, options: { limit?: number; cursor?: string } & FluxIQHttpOptions = {}): Promise<ExistingRunAction[]> {
     const { signal, timeoutMs, ...query } = options;
     const payload = record(await this.automationStudioCall("list-flow-run-actions", { projectId, runId, ...query }, { ...(signal ? { signal } : {}), ...(timeoutMs === undefined ? {} : { timeoutMs }) }), "run actions payload");
-    return array(payload.actions, "run actions").map((value, index) => runAction(value, `actions[${index}]`));
+    return parseExistingRunActions(payload.actions);
   }
 
   async listRunEvents(projectId: string, runId: string, options: { afterSequence?: number; limit?: number; cursor?: string } & FluxIQHttpOptions = {}): Promise<ExistingRunEvent[]> {
     const { signal, timeoutMs, ...query } = options;
     const payload = record(await this.automationStudioCall("list-flow-run-events", { projectId, runId, ...query }, { ...(signal ? { signal } : {}), ...(timeoutMs === undefined ? {} : { timeoutMs }) }), "run events payload");
-    return array(payload.events, "run events").map((value, index) => runEvent(value, `events[${index}]`));
+    return parseExistingRunEvents(payload.events);
   }
+}
+
+/**
+ * Core's run detail (`get-flow-run-detail`'s `runDetail`, and a FluxNode run's evidence `attempts[].runDetail`, which is
+ * the same record) read by the one parser of these shapes. `at` is the run it must be: a detail of another run is refused.
+ */
+export function parseExistingRunDetail(value: unknown, at: { projectId: string; runId: string }): ExistingRunDetail {
+  const { projectId, runId } = at;
+  const detail = record(value, "runDetail");
+  const summary = runSummary(detail.summary, "runDetail.summary");
+  if (summary.projectId !== projectId || summary.runId !== runId) throw new RunnerFailure("runtime.behavior", "FluxIQ run detail did not match the requested run");
+  const actions = detail.actionAttempts === undefined ? [] : array(detail.actionAttempts, "runDetail.actionAttempts").map((item, index) => runAction(item, `actionAttempts[${index}]`));
+  const routeDecisions = array(detail.routeDecisions ?? [], "runDetail.routeDecisions").map((item, index) => routeDecision(item, `routeDecisions[${index}]`));
+  const subflows = array(detail.subflows ?? [], "runDetail.subflows").map((item, index) => subflowExecution(item, `subflows[${index}]`));
+  const interventions = array(detail.interventions ?? [], "runDetail.interventions").map((item, index) => runIntervention(item, `interventions[${index}]`));
+  const adaptationIds = stringArray(detail.adaptationIds ?? [], "runDetail.adaptationIds");
+  const changeProposalIds = stringArray(detail.changeProposalIds ?? [], "runDetail.changeProposalIds");
+  const metadata = optionalRecord(detail.metadata, "runDetail.metadata");
+  const llmGate = optionalRecord(metadata?.llmGate, "runDetail.metadata.llmGate");
+  const costAccounting = optionalRecord(llmGate?.costAccounting, "runDetail.metadata.llmGate.costAccounting");
+  const providerCallCount = costAccounting?.calls === undefined ? undefined : integer(costAccounting.calls, "runDetail.metadata.llmGate.costAccounting.calls");
+  const gate = llmGate === undefined ? undefined : runLlmGate(llmGate);
+  const accounting = costAccounting === undefined ? undefined : runLlmAccounting(costAccounting);
+  const callRecords = llmGate === undefined ? undefined : runProviderCalls(llmGate);
+  const runtimePatchAttempts = array(metadata?.runtimePatchAttempts ?? [], "runDetail.metadata.runtimePatchAttempts").map((item, index) => runtimePatchAttempt(item, `runDetail.metadata.runtimePatchAttempts[${index}]`));
+  const permissionRequest = runPermissionRequest(metadata?.permissionRequest);
+  return { summary, routeDecisions, subflows, actionAttempts: actions, interventions, runtimePatchAttempts, adaptationIds, changeProposalIds, ...(permissionRequest ? { permissionRequest } : {}), ...(providerCallCount === undefined ? {} : { providerCallCount }), ...(gate === undefined ? {} : { llmGate: gate }), ...(accounting === undefined ? {} : { llmAccounting: accounting }), ...(callRecords === undefined ? {} : { providerCalls: callRecords.calls, providerCallsOmitted: callRecords.omitted }) };
+}
+
+/** Core's action records (`list-flow-run-actions`, and a FluxNode run's evidence `attempts[].actions`). */
+export function parseExistingRunActions(value: unknown): ExistingRunAction[] {
+  return array(value, "run actions").map((item, index) => runAction(item, `actions[${index}]`));
+}
+
+/** Core's runtime events (`list-flow-run-events`, and a FluxNode run's evidence `attempts[].runtimeEvents`). */
+export function parseExistingRunEvents(value: unknown): ExistingRunEvent[] {
+  return array(value, "run events").map((item, index) => runEvent(item, `events[${index}]`));
 }
 
 function project(value: unknown, at: string): ExistingProject { const item = record(value, at); const domain = item.domainId; if (domain !== undefined && domain !== null && typeof domain !== "string") invalid(`${at}.domainId`); return { id: text(item.id, `${at}.id`), name: text(item.name, `${at}.name`), description: typeof item.description === "string" ? item.description : "", ...(domain === undefined ? {} : { domainId: domain as string | null }), createdAt: finite(item.createdAt, `${at}.createdAt`), updatedAt: finite(item.updatedAt, `${at}.updatedAt`) }; }
@@ -792,9 +702,5 @@ function routeDecision(value: unknown, at: string): ExistingRouteDecision { cons
 function subflowExecution(value: unknown, at: string): ExistingSubflowExecution { const item = record(value, at); const metadata = optionalRecord(item.metadata, `${at}.metadata`); return { entryId: text(item.entryId, `${at}.entryId`), subflowId: text(item.subflowId, `${at}.subflowId`), status: status(item.status, `${at}.status`), ...(typeof metadata?.graphFlowId === "string" ? { graphFlowId: metadata.graphFlowId } : {}), ...(typeof metadata?.routeDecisionId === "string" ? { routeDecisionId: metadata.routeDecisionId } : {}) }; }
 function status(value: unknown, at: string): RuntimeStatus { return enumeration(value, ["queued", "running", "waiting", "succeeded", "failed", "cancelled"] as const, at); }
 function safeId(value: string): string { return /^[A-Za-z0-9._:+-]+$/.test(value) ? value : "[invalid-id]"; }
-/** A reply body parsed where it is JSON, and `undefined` where it is not. Replaces `response.json()` so the raw text survives the parse; `JSON.parse` raises nothing but a syntax error, and anything else is a defect worth seeing. */
-function parsedJson(raw: string): unknown { try { return JSON.parse(raw) as unknown; } catch (error) { if (error instanceof SyntaxError) return undefined; throw error; } }
-/** What a reply whose body could not be read at all leaves behind. The status is still the answer, and it is the one `refused` falls back to. */
-function unreadableReplyBody(): string { return ""; }
 function hashJson(value: unknown): string { return createHash("sha256").update(stableJson(value)).digest("hex"); }
 function stableJson(value: unknown): string { if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`; if (value && typeof value === "object") return `{${Object.entries(value as JsonRecord).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`).join(",")}}`; return JSON.stringify(value); }

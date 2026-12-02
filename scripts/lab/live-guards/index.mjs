@@ -12,6 +12,7 @@ export { formatRefusals } from "./format-refusal.mjs";
 export { DEFAULT_LAB_SLOTS_DIRECTORY, guardFiles } from "./guard-files.mjs";
 export { appendLedgerEntry, readLedger } from "./ledger.mjs";
 export { previousRun, recentStarts, windowSpend } from "./ledger-queries.mjs";
+export { describeLaunchSettings } from "./launch-settings.mjs";
 export { describeLiveLaunch } from "./live-launch.mjs";
 export { ABANDONED_AFTER_MS, reconcileLedger } from "./reconcile-ledger.mjs";
 export { recordLiveRunFinish, recordLiveRunStart } from "./record-live-run.mjs";

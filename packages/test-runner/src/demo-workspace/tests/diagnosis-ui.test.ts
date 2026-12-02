@@ -1,9 +1,9 @@
-// The Flow Settings driver and the adapting lanes that call it. Flow Settings
-// has no call limit: a diagnosis is always one call, and an adapting run
-// iterates for as many provider calls as it needs, so the driver must never
-// look for a call-count field and a lane that pins a count is misleading. These
-// lanes drive a real browser and panel, so their call sites and field tables
-// are held here at source level.
+// The Flow Settings driver and the diagnosis lane that calls it. Flow Settings
+// has no call limit: a diagnosis is always one call, so the driver must never
+// look for a call-count field. The adapting lanes that once shared this driver
+// are gone (t1114); a build now runs as a FluxNode. These lanes drive a real
+// browser and panel, so their call sites and field tables are held here at
+// source level.
 
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -33,18 +33,8 @@ test("the settings driver types no call count for either run", async () => {
   assert.doesNotMatch(text, /max calls/iu);
 });
 
-test("adapting lanes never pin a call count or require an exact one", async () => {
-  for (const name of ["adaptation-lane.ts", "exploration-adaptation.ts"]) {
-    const text = await source(name);
-    const calls = text.match(/configureFirstLiveDiagnosisViaUi\([^)]*\)/gu) ?? [];
-    assert.ok(calls.length > 0, name);
-    for (const call of calls) assert.match(call, /, "adaptation"\)$/u, `${name}: ${call}`);
-    assert.doesNotMatch(text, /providerCallCount \?\? 0\) !== \d|providerCallCount !== \d/u, name);
-    assert.match(text, /adaptationCallCountWithinCeiling\(/u, name);
-  }
-});
-
 test("the diagnosis lane keeps its exactly-one-call settings", async () => {
+
   const text = await source("diagnosis-lanes.ts");
   assert.match(text, /configureFirstLiveDiagnosisViaUi\(panelPage, flowTreeItemId, config\.pin, evidence\)/u);
 });

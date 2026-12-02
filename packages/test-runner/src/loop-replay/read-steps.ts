@@ -199,7 +199,8 @@ export async function readLoopReplayLoops(stepsDirectory: string, options: { byH
       if (MOVES_THE_WORK.has(toolId) && !refused && raw !== undefined) current.build = digest(`${current.build}${raw}`);
       const replayed = input.replay !== undefined || NOT_THE_MODEL.test(callId) || record(current.decision)?.kind === "amend_draft";
       const written = input.write === true && text(meta.resultCode) === "core.run_node.written";
-      const rows = result ? automationStudioLlmLoopRowDigests(result as JsonObject, READ_ROWS_KEY) : undefined;
+      // A step file holds the answer as the model saw it; captured rows never reach it, so its rows are read from it as evidence.
+      const rows = result ? automationStudioLlmLoopRowDigests({ evidence: result as JsonObject }, READ_ROWS_KEY) : undefined;
       if (current.decision?.add === true && !refused && (effect === "observe" || effectApplied)) current.added = automationStudioLlmLoopDigest([current.added, toolId, automationStudioLlmLoopMeaningfulInput(input)]);
       const resultCode = text(meta.resultCode);
       const resultReason = text(meta.resultReason);

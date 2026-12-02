@@ -18,9 +18,10 @@
 // element is excluded, in `VIEW_TOKENS`, with its reason.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { webAutomationExtractListRequestRead } from "../../../../actions/extraction";
 import type { WebLlmEvidenceElement } from "../../elements";
 import { webLlmStateTokens } from "../element";
@@ -82,9 +83,21 @@ const VIEW_TOKENS: Array<{ site: string; token: string; probe: WebLlmEvidenceEle
 
 const printed = (element: WebLlmEvidenceElement, kind: string | undefined, linkTarget?: string): string[] => webLlmStateTokens(element, kind, linkTarget);
 
+/**
+ * `relative` in the domain package, found from this file whatever directory the run started in: walked up from
+ * where this file runs, which is the source tree or a test build inside the package (`scripts/test-domain.mjs`).
+ */
+function domainFile(relative: string): string {
+  for (let directory = path.dirname(fileURLToPath(import.meta.url)); ; directory = path.dirname(directory)) {
+    const candidate = path.join(directory, relative);
+    if (existsSync(candidate)) return candidate;
+    if (path.dirname(directory) === directory) throw new Error(`no directory above this test holds ${relative}`);
+  }
+}
+
 // The one line that only delegates to `selectTokens` is left out: the pushes inside it are the sites.
 function pushSites(): string[] {
-  const source = readFileSync(path.resolve(process.cwd(), "src/runtime/llm-evidence/page-view/element/state-tokens.ts"), "utf8");
+  const source = readFileSync(domainFile("src/runtime/llm-evidence/page-view/element/state-tokens.ts"), "utf8");
   return source.split("\n").filter((line) => line.includes("tokens.push(") && !line.includes("tokens.push(...selectTokens(")).map((line) => line.trim());
 }
 

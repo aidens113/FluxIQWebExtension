@@ -9,7 +9,7 @@ const manifest = { startedAt: "2026-09-30T02:00:00.000Z", finishedAt: "2026-09-3
 const noFlow = flowLaneObservation({ flowCreated: false, oracleVerdict: null, run: undefined, automationFailureExpected: null });
 const createdFlow = flowLaneObservation({
   flowCreated: true, oracleVerdict: "passed", automationFailureExpected: null,
-  run: { runId: "core-run.1", status: "succeeded", harnessActivations: 0, harnessRecovery: { attempted: false, interventions: [], runtimePatchAttempts: [], adaptationIds: [], changeProposalIds: [] }, failure: null, resultVerification: "confirmed", extracted: [], extractedNonStringValues: 0, extractionDurationsByNode: new Map(), route: null, actions: [{ actionType: "web.dom.click", nodeId: "node-1", attemptIndex: 0, status: "succeeded", startedAt: "2026-09-30T02:00:10.000Z", durationMs: 210, failure: null }] },
+  run: { runId: "core-run.1", status: "succeeded", fluxNode: { runId: "fluxnode.run.1", status: "achieved", route: "run_flow", path: "replayed", modelCalls: 0, usd: 0, actionsFrom: "session", gaps: [] }, harnessActivations: 0, harnessRecovery: { attempted: false, interventions: [], runtimePatchAttempts: [], adaptationIds: [], changeProposalIds: [] }, failure: null, resultVerification: "confirmed", extracted: [], extractedNonStringValues: 0, extractionDurationsByNode: new Map(), route: null, actions: [{ actionType: "web.dom.click", nodeId: "node-1", attemptIndex: 0, status: "succeeded", startedAt: "2026-09-30T02:00:10.000Z", durationMs: 210, failure: null }] },
 });
 const input = (fields: Partial<SingleRunInput>): SingleRunInput => ({
   runId: "run-stop", verdict: "passed", failureCategory: undefined, facilityFailure: null, scenarioId: "bigbox-retail", workflowId: "pickup-order", variantId: undefined,

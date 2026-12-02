@@ -59,7 +59,7 @@ test("a Run from the strip is named by a fresh read, stops once, and ends as Sto
   const stopReply = deferred<PanelResult<unknown>>();
   let runs: unknown[] = [done];
   const view = setup((message) => {
-    if (message.type === M.runAutomation) return runReply.promise;
+    if (message.type === RUNTIME_MESSAGES.panelFluxNodeRun) return runReply.promise;
     if (message.type === RUNTIME_MESSAGES.panelStopRun) return stopReply.promise;
     return message.type === M.runDetail ? ok({ runDetail: { datasets: [] } }) : list(runs);
   });
@@ -76,7 +76,7 @@ test("a Run from the strip is named by a fresh read, stops once, and ends as Sto
   await stopping;
   assert.equal(view.row().stop, "requested");
   runs = [cancelled, done];
-  runReply.resolve(ok({ runtimeSession: cancelled }));
+  runReply.resolve(ok({ runId: "r9", name: "n" }));
   await running;
   assert.equal(view.row().stoppable, false);
   assert.equal(view.row().stop, undefined);
@@ -85,13 +85,13 @@ test("a Run from the strip is named by a fresh read, stops once, and ends as Sto
 
 test("with no run id to name, Stop falls back to the project's active runs", async () => {
   const runReply = deferred<PanelResult<unknown>>();
-  const view = setup((message) => message.type === M.runAutomation ? runReply.promise
+  const view = setup((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun ? runReply.promise
     : message.type === RUNTIME_MESSAGES.panelStopRun ? ok({ runtimeSessions: [] }) : list([done]));
   view.controller.observe(connected); await view.controller.refresh();
   const running = view.controller.run("f1");
   await view.controller.stop("f1");
   assert.deepEqual(view.stops(), [{ type: RUNTIME_MESSAGES.panelStopRun }]);
-  runReply.resolve(ok({ runtimeSession: cancelled })); await running;
+  runReply.resolve(ok({ runId: "r9", name: "n" })); await running;
 });
 
 test("a failed stop says so and can be pressed again", async () => {

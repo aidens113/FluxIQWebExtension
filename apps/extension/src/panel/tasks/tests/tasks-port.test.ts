@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { automationStudioTaskAttemptNoLoopsCaught } from "@fluxiq/contracts/automation";
+import { RUNTIME_MESSAGES } from "../../../shared/constants";
 import { AUTOMATION_PANEL_MESSAGES } from "../../../shared/protocol";
 import type { PanelMessage, PanelResult, PanelStore } from "../../state";
 import { extensionTasksPort } from "../tasks-port";
@@ -92,12 +93,14 @@ test("keeping it sends Core the Flow and its subflow, and answers Core's sentenc
   assert.deepEqual(t.sent, [{ type: AUTOMATION_PANEL_MESSAGES.savePart, projectId: "p1", flowId: "f1", subflowId: "s1" }]);
 });
 
-test("Run again starts the Flow a listed task names", async () => {
+test("Run again starts the task's FluxNode by name through the FluxNode run message, never runAutomation", async () => {
   const t = setup({
     [AUTOMATION_PANEL_MESSAGES.listTasks]: ok({ tasks: [task("task.1", "Kettle", 5000)], nextCursor: null }),
-    [AUTOMATION_PANEL_MESSAGES.runAutomation]: ok({ runSummary: { runId: "run-7" } })
+    [RUNTIME_MESSAGES.panelFluxNodeRun]: ok({ runId: "run-7", name: "task.1" })
   });
   await t.tasks.port.list({ projectId: "p1", limit: 5 });
-  await t.tasks.results.runAgain({ projectId: "p1", taskId: "task.1" });
-  assert.ok(t.sent.some((message) => message.type === AUTOMATION_PANEL_MESSAGES.runAutomation && message.flowId === "flow-task.1"));
+  const answer = await t.tasks.results.runAgain({ projectId: "p1", taskId: "task.1" });
+  assert.deepEqual(answer, { ok: true, value: { attemptId: "run-7" } });
+  assert.deepEqual(t.sent.filter((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun), [{ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "task.1" } }]);
+  assert.equal(t.sent.some((message) => message.type === AUTOMATION_PANEL_MESSAGES.runAutomation), false);
 });

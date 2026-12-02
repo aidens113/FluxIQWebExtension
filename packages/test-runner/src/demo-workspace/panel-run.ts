@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { BrowserEvidenceRecorder } from "../browser-evidence.js";
 import { RunnerFailure } from "../failure.js";
 import { exactVirtualizedHierarchyObject } from "../demo-llm-create-ui/index.js";
+import { isPanelRunStart, panelRunPath, panelRunStateOf, type PanelRunState } from "./fluxnode-run-calls.js";
 import { stableHierarchyNodeId } from "./selectors.js";
 import { ensureNodesEditorVisible } from "./subflow-authoring.js";
 import type { DemoWorkspaceState } from "./workspace-state.js";
@@ -31,17 +32,13 @@ export async function runDemoFlowFromPanel(page: Page, state: DemoWorkspaceState
   const response = await evidence.step("panel", "runtime-run", "Run the deterministic Flow", async () => {
     return waitForPanelRunResponse(page, () => runButton.click());
   });
-  const body = await response.json() as any;
-  const runId = body?.payload?.runtimeSession?.runId;
-  if (!response.ok() || typeof runId !== "string") throw new RunnerFailure("runtime.behavior", body?.error ?? "Panel Flow run failed");
-  const status = String(body?.payload?.runtimeSession?.status ?? "unknown");
-  const diagnostic = {
-    runId,
-    status,
-    terminalReason: body?.payload?.terminalReason ?? "",
-    message: body?.payload?.runtimeSession?.trace?.message ?? "",
-    actionAttemptCount: body?.payload?.runSummary?.actionAttemptCount ?? 0,
-  };
+  const started = panelRunStateOf(await response.json());
+  if (!response.ok() || !started) throw new RunnerFailure("runtime.behavior", "Panel Flow run failed to start");
+  const runId = started.runId;
+  const ended = await waitForPanelRunEnding(page, runId);
+  // A FluxNode run that achieved its result is what a run that "succeeded" was.
+  const status = ended.succeeded ? "succeeded" : ended.state;
+  const diagnostic = { runId, status, fluxNodeState: ended.state, message: ended.message };
   return { runId, status, diagnostic };
 }
 
@@ -101,24 +98,40 @@ export async function waitForSubmittedDemoPage(seedPage: Page): Promise<void> {
 }
 
 /**
- * How long a panel run may take to answer. Core answers `run-runtime-session`
- * only once the run is terminal, so a run whose recovery ladder retries a
- * missing target answers late. Measured on 2026-09-29 (ui:e2e run
- * r20260929t232702-0470, headed, shared machine): the drifted run's three
- * failed click attempts had ended 45 s after Run and no answer came by 60 s,
- * the old bound. A run that answers returns at once, so the bound costs only a
- * failure.
+ * How long a panel run may take to end. The panel's start (`POST
+ * /api/fluxnode/v1/runs`) answers at once with the run `running`; its ending is
+ * read from `GET runs/{id}`. A run whose recovery ladder retries a missing
+ * target ends late. Measured on 2026-09-29 (ui:e2e run r20260929t232702-0470,
+ * headed, shared machine): the drifted run's three failed click attempts had
+ * ended 45 s after Run. A run that ends returns at once, so the bound costs
+ * only a failure.
  */
 const PANEL_RUN_RESPONSE_TIMEOUT_MS = 180_000;
 
+/** Reads the run's state through the panel page's own session (`GET runs/{id}`) until it has ended. */
+export async function waitForPanelRunEnding(page: Page, runId: string, timeoutMs = PANEL_RUN_RESPONSE_TIMEOUT_MS, pollMs = 500): Promise<PanelRunState> {
+  const origin = new URL(page.url()).origin;
+  const deadline = Date.now() + timeoutMs;
+  let last: PanelRunState | undefined;
+  while (Date.now() < deadline) {
+    const answer = await page.request.get(origin + panelRunPath(runId));
+    if (answer.ok()) {
+      last = panelRunStateOf(await answer.json()) ?? last;
+      if (last?.ended) return last;
+    }
+    await page.waitForTimeout(pollMs);
+  }
+  throw new RunnerFailure("runtime.behavior", "Timed out waiting for the panel Flow run to end", { details: { reasonCode: "panel_run.ending_timeout", timeoutMs, lastState: last?.state ?? "unknown" } });
+}
+
+/** Waits for the panel's start of a run after `dispatch`; the answer is the run's state, usually `running`. */
 export async function waitForPanelRunResponse(page: Page, dispatch: () => Promise<void>, timeoutMs = PANEL_RUN_RESPONSE_TIMEOUT_MS): Promise<import("@playwright/test").Response> {
   // The panel runs a Flow the model takes part in with one request: a model
   // call needs no grant, so there is no preparation request to fail first.
   let resolveResponse!: (response: import("@playwright/test").Response) => void;
   const responsePromise = new Promise<import("@playwright/test").Response>(resolve => { resolveResponse = resolve; });
   const handler = (response: import("@playwright/test").Response) => {
-    if (response.request().method() !== "POST") return;
-    if (response.url().includes("/api/programs/automation-studio/run-runtime-session")) resolveResponse(response);
+    if (isPanelRunStart(response.request().method(), response.url())) resolveResponse(response);
   };
   page.on("response", handler);
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -126,7 +139,7 @@ export async function waitForPanelRunResponse(page: Page, dispatch: () => Promis
     await dispatch();
     return await Promise.race([
       responsePromise,
-      new Promise<never>((_resolve, reject) => { timeout = setTimeout(() => reject(new RunnerFailure("runtime.behavior", "Timed out waiting for the panel Flow run response", { details: { reasonCode: "panel_run.response_timeout", timeoutMs } })), timeoutMs); }),
+      new Promise<never>((_resolve, reject) => { timeout = setTimeout(() => reject(new RunnerFailure("runtime.behavior", "Timed out waiting for the panel Flow run to start", { details: { reasonCode: "panel_run.response_timeout", timeoutMs } })), timeoutMs); }),
     ]);
   } finally {
     if (timeout) clearTimeout(timeout);
