@@ -2,7 +2,7 @@ import { flowScoreOf, type AnswerOracleOutcome, type ResolvedScenarioWorkflow, t
 import { RunnerFailure } from "../../../failure.js";
 import type { FlowExtractionJudgement } from "../../expectations.js";
 import { assertFlowExtraction } from "../../expectations.js";
-import type { CreatedFlowBuild } from "../build-proposal.js";
+import type { LabRunEvidence } from "../../fluxnode-run/index.js";
 import type { JudgedFinalState } from "../oracles.js";
 import { judgeCreatedFlowDataset, type CreatedFlowDatasetSource } from "../judgement.js";
 import type { CreatedFlowRequest } from "../request.js";
@@ -50,8 +50,8 @@ export async function judgeAttemptAnswer(input: {
   scenarioOrigin: string;
   ending: AttemptEndingFact;
   stage: CreatedFlowAnswerStage;
-  /** The build as it settled, when the attempt came through the created-Flow lane. */
-  build?: CreatedFlowBuild | undefined;
+  /** The attempt's FluxNode run, as its evidence says it ended, when the Lab followed one. */
+  run?: LabRunEvidence | undefined;
   baseline: SiteBaseline | null;
   /** On an attempt that began on what an earlier one left with no reseed: how far the site had moved from the first attempt's baseline to this one's. Absent on a first attempt, which this changes nothing for. */
   earlierLeft?: SiteChange | undefined;
@@ -63,7 +63,7 @@ export async function judgeAttemptAnswer(input: {
 }): Promise<AttemptAnswerJudgement> {
   const { request, workflow, stage, baseline } = input;
   const { judgement: taskJudgement } = request;
-  const source: CreatedFlowDatasetSource | null = await stage.readStoredRows(input.build);
+  const source: CreatedFlowDatasetSource | null = await stage.readStoredRows(input.run);
   const stored = source ? source.extracted.reduce((sum, dataset) => sum + dataset.records.length, 0) : 0;
   const extraction = taskJudgement.judgeBy === "expected-dataset" ? judgeCreatedFlowDataset({ workflow, stepId: taskJudgement.stepId, run: source ?? { extracted: [], actions: [], extractionDurationsByNode: new Map() }, actionTypes: new Map(), scenarioOrigin: input.scenarioOrigin }) : null;
   const records: AnswerOracleOutcome = extraction ? (recordsHold(extraction) ? "held" : "failed") : "not_declared";

@@ -294,9 +294,11 @@ test("a recorded list extraction proposes extract_list with a recordOutput Core 
   assert.ok(recordOutput, "the candidate proposes a dataset");
   assert.equal(recordOutput.datasetId, "products:4f1c9a");
   assert.equal(recordOutput.writeMode, "append");
-  // `maxItems` bounds the rows a run collects, which the dispatch declares as
-  // the output's `process.limit` (read-list redesign C3); one capture keeps Core's default.
-  assert.equal(recordOutput.maxRecords, 1_000);
+  // Capture has no infrastructure row limit (`output-nodes/extract-list/record-output.ts`, the user's rule that
+  // a preview or answer bound never limits captured data): the proposal sets no `maxRecords`, and
+  // `maxItems` stays on the request that was read, where an explicit `process.limit` is declared by its own adapter.
+  assert.equal("maxRecords" in recordOutput, false, "the proposal sets no row cap on what a run captures");
+  assert.equal((candidate.parameters.extractList as JsonObject).maxItems, 200, "the request keeps the bound the person set");
   // Core fills the path from the output's own metadata, so the candidate names none.
   assert.equal(recordOutput.recordsPath, "result.extracted", "Core resolved the path from the output definition");
   const fields = recordOutput.schema as { fields: Array<{ id: string; label: string; valueType: string; required?: boolean; handling?: string }> };

@@ -1,22 +1,33 @@
 import assert from "node:assert/strict";
-import type { AutomationStudioAuthoringMode } from "fluxiq/automation";
 import test from "node:test";
-import { proveChatBuild } from "../chat-build.js";
+import { CHAT_BUILD_MESSAGE, proveChatBuild } from "../chat-build.js";
 
-test("in candidate authoring mode the probe never touches chat, controls, screenshots or provider", async () => {
-  const touched: string[] = [];
-  const forbidden = new Proxy({}, { get: (_target, key) => { touched.push(String(key)); throw new Error("Unexpected access"); } });
-  const result = await proveChatBuild(forbidden as never, { control: forbidden as never, screenshot: forbidden as never, authoringMode: "candidate" });
-  assert.equal(result.result.build.failure?.code, "lab.candidate_verification_unavailable");
-  assert.equal(result.result.build.providerInvocation, "not_attempted");
-  assert.equal(result.checks.qualificationAvailable, false);
-  assert.equal(result.result.applied, null);
-  assert.deepEqual(touched, []);
+type Context = Parameters<typeof proveChatBuild>[0];
+type Input = Parameters<typeof proveChatBuild>[1];
+
+const evidenceOf = (runId: string) => ({
+  runId, name: "earbuds", state: "waiting_for_person", startedAt: 1, cost: { usd: 0, calls: 0, inputTokens: 0, outputTokens: 0 }, events: [], attempts: [], gaps: [],
+  result: { status: "waiting_for_person", waitingReason: "setup", waitingFor: "Add a model key in the panel so FluxIQ can work on this." },
 });
 
-test("in every mode that can qualify, and on the default, the probe goes on to type into the chat", async () => {
+test("the probe refuses to start when the chat is not open, before it reaches Core", async () => {
   const context = { session: { panel: undefined }, projectId: "project", log: () => undefined };
-  for (const mode of ["legacy" as const, "project" as const, "answer-first" as AutomationStudioAuthoringMode, undefined]) {
-    await assert.rejects(proveChatBuild(context as never, { control: {} as never, screenshot: async () => undefined, ...(mode ? { authoringMode: mode } : {}) }), /The chat is not open/u);
-  }
+  const sdk = new Proxy({}, { get: () => { throw new Error("Core was reached"); } });
+  await assert.rejects(proveChatBuild(context as unknown as Context, { control: {}, sdk, screenshot: async () => undefined } as unknown as Input), /The chat is not open/u);
+});
+
+test("a message typed into the chat is followed to the FluxNode run it started, which waits for its setup with no model key", async () => {
+  const typed: string[] = [];
+  let listed = 0;
+  const sdk = {
+    listRuns: async () => ({ runs: listed++ === 0 ? [{ runId: "run.before", name: "old" }] : [{ runId: "run.chat", name: "earbuds" }, { runId: "run.before", name: "old" }] }),
+    follow: async function* (runId: string) { assert.equal(runId, "run.chat"); yield { type: "step" }; yield { type: "ended" }; },
+    getRunEvidence: async (runId: string) => evidenceOf(runId),
+  };
+  const panel = { input: "trusted" as const, send: async (text: string) => { typed.push(text); }, text: async () => "FluxIQ needs a model key." };
+  const context = { session: { panel }, projectId: "project", log: () => undefined };
+  const observed = await proveChatBuild(context as unknown as Context, { control: {}, sdk, screenshot: async () => undefined } as unknown as Input);
+  assert.deepEqual(typed, [CHAT_BUILD_MESSAGE]);
+  assert.equal(observed.result.runId, "run.chat");
+  assert.deepEqual(observed.checks, { aRunBeganFromTheMessage: true, theRunEnded: true, noModelMeansNoResult: true, theRunWaitsForItsSetup: true, fluxiqSaidWhy: true });
 });

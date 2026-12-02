@@ -4,7 +4,7 @@ import path from "node:path";
 import { clientGatewayTraceRecordedDeliveries, clientGatewayTraceReevaluationRequest, type ClientGatewayTraceRecordedPayload } from "fluxiq/client-gateway";
 import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID, webAutomationActionFromGatewayCommand, webAutomationExtractListDispatch, webOfflineReadGatewayCommand, webOfflineReadRecordedSnapshot } from "@fluxiq-web-extension/domain/node";
-import { openOfflineTrialHost } from "../../offline-trial-experiment/run/offline-trial/index.js";
+import { openRecordedTraceStore } from "./open-trace-store.js";
 import { assertRealisticScenarios } from "../../realistic-scenarios/index.js";
 import { loadCreatedFlowRequest } from "../../flow-lane/index.js";
 import { ledgerTask } from "../../lab-runs/index.js";
@@ -25,9 +25,9 @@ export async function readRecordedReadSource(input: SourceInput) {
   const relative = path.relative(allowed, root);
   if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("recorded_read_owned_copy_required");
   const canonical = await canonicalEvidence(input);
-  const host = openOfflineTrialHost({ rootDir: root });
+  const opened = await openRecordedTraceStore({ rootDir: root, projectId: input.projectId });
   try {
-    const store = host.traceStore(input.projectId);
+    const { store } = opened;
     const manifest = await store.readManifest(input.traceId);
     if (!manifest || manifest.origin.kind !== "live") throw new Error("recorded_read_live_source_required");
     const events = await store.readEventRange(input.traceId, 1, Number.MAX_SAFE_INTEGER);
@@ -57,7 +57,7 @@ export async function readRecordedReadSource(input: SourceInput) {
     const output = dispatch.ok ? dispatch.payload.recordOutput : undefined;
     const currentDerivedSchema = output && typeof output === "object" && !Array.isArray(output) ? output.schema : undefined;
     return { snapshot, action, recordedResult: scoped.request.recordedResult, expectedRows: canonical.rows, canonicalRead: canonical.read, projectionParameters: parameters as JsonObject,currentDerivedSchema, receipt: { ...canonical.receipt, traceId: input.traceId, traceOpen: manifest.closedAt === null, wholeTraceAdmitted: false as const, commandSequence: recorded.sequence, resultSequence: scoped.replaced.event.sequence, commandId: input.commandId, callId: input.callId, primarySha256: descriptor.sha256, bindingSha256: input.bindingSha256, canonicalResultSha256: input.canonicalResultSha256, snapshotUnavailableParts: snapshot.unavailable } };
-  } finally { await host.close(); }
+  } finally { await opened.close(); }
 }
 
 async function canonicalEvidence(input: SourceInput) {

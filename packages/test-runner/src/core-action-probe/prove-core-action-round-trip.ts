@@ -25,6 +25,12 @@
 // the probe. Nothing is opened or pressed: the extract runs in the tab the
 // runner activated, which is the one the recording starts on, and the mark is
 // removed before the recording begins.
+//
+// `execute-client-action` is the recorder's raw-act route (t1114 D7): one host
+// command through the gateway, no Flow, no model, no build, run or repair. It
+// is a probe of the host transport, not a door into Core's build or run engine,
+// so it stays outside the FluxNode API; every Flow the Lab builds or runs goes
+// through `flow-lane/fluxnode-run/`.
 
 import { randomBytes } from "node:crypto";
 import type { RunActionTiming } from "@fluxiq-web-extension/test-contracts";

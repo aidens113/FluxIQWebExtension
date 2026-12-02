@@ -3,10 +3,12 @@
 // easily configurable variable ... even for test purposes in the lab").
 //
 // The configured amount comes from the Lab environment, then .env/.env.local.
-// With nothing configured it is, in order: what an answer-first run names with
+// With nothing configured it is, in order: what a `lab attempt` run names with
 // `--llm-max-cost-usd` (an attempt's budget is the smaller of its own and this
-// ceiling, so a run that names its budget has nothing else to remember), the $5
-// Claude live-test default, then Core's test default, $0.10. `--llm-cost-ceiling-usd`
+// ceiling, so an attempt that names its budget has nothing else to remember; this
+// was the answer-first run's rule, and `lab attempt` is the command that drove it
+// before Core had only that mode), the $5 Claude live-test default, then Core's test
+// default, $0.10. `--llm-cost-ceiling-usd`
 // can only lower it. Core consumes it only with the explicit test scope below; normal
 // user UI defaults are separate.
 //
@@ -19,7 +21,6 @@ import path from "node:path";
 import { AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_SCOPE_ENV, resolveAutomationStudioLlmRunCostCeilingUsd } from "fluxiq/automation";
 import { CLAUDE_LIVE_BUILD_COST_USD, DEFAULT_LLM_PROVIDER } from "@fluxiq-web-extension/test-contracts";
 import { assertTestMayReadEnvFile } from "../env-files/index.js";
-import { LAB_AUTHORING_MODE_FLAG, labAuthorsAnswerFirst } from "./authoring-mode-env.js";
 
 /** The variable Core reads (`fluxiq/automation` `AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_ENV`). */
 export const LAB_COST_CEILING_ENV = "FLUXIQ_LLM_RUN_COST_CEILING_USD";
@@ -34,19 +35,23 @@ const FILES = [".env", ".env.local"];
 
 const MAX_COST_FLAG = "--llm-max-cost-usd";
 
+/** The attempt lane's command word (`lab attempt`), as the run's arguments carry it. */
+const ATTEMPT_COMMAND = "attempt";
+
 /** A provider-free run's two switches, both off: it may open no env file of the checkout. */
 function readsNoEnvFiles(env: NodeJS.ProcessEnv): boolean {
   return env.FLUXIQ_TEST_ENV_FILES === "none" && env.FLUXIQ_PROVIDER_KEY_FILES === "none";
 }
 
 /**
- * The budget an answer-first run named, which stands as its ceiling when nothing is
- * configured. Without both flags there is none, so every other run's value stays what
- * it was. A value no resolver would take is left for Core's resolver to refuse.
+ * The budget a `lab attempt` run named, which stands as its ceiling when nothing is
+ * configured. Any other run, or one that names no budget, has none, so its value stays
+ * the live default or Core's, and a `lab run` above it is still refused
+ * (`./max-cost-within-ceiling.ts`). A value no resolver would take is left for Core's
+ * resolver to refuse.
  */
-function answerFirstNamedBudget(args: readonly string[]): string | undefined {
-  const mode = args.indexOf(LAB_AUTHORING_MODE_FLAG);
-  if (mode < 0 || !labAuthorsAnswerFirst(args[mode + 1])) return undefined;
+function attemptNamedBudget(args: readonly string[]): string | undefined {
+  if (!args.includes(ATTEMPT_COMMAND)) return undefined;
   const at = args.indexOf(MAX_COST_FLAG);
   const named = at < 0 ? undefined : args[at + 1];
   return named === undefined || named.startsWith("--") ? undefined : named;
@@ -65,8 +70,8 @@ function dotenvValue(text: string, name: string): string | undefined {
 
 /**
  * One test-scoped ceiling for Core and the Lab plan. The environment wins over
- * checkout files; .env.local wins over .env. With neither, an answer-first run
- * that names `--llm-max-cost-usd` is held to that amount, Claude live runs default
+ * checkout files; .env.local wins over .env. With neither, a `lab attempt` run that
+ * names `--llm-max-cost-usd` is held to that amount, Claude live runs default
  * to $5, and other runs retain Core's test default. `--llm-cost-ceiling-usd` may
  * lower that configured amount, but may never bypass it with a higher amount.
  */
@@ -94,7 +99,7 @@ export function labCostCeilingValue(repositoryRoot: string, args: readonly strin
   });
   const providerAt = args.indexOf("--llm-provider");
   const provider = providerAt < 0 ? DEFAULT_LLM_PROVIDER : args[providerAt + 1];
-  const fallback = answerFirstNamedBudget(args) ?? (args.includes("--live-llm") && provider === "anthropic" ? String(CLAUDE_LIVE_BUILD_COST_USD) : undefined);
+  const fallback = attemptNamedBudget(args) ?? (args.includes("--live-llm") && provider === "anthropic" ? String(CLAUDE_LIVE_BUILD_COST_USD) : undefined);
   const configured = scoped(found ?? fallback);
   if (at < 0) return String(configured);
   const requested = scoped(args[at + 1]);

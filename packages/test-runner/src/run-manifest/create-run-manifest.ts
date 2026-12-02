@@ -8,7 +8,7 @@ import type { ClonePackage, RunActionTiming, RunAutomationFailure, RunManifest, 
 import { sha256 } from "@fluxiq-web-extension/test-evidence";
 import type { RunningTopology } from "../coordinator.js";
 import type { ExistingFlowExecution, ExistingFluxIQPreflight } from "../existing-flow-run.js";
-import type { IsolatedCloneImportResult } from "../isolated-flow-importer.js";
+import type { ExportedFluxNodeFlow, IsolatedCloneImportResult } from "../isolated-flow-importer.js";
 import type { FluxIQPanelVerificationOutcome } from "../panel-verification.js";
 import type { FluxIQTargetConfiguration } from "../target-config.js";
 import { repositoryChanges } from "./repository-changes.js";
@@ -20,6 +20,9 @@ const execFileAsync = promisify(execFile);
 export type CloneRunState = {
   clonePackage?: ClonePackage;
   clonePackageHash?: string;
+  /** The source FluxNode's exported Flow, which the destination imports (`importFlow`). */
+  fluxNodeExport?: ExportedFluxNodeFlow;
+  /** The imported clone; its `stepsDigest` is its content identity (Core assigns its Flow id). */
   destination?: IsolatedCloneImportResult;
   execution?: ExistingFlowExecution;
   sourceSessionIdentityVerified: boolean;
@@ -117,8 +120,8 @@ function cloneRemappingSummary(clonePackage: ClonePackage) {
 function cloneExecutionMetadata(state: CloneRunState, panelVerification?: FluxIQPanelVerificationOutcome): RunManifest["fluxiqExecution"] {
   if (!state.clonePackage || !state.clonePackageHash) return undefined;
   const common = { targetMode: "clone" as const, sourceOrigin: state.clonePackage.source.origin, sourceProjectId: state.clonePackage.source.projectId, sourceFlowId: state.clonePackage.source.flowId, sourceContentHash: state.clonePackage.source.contentHash, sourceSessionIdentityVerified: state.sourceSessionIdentityVerified, clonePackageHash: state.clonePackageHash, dependencyVerdict: state.clonePackage.compatibility.verdict, remappingSummary: cloneRemappingSummary(state.clonePackage), cleanupOutcome: state.cleanupOutcome };
-  if (state.destination && state.execution) return { ...common, stage: "executed", destinationProjectId: state.destination.projectId, destinationFlowId: state.destination.flowId, destinationContentHash: state.destination.contentHash, destinationRuntimeRunId: state.execution.runId, sourceHashVerifiedAfterRun: state.sourceHashVerifiedAfterRun, panelVerification: panelVerification?.status ?? "limited" };
-  if (state.destination) return { ...common, stage: "imported", destinationProjectId: state.destination.projectId, destinationFlowId: state.destination.flowId, destinationContentHash: state.destination.contentHash };
+  if (state.destination && state.execution) return { ...common, stage: "executed", destinationProjectId: state.destination.projectId, destinationFlowId: state.destination.flowId, destinationContentHash: state.destination.stepsDigest, destinationRuntimeRunId: state.execution.runId, sourceHashVerifiedAfterRun: state.sourceHashVerifiedAfterRun, panelVerification: panelVerification?.status ?? "limited" };
+  if (state.destination) return { ...common, stage: "imported", destinationProjectId: state.destination.projectId, destinationFlowId: state.destination.flowId, destinationContentHash: state.destination.stepsDigest };
   return { ...common, stage: "exported" };
 }
 

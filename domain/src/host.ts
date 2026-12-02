@@ -4,6 +4,7 @@ import { webAutomationDomain } from "./manifest";
 import { createWebAutomationDomainIo } from "./io/web-automation-io";
 import { createWebAutomationOutputNodeImplementationBundle, createWebAutomationOutputNodeManifest, WEB_AUTOMATION_RUNTIME_CAPABILITIES, WEB_AUTOMATION_RUNTIME_PERMISSIONS } from "./output-nodes";
 import { webAutomationRecordingDomain } from "./recording/domain";
+import { webTraceStateDomain } from "./runtime/offline-reads/state-domain";
 import { registerWebAutomationRuntime } from "./runtime/service";
 import { webAutomationRequestPolicies, type WebAutomationRequestPolicyInput } from "./requests";
 
@@ -20,8 +21,10 @@ export function registerWebAutomationDomain(fluxiq: FluxIQ, requestPolicy?: WebA
   }
   registerWebAutomationRuntime(fluxiq);
   // Core reads no target: an element output needs this domain's reading of one, so a host with the outputs has the bundle too.
+  // Beside the bundle, the domain's half of Core's trace state rule, for a simulation against a recording.
   if (!fluxiq.programs.automationStudio.nativeRuntimeSummary().bound) {
-    fluxiq.programs.automationStudio.bindNativeNodeRuntime(new AutomationStudioNativeNodeRuntime({ permissions: WEB_AUTOMATION_RUNTIME_PERMISSIONS, runtimeCapabilities: WEB_AUTOMATION_RUNTIME_CAPABILITIES }).register(createWebAutomationOutputNodeManifest(), createWebAutomationOutputNodeImplementationBundle()));
+    const manifest = createWebAutomationOutputNodeManifest();
+    fluxiq.programs.automationStudio.bindNativeNodeRuntime(new AutomationStudioNativeNodeRuntime({ permissions: WEB_AUTOMATION_RUNTIME_PERMISSIONS, runtimeCapabilities: WEB_AUTOMATION_RUNTIME_CAPABILITIES }).register(manifest, createWebAutomationOutputNodeImplementationBundle()).bindTraceStateDomain(manifest.domainId, webTraceStateDomain));
   }
   return fluxiq;
 }

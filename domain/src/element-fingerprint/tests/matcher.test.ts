@@ -1,7 +1,10 @@
 // Scores captured from the calibrated pre-migration matcher. Changes require recalibration.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { createWebElementMatcher } from "..";
 import type { WebElementFingerprint as ElementFingerprint, WebElementFingerprintCandidate as ElementFingerprintCandidate, WebElementFingerprintScoringOptions as ElementFingerprintScoringOptions } from "../matcher-contracts";
 
@@ -23,7 +26,19 @@ for (const entry of cases) test(`preserves calibrated web scoring for ${entry.ca
   assert.deepEqual(score, { candidateId: entry.candidate.candidateId, ...(entry.expected as object) });
 });
 
+/**
+ * `relative` in the domain package, found from this file whatever directory the run started in: walked up from
+ * where this file runs, which is the source tree or a test build inside the package (`scripts/test-domain.mjs`).
+ */
+function domainFile(relative: string): string {
+  for (let directory = path.dirname(fileURLToPath(import.meta.url)); ; directory = path.dirname(directory)) {
+    const candidate = path.join(directory, relative);
+    if (existsSync(candidate)) return candidate;
+    if (path.dirname(directory) === directory) throw new Error(`no directory above this test holds ${relative}`);
+  }
+}
+
 test("the web matcher remains browser safe", async () => {
-  const result = await build({ entryPoints: ["src/element-fingerprint/matcher.ts"], bundle: true, platform: "browser", write: false, format: "esm", logLevel: "silent" });
+  const result = await build({ entryPoints: [domainFile("src/element-fingerprint/matcher.ts")], bundle: true, platform: "browser", write: false, format: "esm", logLevel: "silent" });
   assert.equal(result.outputFiles.length, 1);
 });

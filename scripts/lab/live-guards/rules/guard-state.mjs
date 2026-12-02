@@ -6,6 +6,7 @@
  *   now: number,
  *   launch: { instance: string, task: string, authoringMode: string },
  *   stopBalance: string | null,
+ *   settings: Record<"recordings" | "offlineEngine", { value: boolean, setBy: string, source: string | null }>,
  *   entries: import("../ledger.mjs").LedgerEntry[],
  *   fingerprint: string,
  *   devAncestry: { repository: import("../dev-ancestry.mjs").DevAncestry, core: import("../dev-ancestry.mjs").DevAncestry },
@@ -17,4 +18,4 @@
  */
 
 /** Every rule's name, in the order the rules are asked. */
-export const RULE_NAMES = ["balance", "behind-dev", "loop", "debug", "unchanged"];
+export const RULE_NAMES = ["balance", "offline", "behind-dev", "loop", "debug", "unchanged"];

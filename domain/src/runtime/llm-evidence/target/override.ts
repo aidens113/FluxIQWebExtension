@@ -61,11 +61,8 @@ import {
 import type { WebLlmPageEvidence } from "../sanitize";
 import { webRepairEquivalenceRefusal } from "./equivalence";
 import { webPacketElementFingerprint } from "../packet-fingerprint";
-import type {
-  AutomationStudioRuntimeTargetOverrideEvidenceValidation,
-  AutomationStudioRuntimeTargetOverrideFailedAction,
-  AutomationStudioRuntimeTargetOverrideTarget
-} from "fluxiq/automation";
+import type { AutomationStudioRuntimeTargetOverrideTarget } from "fluxiq/automation";
+import type { WebTargetCheckFailedAction, WebTargetCheckValidation } from "../runtime-contract";
 
 /**
  * Match proposed handles and action semantics against the sanitized
@@ -82,10 +79,10 @@ import type {
 export function validateWebRuntimeTargetOverrideEvidence(
   evidence: WebLlmPageEvidence,
   target: AutomationStudioRuntimeTargetOverrideTarget,
-  failedAction: AutomationStudioRuntimeTargetOverrideFailedAction,
+  failedAction: WebTargetCheckFailedAction,
   selectors?: ReadonlyMap<string, string>,
   drawings?: ReadonlyMap<string, string>
-): AutomationStudioRuntimeTargetOverrideEvidenceValidation {
+): WebTargetCheckValidation {
   const definitionId = webFailedActionDefinitionId(failedAction);
   const declared = definitionId === undefined ? [] : webRepairableParameters(definitionId);
   // Judged before the target is read: whatever the model named, this action
@@ -140,7 +137,7 @@ export function validateWebRuntimeTargetOverrideEvidence(
   // refused here, as one that cannot be told apart. Core's closed vocabulary has
   // no closer word, and the model is told nothing about which signals it lacked.
   if (webElementIdentityShortfall(fingerprint)) return { status: "ambiguous", reason: "target_indistinguishable" };
-  return present<Extract<AutomationStudioRuntimeTargetOverrideEvidenceValidation, { status: "resolved" }>>({
+  return present<Extract<WebTargetCheckValidation, { status: "resolved" }>>({
     status: "resolved",
     target: resolvedTarget(element, fingerprint),
     control: repairedControl(element)

@@ -11,14 +11,14 @@
 import type { ChatDownload } from "@fluxiq/ui-components";
 import { downloadFile } from "../automations";
 import { listenToRuntime } from "../chat";
-import { resultsPort, type RuntimeListen } from "../chat/transport/ports";
+import { fluxNodesPort, resultsPort, type RuntimeListen } from "../chat/transport/ports";
 import type { PanelTasks } from "../shell";
 import type { PanelStore } from "../state";
 import { createTasksPort } from "./core-tasks-port";
-import { createTasksResults } from "./core-tasks-results";
 
 /** The tasks port over the background's messages. `listen` and `download` are the test seams for the runtime's pushes and for saving a file. */
-export function extensionTasksPort(request: PanelStore["request"], listen: RuntimeListen = listenToRuntime, download: ChatDownload = downloadFile): PanelTasks {
-  const { results, noteTasks } = createTasksResults(request, resultsPort(request, listen, download));
-  return { port: createTasksPort(request, results, noteTasks), results };
+export function extensionTasksPort(request: PanelStore["request"], _listen: RuntimeListen = listenToRuntime, download: ChatDownload = downloadFile): PanelTasks {
+  // Run again is the chat results port's: the task's FluxNode, run by name through the SDK client (a task's id is its FluxNode's name).
+  const results = resultsPort(request, download, fluxNodesPort(request));
+  return { port: createTasksPort(request, results), results };
 }

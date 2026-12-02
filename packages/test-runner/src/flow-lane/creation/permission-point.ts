@@ -26,7 +26,6 @@
 // always was.
 
 import type { FluxIQHttpOptions } from "../../http-control/index.js";
-import type { CreatedFlowPermissionRequest } from "./build-proposal.js";
 import type { LiveInstructionTask } from "./instruction-task.js";
 
 export type CreatedFlowPermissionStop =
@@ -37,7 +36,7 @@ export type CreatedFlowPermissionStop =
  * What the judgement reads of a request or an ask: the classes it lacked, the control Core named, and whether it is
  * the task's own question when it starts (header), which names no control.
  */
-export type CreatedFlowPermissionQuestion = Pick<CreatedFlowPermissionRequest, "missing" | "controlName"> & Readonly<{ taskStart?: boolean }>;
+export type CreatedFlowPermissionQuestion = Readonly<{ missing: readonly string[]; controlName: string | null; taskStart?: boolean }>;
 
 /** The action Core's task-start question names (Core `runtime/action-permission-requests/task-start.ts`). */
 export const CORE_TASK_START_ACTION_ID = "core.task_start";

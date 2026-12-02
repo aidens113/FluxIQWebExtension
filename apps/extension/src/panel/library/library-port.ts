@@ -1,11 +1,14 @@
-// The library's port over the panel messages for saved parts: list, get, save and run. Core's answer comes back as the
+// The library's port over the panel messages for saved parts: list, get and save; run answers that a part's work runs from the chat. Core's answer comes back as the
 // background relays it, `{ ok: true, payload }`. A refusal is an ordinary payload and so a value here, and a failed
 // request is a failed `ChatResult`. Nothing throws.
 
 import type { ChatResult, SubflowLibraryPort, SubflowReading, SubflowRefusal } from "@fluxiq/ui-components";
 import { AUTOMATION_PANEL_MESSAGES } from "../../shared/protocol";
 import type { PanelStore } from "../state";
-import { nameCallers, readDetail, readFlowNames, readListing, readOutcome, readRefusal, readSave } from "./read";
+import { nameCallers, readDetail, readFlowNames, readListing, readRefusal, readSave } from "./read";
+
+/** What Run says now: a saved part's work is a FluxNode, which the chat runs and follows. */
+export const PART_RUNS_IN_CHAT = "Saved parts no longer run from here. Ask for it in the chat and FluxIQ runs it there, where you can follow it.";
 
 const UNREADABLE = "FluxIQ answered in a way this panel could not read.";
 
@@ -41,19 +44,7 @@ export function createPartsLibraryPort(request: PanelStore["request"]): SubflowL
         { type: AUTOMATION_PANEL_MESSAGES.savePart, projectId, flowId, subflowId, ...(name === undefined || name.trim() === "" ? {} : { name: name.trim() }), ...(purpose === undefined || purpose.trim() === "" ? {} : { purpose: purpose.trim() }) },
         readSave
       ),
-    run: ({ projectId, partId, version, inputs, permitted, acknowledgedRepeat }) =>
-      ask(
-        request,
-        {
-          type: AUTOMATION_PANEL_MESSAGES.runPart,
-          projectId,
-          partId,
-          inputs: { ...inputs },
-          ...(version === undefined ? {} : { version }),
-          ...(permitted !== undefined && permitted.length > 0 ? { permittedConsequences: [...permitted] } : {}),
-          ...(acknowledgedRepeat === true ? { acknowledgedRepeat: true } : {})
-        },
-        readOutcome
-      )
+    // Parts are retiring into FluxNodes (D10): nothing runs a part from here, and the answer says where its work runs.
+    run: async () => ({ ok: true, value: { refused: true, code: "parts.unavailable", message: PART_RUNS_IN_CHAT } })
   };
 }

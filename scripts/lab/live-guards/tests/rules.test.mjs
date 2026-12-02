@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkBalanceStop, checkBehindDev, checkPreviousDebug, checkRelaunchLoop, checkUnchangedRerun, evaluateLiveGuards, guardFiles } from "../index.mjs";
+import { checkBalanceStop, checkBehindDev, checkOfflineSettings, describeLaunchSettings, checkPreviousDebug, checkRelaunchLoop, checkUnchangedRerun, evaluateLiveGuards, guardFiles } from "../index.mjs";
 
 // Wednesday 2026-09-30 12:00 UTC, fixed, so no rule depends on when the suite runs.
 const NOW = Date.UTC(2026, 8, 30, 12, 0, 0);
@@ -20,6 +20,7 @@ function state(overrides = {}) {
     now: NOW,
     launch: { instance: "slot-1", task: "bigbox-retail/bigbox-retail-pickup-cart", authoringMode: "candidate" },
     stopBalance: null,
+    settings: describeLaunchSettings([], {}),
     entries: [],
     fingerprint: "sha256:current",
     devAncestry: { repository: level("/web"), core: level("/core") },
@@ -115,4 +116,27 @@ test("evaluation reports every refusing rule, in order, so one refusal names the
   const behind = { ...level("/web"), contains: false, lacking: 1 };
   const evaluated = evaluateLiveGuards(state({ stopBalance: "stopped", devAncestry: { repository: behind, core: level("/core") }, entries: [finish({}), start(1 * MINUTE), start(2 * MINUTE), start(3 * MINUTE)], hasDebug: () => false }), new Set());
   assert.deepEqual(evaluated.refusals.map((each) => each.rule), ["balance", "behind-dev", "loop", "debug", "unchanged"]);
+});
+
+test("offline: a live run is admitted with recordings and the offline engine on, and refused with either off, whatever override files exist", () => {
+  assert.equal(checkOfflineSettings(state()), null);
+  const refused = checkOfflineSettings(state({ settings: describeLaunchSettings(["run", "x", "--live-llm", "--offline-engine", "off"], {}) }));
+  assert.equal(refused.rule, "offline");
+  assert.equal(refused.overridable, false);
+  assert.match(refused.why, /the offline engine would be off for this run \(set by client: --offline-engine\)/u);
+  const both = checkOfflineSettings(state({ settings: describeLaunchSettings(["--no-tracing"], { FLUXIQ_OFFLINE_ENGINE: "0" }) }));
+  assert.match(both.why, /recordings would be off.*the offline engine would be off/u);
+  const result = evaluateLiveGuards(state({ settings: describeLaunchSettings(["--recordings", "false"], {}) }), new Set(["offline"]));
+  assert.deepEqual(result.refusals.map((entry) => entry.rule), ["offline"]);
+  assert.deepEqual(result.overridden, []);
+});
+
+test("offline: every place the Lab side could turn a setting off is read, and an unreadable value is not taken as on", () => {
+  const on = describeLaunchSettings(["--recordings", "on", "--offline-engine", "true"], { FLUXIQ_CLIENT_GATEWAY_TRACE: "1" });
+  assert.deepEqual([on.recordings.value, on.offlineEngine.value], [true, true]);
+  assert.equal(describeLaunchSettings([], { FLUXIQ_CLIENT_GATEWAY_TRACE: "0" }).recordings.setBy, "server");
+  assert.equal(describeLaunchSettings(["--recordings"], {}).recordings.value, false);
+  assert.equal(describeLaunchSettings(["--offline-engine", "maybe"], {}).offlineEngine.value, false);
+  assert.equal(describeLaunchSettings(["--no-recordings"], {}).recordings.value, false);
+  assert.equal(describeLaunchSettings(["--no-offline-engine"], {}).offlineEngine.value, false);
 });

@@ -68,7 +68,7 @@ export type FacilityFailureDiagnostic = {
   timeoutMs?: number;
   /**
    * The Core route an `http.*` failure went to, such as
-   * `/api/programs/automation-studio/run-runtime-session`. A route is the
+   * `/api/programs/automation-studio/get-runtime-build-identity`. A route is the
    * runner's own constant, never page or user data. Without it a timeout said
    * only that one of several requests had timed out, and on 2026-09-18 a
    * created Flow's playback failed that way twice before anyone could say which.

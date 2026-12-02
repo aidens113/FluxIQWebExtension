@@ -1,5 +1,5 @@
 // The worker half of the panel's own requests: saving settings, opening
-// FluxIQ, the conversation and its thread list, Stop, Take over / Hand back, a Flow's or a task's own
+// FluxIQ, the conversation and its thread list, Stop, Take over / Hand back and the FluxNode run calls (each through the SDK client), a Flow's or a task's own
 // humanness, and FluxIQ's live activity.
 //
 // Shaped like `extraction/control.ts`: one `handled` / `response` answer per
@@ -27,7 +27,7 @@ import type { AutomationStudioRecordingCapturePolicy } from "fluxiq/components/a
 import { ACTIVITY_MESSAGES, type ActivityOverlayPreference, type ExtensionActivityState } from "../../shared/activity/index";
 import { RUNTIME_MESSAGES } from "../../shared/constants";
 import { fluxIQWebPageAddress } from "../../shared/fluxiq-web-routes";
-import type { ExtensionStatus, FluxIQSettings, PanelHandBackRunRequest, PanelStopRunRequest, PanelTakeOverRunRequest } from "../../shared/protocol";
+import type { ExtensionStatus, FluxIQSettings, PanelFluxNodeRunRequest, PanelHandBackRunRequest, PanelStopRunRequest, PanelTakeOverRunRequest } from "../../shared/protocol";
 import { isActivityOverlayPreference } from "../activity/index";
 import { isControlPage } from "../control-page";
 import { relayConversation } from "./conversation-relay";
@@ -35,7 +35,7 @@ import { HUMANNESS_MESSAGES, relayHumanness } from "./humanness-relay";
 import { fluxIQPurposeAddress, fluxIQWebAddress } from "./open-fluxiq";
 import type { PanelRelayContext } from "./relay-context";
 import { relayFailure } from "./relay-failure";
-import { handBackRun, stopRun, takeOverRun } from "./run-control";
+import { handBackRun, relayFluxNodeRun, stopRun, takeOverRun, type FluxNodeRunClientSource } from "./fluxnode-run";
 import { mergeSettings } from "./settings-save";
 import { PROJECT_MESSAGES, relayProjects, type ProjectsRelayContext } from "../projects/index";
 
@@ -46,6 +46,10 @@ type ControlMessage = { readonly type?: string; readonly [key: string]: unknown 
 /** What the panel's requests reach the rest of the worker and the browser through. */
 export type PanelControlDeps = {
   readonly relay: PanelRelayContext;
+  /** The SDK client of the server this browser is paired with, made with the paired-client credential; the token never leaves the worker. Undefined while not paired. */
+  readonly fluxNode: FluxNodeRunClientSource;
+  /** This browser's client gateway session id, put on every run it starts (`context.clientSessionId`). */
+  readonly clientSessionId?: () => string | undefined;
   /** The project messages: Core's calls and the worker's project choice (`background/projects/`). */
   readonly projects: ProjectsRelayContext;
   readonly readSettings: () => Promise<FluxIQSettings>;
@@ -73,6 +77,7 @@ const PANEL_MESSAGES: ReadonlySet<string> = new Set([
   RUNTIME_MESSAGES.panelFlowHumannessSet,
   RUNTIME_MESSAGES.panelTaskHumannessSet,
   ...PROJECT_MESSAGES,
+  RUNTIME_MESSAGES.panelFluxNodeRun,
   RUNTIME_MESSAGES.panelStopRun,
   RUNTIME_MESSAGES.panelTakeOverRun,
   RUNTIME_MESSAGES.panelHandBackRun,
@@ -144,9 +149,10 @@ async function respond(message: ControlMessage, deps: PanelControlDeps): Promise
     return { ok: true, state: await deps.activity.setOverlay(message.overlay) };
   }
   if (PROJECT_MESSAGES.includes(message.type ?? "")) return relayProjects(message, deps.projects);
-  if (message.type === RUNTIME_MESSAGES.panelStopRun) return stopRun(message as Partial<PanelStopRunRequest>, deps.relay);
-  if (message.type === RUNTIME_MESSAGES.panelTakeOverRun) return takeOverRun(message as Partial<PanelTakeOverRunRequest>, deps.relay);
-  if (message.type === RUNTIME_MESSAGES.panelHandBackRun) return handBackRun(message as Partial<PanelHandBackRunRequest>, deps.relay);
+  if (message.type === RUNTIME_MESSAGES.panelFluxNodeRun) return relayFluxNodeRun(message as Partial<PanelFluxNodeRunRequest>, { client: deps.fluxNode, projectId: deps.relay.projectId, ...(deps.clientSessionId === undefined ? {} : { clientSessionId: deps.clientSessionId }) });
+  if (message.type === RUNTIME_MESSAGES.panelStopRun) return stopRun(message as Partial<PanelStopRunRequest>, await deps.fluxNode());
+  if (message.type === RUNTIME_MESSAGES.panelTakeOverRun) return takeOverRun(message as Partial<PanelTakeOverRunRequest>, await deps.fluxNode());
+  if (message.type === RUNTIME_MESSAGES.panelHandBackRun) return handBackRun(message as Partial<PanelHandBackRunRequest>, await deps.fluxNode());
   if (HUMANNESS_MESSAGES.includes(message.type ?? "")) return relayHumanness(message, deps.relay);
   if (message.type === RUNTIME_MESSAGES.panelConversationSend && message.kind !== "open" && deps.activity.sending) {
     return deps.activity.sending(() => relayConversation(message, deps.relay));

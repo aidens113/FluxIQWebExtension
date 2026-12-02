@@ -39,7 +39,7 @@ export type ChatEntryInput = {
   /** Installs the run's model key for the person (`LiveLlmRun.chatBuildAuthorizer`). */
   authorizeChat: () => Promise<void>;
   /** Puts a moment of the chat on the run's timeline, with the window's picture. Must not throw. */
-  picture: (moment: "sent" | "answered" | "ended") => Promise<void>;
+  picture: (moment: "sent" | "started" | "answered" | "ended") => Promise<void>;
   /** What the person does in the panel after the chat is ready and before the instruction is typed: the recorded-evidence lane attaches its recording here. */
   beforeSend?: () => Promise<void>;
 };

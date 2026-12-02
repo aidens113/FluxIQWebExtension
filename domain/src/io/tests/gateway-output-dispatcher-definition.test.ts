@@ -1,19 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { FluxIQ } from "fluxiq";
-import { CLIENT_GATEWAY_PROTOCOL_VERSION, ClientGatewayCommandContext, ClientGatewayRequiredCommandContext } from "fluxiq/client-gateway";
-import { runWithAutomationStudioEvidenceBuildScope } from "fluxiq/automation";
+import type { FluxIQ } from "fluxiq";
+import { runWithAutomationStudioEvidenceBuildScope, type AutomationStudioFlowDraftStep } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
 import { WEB_AUTOMATION_DEFINITION_FIELDS_CAPABILITY_ID } from "../../client";
 import { WEB_AUTOMATION_FAILURE_CODES } from "../../runtime/failure";
-import { createWebAutomationRuntimeAdapter } from "../../runtime";
 import { dispatchWebAutomationOutput } from "../gateway-output-dispatcher";
-import { createWebAutomationDomainIo } from "../web-automation-io";
 import { captureFixture } from "../../runtime/llm-evidence/node-run/tests/capture-fixture";
+import { JOB_BOARD_SITE, JOB_BOARD_START, WEB_FLUXNODE_RUNTIME, webFluxNodeFlowExport, webFluxNodeLane, type WebFluxNodeSpec } from "../../tests/web-fluxnode";
 
 const FIELD = { kind: "text", definition: { term: "Edition", part: "value" } };
 const PARAMETERS = { extractList: { item: "article", fields: { edition: FIELD } } } satisfies JsonObject;
@@ -93,57 +88,26 @@ test("ordinary reads, excluded columns and other actions do not require the new 
   assert.equal(run.sent.length, 1);
 });
 
-// Focused real SQLite/service acceptance: only a service-issued context and
-// persisted run can prove that refusal settles the required ledger. Browser,
-// provider and user data stay absent, as in the existing required-context test.
-test("a refused required read stops its service-issued context and settles the run without a browser command", { timeout: 60_000 }, async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "t838-definition-required-"));
-  const create = () => FluxIQ.create({ rootDir: root, domainId: WEB_AUTOMATION_DOMAIN_ID, loadEnv: false, modelProvidersEnabled: false });
-  const bootstrap = create();
-  for (const [key, location] of Object.entries(bootstrap.paths)) if (key !== "domainId" && typeof location === "string") {
-    const relative = path.relative(root, path.resolve(location));
-    if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error("nonowned setup path");
-  }
-  try { await bootstrap.setup(); } finally { await bootstrap.close(); }
-  const fluxiq = create();
-  const commands: string[] = [];
-  const stopped: string[] = [];
-  const stop = ClientGatewayRequiredCommandContext.stop.bind(ClientGatewayRequiredCommandContext);
-  t.mock.method(ClientGatewayRequiredCommandContext, "stop", async (context: ClientGatewayCommandContext, reason: string) => {
-    ClientGatewayRequiredCommandContext.assertRequired(context);
-    stopped.push(reason);
-    await stop(context, reason);
-  });
+// The same refusal where a read now runs: a saved web Flow replayed by a FluxNode run, the one way into Core's
+// engine (t1114). Core issues no required command context to a replay's steps any more, so what was proven of the
+// context (`ClientGatewayRequiredCommandContext.stop` with the refusal's code) is proven of the replay instead: the
+// read is refused for the selected client before any browser command, the step's own record carries the refusal's
+// code, and the run does not take the read as done. Real SQLite, service and gateway; no browser, provider or user data.
+test("a saved read the selected client cannot take is refused before any browser command when a FluxNode replays it", { timeout: 300_000 }, async () => {
+  const lane = await webFluxNodeLane({ label: "t838-definition-replay", actionTypes: ["web.dom.extract_list", "web.dom.click", "web.dom.capture_snapshot", "web.browser.navigate"] });
   try {
-    fluxiq.io.register(createWebAutomationDomainIo(fluxiq));
-    fluxiq.runtime.registerAdapter(createWebAutomationRuntimeAdapter({ fluxiq }));
-    const gateway = fluxiq.programs.clientGateway;
-    const client = gateway.connect({ socket: { send: (raw) => {
-      const message = JSON.parse(raw);
-      if (message.type === "server.execute_action") commands.push(String(message.payload.actionType));
-    } } });
-    await gateway.receive(client.sessionId, { id: "hello", protocolVersion: CLIENT_GATEWAY_PROTOCOL_VERSION, timestamp: Date.now(), type: "client.hello", payload: {
-      clientId: "synthetic.archive", clientType: "extension", capabilities: [{ ...ACTIONS, kind: "action" }]
-    } });
-    const pairing = gateway.snapshot().pairings.find((entry) => entry.requestedBySessionId === client.sessionId)!;
-    await gateway.approvePairing(pairing.pairingCode, { approvedByUserId: "synthetic.user" });
-    const program = fluxiq.programs.automationStudio;
-    const project = await program.createProject({ name: "Synthetic archive", domainId: WEB_AUTOMATION_DOMAIN_ID });
-    await program.createFlow({ projectId: project.id, flowId: "flow.archive", name: "Read archive" });
-    await program.saveFlowGenerationInstruction({ projectId: project.id, flowId: "flow.archive", instruction: "Read the edition metadata from the archive catalogue." });
-    const result = await program.runRuntimeSession({ projectId: project.id, commandOutcomeMode: "required", flow: {
-      schemaVersion: "0.1", flowId: "flow.archive", ownerKind: "routine", ownerId: "routine.archive", name: "Read archive", createdAt: 1, updatedAt: 1,
-      nodes: [{ id: "read", definitionId: "builtin.policy.action", parameterValues: { outputId: "web.dom.extract_list", parameters: PARAMETERS, timeoutMs: 1000 } }], edges: []
-    } });
-    assert.equal(result.status, "failed");
-    assert.equal(result.metadata?.commandOutcomeMode, "required");
-    assert.equal(commands.length, 0, `sent=${commands.join(",")}; stopped=${stopped.join(",")}`);
-    assert.deepEqual(stopped, [WEB_AUTOMATION_FAILURE_CODES.NOT_IMPLEMENTED]);
-    assert.equal((await program.getRuntimeSession(project.id, result.runId))?.status, "failed");
+    const spec = { name: "job-board.read-definitions", runtime: WEB_FLUXNODE_RUNTIME, goal: "Read the edition of each job listed.", start: JOB_BOARD_START, scope: { sites: [JOB_BOARD_SITE], acts: [] }, hasCheck: false, options: { judge: "off" } } as WebFluxNodeSpec;
+    const input = { node: "web.output.dom-extract_list", parameters: PARAMETERS, consequences: [] } satisfies JsonObject;
+    const read = { position: 1, iteration: 1, callId: "read.1", toolId: "core.run_node", disposition: "kept", actionId: "web.output.dom-extract_list", effect: "observe", proposes: true, input, ranWith: input } as unknown as AutomationStudioFlowDraftStep;
+    await lane.importFlow(webFluxNodeFlowExport(spec, [read]), spec);
+    // The replay's read fails, so the attempt goes on to explore; its first decision is past the (empty) script, and the lane stops it there.
+    const { runId, result } = await lane.run({ name: spec.name, inputs: {} });
+    assert.deepEqual(lane.commands.filter((command) => command.actionType === "web.dom.extract_list"), [], "the refused read never reached the browser");
+    assert.notEqual(result.status, "achieved");
+    const evidence = await lane.evidence(runId);
+    const attempts = JSON.stringify(evidence.attempts.map((attempt) => (attempt as { flowRuns?: unknown }).flowRuns));
+    assert.ok(attempts.includes(WEB_AUTOMATION_FAILURE_CODES.NOT_IMPLEMENTED), `the replayed read's record names the refusal: ${attempts.slice(0, 3000)}`);
   } finally {
-    await fluxiq.close();
-    const owned = path.resolve(root);
-    if (path.dirname(owned) !== path.resolve(os.tmpdir()) || !path.basename(owned).startsWith("t838-definition-required-")) throw new Error("nonowned cleanup");
-    await rm(owned, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    await lane.close();
   }
 });

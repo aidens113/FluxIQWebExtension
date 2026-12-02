@@ -11,6 +11,8 @@ const SAFE_OUTPUTS: readonly WebAutomationActionType[] = [
   "web.dom.wait_for_selector",
   "web.dom.wait_for_text",
   "web.dom.extract",
+  // The whole hierarchy under an element, read as data (t1106): it only reads the page.
+  "web.dom.extract_hierarchy",
   "web.dom.capture_snapshot",
   // An assertion and a list extraction only read the page. The other five
   // outputs added in Week 1 change the page or the browser, so they are review.

@@ -260,16 +260,11 @@ test("create-flow starts its build from the extension's chat unless the test-onl
   assert.throws(() => parseLabCommand(["run", "everything-store", "--flow", ...adapt, "--direct-api-build"]), instructionLedRefusal);
 });
 
-test("--model-reset-only belongs to create-flow, is given once, and is absent unless asked for (t472)", () => {
+test("--model-reset-only is gone with the candidate trials it served", () => {
   const live = ["--live-llm", "--llm-profile", "lab-create-flow", "--llm-provider", "deepseek", "--llm-model", DEFAULT_LLM_MODEL, "--llm-task", "create-flow"];
   const plain = parseLabCommand(["run", "social-network-feed", ...live]);
-  assert.equal(plain.command === "run" && "modelResetOnly" in plain, false, "the Lab's fixture reset is the default, and nothing has to be said to keep it");
-  const only = parseLabCommand(["run", "social-network-feed", "--model-reset-only", ...live, "--dry-run"]);
-  assert.equal(only.command === "run" && only.modelResetOnly === true && only.dryRun === true, true);
-  assert.throws(() => parseLabCommand(["run", "social-network-feed", "--model-reset-only", "--model-reset-only", ...live]), /--model-reset-only may only be specified once/u);
-  const adapt = live.map((value) => (value === "create-flow" ? "adapt" : value));
-  assert.throws(() => parseLabCommand(["run", "social-network-feed", "--flow", ...adapt, "--model-reset-only"]), instructionLedRefusal);
-  assert.throws(() => parseLabCommand(["run", "social-network-feed", "--model-reset-only"]), /require --live-llm --llm-task create-flow/u);
+  assert.equal(plain.command === "run" && "modelResetOnly" in plain, false);
+  assert.throws(() => parseLabCommand(["run", "social-network-feed", "--model-reset-only", ...live, "--dry-run"]), /Unknown option: --model-reset-only/u);
 });
 
 test("compare takes two bench reports, or one report with --halves", () => {
@@ -330,12 +325,10 @@ test("--no-live-panel turns the headed run's live panel off for run, matrix and 
   assert.throws(() => parseLabCommand(["bench", "--corpus", "smoke", "--no-live-panel"]), /Unknown option: --no-live-panel/);
 });
 
-test("--authoring-mode names the mode of a live run's Core, and only a live run's", () => {
+test("--authoring-mode is gone: Core has one authoring mode, so no run names it", () => {
   const live = ["run", "basic-form", "--live-llm", "--llm-profile", "deepseek-lab", "--llm-provider", "deepseek", "--llm-task", "create-flow"];
-  for (const mode of ["legacy", "candidate"]) assert.equal(parseLabCommand([...live, "--authoring-mode", mode]).command, "run");
-  assert.throws(() => parseLabCommand([...live, "--authoring-mode", "draft"]), /cannot be the authoring mode/u);
-  assert.throws(() => parseLabCommand([...live, "--authoring-mode", "legacy", "--authoring-mode", "candidate"]), /only be specified once/u);
-  assert.throws(() => parseLabCommand(["run", "basic-form", "--authoring-mode", "legacy"]), /LLM options require explicit --live-llm/u);
+  for (const mode of ["legacy", "candidate", "answer-first"]) assert.throws(() => parseLabCommand([...live, "--authoring-mode", mode]), /Unknown option: --authoring-mode/u);
+  assert.throws(() => parseLabCommand(["run", "basic-form", "--authoring-mode", "legacy"]), /Unknown option: --authoring-mode/u);
 });
 
 const tracedReplay = ["replay", "everything-store", "--workspace", "saved", "--flow", "flow.saved"];
@@ -351,19 +344,14 @@ test("--no-tracing takes no value, may come before the scenario, and is given on
   assert.throws(() => parseLabCommand(["run", "everything-store", "--no-tracing"]), /Unknown option: --no-tracing/);
 });
 
-test("recorded replay and preflight commands keep their own provider-free arguments", () => {
-  assert.deepEqual(parseLabCommand(["recorded-replay", "--input", "test-runs/input.json", "--out", "test-runs/report.json"]), { command: "recorded-replay", inputFile: "test-runs/input.json", outputFile: "test-runs/report.json" });
-  const recorded = parseLabCommand(["attempt", "company-website", "--task", "company-website-apprentices", "--authoring-mode", "answer-first", "--recorded-model", "test-runs/recording.json", "--attempts", "1"]);
+test("the recorded-model attempt keeps its own provider-free arguments, and the removed in-process commands are unknown", () => {
+  const recorded = parseLabCommand(["attempt", "company-website", "--task", "company-website-apprentices", "--recorded-model", "test-runs/recording.json", "--attempts", "1"]);
   assert.equal(recorded.command, "attempt");
   if (recorded.command !== "attempt") throw new Error("wrong command");
   assert.deepEqual(recorded.model, { kind: "recorded", artifact: "test-runs/recording.json" });
-  assert.throws(() => parseLabCommand(["attempt", "company-website", "--task", "company-website-apprentices", "--authoring-mode", "answer-first", "--recorded-model", "test-runs/recording.json", "--scripted-model"]), /exactly one/u);
-  assert.throws(() => parseLabCommand(["recorded-replay", "--input", "test-runs/input.json", "--live-llm"]), /Unknown|unknown/u);
-});
-
-test("fresh capture is a separate provider-free bootstrap diagnosis command", () => {
-  assert.deepEqual(parseLabCommand(["recorded-capture", "company-website", "--task", "company-website-apprentices", "--evidence", "test-runs/fresh"]), { command: "recorded-capture", scenarioId: "company-website", taskId: "company-website-apprentices", evidenceDirectory: "test-runs/fresh" });
-  assert.throws(() => parseLabCommand(["recorded-capture", "company-website", "--task", "company-website-apprentices", "--evidence", "test-runs/fresh", "--live-llm"]), /Unknown|unknown/u);
+  assert.throws(() => parseLabCommand(["attempt", "company-website", "--task", "company-website-apprentices", "--recorded-model", "test-runs/recording.json", "--scripted-model"]), /exactly one/u);
+  // `recorded-replay`, `recorded-capture` and `recovery-matrix` drove the removed in-process build entries (t1114 phase B3).
+  for (const removed of ["recorded-replay", "recorded-capture", "recovery-matrix"]) assert.throws(() => parseLabCommand([removed, "--list"]), /Usage: lab/u);
 });
 
 test("recorded-read has explicit scenario and file boundaries and no live mode", () => {

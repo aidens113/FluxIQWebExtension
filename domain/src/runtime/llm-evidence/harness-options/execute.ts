@@ -90,8 +90,13 @@ export type WebRecoveryHarnessContext = {
    * it came from, so the selectors behind its handles must already be where
    * that check looks. Required: a bundle that retained nothing would resolve
    * every explored repair without its hint, and nothing would say so.
+   *
+   * Handed each packet once, under the page as the model read it: the
+   * published view where `projectEvidence` makes one, else the page itself.
+   * `scope` is the project and Flow the option ran for, which is the build the
+   * runtime keeps the packet for (`../shown-packets/`, t1114).
    */
-  retainSelectors: (binding: WebLlmSnapshotBinding, shownAs?: JsonObject) => unknown;
+  retainSelectors: (binding: WebLlmSnapshotBinding, shownAs: JsonObject | undefined, scope: { projectId: string; flowId: string }) => unknown;
   /**
    * The runtime's extraction-handle store, shared with authoring, so a handle a
    * recovery's detection issued resolves through `resolveExtractionHandle` and
@@ -118,12 +123,15 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
   const returned = new Map<string, WebLlmSnapshotBinding>();
   const sleep = context.sleep ?? defaultSleep;
   // Every packet an option hands the model: the one a later target is bound
-  // through, and one the repair check can find the selectors of.
-  // A search or a description is retained under the result the model read
-  // (`shownAs`), so a repair naming a handle from it finds the packet behind it.
-  const shown = (input: Handled, binding: WebLlmSnapshotBinding, shownAs?: JsonObject): WebLlmSnapshotBinding => {
+  // through, and one the repair check can find the selectors of. Where the
+  // runtime publishes the page (`projectEvidence`), the model reads the
+  // published view and never the page as captured, so the packet is retained
+  // once, under that view, by `publication` below; retaining it here as well
+  // kept a second entry no repair could ever name, and that is what made a
+  // window of 24 entries hold twelve pages (t1114).
+  const shown = (input: Handled, binding: WebLlmSnapshotBinding): WebLlmSnapshotBinding => {
     returned.set(input.scopeKey, binding);
-    context.retainSelectors(binding, shownAs);
+    if (!context.projectEvidence) context.retainSelectors(binding, undefined, input.request);
     return binding;
   };
   // The packet a target handle was copied from. Before this exploration has
@@ -142,7 +150,7 @@ export function webRecoveryHarnessImplementations(context: WebRecoveryHarnessCon
     if (context.projectEvidence) {
       answer.evidence = context.projectEvidence(handled.request, handled.sessionId, answer.evidence, binding);
       const evidence = answer.evidence;
-      if (binding && typeof evidence === "object" && evidence !== null && !Array.isArray(evidence) && evidence.pageView !== undefined && evidence.pageView !== null) context.retainSelectors(binding, evidence);
+      if (binding && typeof evidence === "object" && evidence !== null && !Array.isArray(evidence) && evidence.pageView !== undefined && evidence.pageView !== null) context.retainSelectors(binding, evidence, handled.request);
     }
     return answer;
   };

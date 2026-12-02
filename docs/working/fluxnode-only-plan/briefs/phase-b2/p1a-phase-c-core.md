@@ -1,0 +1,21 @@
+# Brief p1a: phase C, the FluxNode build, offline engine and replay proven with measured calls (t1114)
+
+Tier: worker-heavy. Core tree `C:/Users/osrs_/FluxStuff/fxwork/t1114/!FluxIQ`, package `packages/fluxiq` (paths under its `src/`). Provider-free: scripted providers only, no network, no browser.
+
+**Goal.** Prove inside real FluxNode runs, with counted model calls, what the user's hard rules require (Core `AGENTS.md`: "HARD RULE: FluxNodes", "One live exploration, then the offline engine", "HARD RULE: the offline engine is never left out"). The numbers you measure go into the replay-and-offline docs page, so record each one exactly.
+1. **Library-lane harness.** A chat turn (the conversations service, `runtime/conversations/fluxnodes/`) becomes a FluxNode run: exploration with the model, then the offline engine after the draft is saved (`service/answer-first/offline-engine/after-draft.ts`), then a later attempt of the same request that replays the saved Flow with zero model calls. Record provider calls for exploration, for simulation (must be 0 inside the engine) and for replay (must be 0). Reuse `service/fluxnode/tests/library-lane.ts` and `framework/tests/kiosk-fluxnode-lane.ts` rather than writing a new harness.
+2. **Engine coverage.** Find the existing proofs (lane B10b's tests, under `service/answer-first/offline-engine/`, `service/flow-recordings/`, `service/offline-settings/`) and fill what is missing so each holds inside a FluxNode run: every build and repair route goes through the engine when on; each setting off gives a plain note and the run carries on; recordings with an engine that cannot run gives `flow_bootstrap.offline_engine_failed`; a replay skips the engine; two recordings with different states are repaired until both pass with zero provider calls in the engine; a replaced recording is deleted with its reason on the Flow; `core.run_offline` costs no provider call beyond the call that asks for it; offline `activity`/`offline` events arrive in order on the run's event stream. Name each proof (file and test name) in your report; do not duplicate one that already holds.
+3. **Replay without a model.** Lane c1 saw a FluxNode run on an instance with no model configured end `waiting_for_person` (`waitingReason: "setup"`) before routing, even though its saved Flow would replay with zero calls. Trace it. If a zero-call replay truly needs no model, it must replay; fix at the cause and test it. If something on that path does need the model (a judge or result check), say exactly what and leave it.
+
+**Owned:** new test files under `service/fluxnode/tests/phase-c/` (create it with a barrel only if the audit needs one) and under the `tests/` folders of `service/answer-first/offline-engine/`, `service/flow-recordings/`, `service/offline-settings/`; for item 3, the source files on the setup path you trace (name them in the report).
+
+**Must not touch:** `service/fluxnode/runtime-view/**`, `programs/_shared/runtime.ts`, `runtime/automation-runtimes/**`, `framework/environments/**`, `framework/index.ts` (another worker edits these now), `client-gateway/**`, `apps/web/**`, `packages/sdk/**`, versions, baselines, git (never run mutating git), working docs other than your report.
+
+**Rules:** file tools only for writes (no shell redirects, no `sed -i`). Both repositories are public: write no exploit steps or descriptions of past weaknesses. No timeout raised, no cap added as a fix. Mark any test that opens real SQLite with `// @fluxiq-test-group real-sql`.
+
+**Acceptance (quote each command and its output):**
+- `npx vitest run src/framework/automation-service/service/fluxnode src/framework/automation-service/service/answer-first src/framework/automation-service/service/flow-recordings src/framework/automation-service/service/offline-settings` -> all pass;
+- `node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit -p .` -> no errors in your files;
+- `node scripts/structure-audit.mjs` at the Core root -> passed.
+
+**Report:** `C:/Users/osrs_/FluxStuff/fxwork/t1114/!FluxIQWebExtension/docs/working/fluxnode-only-plan/reports/phase-b2/p1a-phase-c-core.md`: a table of measured provider calls (exploration, simulation, repair, replay) with the test that measured each; the coverage list; item 3's finding. End with the return contract.

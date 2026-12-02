@@ -8,6 +8,7 @@ const NO_RECOVERY: RunHarnessRecovery = { attempted: false, interventions: [], r
 
 const run = (overrides: Partial<PersistedFlowRunOutcome> = {}): PersistedFlowRunOutcome => ({
   runId: "run.one", status: "succeeded", harnessActivations: 0, harnessRecovery: NO_RECOVERY, failure: null, resultVerification: "confirmed", extracted: [], extractedNonStringValues: 0, extractionDurationsByNode: new Map(), route: null,
+  fluxNode: { runId: "fluxnode.run.one", status: "achieved", route: "run_flow", path: "replayed", modelCalls: 0, usd: 0, actionsFrom: "session", gaps: [] },
   actions: [{ actionType: "web.dom.type", nodeId: "node-1", attemptIndex: 0, status: "succeeded", startedAt: new Date(0).toISOString(), durationMs: 12, failure: null }],
   ...overrides,
 });

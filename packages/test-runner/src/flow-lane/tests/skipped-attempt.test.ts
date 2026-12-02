@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { flowLaneObservation, recordingLaneProbeObservation } from "../lane-observation.js";
 import { recoveredByNode } from "../node-recovery.js";
-import { executeRecordedFlowRun, type PersistedFlowRunControl } from "../persisted-flow-run.js";
 import { absorbedEveryFailure, recoveryAttribution } from "../recovery-attribution.js";
+import { outcomeOfDetail } from "./support/index.js";
 
 // A sometimes-present step (a popup, a banner) observed absent is skipped by Core,
 // not failed (`!FluxIQ` `executor/step-skip/absent-step.ts`), and the run detail
@@ -12,16 +12,7 @@ import { absorbedEveryFailure, recoveryAttribution } from "../recovery-attributi
 
 const attempt = (overrides: Record<string, unknown> = {}) => ({ attemptId: "popup.attempt.1", nodeId: "node.popup", definitionId: "builtin.policy.action", order: 0, status: "succeeded", route: "skipped", startedAt: 1_000, finishedAt: 1_030, ...overrides });
 
-function control(actionAttempts: unknown[]): PersistedFlowRunControl {
-  return {
-    selectExistingContext: async () => undefined,
-    startPersistedFlow: async () => ({ runId: "run.one" }),
-    runPersistedFlow: async () => ({ session: { runId: "run.one", status: "succeeded" } }),
-    automationStudioCall: async () => ({ runDetail: { summary: { runId: "run.one", status: "succeeded" }, actionAttempts, interventions: [] } }),
-  } as unknown as PersistedFlowRunControl;
-}
-
-const run = async (actionAttempts: unknown[]) => await executeRecordedFlowRun(control(actionAttempts), { projectId: "project.web", flowId: "flow.new", facilityRunId: "run-lab", actionTypes: new Map([["node.popup", "web.dom.click"]]) });
+const run = async (actionAttempts: unknown[]) => await outcomeOfDetail({ summary: { runId: "run.one", status: "succeeded" }, actionAttempts, interventions: [] }, { actionTypes: new Map([["node.popup", "web.dom.click"]]) });
 
 test("a skipped attempt is reported as skipped, with its reason, observing code and epoch-ms span, and no failure", async () => {
   const outcome = await run([attempt({ skipped: { reason: "target_absent", code: "web.target.not_found" } })]);

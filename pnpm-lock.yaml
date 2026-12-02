@@ -32,6 +32,9 @@ importers:
       '@fluxiq/contracts':
         specifier: link:../../../!FluxIQ/packages/contracts
         version: link:../../../!FluxIQ/packages/contracts
+      '@fluxiq/sdk':
+        specifier: link:../../../!FluxIQ/packages/sdk
+        version: link:../../../!FluxIQ/packages/sdk
       '@fluxiq/ui-components':
         specifier: link:../../../!FluxIQ/packages/ui-components
         version: link:../../../!FluxIQ/packages/ui-components

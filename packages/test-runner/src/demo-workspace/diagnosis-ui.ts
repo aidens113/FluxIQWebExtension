@@ -5,9 +5,10 @@ import { BrowserEvidenceRecorder } from "../browser-evidence.js";
 import { RunnerFailure } from "../failure.js";
 import { TESTING_LAB_LLM_KEY_NAME } from "../secret-keys-ui.js";
 import { exactVirtualizedHierarchyObject } from "../demo-llm-create-ui/index.js";
-import { FIRST_LIVE_ADAPTATION_PROFILE } from "../demo-llm-adaptation.js";
+import { FIRST_LIVE_ADAPTATION_PROFILE } from "./live-profile.js";
 import { required } from "./configuration.js";
 import { assertLlmDiagnosisRecordingDerivedFlow } from "./flow-document.js";
+import { panelRunStateOf } from "./fluxnode-run-calls.js";
 import { RUN_READINESS_CHECK_TEXT, runPanel, selectRunMode, waitForPanelMutationResponse, waitForPanelRunResponse } from "./panel-run.js";
 import type { DemoFlowProfile } from "./provisioning.js";
 import { escapeCssAttribute, escapeRegExp } from "./selectors.js";
@@ -246,10 +247,10 @@ export async function runDiagnosisFromPanel(page: Page, flowTreeItemId: string, 
     throw new RunnerFailure("runtime.behavior", "Diagnosis-only mode did not remain ready to run");
   }
   const response = await evidence.step("panel", "llm-runtime-run-request", "Start exactly one diagnosis-only run with the authenticated session", () => waitForPanelRunResponse(page, () => runButton.click()));
-  const body = await response.json() as any;
-  const runId = body?.payload?.runtimeSession?.runId;
-  if (!response.ok() || typeof runId !== "string") throw new RunnerFailure("runtime.behavior", "The authenticated diagnosis-only run failed to return a bounded run identity");
-  return { runId, status: String(body?.payload?.runtimeSession?.status ?? "unknown") };
+  const started = panelRunStateOf(await response.json());
+  if (!response.ok() || !started) throw new RunnerFailure("runtime.behavior", "The authenticated diagnosis-only run failed to return a bounded run identity");
+  // The start answers `running`; the caller reads the run's ending from Core's run detail.
+  return { runId: started.runId, status: started.state };
 }
 
 export async function restoreDiagnosisScenario(page: Page, evidence: BrowserEvidenceRecorder, purpose: string): Promise<void> {

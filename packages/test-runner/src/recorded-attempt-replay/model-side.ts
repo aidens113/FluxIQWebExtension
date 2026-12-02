@@ -6,7 +6,7 @@ import { readRecordedArtifact } from "./read-artifact.js";
 import { startRecordedModelServer } from "./raw-server.js";
 
 /** Actual chat/browser runtime with recorded model transport; this alone is not recorded-domain proof. */
-export async function recordedModelSide(input: { artifact: string; taskId: string; scenarioId: string; environment: NodeJS.ProcessEnv; authoringMode: string }) {
+export async function recordedModelSide(input: { artifact: string; taskId: string; scenarioId: string; environment: NodeJS.ProcessEnv }) {
   const artifact = await readRecordedArtifact(input.artifact);
   if (artifact.taskId !== input.taskId || artifact.scenarioId !== input.scenarioId) throw new Error("recorded_task_identity_changed");
   const streams = [...new Set(artifact.exchanges.map((exchange) => exchange.stream))];
@@ -23,7 +23,7 @@ export async function recordedModelSide(input: { artifact: string; taskId: strin
     configuredModel: model,
     standIns: ["model", "spend"] as readonly AttemptStandIn[],
     environment: scriptedModelChildEnvironment(input.environment, server.origin),
-    args: ["--authoring-mode", input.authoringMode, "--llm-max-cost-usd", "5", "--llm-model", model],
+    args: ["--llm-max-cost-usd", "5", "--llm-model", model],
     authorize: async (topology: Parameters<Parameters<typeof openLiveAttemptSession>[0]["authorize"]>[0], control: Parameters<Parameters<typeof openLiveAttemptSession>[0]["authorize"]>[1]) => {
       if (!topology.authorizationPassword) throw new Error("The isolated Core published no account password to install the fixture key");
       const installed = await ensureLiveLlmSecretKey(control, { secretValue: key, authorizationPassword: topology.authorizationPassword, ...(topology.authorizationPin ? { authorizationPin: topology.authorizationPin } : {}), model, provider: llmProviderForModel(model) });

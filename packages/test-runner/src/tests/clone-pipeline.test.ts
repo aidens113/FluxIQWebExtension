@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CloneJsonObject } from "@fluxiq-web-extension/test-contracts";
-import { attestCloneEquivalence, hashCanonicalJson } from "../clone-policy.js";
+import { hashCanonicalJson } from "../clone-policy.js";
 import { exportClonePackage, type ReadOnlyCloneSourceClient } from "../clone-source-exporter.js";
-import { createRunOwnedCloneFlowId, createRunOwnedCloneProject, importClonePackageIntoIsolatedDestination, type IsolatedDestinationControl } from "../isolated-flow-importer.js";
+import { createRunOwnedCloneProject, importExportedFlowIntoIsolatedDestination, type ExportedFluxNodeFlow, type IsolatedDestinationControl, type IsolatedFlowImportSdk } from "../isolated-flow-importer.js";
 import type { CloneTargetConfiguration } from "../target-config.js";
 
-test("exports, classifies, remaps, imports, and attests a source Flow without mutating the source", async () => {
+test("exports and classifies a source Flow without mutating it, and imports the source FluxNode's Flow into a run-owned project", async () => {
   const sourceCalls: string[] = [];
   const destinationCalls: string[] = [];
   const sourceDocument: CloneJsonObject = {
@@ -32,42 +32,25 @@ test("exports, classifies, remaps, imports, and attests a source Flow without mu
     ]; },
   };
 
-  let persisted: CloneJsonObject | undefined;
   const destination: IsolatedDestinationControl = {
     async createProject() { destinationCalls.push("create-project"); return "project.destination"; },
-    async createFlow(input) {
-      destinationCalls.push("create-flow");
-      return envelope({ ...sourceDocument, projectId: input.projectId, flowId: input.flowId, name: input.name, nodes: [], edges: [], createdAt: 100, updatedAt: 100 });
-    },
-    async saveFlow(input) {
-      destinationCalls.push("save-flow");
-      persisted = { ...(input.flow as CloneJsonObject), updatedAt: 110 };
-      return envelope(persisted);
-    },
-    async getFlow() { destinationCalls.push("get-flow"); return envelope(persisted); },
   };
+  // The clone the destination imports is the source FluxNode's exported Flow (`exportFlow`), not the package.
+  const stepsDigest = "d".repeat(64);
+  const fluxNodeExport = { format: "fluxiq.fluxnode-flow", formatVersion: 1, name: "synthetic-pipeline", specHash: "e".repeat(64), flowId: "flow.source", flowPath: "fluxnodes/synthetic-pipeline", flowVersion: 1, pinned: false, exportedAt: 1, stepsDigest, flow: {} } as unknown as ExportedFluxNodeFlow;
+  const sdk = { importFlow: async (_flow: unknown, options: { home?: string }) => { destinationCalls.push(`import:${options.home}`); return { name: "synthetic-pipeline", specHash: "e".repeat(64), projectId: options.home, flowId: "flow.clone", flowPath: "fluxnodes/synthetic-pipeline", stepsDigest, created: true }; } } as unknown as IsolatedFlowImportSdk;
   const project = await createRunOwnedCloneProject(destination, { runId: "run.synthetic", sourceContentHash: sourceHashBefore, authorizationPin: "123456" });
-  const destinationFlowId = createRunOwnedCloneFlowId({ runId: "run.synthetic", sourceProjectId: "project.source", sourceFlowId: "flow.source", sourceContentHash: sourceHashBefore });
   const target: CloneTargetConfiguration = { mode: "clone", source: { baseUrl: "https://source.example.test", projectId: "project.source", flowId: "flow.source", credentials: { username: "runner", password: "source-password" } } };
-  const clonePackage = await exportClonePackage(target, { destination: { projectId: project.projectId, flowId: destinationFlowId }, createClient: () => source });
-  const imported = await importClonePackageIntoIsolatedDestination(destination, { clonePackage, destinationProjectId: project.projectId, authorizationPin: "123456" });
+  const clonePackage = await exportClonePackage(target, { destination: { projectId: project.projectId, flowId: "flow.pending" }, createClient: () => source });
+  const imported = await importExportedFlowIntoIsolatedDestination(sdk, { flow: fluxNodeExport, destinationProjectId: project.projectId });
 
   assert.deepEqual(sourceCalls, ["auth.login", "auth.session", "projects", "list-flow-summaries", "get-flow", "inspect-flow-dependencies", "list-native-node-definitions"]);
-  assert.deepEqual(destinationCalls, ["create-project", "create-flow", "save-flow", "get-flow"]);
+  assert.deepEqual(destinationCalls, ["create-project", "import:project.destination"]);
   assert.equal(hashCanonicalJson(sourceDocument), sourceHashBefore);
   assert.equal(JSON.stringify(sourceDocument), sourceBytesBefore);
+  assert.equal(clonePackage.source.contentHash, sourceHashBefore);
   assert.notEqual(imported.projectId, "project.source");
   assert.notEqual(imported.flowId, "flow.source");
-  const sourceNodeIds = new Set((sourceDocument.nodes as CloneJsonObject[]).map(node => node.id));
-  const destinationNodes = imported.document.nodes as CloneJsonObject[];
-  assert.equal(destinationNodes.every(node => typeof node.id === "string" && !sourceNodeIds.has(node.id)), true);
-  const destinationEdge = (imported.document.edges as CloneJsonObject[])[0]!;
-  assert.equal(destinationEdge.sourceNodeId, destinationNodes[0]!.id);
-  assert.equal(destinationEdge.targetNodeId, destinationNodes[1]!.id);
-  const attestation = attestCloneEquivalence(clonePackage.flowDocument, imported.document, clonePackage.idMap, clonePackage.dependencies);
+  assert.equal(imported.stepsDigest, stepsDigest);
   assert.equal(imported.attested, true);
-  assert.equal(attestation.equivalent, true);
-  assert.deepEqual(attestation.differences, []);
 });
-
-function envelope(flow: unknown): unknown { return { ok: true, payload: { flow } }; }

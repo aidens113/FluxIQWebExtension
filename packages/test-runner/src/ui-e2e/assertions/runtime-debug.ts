@@ -14,6 +14,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page, Response } from "@playwright/test";
 import type { ExistingFluxIQControlClient } from "../../existing-fluxiq-control.js";
+import { isPanelRunStart } from "../../demo-workspace/index.js";
 import {
   type ActionLogFacts,
   type ActionLogReading,
@@ -29,7 +30,6 @@ import {
   runtimeDebugVerdict,
 } from "./runtime-debug-facts.js";
 
-const RUN_ENDPOINT = "/api/programs/automation-studio/run-runtime-session";
 const TERMINAL = new Set(["succeeded", "failed", "cancelled"]);
 
 export type RuntimeDebugAssertion = {
@@ -65,7 +65,7 @@ export async function watchRuntimeDebugRefresh(page: Page, pollMs = 100): Promis
   const probeFailures: unknown[] = [];
   const onNavigated = (frame: unknown) => { if (frame === mainFrame) navigations += 1; };
   const onResponse = (response: Response) => {
-    if (response.request().method() === "POST" && response.url().includes(RUN_ENDPOINT)) responseAt ??= Date.now();
+    if (isPanelRunStart(response.request().method(), response.url())) responseAt ??= Date.now();
   };
   page.on("framenavigated", onNavigated);
   page.on("response", onResponse);

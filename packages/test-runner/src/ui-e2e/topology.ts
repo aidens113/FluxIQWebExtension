@@ -6,8 +6,8 @@
 // both browser profiles, a pinned extension build and the evidence bundles,
 // with an identity that is fresh per run and never read from an env file.
 // The topology never reads a provider credential; a provider journey's driver
-// does. In the provider-free lane the panel's LLM endpoints are blocked and
-// every attempt counted, so reaching one fails on a measured number.
+// does. In the provider-free lane a panel run start that lets the model take part is blocked and
+// every attempt counted, so reaching a model fails on a measured number.
 
 import { randomBytes, randomInt } from "node:crypto";
 import { access, cp, mkdir } from "node:fs/promises";
@@ -15,7 +15,7 @@ import path from "node:path";
 import type { BrowserContext, Page } from "@playwright/test";
 import { allocateLoopbackPort, assertLoopbackPortBindable } from "../allocation.js";
 import { BrowserEvidenceRecorder } from "../browser-evidence.js";
-import { authenticatedControl, type DemoWorkspaceConfiguration, requireDemoScenarioUrl, resolveDemoWorkspaceConfiguration, type RunningDemoCore, startPersistentDemoCore } from "../demo-workspace/index.js";
+import { authenticatedControl, type DemoWorkspaceConfiguration, FLUXNODE_RUNS_PATH, isPanelRunStart, requireDemoScenarioUrl, resolveDemoWorkspaceConfiguration, type RunningDemoCore, startPersistentDemoCore, startRequestsModelRun } from "../demo-workspace/index.js";
 import { withoutProviderSecrets } from "../environment.js";
 import type { ExistingFluxIQControlClient } from "../existing-fluxiq-control.js";
 import { RunnerFailure } from "../failure.js";
@@ -27,14 +27,13 @@ import { hardenWindowsPrivatePath } from "../windows-acl.js";
 /** Ports no topology binds: the user's panel and gateway, and the fixed demo defaults. */
 export const UI_E2E_EXCLUDED_PORTS: ReadonlySet<number> = new Set([3000, 4711, 3300, 4877]);
 
-/** The panel endpoints a provider-free journey must never reach. */
-const PROVIDER_ENDPOINTS = ["generate-flow-bootstrap-adaptation"] as const;
 /**
- * The run request a provider-free journey may send only without a `runIntent`.
- * A run the model takes part in is one `run-runtime-session` carrying a
- * `runIntent`, and that request is the one refused.
+ * The one request a provider-free journey may send only as a replay. The panel
+ * starts every run with `POST /api/fluxnode/v1/runs`; a start that lets the
+ * model take part (anything but `options.budgetUsd: 0`) is the request refused.
  */
-const RUN_ENDPOINT = "run-runtime-session";
+const RUN_START_ROUTE = `**${FLUXNODE_RUNS_PATH}`;
+const MODEL_RUN_BLOCK = "fluxnode-runs:model-run";
 const RUN_ID = /^[a-z0-9][a-z0-9-]{0,39}$/u;
 const JOURNEY_ID = /^[a-z0-9][a-z0-9-]{0,47}$/u;
 /** How long a stopped Core's ports may take to be released before the restart fails. */
@@ -201,7 +200,7 @@ export class UiE2eTopology {
     return snapshot !== null && typeof snapshot === "object" ? (snapshot as { state?: unknown }).state : undefined;
   }
 
-  /** How many requests the provider-free lane blocked on their way to an LLM endpoint. */
+  /** How many run starts the provider-free lane blocked because they let the model take part. */
   blockedProviderRequests(): number {
     return this.blockedEndpoints.length;
   }
@@ -380,15 +379,10 @@ export class UiE2eTopology {
     if (this.lane === "provider-free") {
       // Registered after the guard, so these run first (Playwright tries the
       // newest route first) and every attempt is still counted here.
-      for (const endpoint of PROVIDER_ENDPOINTS) {
-        await panel.route(`**/api/programs/automation-studio/${endpoint}`, route => {
-          this.blockedEndpoints.push(endpoint);
-          return route.abort("blockedbyclient");
-        });
-      }
-      await panel.route(`**/api/programs/automation-studio/${RUN_ENDPOINT}`, route => {
-        if (!requestsModelRun(route.request().postData())) return route.fallback();
-        this.blockedEndpoints.push(`${RUN_ENDPOINT}:runIntent`);
+      await panel.route(RUN_START_ROUTE, route => {
+        const request = route.request();
+        if (!isPanelRunStart(request.method(), request.url()) || !startRequestsModelRun(request.postData())) return route.fallback();
+        this.blockedEndpoints.push(MODEL_RUN_BLOCK);
         return route.abort("blockedbyclient");
       });
     }
@@ -442,16 +436,4 @@ function withFollowingLine(error: unknown, following: unknown, label: string): u
   if (!(error instanceof Error)) return new Error(`${String(error)}\n${line}`, { cause: error });
   error.message = `${error.message}\n${line}`;
   return error;
-}
-
-/** Whether a `run-runtime-session` body asks for a run the model takes part in. */
-function requestsModelRun(body: string | null): boolean {
-  if (!body) return false;
-  try {
-    const parsed: unknown = JSON.parse(body);
-    return typeof parsed === "object" && parsed !== null && typeof (parsed as { runIntent?: unknown }).runIntent === "string";
-  } catch {
-    // A body that cannot be read cannot be shown to be provider-free.
-    return true;
-  }
 }

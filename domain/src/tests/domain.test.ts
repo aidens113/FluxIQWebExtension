@@ -190,7 +190,7 @@ test("output payloads preserve visual targets and prefer reviewed target candida
 
 test("output node definitions satisfy runtime and schema contracts", async () => {
   const outputNodeDefinitions = listWebAutomationOutputNodeDefinitions();
-  assert.equal(outputNodeDefinitions.length, 20);
+  assert.equal(outputNodeDefinitions.length, 21);
   const clickNodeDefinition = outputNodeDefinitions.find((definition) => definition.outputAction?.fixedOutputId === "web.dom.click");
   assert.equal(clickNodeDefinition?.requiredRuntimeCapabilities?.includes("web.actions"), true);
   assert.equal(validateAutomationStudioNodeDefinition(clickNodeDefinition!).ok, true);
@@ -357,15 +357,24 @@ test("bootstrap catalog and harness enforce domain requirements", async (t) => {
 
 test("output parameters enforce binding and target contracts", async () => {
   const outputNodeDefinitions = listWebAutomationOutputNodeDefinitions();
-  // Every web parameter is state-bindable except the list extraction's
-  // `recordOutput`. Core requires a record output to be a literal, because a
-  // binding could swap its schema, and with it the excluded fields, at run time.
-  // A new exception must be added here on purpose.
+  // Every web parameter is state-bindable except two kinds, and a new exception must be added here on
+  // purpose. The list extraction's `recordOutput`: Core requires a record output to be a literal, because
+  // a binding could swap its schema, and with it the excluded fields, at run time. And the child frame a
+  // DOM step runs in (`browserFrameUrlPath`, `browserFrameId`, t1062): a frame is where a step runs, never
+  // a value it reads, so every DOM node declares both and takes no binding for them.
+  const FRAME_DECLARING_DOM_NODES = [
+    "click", "type", "clear", "hover", "select", "scroll", "keypress", "wait_for_selector", "wait_for_text", "extract",
+    "capture_snapshot", "extract_hierarchy", "check", "assert", "extract_list", "next_page", "upload", "dialog"
+  ];
   assert.deepEqual(
     outputNodeDefinitions.flatMap((definition) => definition.parameters
       .filter((parameter) => parameter.allowStateBinding !== true)
       .map((parameter) => `${definition.id}:${parameter.id}:${String(parameter.allowStateBinding)}`)),
-    ["web.output.dom-extract_list:recordOutput:false"]
+    FRAME_DECLARING_DOM_NODES.flatMap((name) => [
+      ...(name === "extract_list" ? ["web.output.dom-extract_list:recordOutput:false"] : []),
+      `web.output.dom-${name}:browserFrameUrlPath:false`,
+      `web.output.dom-${name}:browserFrameId:false`
+    ])
   );
   for (const outputId of ["web.dom.type", "web.dom.select", "web.dom.click", "web.dom.clear", "web.dom.wait_for_selector", "web.dom.extract"]) {
     const definition = outputNodeDefinitions.find((candidate) => candidate.outputAction?.fixedOutputId === outputId);

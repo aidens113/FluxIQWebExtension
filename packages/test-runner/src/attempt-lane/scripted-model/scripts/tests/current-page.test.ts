@@ -31,11 +31,14 @@ test("the first result's page is read whole", () => {
   assert.equal(currentPageOf(request([first])), text(first));
 });
 
-test("changes after the whole page are applied in order: lines gone, arrived and reworded", () => {
+// Core delivers every view whole (its page channel's projection is now a current view with no differences, parts or
+// window), so a later view arrives as the page itself and no line change is ever sent; the reader takes it as it stands.
+test("a later view arrives whole as the current view, with no changes delivery, and is read as the page now", () => {
   const both = request([first, second]);
   const evidence = (both.payload as { context: { evidenceLoop: { evidence: Array<{ toolId: string; value: Record<string, unknown> }> } } }).context.evidenceLoop.evidence;
-  const window = evidence.find((entry) => entry.toolId === "core.page_window")!.value as { pages: Array<{ shown: Array<Record<string, unknown>> }> };
-  assert.equal(typeof window.pages[0]!.shown[1]!.changes, "string", "Core's projection sent the second view as changes");
+  assert.equal(evidence.some((entry) => entry.toolId === "core.page_window"), false, "Core no longer sends a page window");
+  assert.equal(JSON.stringify(evidence).includes('"changes"'), false, "Core no longer sends a view as changes");
+  assert.equal(evidence.some((entry) => entry.toolId === "core.current_view"), true, "Core sends the current view");
   assert.equal(currentPageOf(both), text(second));
 });
 

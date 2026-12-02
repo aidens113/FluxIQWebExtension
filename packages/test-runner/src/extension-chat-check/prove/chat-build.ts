@@ -1,82 +1,45 @@
-import type { AutomationStudioAuthoringMode } from "fluxiq/automation";
-import { createdFlowVerificationReady, failedCreatedFlowBuild, labCandidateTrialReadiness, buildCreatedFlowFromChat, LAB_PROJECT_DOMAIN_ID, type CreatedFlowChatBuild } from "../../flow-lane/index.js";
-import { labAuthoringModeValue } from "../../live-llm/index.js";
-import type { ExistingFluxIQControlClient } from "../../existing-fluxiq-control.js";
+import { connectPanelSessionSdk, followChatFluxNodeRun, type CreatedFlowChatRun, type CreatedFlowChatSdk } from "../../flow-lane/index.js";
 import type { ChatCheckContext } from "../types.js";
 
-/**
- * What a person types to have FluxIQ build an automation: what the automation
- * should do, said so that FluxIQ can tell it is a request to build even with no
- * model to read it (`create a flow that` is one of `flow.createHere`'s own
- * phrases in Core), which is the only reading this provider-free check has.
- */
+/** What a person types to have FluxIQ do a task: what it should do, in their words. */
 export const CHAT_BUILD_MESSAGE = "Create a flow that lists the name and price of the first three wireless earbuds in the search results";
 
 export type ChatBuildObservation = {
   message: string;
-  result: CreatedFlowChatBuild;
-  /** The instruction Core saved on the Flow the chat made, as Core holds it. */
-  savedInstruction: string | null;
+  /** The FluxNode run the chat started for the message, and its evidence once it ended. */
+  result: CreatedFlowChatRun;
   checks: Record<string, boolean>;
 };
 
 /**
- * Claim 4: the created-Flow lane's chat stage (`flow-lane/creation/chat/`)
- * drives the real panel, and a build starts from what was typed.
+ * Claim 4: a task typed into the real panel's chat becomes a FluxNode run, the one way any client uses Core.
  *
- * The stage types the message into the chat the person sees and follows what
- * FluxIQ made of it through Core. With no model key in this check, Core's chat
- * reads the words itself, takes them as `flow.createHere` with the message as
- * its instruction, creates the Flow and saves the instruction, and the build
- * then stops because the person's model key is locked -- which the stage must
- * report as a failed build of the Flow it made, with FluxIQ's own account of
- * how far it got, and never as anything that could pass.
- *
- * `authoringMode` is the mode (default: the product's, `project`; this check starts its own Core with the start hook, so `project` qualifies and the probe types, as do `legacy` and `answer-first`)
- * the check's Core was started in (its `--authoring-mode`, read the way
- * `buildFluxIQEnvironment` read it); in candidate mode qualification is
- * unavailable, so nothing is typed, read or pictured and no build is sent.
+ * The stage types the message into the chat the person sees, finds the run Core started for it, and follows it to its
+ * end. This check runs with no model key, which is a setup step rather than a lock (a connected client has model access
+ * once a key exists): so the run must end waiting for its setup, say so in its own words, and never claim a result.
+ * The SDK is opened over the check's panel session unless one is handed in.
  */
-export async function proveChatBuild(context: ChatCheckContext, input: { control: Pick<ExistingFluxIQControlClient, "automationStudioCall" | "listFlowAdaptations" | "getFlowAdaptation">; screenshot: (name: string) => Promise<unknown>; authoringMode?: AutomationStudioAuthoringMode }): Promise<ChatBuildObservation> {
-  const authoringMode = input.authoringMode ?? labAuthoringModeValue();
-  const startedHere = authoringMode === "project" ? labCandidateTrialReadiness({ startsCore: true, fixtureResetBetweenTrials: true }) : undefined;
-  if (!createdFlowVerificationReady(authoringMode, startedHere)) {
-    return { message: CHAT_BUILD_MESSAGE, result: { build: failedCreatedFlowBuild({ code: "lab.candidate_verification_unavailable", stage: "before_provider", httpStatus: null }, "not_attempted", 0), flowId: null, applied: null, said: "Created-Flow qualification is unavailable in candidate authoring mode; no chat build was sent." }, savedInstruction: null,
-      checks: { qualificationAvailable: false, noBuildDispatched: true, noFlowApplied: true } };
-  }
+export async function proveChatBuild(context: ChatCheckContext, input: { control: { origin: string; sessionCookieValue(): string }; sdk?: CreatedFlowChatSdk; screenshot: (name: string) => Promise<unknown> }): Promise<ChatBuildObservation> {
   const panel = context.session.panel;
   if (!panel) throw new Error("The chat is not open, so there is nowhere to type");
-  const result = await buildCreatedFlowFromChat(input.control, {
+  const sdk = input.sdk ?? await connectPanelSessionSdk(input.control);
+  const result = await followChatFluxNodeRun(sdk, {
     panelInput: panel.input,
     type: text => panel.send(text),
     shows: () => panel.text(),
     picture: async moment => { await input.screenshot(`chat-build-${moment}`).catch(/* best-effort: a picture never decides the claim */ () => undefined); },
-  }, { projectId: context.projectId, domainId: LAB_PROJECT_DOMAIN_ID, instruction: CHAT_BUILD_MESSAGE, authoringMode }, { startMs: 30_000, deadlineMs: 180_000 });
-  context.log(`[chat-check] chat build: became ${result.build.chat?.became}, ending ${result.build.chat?.ending}, flow ${result.flowId ? "made" : "none"}, failure ${result.build.failure?.code ?? "none"}`);
-  const savedInstruction = result.flowId ? await activeInstruction(input.control, context.projectId, result.flowId) : null;
-  const chat = result.build.chat;
+  }, { instruction: CHAT_BUILD_MESSAGE }, { startMs: 30_000 });
+  const ended = result.evidence.result;
+  context.log(`[chat-check] chat run ${result.runId}: ended ${ended?.status ?? "not ended"}, ${result.evidence.attempts.length} attempt(s), ${result.evidence.gaps.length} gap(s)`);
   return {
     message: CHAT_BUILD_MESSAGE,
     result,
-    savedInstruction,
     checks: {
-      stageFoundThePersonTurn: chat !== undefined && chat.personTurn > 0,
-      fluxiqStartedABuild: chat?.became === "build",
-      fluxiqMadeTheFlow: result.flowId !== null,
-      theMessageIsTheInstruction: savedInstruction === CHAT_BUILD_MESSAGE,
-      theBuildEndedInTheThread: chat?.resultTurn !== null && chat?.resultTurn !== undefined,
-      noModelMeansNoFlowIsApplied: result.applied === null && result.build.outcome === "failed",
-      fluxiqSaidWhy: typeof result.said === "string" && /model key is locked/u.test(result.said),
+      aRunBeganFromTheMessage: true,
+      theRunEnded: ended !== undefined,
+      noModelMeansNoResult: ended !== undefined && ended.status !== "achieved",
+      theRunWaitsForItsSetup: ended?.status === "waiting_for_person" && ended.waitingReason === "setup",
+      fluxiqSaidWhy: typeof ended?.waitingFor === "string" && ended.waitingFor.trim() !== "",
     },
   };
-}
-
-/** The Flow's active generation instruction, as Core holds it. */
-async function activeInstruction(control: Pick<ExistingFluxIQControlClient, "automationStudioCall">, projectId: string, flowId: string): Promise<string | null> {
-  const listed = await control.automationStudioCall("list-flow-instructions", { projectId, flowId, status: "active" }, {}, LAB_PROJECT_DOMAIN_ID) as { instructions?: Array<{ instructionId?: unknown; body?: unknown }> };
-  const first = listed.instructions?.[0];
-  if (typeof first?.body === "string") return first.body;
-  if (typeof first?.instructionId !== "string") return null;
-  const read = await control.automationStudioCall("get-flow-instruction", { projectId, instructionId: first.instructionId }, {}, LAB_PROJECT_DOMAIN_ID) as { instruction?: { body?: unknown } };
-  return typeof read.instruction?.body === "string" ? read.instruction.body : null;
 }

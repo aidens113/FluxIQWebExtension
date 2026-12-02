@@ -21,7 +21,7 @@ export async function openPreflightScriptedSession(input: { repositoryRoot: stri
     session = await openLiveAttemptSession({
       repositoryRoot: input.repositoryRoot, fluxiqRepositoryRoot: input.fluxiqRepositoryRoot, runsDirectory: input.evidenceDirectory,
       runId: `${input.runLabel}-${Date.now().toString(36)}`, seed: input.seed, startPath: input.startPath,
-      environment: scriptedModelChildEnvironment(process.env, server.origin), args: ["--authoring-mode", "answer-first", "--llm-model", MODEL, "--llm-max-cost-usd", "5"],
+      environment: scriptedModelChildEnvironment(process.env, server.origin), args: ["--llm-model", MODEL, "--llm-max-cost-usd", "5"],
       authorize: async (topology, control) => {
         if (!topology.authorizationPassword) throw new Error("preflight_fixture_account_missing");
         const installed = await ensureLiveLlmSecretKey(control, { secretValue: key, authorizationPassword: topology.authorizationPassword, ...(topology.authorizationPin ? { authorizationPin: topology.authorizationPin } : {}), model: MODEL, provider: llmProviderForModel(MODEL) });
