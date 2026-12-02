@@ -1,0 +1,17 @@
+# Brief: a panel screen for FluxIQ API keys
+
+**Goal.** A developer connecting the SDK to a hosted or self-hosted panel needs an API key, and today only `POST /api/keys` makes one: no panel screen does (found by t1129, `docs/working/fluxnode-only-plan/reports/t1129-sample-environment.md`). The user's rule (`AGENTS.md`, 2026-11-27): keys, settings and managing projects live in the panel for every client. Build the screen.
+1. **Read first:** `apps/web/src/server/key-sessions/management/handle.ts` and the routes and IAM actions it serves; the SDK's credential options (`packages/sdk/src/connection/`); `docs/fluxnodes/guides/keys-and-access.md`; how the Settings page is laid out (`apps/web/src/features/settings-page/`), including the AI keys section, to match its look and structure.
+2. **The screen,** in Settings: list the person's API keys (name, scope or role, created, last used if recorded, never the secret); create one (name, and the scope choices the route already supports), showing the secret exactly once with a copy button and a plain warning that it will not be shown again; revoke one, with a confirmation. Every action goes through the existing routes and their IAM checks. Add no new way to mint a key. If a route lacks something the screen needs (a list, a revoke), add it beside the existing ones with the same IAM, and tests.
+3. **Security:** the secret never reaches logs, telemetry, the URL, local storage or a later render; the list response never carries a secret or its hash; a person sees and revokes only keys their IAM allows; the workspace and tenant boundaries hold. Check this in tests.
+4. **Docs:** update `docs/fluxnodes/guides/keys-and-access.md` to describe the screen, by hand, plain words, no em dashes.
+
+**No backward compatibility** (user, 2026-12-02: "no backwards compatability"): no converter, alias or reader kept only for old data.
+
+**Tree.** Core `C:/Users/osrs_/FluxStuff/fxwork/t1132/!FluxIQ`, branch `task/t1132-api-key-screen`. Downstream `C:/Users/osrs_/FluxStuff/fxwork/t1132/!FluxIQWebExtension` for your report only.
+**Owned paths:** a new `apps/web/src/features/settings-page/api-keys/**` (or the folder the page's structure calls for); the Settings page file that lists its sections (one entry); `apps/web/src/server/key-sessions/**` only for a missing route; their tests; the guide above.
+**Must not touch:** `apps/web/src/features/settings-page/engine-settings/**` and the offline settings section (settings phase E), `packages/**`, git, working documents except your report.
+
+**Acceptance** (quote each command and its output): the new tests and the touched directories' tests in `apps/web` under both groups (`node ../../scripts/vitest-groups.mjs --groups=parallel,real-sql <dirs>`); `pnpm --filter web check` (or the package's check script); `node scripts/structure-audit.mjs` at Core's root; the guide's code blocks typecheck if it has any (copy `C:/Users/osrs_/AppData/Local/Temp/claude/bc302d3e1bd85154/43a5d5e1-fd52-4040-88b3-9ccf6139a0ca/scratchpad/doc-examples/` to your own scratch path, re-point its `node_modules` junctions at `C:/Users/osrs_/FluxStuff/fxwork/t1132/!FluxIQ`). Do not start the panel: the user has not authorised panel management, so say the screen was not seen in a browser.
+
+**Report** to `C:/Users/osrs_/FluxStuff/fxwork/t1132/!FluxIQWebExtension/docs/working/fluxnode-only-plan/reports/t1132-api-keys.md`. End with the return contract.
