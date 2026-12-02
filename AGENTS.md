@@ -374,6 +374,14 @@ Keep current-state design in `docs/architecture/` and task-specific plans in
 `docs/working/`. Generated material under `.fluxiq/cache/docs/` is reference
 output, not a substitute for authored documentation.
 
+**Core's docs and README assume any client (user, 2026-12-02):** "THE WEB CLIENT IS ITS OWN
+CLIENT!"; "Fluxiq should assume any client can be used. So dont use terminology related
+to web please. You can use examples but thats it."; "The docs need to be easy to
+understand, especially the readme!" Core's README and `docs/fluxnodes/` never mention the
+web extension and use no web terms outside an example. This repository's own README
+documents the web client, because it is that client. Every name in a code example is
+introduced before the example that uses it.
+
 ## Validation
 
 **Full suites run at most twice a day (user, 2026-10-01).** A merge into `dev`
