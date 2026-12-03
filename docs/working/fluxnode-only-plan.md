@@ -44,7 +44,8 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
     - dead code removed; 60 deleted-but-live Core test files restored; the SDK gains `allowUnencryptedConnection`.
     - Measured: web job-board 4 / 0 / 0 / 0 calls (unchanged); the new toggle proof 4 / 0 / 0.
     - Lead's decision: Carry on while a run waits for a person carries the same attempt on (t1114 B14), accepted.
-  - **Follow-ups round 2 (next task):** a replay of work already done ends `stopped` after 1 call instead of returning the result; a restart with withheld secret inputs ends `failed` and must instead wait for the person to give them again; 42 Core tests still drive the removed service door; the judge gets no separate before page.
+  - **API keys in the panel (t1132, merged 2026-12-02):** Settings has an API keys section (`/settings#api-keys`) that lists, makes, adds and revokes a person's keys through the existing `/api/keys` routes and their IAM checks. "Make a key" creates an Ed25519 pair in the browser, registers only the public half and shows the private half once in the SDK's `fxkey1.` form; "Add a key" takes `owner.pub` from `fluxiq init`. Keys show by id, added and last used: the key store has no name, and adding one needs a schema change the no-compatibility rule would make break existing key databases. Not yet seen in a browser (panel management not authorised).
+  - **Follow-ups round 2 (running as t1130, `fxwork/t1130/`, brief `fluxnode-only-plan/briefs/t1130-supervisor.md` in its tree):** a replay of work already done ends `stopped` after 1 call instead of returning the result; a restart with withheld secret inputs ends `failed` and must instead wait for the person to give them again; 42 Core tests still drive the removed service door; the judge gets no separate before page.
   - **Lead's decisions on phase B's questions, not the user's words:**
     - Members import a Flow into their own home project only.
     - A long API-key run moves to the person's newer valid session, re-checked at each key release.
@@ -294,3 +295,14 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - Docs: `check-docs.mjs` -> "blocks checked: 33", "typecheck: PASS"; `check-links.mjs` -> "links checked: 94; broken: 0".
 - Not verified: no live, Lab or browser run; full suites wait for the day's sweep.
 - Follow-up: round 2 (replay of done work, secret-input restart, 42 tests, the judge's before page, the test-group guard); the offline act guard and the `controlIntent` companion go to environment phase 2.
+
+### 2026-12-02 - API keys in the panel (t1132)
+- Owner: worker-heavy t1132-api-keys; lead (verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1132-api-keys.md`.
+- Changed: Core `apps/web/src/features/settings-page/api-keys/**` (new), `settings-page/ui/SettingsPage.tsx` (one entry), `server/key-sessions/management/tests/real-store.test.ts` (new), `docs/fluxnodes/guides/keys-and-access.md`.
+- Why: only `POST /api/keys` could make an API key, against the user's rule that the panel owns keys (2026-11-27).
+- Lead's review: the private half is made in the browser and never sent; only `publicKey` is posted; the panel's cross-site guard (`lib/request-guard/is-cross-site-request.ts`, by `Sec-Fetch-Site` and `Origin`) admits the same-origin calls with no token.
+- Validation: lead, in the task's Core tree.
+  - `node ../../scripts/vitest-groups.mjs --groups=parallel,real-sql src/features/settings-page src/server/key-sessions` (apps/web) -> parallel "62 passed (62)", 496 tests; real-sql "1 passed (1)", 3 tests.
+  - `pnpm --filter web check` -> exit 0.
+  - Core `node scripts/structure-audit.mjs` -> "passed (455 warning(s), 1325 baselined)".
+- Not verified: the screen in a real browser; Ed25519 in browsers other than Node 22's Web Crypto; an end-to-end `FluxIQ.connect` with a key made on the screen.
