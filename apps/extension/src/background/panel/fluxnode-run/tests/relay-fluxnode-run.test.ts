@@ -29,6 +29,61 @@ test("a carry on sends the resume handle and a positive budget only, with no inp
   assert.deepEqual(r.calls, [["startRun", { resumeHandle: "h1", addBudgetUsd: 0.5 }], ["startRun", { resumeHandle: "h2" }]]);
 });
 
+const SECRET = "hunter22-secret";
+
+/** Runs `body` with the console, and every `chrome.storage` area, watched; answers everything that reached them. */
+async function watched(body: () => Promise<void>): Promise<string> {
+  const seen: unknown[] = [];
+  const names = ["log", "info", "warn", "error", "debug"] as const;
+  const before = names.map((name) => console[name]);
+  const target = globalThis as { chrome?: unknown };
+  const chromeBefore = target.chrome;
+  const area = { set: (items: unknown) => void seen.push(["storage", items]), get: () => undefined };
+  target.chrome = { storage: { local: area, session: area, sync: area } };
+  names.forEach((name) => { console[name] = (...said: unknown[]) => void seen.push([name, ...said.map(String)]); });
+  try {
+    await body();
+  } finally {
+    names.forEach((name, at) => { console[name] = before[at]!; });
+    target.chrome = chromeBefore;
+  }
+  return JSON.stringify(seen);
+}
+
+test("a carry on's secret inputs reach the client's start as they are, and no reply, log or storage", async () => {
+  const r = relay();
+  const replies: unknown[] = [];
+  const seen = await watched(async () => {
+    replies.push(await r.send({ op: "start", request: { resumeHandle: "h1", secretInputs: { code: SECRET, rows: [{ password: SECRET }] } } }));
+    replies.push(await relay({ failWith: Object.assign(new Error("The secret inputs given do not fit this run."), { status: 400, apiCode: "invalid_inputs", issues: [{ path: "/secretInputs/rows", code: "resume.secret_input_changed", message: 'Give the input "rows" as it was when this run started.' }, { path: "/inputs/code", code: "inputs.format", message: "A secret is at least 4 characters." }, { path: "/resumeHandle", code: "x", message: "elsewhere" }] }) }).send({ op: "start", request: { resumeHandle: "h1", secretInputs: { code: SECRET } } }));
+    replies.push(await r.send({ op: "start", request: { resumeHandle: "h1", secretInputs: SECRET } }));
+  });
+  assert.deepEqual(r.calls, [["startRun", { resumeHandle: "h1", secretInputs: { code: SECRET, rows: [{ password: SECRET }] } }]]);
+  assert.deepEqual(replies[1], { ok: false, code: "failed", httpStatus: 400, coreCode: "invalid_inputs", error: 'The secret inputs given do not fit this run. Give the input "rows" as it was when this run started. code: A secret is at least 4 characters.' });
+  assert.deepEqual(replies[2], { ok: false, code: "failed", error: "The secret inputs given could not be read. Type them again." });
+  assert.ok(!JSON.stringify([replies, seen]).includes(SECRET));
+});
+
+test("secret inputs go only with a resume handle: a start by name sends none", async () => {
+  const r = relay();
+  await r.send({ op: "start", request: { name: "task.a", secretInputs: { code: SECRET } } });
+  assert.deepEqual(r.calls, [["startRun", { name: "task.a", context: { home: { projectId: "project-1" } } }]]);
+});
+
+test("an attempt's run is the newest one that can be carried on whose result names it, on whatever page it is", async () => {
+  const run = (runId: string, state: string, startedAt: number, attemptId: string | undefined) => ({ runId, state, startedAt, endedAt: startedAt + 5, result: { resumeHandle: `handle-${runId}`, ...(attemptId === undefined ? {} : { attemptId }) } });
+  const r = relay({ pageSize: 1, runs: [
+    run("run-5", "waiting_for_person", 50, "attempt.2"), run("run-4", "budget_out", 40, "attempt.1"), run("run-3", "waiting_for_person", 30, "attempt.1"),
+    run("run-2", "stopped", 25, undefined), run("run-1", "waiting_for_person", 1, "attempt.1"), run("run-0", "achieved", 60, "attempt.1")
+  ] });
+  const reply = await r.send({ op: "runsOfAttempts", attempts: [{ attemptId: "attempt.1", startedAtMs: 20 }, { attemptId: "attempt.none", startedAtMs: 30 }, "junk"] });
+  assert.deepEqual(reply, { ok: true, payload: { runs: { "attempt.1": { runId: "run-4", state: "budget_out", result: { resumeHandle: "handle-run-4", attemptId: "attempt.1" } } } } });
+  assert.ok(!r.calls.some(([name, runId]) => name === "getRun" && (runId === "run-1" || runId === "run-0")), "a run that ended before the attempt began is not read");
+  const none = relay({ runs: [] });
+  assert.deepEqual(await none.send({ op: "runsOfAttempts" }), { ok: true, payload: { runs: {} } });
+  assert.deepEqual(none.calls, []);
+});
+
 test("a start naming neither a FluxNode nor a run to carry on fails in words and calls nothing", async () => {
   const r = relay();
   const reply = await r.send({ op: "start", request: {} });

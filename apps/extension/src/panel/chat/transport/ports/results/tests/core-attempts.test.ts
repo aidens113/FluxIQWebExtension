@@ -170,22 +170,68 @@ test("a run again FluxIQ refuses is its sentence", async () => {
   assert.deepEqual(await t.results.runAgain({ projectId: "p1", taskId: "task.1" }), { ok: false, sentence: "This task is still going." });
 });
 
-test("carrying an attempt on reads its run for the resume handle and starts a run from it with the budget to add", async () => {
+const runsOf = (result: Record<string, unknown> | undefined, attemptId = "attempt.1"): PanelResult<unknown> => reply({ runs: result === undefined ? {} : { [attemptId]: { runId: "fnr-1", state: "waiting_for_person", result } } });
+const ASKED = { type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "runsOfAttempts", attempts: [{ attemptId: "attempt.1", startedAtMs: 2000 }] };
+
+// An attempt's record names the run of its own it happened in (`explore.1`), never the FluxNode run a resume starts from.
+test("carrying an attempt on finds the FluxNode run it ended in and starts a run from its handle with the budget to add", async () => {
   const t = setup({
-    attempt: reply({ outcome: { attempt: attempt({ runId: "run-1" }), result: confirmed() } }),
-    run: reply({ runId: "run-1", state: "budget_out", result: { resumeHandle: "handle-1" } }),
+    attempt: reply({ outcome: { attempt: attempt(), result: confirmed() } }),
+    run: runsOf({ resumeHandle: "handle-1" }),
     start: reply({ runId: "run-2", name: "task.1" })
   });
   assert.deepEqual(await t.results.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 2 }), { ok: true, value: { attemptId: "run-2", budgetUsd: 7 } });
   assert.deepEqual(t.sent, [
     { type: AUTOMATION_PANEL_MESSAGES.taskOutcomes, projectId: "p1", attemptId: "attempt.1" },
-    { type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "read", runId: "run-1" },
+    ASKED,
     { type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { resumeHandle: "handle-1", addBudgetUsd: 2 } }
   ]);
 });
 
+test("the secret inputs a person gave go with the carry on's start, in that one message and no other, and in no answer", async () => {
+  const t = setup({ attempt: reply({ outcome: { attempt: attempt(), result: confirmed() } }), run: runsOf({ resumeHandle: "handle-1" }), start: reply({ runId: "run-2", name: "task.1" }) });
+  const answer = await t.results.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 0, secretInputs: { code: "hunter22-secret" } });
+  assert.deepEqual(answer, { ok: true, value: { attemptId: "run-2", budgetUsd: 5 } });
+  const holding = t.sent.filter((message) => JSON.stringify(message).includes("hunter22-secret"));
+  assert.deepEqual(holding, [{ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { resumeHandle: "handle-1", secretInputs: { code: "hunter22-secret" } } }]);
+});
+
+test("a refused carry on is told in Core's own words, not the panel's general sentence", async () => {
+  const refused: PanelResult<unknown> = { ok: false, sentence: "FluxIQ couldn't finish that.", detail: 'The secret inputs given do not fit this run. Give the input "code" again to carry this run on.', code: "failed", coreCode: "invalid_inputs" };
+  const t = setup({ attempt: reply({ outcome: { attempt: attempt(), result: confirmed() } }), run: runsOf({ resumeHandle: "handle-1" }), start: refused });
+  const answer = await t.results.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 0, secretInputs: {} });
+  assert.equal(answer.ok, false);
+  if (!answer.ok) assert.equal(answer.sentence, refused.detail);
+});
+
+test("an outcome whose run needs its secret inputs again, or a client, says so in Core's words; a run that cannot be read adds nothing", async () => {
+  const waiting = { attempt: attempt({ status: "waiting_for_person", waitingFor: "interrupted", endedAtMs: undefined }) };
+  const read = async (run: PanelResult<unknown>, thread = outcomes({ attempt: attempt({ attemptId: "attempt.0", startedAtMs: 1000, endedAtMs: 1500 }), result: confirmed("attempt.0") }, waiting)) => {
+    const t = setup({ thread, attempt: reply({ outcome: waiting }), run });
+    const answer = await t.results.readThread({ projectId: "p1", conversationId: "c1" });
+    assert.ok(answer.ok);
+    return { outcomes: answer.value.outcomes, sent: t.sent, results: t.results };
+  };
+  const needed = [{ name: "code", takes: "text" }];
+  const asking = await read(runsOf({ resumeHandle: "handle-1", waitingFor: "Give them again.", waitingReason: "person", secretInputsNeeded: needed }));
+  assert.deepEqual(asking.sent.slice(1), [ASKED], "only the task's newest attempt is asked about");
+  assert.deepEqual([asking.outcomes[1]?.secretInputsNeeded, asking.outcomes[1]?.waitingWords], [needed, "Give them again."]);
+  assert.equal(asking.outcomes[0]?.secretInputsNeeded, undefined);
+  const one = await asking.results.readAttempt({ projectId: "p1", attemptId: "attempt.1" });
+  assert.ok(one.ok);
+  assert.deepEqual(one.value.secretInputsNeeded, needed);
+  const client = await read(runsOf({ resumeHandle: "handle-1", waitingFor: "Connect a browser, then carry this on.", waitingReason: "client" }));
+  assert.deepEqual([client.outcomes[1]?.waitingReason, client.outcomes[1]?.waitingWords], ["client", "Connect a browser, then carry this on."]);
+  for (const nothing of [runsOf(undefined), runsOf({ resumeHandle: "handle-1", waitingFor: "Sign in.", waitingReason: "person" }), { ok: false as const, sentence: "FluxIQ could not be reached." }]) {
+    const plain = await read(nothing);
+    assert.deepEqual(Object.keys(plain.outcomes[1]!), ["attempt"]);
+  }
+  const ended = await read(runsOf({ resumeHandle: "handle-1", secretInputsNeeded: needed }), outcomes({ attempt: attempt(), result: confirmed() }));
+  assert.equal(ended.sent.length, 1, "nothing to carry on, nothing is asked");
+});
+
 test("a carry-on with nothing to go on from says so, and starts nothing", async () => {
-  const noHandle = setup({ attempt: reply({ outcome: { attempt: attempt({ runId: "run-1" }), result: confirmed() } }), run: reply({ runId: "run-1", state: "running" }) });
+  const noHandle = setup({ attempt: reply({ outcome: { attempt: attempt(), result: confirmed() } }), run: runsOf(undefined) });
   assert.deepEqual(await noHandle.results.addBudgetAndCarryOn!({ projectId: "p1", attemptId: "attempt.1", addUsd: 0 }), { ok: false, sentence: "There is nothing to carry on from." });
   assert.equal(noHandle.sent.some((message) => message.op === "start"), false);
   const missing = setup({ attempt: { ok: false, sentence: "I could not find that attempt." } });

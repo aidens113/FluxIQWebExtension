@@ -294,7 +294,7 @@ export type PanelHandBackRunRequest = {
  * `stop`, `control` (`action`: take_over or hand_back) and `read` (the run as it stands).
  */
 export type PanelFluxNodeRunRequest = {
-  op: "start" | "startFlow" | "events" | "answer" | "stop" | "control" | "read";
+  op: "start" | "startFlow" | "events" | "answer" | "stop" | "control" | "read" | "runsOfAttempts";
   runId?: string | undefined;
   /** `startFlow`: the saved automation whose FluxNode runs. */
   flowId?: string | undefined;
@@ -304,7 +304,13 @@ export type PanelFluxNodeRunRequest = {
   outcome?: "done" | "declined" | undefined;
   note?: string | undefined;
   action?: "take_over" | "hand_back" | undefined;
-  request?: { name?: string | undefined; resumeHandle?: string | undefined; addBudgetUsd?: number | undefined; inputs?: Record<string, unknown> | undefined } | undefined;
+  /** `runsOfAttempts`: the attempts whose FluxNode run is wanted. Answers `{ runs }`, each run's state by attempt id. */
+  attempts?: ReadonlyArray<{ attemptId: string; startedAtMs: number }> | undefined;
+  /**
+   * `start`. `secretInputs` goes only with `resumeHandle`: the inputs a person gave again so the run can be carried on. They
+   * pass through to Core's start and are never stored, logged, put in an error or sent anywhere else.
+   */
+  request?: { name?: string | undefined; resumeHandle?: string | undefined; addBudgetUsd?: number | undefined; secretInputs?: Record<string, unknown> | undefined; inputs?: Record<string, unknown> | undefined } | undefined;
 };
 
 /**

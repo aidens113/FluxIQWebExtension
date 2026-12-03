@@ -8,6 +8,10 @@ export type FakeClientOptions = {
   /** Waits before each yielded event; with the signal it honours abort, as the SDK's follow does. */
   eventDelayMs?: number;
   running?: ReadonlyArray<string>;
+  /** Runs `listRuns` lists by state, newest first, with the result `getRun` answers for each. */
+  runs?: ReadonlyArray<{ runId: string; state: string; startedAt: number; endedAt: number; result: Record<string, unknown> }>;
+  /** How many of `runs` one page of `listRuns` holds. */
+  pageSize?: number;
   failWith?: Error;
 };
 
@@ -62,11 +66,18 @@ export function fakeClient(options: FakeClientOptions = {}): { client: FluxNodeR
     async getRun(runId) {
       calls.push(["getRun", runId]);
       fail();
-      return { runId, state: "running" };
+      const held = options.runs?.find((run) => run.runId === runId);
+      return held === undefined ? { runId, state: "running" } : { runId, state: held.state, result: held.result };
     },
     async listRuns(query) {
       calls.push(["listRuns", query]);
       fail();
+      if (options.runs !== undefined) {
+        const matching = options.runs.filter((run) => run.state === query.state);
+        const from = query.cursor === undefined ? 0 : matching.findIndex((run) => run.runId === query.cursor) + 1;
+        const page = matching.slice(from, from + (options.pageSize ?? 50));
+        return { runs: page.map(({ result: _result, ...run }) => run), ...(from + page.length < matching.length ? { nextCursor: page.at(-1)?.runId } : {}) };
+      }
       return { runs: (options.running ?? []).map((runId) => ({ runId, state: "running" })) };
     }
   };

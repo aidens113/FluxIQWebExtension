@@ -3,6 +3,7 @@ import type { PanelStore } from "../../../../state";
 import { readOneAttempt, readThreadAttempts } from "./read-core-outcomes";
 import { readExport } from "./read-export";
 import { carryOnAttempt, runAttemptAgain } from "./run-again";
+import { waitingAsRunSays } from "./waiting-as-run-says";
 
 /**
  * The chat's answer turn for the attempts Core keeps. Core keeps a task's attempts, and each read asks it for them
@@ -17,15 +18,19 @@ import { carryOnAttempt, runAttemptAgain } from "./run-again";
  * read, so a result that arrived while no panel was open is told by the first read of a panel opened afterwards.
  *
  * **Run again** and **Carry on** on an attempt's answer are FluxNode runs (`./run-again.ts`): the task's FluxNode
- * by its name, and the attempt's run from its resume handle with the budget to add.
+ * by its name, and the attempt's run from its resume handle with the budget to add. Where that run needs its secret
+ * inputs given again, or a client to connect, the outcome says so (`./waiting-as-run-says.ts`).
  */
 export function resultsPort(request: PanelStore["request"], download: ChatDownload, fluxNodes: FluxNodeRunPort): ChatResultsPort {
   return {
     readThread: async (query) => {
       const attempts = await readThreadAttempts(request, query);
-      return attempts.ok ? { ok: true, value: { outcomes: attempts.value } } : attempts;
+      return attempts.ok ? { ok: true, value: { outcomes: await waitingAsRunSays(request, attempts.value) } } : attempts;
     },
-    readAttempt: (query) => readOneAttempt(request, query),
+    readAttempt: async (query) => {
+      const attempt = await readOneAttempt(request, query);
+      return attempt.ok ? { ok: true, value: (await waitingAsRunSays(request, [attempt.value]))[0] ?? attempt.value } : attempt;
+    },
     exportRows: async ({ runId, datasetId, format }) => {
       const exported = await readExport(request, { runId, datasetId, format });
       if (!exported.ok) {
