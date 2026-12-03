@@ -325,7 +325,7 @@ export type WebAutomationExtractionConditionReport = {
   unfiltered: boolean;
   /** One value each condition's own read found on an item it held of, cut to 60 characters (`./seen-values.ts`); absent from a page build that predates it. */
   seen?: WebAutomationExtractionConditionSeen | undefined;
-  /** Per condition, the first few distinct values it read on rows the read kept (`./kept-values.ts`); absent from a page build that predates it. */
+  /** Per condition, the distinct values it read on rows the read kept (`./kept-values.ts`); absent from a page build that predates it. */
   keptValues?: WebAutomationExtractionConditionKeptValues | undefined;
   /**
    * Per condition, positionally, the items it rejected that every other

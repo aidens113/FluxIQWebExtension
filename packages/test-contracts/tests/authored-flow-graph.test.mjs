@@ -3,7 +3,7 @@ import test from "node:test";
 // A namespace import, so a member this build does not export fails its own tests rather than the whole file.
 import * as contracts from "../dist/index.js";
 
-const { validateAuthoredFlowGraph, assertAuthoredFlowGraph, AUTHORED_FLOW_GRAPH_BOUNDS } = contracts;
+const { validateAuthoredFlowGraph, assertAuthoredFlowGraph } = contracts;
 
 /**
  * The graph run `mut4fvkm` needed and did not have: the merges `s3` and `s8`
@@ -48,16 +48,17 @@ test("a label, page text or a free field cannot travel in the graph", () => {
   assert.deepEqual(issuesOf({ ...graph(), extra: 1 }), ["$.extra unknown property"]);
 });
 
-test("ids are unique, lists are bounded and omissions are counted as integers", () => {
+test("ids are unique, lists are not capped and omissions are counted as integers", () => {
   const twice = { nodeId: "main.s3", definitionId: "builtin.control.merge" };
   assert.deepEqual(issuesOf(graph({ controlNodes: [twice, twice] })), ["$.controlNodes node ids must be unique"]);
   const edge = { edgeId: "e", sourceNodeId: "a", sourcePortId: null, targetNodeId: "b", targetPortId: null };
   assert.deepEqual(issuesOf(graph({ edges: [edge, edge] })), ["$.edges edge ids must be unique"]);
   assert.deepEqual(issuesOf(graph({ edges: [{ ...edge, edgeId: null }, { ...edge, edgeId: null }] })), [], "two edges without an id are not a duplicate");
-  const many = Array.from({ length: AUTHORED_FLOW_GRAPH_BOUNDS.edges + 1 }, (_, index) => ({ ...edge, edgeId: `e${index}` }));
-  assert.deepEqual(issuesOf(graph({ edges: many })), [`$.edges must hold at most ${AUTHORED_FLOW_GRAPH_BOUNDS.edges} edges`]);
-  const nodes = Array.from({ length: AUTHORED_FLOW_GRAPH_BOUNDS.controlNodes + 1 }, (_, index) => ({ nodeId: `n${index}`, definitionId: null }));
-  assert.deepEqual(issuesOf(graph({ controlNodes: nodes })), [`$.controlNodes must hold at most ${AUTHORED_FLOW_GRAPH_BOUNDS.controlNodes} nodes`]);
+  // No count refuses a large Flow: a record far past the old 128 nodes and 512 edges is valid.
+  const many = Array.from({ length: 5000 }, (_, index) => ({ ...edge, edgeId: `e${index}` }));
+  assert.deepEqual(issuesOf(graph({ edges: many })), []);
+  const nodes = Array.from({ length: 2000 }, (_, index) => ({ nodeId: `n${index}`, definitionId: null }));
+  assert.deepEqual(issuesOf(graph({ controlNodes: nodes })), []);
   assert.deepEqual(issuesOf(graph({ omitted: { controlNodes: 1.5, edges: -1 } })), [
     `$.omitted.controlNodes must be a finite integer from 0 to ${Number.MAX_SAFE_INTEGER}`,
     `$.omitted.edges must be a finite integer from 0 to ${Number.MAX_SAFE_INTEGER}`,

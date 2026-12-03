@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PROVIDER_FAILURE_BODY_MAX_CHARS, PROVIDER_FAILURE_LOG_MAX_RECORDS, ProviderFailureLog, type ProviderFailureRecord } from "../index.js";
+import { PROVIDER_FAILURE_BODY_MAX_CHARS, ProviderFailureLog, type ProviderFailureRecord } from "../index.js";
 
 const AT = "2026-09-26T02:44:13.117Z";
 const now = () => new Date(AT);
@@ -145,12 +145,12 @@ test("an oversize body is bounded and says it was cut", () => {
   assert.equal(entry.core.bodyBytes, body.length);
 });
 
-test("a run that failed more often than the cap keeps the cap and counts the rest", () => {
+test("a run that failed many times keeps every failure: no count drops one", () => {
   const log = new ProviderFailureLog({ secrets: [], now });
-  for (let index = 0; index < PROVIDER_FAILURE_LOG_MAX_RECORDS + 3; index += 1) record(log, coreRefusal());
+  for (let index = 0; index < 100; index += 1) record(log, coreRefusal());
 
-  assert.equal(log.size, PROVIDER_FAILURE_LOG_MAX_RECORDS);
-  assert.equal(log.dropped, 3);
+  assert.equal(log.size, 100, "past the old cap of 20");
+  assert.equal(log.entries().length, 100);
 });
 
 test("a log nothing failed on holds nothing", () => {

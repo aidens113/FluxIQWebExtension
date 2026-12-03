@@ -1,6 +1,8 @@
+import { createHash, randomUUID } from "node:crypto";
 import type { WebAutomationHostRuntimeBoundary } from "../host-runtime";
 import type { WebLlmSnapshotBinding } from "../llm-evidence";
 import { webLlmStateDigest } from "../llm-evidence/state-digest";
+import { createWebStateRefMemory, type WebStateRef } from "../state-refs";
 import { webRuntimeRepeatCapture } from "./capture";
 import { webRuntimeRepeatTarget } from "./target";
 
@@ -10,37 +12,34 @@ type State = Input["stateRef"];
 type Capture = ReturnType<typeof webRuntimeRepeatCapture>;
 let hostOrdinal = 0;
 
-/** Private accepted captures and collision-free interned equality tokens, all bounded. */
+/**
+ * Private accepted captures, held by their state ref until its attempt is over (`../state-refs/`), and equality
+ * tokens: one identity is one token for this host's whole life, derived from it with a secret of this host's own,
+ * so there is no table of them to bound and no token says what it stands for.
+ */
 export function createWebRuntimeRepeatMemo() {
   const namespace = ++hostOrdinal;
-  const captures = new Map<string, { id: string; at: number; capture: Capture; digest?: string }>();
-  const tokens = new Map<string, string>();
-  let ordinal = 0;
-  function token(identity: string): string {
-    const existing = tokens.get(identity);
-    if (existing !== undefined) return existing;
-    const value = `web-repeat.${namespace}.${++ordinal}`;
-    tokens.set(identity, value);
-    if (tokens.size > 256) tokens.delete(tokens.keys().next().value!);
-    return value;
-  }
+  const secret = randomUUID();
+  const captures = createWebStateRefMemory<{ id: string; at: number; capture: Capture; digest?: string }>();
+  const token = (identity: string): string => `web-repeat.${namespace}.${createHash("sha256").update(`${secret}\0${identity}`).digest("hex")}`;
   return {
     keep(state: State, snapshot: unknown, page: WebLlmSnapshotBinding, sessionId: unknown, sourceId: unknown, succeeded: boolean) {
       try {
         const capture = succeeded ? webRuntimeRepeatCapture(snapshot, page, sessionId, sourceId) : undefined;
-        captures.set(state.stateRef, { id: state.stateSnapshotId, at: state.capturedAt, capture, ...(capture === undefined ? {} : { digest: webLlmStateDigest(page.evidence) }) });
-        if (captures.size > 32) captures.delete(captures.keys().next().value!);
+        captures.keep(state, { id: state.stateSnapshotId, at: state.capturedAt, capture, ...(capture === undefined ? {} : { digest: webLlmStateDigest(page.evidence) }) });
       } catch {
         // Ordinary state summaries remain available when private proof cannot be read.
-        captures.delete(state.stateRef);
+        captures.drop(state);
       }
     },
+    /** The capture's attempt is over. */
+    drop: (state: WebStateRef): void => captures.drop(state),
     observe(input: Input): Observation {
       try {
         if (input.signal?.aborted) return { kind: "unavailable", reason: "unreadable" };
         const state = input.stateRef;
         if ((input.point !== "before_action" && input.point !== "after_action") || typeof state.stateRef !== "string" || typeof state.stateSnapshotId !== "string" || !Number.isFinite(state.capturedAt)) return { kind: "unavailable", reason: "missing" };
-        const saved = captures.get(state.stateRef);
+        const saved = captures.of(state);
         if (saved === undefined || saved.id !== state.stateSnapshotId || saved.at !== state.capturedAt) return { kind: "unavailable", reason: "missing" };
         if (saved.capture === undefined || saved.digest === undefined) return { kind: "unavailable", reason: "partial" };
         const target = webRuntimeRepeatTarget(input.node, saved.capture);

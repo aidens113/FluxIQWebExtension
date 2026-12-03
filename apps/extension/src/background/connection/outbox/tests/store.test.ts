@@ -8,7 +8,7 @@ import test from "node:test";
 import { ClientGatewayOutbox, clientGatewayMemoryArea, createClientGatewayMessage, type ClientGatewayOutboxState } from "@fluxiq/client-gateway-websocket";
 import { gatewayActionResultFromBrowserResult, type WebAutomationActionResult } from "@fluxiq-web-extension/domain/client";
 import type { AutomationStudioTargetActionabilityRecord } from "fluxiq/automation/actionability";
-import { extensionOutboxStore } from "../index";
+import { extensionOutbox, extensionOutboxStore } from "../index";
 
 const OUTBOX_STORAGE_KEY = "fluxiq.outbox";
 
@@ -41,6 +41,39 @@ test("the store serves the Core outbox: a queued message survives a second outbo
   assert.equal(await second.size(), 1);
   assert.equal(await second.lineage(), "lineage-1");
   assert.equal((await second.actionResult("cmd-1", "lineage-1"))?.status, "succeeded");
+});
+
+test("the offline queue keeps every event while its bytes fit, however many there are", async () => {
+  const outbox = extensionOutbox(clientGatewayMemoryArea());
+  await outbox.setLineage("lineage-1");
+  for (let index = 0; index < 1_100; index += 1) {
+    await outbox.enqueue(createClientGatewayMessage("client.action_result", { commandId: `cmd-${index}`, status: "succeeded" }), binding);
+  }
+  assert.equal(await outbox.size(), 1_100);
+  assert.equal(await outbox.lost(), undefined);
+  const delivered: string[] = [];
+  await outbox.flush(binding, async (message) => {
+    delivered.push((message.payload as { commandId: string }).commandId);
+  });
+  assert.equal(delivered.length, 1_100);
+  assert.equal(delivered[0], "cmd-0", "the oldest is delivered, first");
+});
+
+test("past its byte budget the queue drops the oldest and declares the loss", async () => {
+  const holder = globalThis as { chrome?: unknown };
+  const previous = holder.chrome;
+  holder.chrome = { storage: { session: { QUOTA_BYTES: 5_000 } } };
+  try {
+    const outbox = extensionOutbox(clientGatewayMemoryArea());
+    for (let index = 0; index < 100; index += 1) {
+      await outbox.enqueue(createClientGatewayMessage("client.action_result", { commandId: `cmd-${index}`, status: "succeeded" }), binding);
+    }
+    const size = await outbox.size();
+    assert.ok(size > 0 && size < 100);
+    assert.deepEqual(await outbox.lost(), { count: 100 - size, byReason: { byte_budget: 100 - size } });
+  } finally {
+    holder.chrome = previous;
+  }
 });
 
 test("a malformed state is repaired, written back, and reported by field name only", async () => {

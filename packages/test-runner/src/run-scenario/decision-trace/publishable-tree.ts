@@ -14,17 +14,15 @@
 // Two further guards, because a nested record is not a decision row: members
 // whose *name* says they hold content (a label, a value, a URL, a message) are
 // dropped whatever their shape, since a one-word label passes the shape test;
-// and the tree is bounded in depth, width and length so a record cannot grow
-// the bundle without limit.
+// and the tree is bounded in depth and in the members of one record. A list
+// keeps every entry that may travel: the copy is all that survives the run, so
+// no count cuts a decision-row list or any other.
 
 import { publishableStepFields, publishableStepValue, type PublishableStepValue } from "../../existing-fluxiq-control/index.js";
 
-/** The deepest a copied record may nest, the most members one record keeps, and the most entries one list keeps. */
+/** The deepest a copied record may nest and the most members one record keeps (a shape screen). A list keeps every entry that may travel. */
 const MAX_DEPTH = 6;
 const MAX_RECORD_FIELDS = 48;
-const MAX_LIST_ENTRIES = 32;
-/** A decision-row list is Core's own trace, bounded by Core at two rows a decision; this is the Lab's bound on it (`adaptation-evidence-loop.ts`). */
-const MAX_STEP_ROWS = 129;
 /** A member name Core would write: a plain identifier, never a path or a sentence. */
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
 /**
@@ -59,13 +57,13 @@ export function publishableTree(value: unknown, depth = 0): PublishableTree | un
 
 function publishableList(value: readonly unknown[], depth: number): PublishableTree | undefined {
   if (value.length > 0 && value.every(isDecisionRow)) {
-    const rows = value.slice(0, MAX_STEP_ROWS).flatMap((row) => {
+    const rows = value.flatMap((row) => {
       const toolId = publishableStepValue(row.toolId, true);
       return typeof toolId === "string" ? [Object.freeze({ toolId, ...publishableStepFields(row) })] : [];
     });
     return rows.length === 0 ? undefined : Object.freeze(rows);
   }
-  const kept = value.slice(0, MAX_LIST_ENTRIES).flatMap((entry) => {
+  const kept = value.flatMap((entry) => {
     const member = publishableTree(entry, depth + 1);
     return member === undefined ? [] : [member];
   });

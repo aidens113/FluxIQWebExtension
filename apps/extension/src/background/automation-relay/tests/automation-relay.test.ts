@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AUTOMATION_PANEL_MESSAGES, type PanelRelayResponse } from "../../../shared/protocol";
-import { AUTOMATION_RUN_LIST_LIMIT, handleAutomationRelay, type AutomationRelayDeps } from "../automation-relay";
+import { handleAutomationRelay, type AutomationRelayDeps } from "../automation-relay";
 
 type Call = { endpoint: string; payload: Record<string, unknown>; programId: string | undefined };
 
@@ -52,8 +52,49 @@ test("the automations list reads Flows, then their newest runs, and joins nothin
   assert.deepEqual(reply, { ok: true, payload: { flows: [{ flowId: "flow-1" }], runs: [{ runId: "run-1", flowId: "flow-1" }] } });
   assert.deepEqual(h.calls.map((call) => [call.endpoint, call.payload]), [
     ["list-flow-summaries", { projectId: "project-1" }],
-    ["list-flow-runs", { projectId: "project-1", sort: "updated", direction: "desc", limit: AUTOMATION_RUN_LIST_LIMIT }]
+    ["list-flow-runs", { projectId: "project-1", sort: "updated", direction: "desc", limit: 100, offset: 0 }]
   ]);
+});
+
+/** A project whose runs, newest first, are `runs`, paged as Core pages them. */
+function pagedRuns(flows: string[], runs: Array<{ runId: string; flowId: string }>, refuseAt = Infinity) {
+  const offsets: number[] = [];
+  const h = harness({}, { call: async (endpoint, payload) => {
+    if (endpoint === "list-flow-summaries") return { ok: true, payload: { flows: flows.map((flowId) => ({ flowId })) } };
+    const offset = Number(payload.offset);
+    offsets.push(offset);
+    if (offset >= refuseAt) return { ok: false, code: "failed", error: "No." };
+    const page = runs.slice(offset, offset + Number(payload.limit));
+    return { ok: true, payload: { runs: page, page: { runs: page, total: runs.length, offset } } };
+  } });
+  return { ...h, offsets };
+}
+
+test("a Flow whose last run is far behind the newest is still shown with it, and each Flow with its newest only", async () => {
+  const runs = [...Array.from({ length: 450 }, (_unused, index) => ({ runId: `busy-${index}`, flowId: "busy" })), { runId: "old-1", flowId: "quiet" }, { runId: "old-0", flowId: "quiet" }];
+  const h = pagedRuns(["busy", "quiet"], runs);
+  const reply = await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
+  assert.deepEqual((reply as { payload: { runs: unknown } }).payload.runs, [{ runId: "busy-0", flowId: "busy" }, { runId: "old-1", flowId: "quiet" }]);
+  assert.deepEqual(h.offsets, [0, 100, 200, 300, 400]);
+});
+
+test("the runs are read only until every Flow's newest is seen, or the project has no more", async () => {
+  const runs = Array.from({ length: 250 }, (_unused, index) => ({ runId: `r-${index}`, flowId: "busy" }));
+  const seen = pagedRuns(["busy"], runs);
+  await seen.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
+  assert.deepEqual(seen.offsets, [0]);
+  const neverRan = pagedRuns(["busy", "never"], runs);
+  await neverRan.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
+  assert.deepEqual(neverRan.offsets, [0, 100, 200]);
+  const none = pagedRuns([], runs);
+  assert.deepEqual(await none.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations }), { ok: true, payload: { flows: [], runs: [] } });
+  assert.deepEqual(none.offsets, [], "no Flow has a run to look for");
+});
+
+test("a page of runs that cannot be read fails the list rather than showing Flows as never run", async () => {
+  const runs = Array.from({ length: 250 }, (_unused, index) => ({ runId: `r-${index}`, flowId: "busy" }));
+  const h = pagedRuns(["busy", "other"], runs, 100);
+  assert.deepEqual(await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations }), { ok: false, code: "failed", error: "No." });
 });
 
 const FROM_THE_CHAT = "Ask for it in the chat and FluxIQ runs it there, where you can follow it.";

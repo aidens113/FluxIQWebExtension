@@ -32,6 +32,11 @@ test("scroll scales by the scrolls it may make, which is its own bound", () => {
   assert.equal(webAutomationExtractListTimeoutMs(request({ mode: "scroll", maxScrolls: 4 })), 40_000);
 });
 
+test("a count past any timer's reach still waits as long as a timer can, never not at all", () => {
+  assert.equal(webAutomationExtractListTimeoutMs(request({ next: "a.next", maxPages: 80 })), 800_000);
+  assert.equal(webAutomationExtractListTimeoutMs(request({ next: "a.next", maxPages: Number.MAX_SAFE_INTEGER })), 2_147_483_647);
+});
+
 test("the timeout always outlasts Core's 5,000 ms default", () => {
   // The defect this replaces: the node kept Core's default and failed at the
   // first page it waited for.

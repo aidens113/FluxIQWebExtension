@@ -1,6 +1,6 @@
-// The bounds a build's published accounting has to satisfy. They exist because
+// The consistency a build's published accounting has to have. It exists because
 // a record that does not add up is not accounting, and a reader that takes it
-// anyway reports arithmetic nobody can defend.
+// anyway reports arithmetic nobody can defend. No ceiling is held on a count.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -70,18 +70,24 @@ test("fewer trace rows than iterations is refused: every iteration wrote at leas
   assert.throws(() => adaptationEvidenceLoop(loop({ traceStepCount: 17, iterationCount: 18 }), "detail"), /exceeded its bounded contract/u);
 });
 
-test("two rows for every decision reads, and a row past Core's ceiling does not", () => {
+test("no ceiling is held on rows: a build far past the old six rounds' worth of rows reads", () => {
   assert.equal(adaptationEvidenceLoop(loop({ providerCallCount: 64, decisionCount: 64, iterationCount: 65, traceStepCount: 129 }), "detail")?.traceStepCount, 129);
-  // Core's row ceiling is one round's, two per decision and the opening look, for each of six live rounds (Core t214).
-  assert.equal(adaptationEvidenceLoop(loop({ providerCallCount: 64, decisionCount: 64, iterationCount: 70, traceStepCount: 774 }), "detail")?.traceStepCount, 774);
-  assert.throws(() => adaptationEvidenceLoop(loop({ providerCallCount: 64, decisionCount: 64, iterationCount: 70, traceStepCount: 775 }), "detail"), /exceeded its bounded contract/u);
+  // Past the old 774-row ceiling, and past six rounds' worth of iterations: Core no longer has a round ceiling (t1056).
+  const long = adaptationEvidenceLoop(loop({ providerCallCount: 400, decisionCount: 400, iterationCount: 420, traceStepCount: 900, toolCallCount: 300 }), "detail");
+  assert.equal(long?.traceStepCount, 900);
+  assert.equal(long?.iterationCount, 420);
+  assert.equal(long?.toolCallCount, 300, "past the old 385-step ceiling's neighbourhood too, with tools bounded only by decisions");
+  const bytes = adaptationEvidenceLoop(loop({ evidenceBytes: 20_000_000, toolIds: Array.from({ length: 500 }, (_, index) => `web.tool.t${index}`) }), "detail");
+  assert.equal(bytes?.evidenceBytes, 20_000_000, "past the old 7,340,032-byte ceiling");
+  assert.equal(bytes?.toolIds.length, 500);
 });
 
 // A Flow accepted after a repair publishes every live round, numbered across
 // the build, and counts each round's opening look as an iteration (Core t214).
-test("a build of several rounds counts each round's opening look, and no more than six", () => {
+test("a build of several rounds counts each round's opening look; only fewer iterations than provider calls is inconsistent", () => {
   assert.equal(adaptationEvidenceLoop(loop({ providerCallCount: 20, decisionCount: 20, iterationCount: 23, traceStepCount: 25, toolCallCount: 15 }), "detail")?.iterationCount, 23);
-  assert.throws(() => adaptationEvidenceLoop(loop({ providerCallCount: 20, decisionCount: 20, iterationCount: 27, traceStepCount: 30 }), "detail"), /exceeded its bounded contract/u);
+  assert.equal(adaptationEvidenceLoop(loop({ providerCallCount: 20, decisionCount: 20, iterationCount: 27, traceStepCount: 30 }), "detail")?.iterationCount, 27, "seven opening looks is as valid as six: no round ceiling");
+  assert.throws(() => adaptationEvidenceLoop(loop({ providerCallCount: 20, decisionCount: 20, iterationCount: 19, traceStepCount: 30 }), "detail"), /exceeded its bounded contract/u);
 });
 
 test("a cancelled build's full multi-round trace reads without losing or renumbering rows", () => {
@@ -99,11 +105,11 @@ test("a cancelled build's full multi-round trace reads without losing or renumbe
   assert.equal(read?.iterationCount, 5);
 });
 
-test("a build publishes one step per trace row, so its steps are bounded by the rows", () => {
+test("a build's steps are not cut by a count of rows", () => {
   const steps = (count: number) => Array.from({ length: count }, () => ({ toolId: "core.run_node" }));
 
   assert.equal(adaptationEvidenceLoop(loop({ steps: steps(100) }), "detail")?.steps?.length, 100);
-  assert.throws(() => adaptationEvidenceLoop(loop({ steps: steps(775) }), "detail"), /exceeded its bounded contract/u);
+  assert.equal(adaptationEvidenceLoop(loop({ steps: steps(775) }), "detail")?.steps?.length, 775, "past the old 774-row ceiling");
 });
 
 // A row used to be rebuilt as exactly `toolId`, `effectApplied` and

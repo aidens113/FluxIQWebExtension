@@ -57,15 +57,16 @@
 //  - **Public snapshots are not stored here.** Core hands both refs back to
 //    `inspectStateDiff`, so the diff reads the summaries it was given. A cache
 //    keyed by `stateRef` would be a second copy of state Core already holds.
-//    The repeat observer retains a bounded private capture binding instead:
+//    The repeat observer keeps a private capture binding instead:
 //    summaries cannot prove complete coverage, resource or subject identity.
-//  - **Their places are, briefly (t609).** A diff also says where the step's
+//  - **Their places are, until their attempt is over (t609).** A diff also says where the step's
 //    control sat (`spot`) and which items each page listed (`items`), the
 //    opaque tokens Core ties a trial's act to its own item by (Core t598). Both
 //    are read from the capture's records and selectors, which a summary must
 //    not carry: it is returned to a recovery model. So each capture's places
-//    (`./state-diff/places/`) are remembered here by `stateRef`, for the last
-//    few snapshots only, and a diff of refs this memory no longer holds names
+//    (`./state-diff/places/`) are kept here for the ref Core was given until
+//    the attempt it bracketed was diffed and another begins
+//    (`./state-refs/attempt-life.ts`), and a diff of refs no longer held names
 //    neither key. `items` holds only the lists both pages show, so a list the
 //    step merely revealed (a mini-cart drawer over lines that were there before
 //    the build) never reads as lines the step made. Neither key is page data,
@@ -111,6 +112,7 @@ import {
   webAutomationRouteState,
   webAutomationRouteConditionState
 } from "./route-state";
+import { createWebAttemptLife } from "./state-refs";
 import { createWebStatePlacesMemo, webAutomationStateDiff, webStateDiffPlaces, webStateSnapshotPlaces } from "./state-diff";
 import { createWebSourcePlaces, webAutomationReacquireTarget, webAutomationReturnToSourcePlace, webAutomationReacquireUnboundTarget } from "./target-reacquire";
 import { webCapturedTargetObservation, createWebTargetPlaces, type WebTargetScope } from "./target-reacquire/identity";
@@ -206,6 +208,11 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
   const sourcePlaces = createWebSourcePlaces();
   const targetPlaces = createWebTargetPlaces();
   const repeatCaptures = createWebRuntimeRepeatMemo();
+  // A captured page is held until the attempt it bracketed is over (`./state-refs/attempt-life.ts`).
+  const attemptLife = createWebAttemptLife((ref) => {
+    places.drop(ref);
+    repeatCaptures.drop(ref);
+  });
   let captures = 0;
   const beforeAction = async (
     input: Parameters<NonNullable<WebAutomationHostRuntimeBoundary["captureStateSnapshot"]>>[0],
@@ -247,10 +254,17 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
     // step started since and it arrived moments ago: the same page, so it is
     // answered rather than read a second time (t480).
     const ended = input.point === "before_action" ? input.previousStateRef : undefined;
-    if (ended?.summary !== undefined && ended.stateSnapshotId.startsWith(STATE_SNAPSHOT_ID_PREFIX)) {
-      sourcePlaces.keep(input.attemptId, input.point, ended.from);
-      await beforeAction(input, ended);
-      return ended;
+    // Only while its places are still held: another run's attempt that began
+    // meanwhile may have ended its life here, and then the page is read again.
+    const reused = ended?.summary !== undefined && ended.stateSnapshotId.startsWith(STATE_SNAPSHOT_ID_PREFIX) && places.of(ended) !== undefined ? ended : undefined;
+    if (input.point === "before_action") {
+      attemptLife.begun(reused);
+      sourcePlaces.begin(input.attemptId);
+    }
+    if (reused !== undefined) {
+      sourcePlaces.keep(input.attemptId, input.point, reused);
+      await beforeAction(input, reused);
+      return reused;
     }
     const result = await gateway.dispatch({
       outputId: SNAPSHOT_OUTPUT_ID,
@@ -293,10 +307,10 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
     const stateSnapshotId = `${STATE_SNAPSHOT_ID_PREFIX}${captures}`;
     const from = resetToken(snapshot);
     const stateRef = `${stateSnapshotId}@${input.attemptId}:${input.point}`;
-    // Beside the summary, never on it (header, t609).
-    places.keep(stateRef, webStateSnapshotPlaces(binding));
-    sourcePlaces.keep(input.attemptId, input.point, from);
     const state = { stateSnapshotId, stateRef, capturedAt: Date.now(), summary, ...(from ? { from } : {}) };
+    // Beside the summary, never on it (header, t609).
+    places.keep(state, webStateSnapshotPlaces(binding));
+    sourcePlaces.keep(input.attemptId, input.point, state);
     repeatCaptures.keep(state, snapshot, binding, result.metadata?.sessionId, isRecord(action) ? action.sourceId : undefined, result.status === undefined || result.status === "succeeded");
     const captured = webCapturedTargetObservation({ snapshot, page: binding, sessionId: result.metadata?.sessionId, sourceId: isRecord(action) ? action.sourceId : undefined, requested: { kind: "merged", browserFrameId: 0 } });
     if (captured.kind === "observed") targetPlaces.keep(state, captured.observation);
@@ -355,7 +369,9 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
       const diff = webAutomationStateDiff(input.before?.summary, input.after?.summary, input.before?.stateRef, input.after?.stateRef);
       // Where the step's control sat and the items of the lists both pages show (header, t609);
       // a loop pass's control in its own row, from the attempt's `item` (job rerun round 4).
-      return { ...diff, ...webStateDiffPlaces(places.of(input.before?.stateRef), places.of(input.after?.stateRef), input.node, diff.documentChanged === true, input.inputs?.item) };
+      const placed = webStateDiffPlaces(places.of(input.before), places.of(input.after), input.node, diff.documentChanged === true, input.inputs?.item);
+      attemptLife.diffed(input.before, input.after);
+      return { ...diff, ...placed };
     },
     expectationEvaluator: (conditions, mode, timeoutMs, context) => evaluate(conditions, mode, timeoutMs, context),
     factEvaluator,

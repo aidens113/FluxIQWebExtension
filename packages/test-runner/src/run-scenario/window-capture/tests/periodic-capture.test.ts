@@ -61,11 +61,11 @@ test("stop waits for a picture in flight and then takes the closing picture when
   assert.equal(clock.pending.size, 0);
 });
 
-test("the periodic share of the quota, or the controller answering quota, stops the pictures", async () => {
+test("no count of pictures stops them; a quota the caller declared, answered by the controller, does", async () => {
   const bounded = periodic({ screenshots: "events", maxScreenshots: 5 });
   bounded.capture.start();
   for (let index = 0; index < 10; index += 1) await bounded.clock.fire();
-  assert.equal(bounded.published.length, 4, "80% of five screenshots");
+  assert.equal(bounded.published.length, 10, "more than 80% of the declared maxScreenshots, and more than all of it: the controller owns the quota");
   const spent = periodic({ screenshots: "events", maxScreenshots: 100 }, async count => (count === 2 ? { screenshot: { suppressed: "quota" } } : { screenshot: {} }));
   spent.capture.start();
   for (let index = 0; index < 10; index += 1) await spent.clock.fire();

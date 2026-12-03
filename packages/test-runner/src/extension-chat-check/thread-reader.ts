@@ -1,4 +1,5 @@
 import type { ExistingFluxIQControlClient } from "../existing-fluxiq-control.js";
+import { readConversationTurns } from "../core-pages/index.js";
 import { LAB_PROJECT_DOMAIN_ID } from "../flow-lane/index.js";
 
 /** A turn as `get-conversation` returns it, with only what the claims read. */
@@ -26,9 +27,7 @@ export type ThreadReader = {
 export function threadReader(control: Pick<ExistingFluxIQControlClient, "automationStudioCall">, projectId: string, domainId: string = LAB_PROJECT_DOMAIN_ID): ThreadReader {
   async function turns(conversationId: string): Promise<ThreadTurn[]> {
     // Core holds a conversation read to the project's domain, and refuses one made without it ("project is unavailable in this domain scope").
-    const payload = await control.automationStudioCall("get-conversation", { projectId, conversationId, limit: 200 }, {}, domainId) as { conversation?: { turns?: unknown } };
-    const list = payload?.conversation?.turns;
-    return Array.isArray(list) ? list as ThreadTurn[] : [];
+    return await readConversationTurns((page) => control.automationStudioCall("get-conversation", { projectId, conversationId, ...page }, {}, domainId)) as ThreadTurn[];
   }
   return {
     turns,

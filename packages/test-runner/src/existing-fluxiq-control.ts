@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { harnessPatchPermissionOutcomes, harnessRecoveryRungs, type HarnessPatchPermissionOutcome, type HarnessRecoveryRung } from "@fluxiq-web-extension/test-contracts";
 import { parseAutomationStudioActionPermissionRequest, type AutomationStudioActionPermissionRequest } from "fluxiq/automation/action-permissions";
+import { readCursorPages, readOffsetPages } from "./core-pages/index.js";
 import { RunnerFailure } from "./failure.js";
 import {
   adaptationConsequences, adaptationEvidenceLoop, array, boolean, enumeration, finite, flowSpendReading, integer, invalid, nullableText, nullableUrl, optionalRecord, record, stringArray, text,
@@ -216,15 +217,20 @@ export class ExistingFluxIQControlClient extends FluxIQControlClient {
     edgeCount: number;
   }> {
     const bounds = { minX: -9_000_000_000_000_000, minY: -9_000_000_000_000_000, maxX: 9_000_000_000_000_000, maxY: 9_000_000_000_000_000 };
-    const payload = record(await this.automationStudioCall("get-graph-viewport", { projectId, flowId, bounds, limit: 500 }), "graph viewport payload");
-    const page = record(payload.page, "graph viewport page");
-    const nodes = array(page.nodes, "graph viewport nodes").map((value, index) => {
+    // Core clamps a viewport page to its own size; the whole graph is read page by page to the end.
+    const pages = await readCursorPages(
+      (cursor) => this.automationStudioCall("get-graph-viewport", { projectId, flowId, bounds, limit: GRAPH_VIEWPORT_PAGE, ...(cursor === null ? {} : { cursor }) }),
+      (payload) => record(record(payload, "graph viewport payload").page, "graph viewport page"),
+    );
+    const nodes = pages.flatMap((page) => array(page.nodes, "graph viewport nodes")).map((value, index) => {
       const node = record(value, `graph viewport nodes[${index}]`);
       return { nodeId: text(node.nodeId, `graph viewport nodes[${index}].nodeId`), x: finite(node.x, `graph viewport nodes[${index}].x`), y: finite(node.y, `graph viewport nodes[${index}].y`) };
     });
-    const edgeIds = array(page.edges, "graph viewport edges").map((value, index) => text(record(value, `graph viewport edges[${index}]`).edgeId, `graph viewport edges[${index}].edgeId`));
+    const edgeIds = pages.flatMap((page) => array(page.edges, "graph viewport edges")).map((value, index) => text(record(value, `graph viewport edges[${index}]`).edgeId, `graph viewport edges[${index}].edgeId`));
+    const first = pages[0];
+    if (!first) invalid("graph viewport response carried no page");
     return {
-      graphRevision: finite(page.graphRevision, "graph viewport revision"),
+      graphRevision: finite(first.graphRevision, "graph viewport revision"),
       nodes,
       edgeIds,
       nodeCount: nodes.length,
@@ -233,9 +239,8 @@ export class ExistingFluxIQControlClient extends FluxIQControlClient {
   }
 
   async listFlowSubflows(projectId: string, flowId: string): Promise<ExistingFlowSubflow[]> {
-    const payload = record(await this.automationStudioCall("list-flow-subflows", { projectId, flowId, limit: 100, offset: 0 }), "subflows payload");
-    const page = optionalRecord(payload.page, "subflows page");
-    return array(payload.subflows ?? page?.subflows, "subflows").map((value, index) => flowSubflow(value, `subflows[${index}]`, projectId, flowId));
+    const entries = await readOffsetPages("subflows", (page) => this.automationStudioCall("list-flow-subflows", { projectId, flowId, ...page }));
+    return entries.map((value, index) => flowSubflow(value, `subflows[${index}]`, projectId, flowId));
   }
 
   async getFlowRouter(projectId: string, flowId: string): Promise<ExistingFlowRouter | null> {
@@ -258,13 +263,9 @@ export class ExistingFluxIQControlClient extends FluxIQControlClient {
   }
 
   async listFlowAdaptations(projectId: string, flowId: string, status?: string): Promise<ExistingFlowAdaptationSummary[]> {
-    const payload = record(await this.automationStudioCall("list-flow-adaptations", {
-      projectId, flowId, ...(status ? { status } : {}), limit: 100, offset: 0,
-    }), "flow adaptations payload");
-    const adaptations = array(payload.adaptations, "flow adaptations").map((value, index) => flowAdaptationSummary(value, `adaptations[${index}]`, projectId, flowId));
-    const page = record(payload.page, "flow adaptations page");
-    if (integer(page.total, "flow adaptations page.total") !== adaptations.length) invalid("flow adaptations response was not a complete bounded page");
-    return adaptations;
+    // Read to the end: pages of Core's size until the entries read reach the stored total.
+    const listed = await readOffsetPages("adaptations", (page) => this.automationStudioCall("list-flow-adaptations", { projectId, flowId, ...(status ? { status } : {}), ...page }));
+    return listed.map((value, index) => flowAdaptationSummary(value, `adaptations[${index}]`, projectId, flowId));
   }
 
   async getFlowAdaptation(projectId: string, flowId: string, adaptationId: string): Promise<ExistingFlowAdaptation> {
@@ -323,15 +324,23 @@ export class ExistingFluxIQControlClient extends FluxIQControlClient {
   }
 
   async listFlowRuns(projectId: string, flowId: string): Promise<ExistingRunSummary[]> {
-    const payload = record(await this.automationStudioCall("list-flow-runs", { projectId, flowId, limit: 25, offset: 0 }), "flow runs payload");
-    const page = optionalRecord(payload.page, "flow runs page");
-    return array(payload.runs ?? page?.runs, "flow runs").map((value, index) => runSummary(value, `flow runs[${index}]`));
+    const runs = await readOffsetPages("runs", (page) => this.automationStudioCall("list-flow-runs", { projectId, flowId, ...page }));
+    return runs.map((value, index) => runSummary(value, `flow runs[${index}]`));
   }
 
   async listRunActions(projectId: string, runId: string, options: { limit?: number; cursor?: string } & FluxIQHttpOptions = {}): Promise<ExistingRunAction[]> {
     const { signal, timeoutMs, ...query } = options;
     const payload = record(await this.automationStudioCall("list-flow-run-actions", { projectId, runId, ...query }, { ...(signal ? { signal } : {}), ...(timeoutMs === undefined ? {} : { timeoutMs }) }), "run actions payload");
     return parseExistingRunActions(payload.actions);
+  }
+
+  /** Every event of a run's log, read page by page to the end (cursor). */
+  async listAllRunEvents(projectId: string, runId: string, options: FluxIQHttpOptions = {}): Promise<ExistingRunEvent[]> {
+    const pages = await readCursorPages(
+      async (cursor) => await this.automationStudioCall("list-flow-run-events", { projectId, runId, ...(cursor === null ? {} : { cursor }) }, options),
+      (payload) => record(payload, "run events payload"),
+    );
+    return pages.flatMap((page) => parseExistingRunEvents(page.events));
   }
 
   async listRunEvents(projectId: string, runId: string, options: { afterSequence?: number; limit?: number; cursor?: string } & FluxIQHttpOptions = {}): Promise<ExistingRunEvent[]> {
@@ -511,6 +520,8 @@ function runLlmAccounting(value: JsonRecord): ExistingRunLlmAccounting {
  * The most per-call lines one run detail may carry: Core's own record limit
  * (`AUTOMATION_STUDIO_LLM_RUN_CALL_RECORD_LIMIT`, equal to its call backstop).
  */
+/** Core clamps a viewport page to its own size; the read continues to the end, so this only sets how many calls a long read takes. */
+const GRAPH_VIEWPORT_PAGE = 500;
 const MAX_RUN_PROVIDER_CALLS = 250;
 
 /**

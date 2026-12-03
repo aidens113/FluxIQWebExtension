@@ -138,6 +138,7 @@ export function harness(options: {
     }
   } as unknown as ContentAttachment;
 
+  const activityLog = new ActivityLog();
   const deps: ActiveRecordingDeps = {
     send: (async (type: string, payload: Record<string, unknown>) => {
       sent.push({ type, payload });
@@ -160,7 +161,7 @@ export function harness(options: {
     },
     clicks: new PointerClickFilter(),
     sequence: new EventSequence(),
-    activityLog: new ActivityLog(),
+    activityLog,
     allTabs: options.allTabs ?? (async () => tabs),
     recordEvent: async (payload, tabId) => {
       if (!activeRecording?.acceptsEvents()) return;
@@ -179,6 +180,7 @@ export function harness(options: {
   activeRecording = new ActiveRecording(deps);
   return {
     recording: activeRecording,
+    activityLog,
     settings,
     sent,
     activities,

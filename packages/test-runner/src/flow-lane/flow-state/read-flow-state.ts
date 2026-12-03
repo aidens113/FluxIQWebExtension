@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readOffsetPages } from "../../core-pages/index.js";
 import { RunnerFailure } from "../../failure.js";
 import type { FluxIQHttpOptions } from "../../http-control/index.js";
 
@@ -24,9 +25,7 @@ export type FlowStateControl = { automationStudioCall(endpoint: string, payload:
  * `list-flow-subflows`; reads only). A payload with no Flow throws: a missing document is never hashed as an empty one.
  */
 export async function readFlowState(control: FlowStateControl, scope: { projectId: string; flowId: string }, bounds: FluxIQHttpOptions): Promise<FlowState> {
-  const listed = asRecord(await control.automationStudioCall("list-flow-subflows", { projectId: scope.projectId, flowId: scope.flowId, limit: 100, offset: 0 }, bounds));
-  const paged = asRecord(listed?.page)?.subflows;
-  const subflows: unknown[] = Array.isArray(listed?.subflows) ? listed.subflows : Array.isArray(paged) ? paged : [];
+  const subflows = await readOffsetPages("subflows", (page) => control.automationStudioCall("list-flow-subflows", { projectId: scope.projectId, flowId: scope.flowId, ...page }, bounds));
   const graphIds = [...new Set(subflows.map((value) => asRecord(value)?.graphFlowId).filter((id): id is string => typeof id === "string" && id.length > 0 && id !== scope.flowId))].sort();
   const documents: Array<{ flowId: string; document: Record<string, unknown> }> = [];
   for (const flowId of [scope.flowId, ...graphIds]) {

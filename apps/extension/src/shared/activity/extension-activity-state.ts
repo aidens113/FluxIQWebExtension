@@ -11,11 +11,11 @@ export const ACTIVITY_RECENT_LIMIT = 60;
  * latest event of the most recent unit of work, or null when nothing has
  * been reported since the worker started. `recent` holds the last
  * `ACTIVITY_RECENT_LIMIT` events of every kind, oldest first. `history` holds,
- * for each of the last units of work, every event the chat tells as a step
- * message -- each decision with its reason, each check and repair, each
- * action's outcome, each run step -- so the chat can show a whole build, not
- * only its last 60 events (`ACTIVITY_HISTORY_LIMITS`,
- * `UnitHistory`, both from `fluxiq/ui`).
+ * for every unit of work heard since the worker started, every event the chat
+ * tells as a step message -- each decision with its reason, each check and
+ * repair, each action's outcome, each run step -- so the chat can show a whole
+ * build, not only its last 60 events (`UnitHistory`, from `fluxiq/ui`, which
+ * trims nothing).
  */
 export type ExtensionActivityState = {
   current: ClientGatewayActivity | null;

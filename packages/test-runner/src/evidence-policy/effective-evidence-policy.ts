@@ -1,4 +1,4 @@
-import type { ScenarioEvidencePolicy } from "@fluxiq-web-extension/test-contracts";
+import { EVIDENCE_UNCAPPED, type ScenarioEvidencePolicy } from "@fluxiq-web-extension/test-contracts";
 import type { CapturePolicy } from "@fluxiq-web-extension/test-evidence";
 import type { EvidenceMode } from "../commands.js";
 
@@ -16,9 +16,6 @@ export type EffectiveEvidencePolicy = {
    */
   unsupported: Array<"trace" | "video">;
 };
-
-const MAX_SCREENSHOTS = 100;
-const MAX_BYTES = 25 * 1024 * 1024;
 
 /**
  * The manifest's `evidencePolicy` drives capture unless `--evidence` overrides
@@ -38,5 +35,5 @@ export function effectiveEvidencePolicy(manifest: Partial<ScenarioEvidencePolicy
 }
 
 function capture(screenshots: ScenarioEvidencePolicy["screenshots"], reviewRequired: boolean): EffectiveEvidencePolicy["capture"] {
-  return { screenshots, trace: "off", video: "off", sampleFps: 0, maxScreenshots: MAX_SCREENSHOTS, maxBytes: MAX_BYTES, reviewRequired };
+  return { screenshots, trace: "off", video: "off", sampleFps: 0, maxScreenshots: EVIDENCE_UNCAPPED, maxBytes: EVIDENCE_UNCAPPED, reviewRequired };
 }

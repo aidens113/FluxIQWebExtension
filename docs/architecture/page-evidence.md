@@ -517,8 +517,8 @@ as a dialog's Close, is dispatched unchanged on every pass.
   line whose words changed, never reads as an item the step created; a move to
   another document names no items. Both are read from the capture's records and
   selectors, which a summary must not carry, so the host runtime keeps each
-  capture's places in memory by `stateRef` for its last few snapshots
-  (`state-diff/places/memo.ts`) and a diff of refs it no longer holds names
+  capture's places in memory by `stateRef` until its attempt is diffed and
+  another begins (`state-diff/places/memo.ts`, `runtime/state-refs/`) and a diff of refs it no longer holds names
   neither key. Two more keys come from the same places, on a step that stayed
   on its document: `collections`, `{ before, after }`, the complete lists of
   each page when every group after was also there before; and `controls`,

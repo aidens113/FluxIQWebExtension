@@ -42,13 +42,13 @@ test("uses Core to select bounded same-origin pages then requests one proposal",
   };
   const calls: unknown[] = [];
   const result = await exploreWebsiteAndProposeFlow({
-    projectId: "project.one", flowId: "flow.blank", instruction: "Open B and build a flow", startUrl: "https://example.test/start", allowedOrigins: ["https://example.test"], limits: { maxPages: 2 },
+    projectId: "project.one", flowId: "flow.blank", instruction: "Open B and build a flow", startUrl: "https://example.test/start", allowedOrigins: ["https://example.test"],
   }, { browser, core: {
     selectExplorationPages: async input => { calls.push(input); return { locations: ["https://example.test/b"] }; },
     proposeFlowBootstrap: async input => { calls.push(input); return { adaptationId: "adaptation.one", status: "proposed" }; },
   } });
   assert.deepEqual(navigated, ["https://example.test/start", "https://example.test/b"]);
-  assert.deepEqual(result, { adaptationId: "adaptation.one", status: "proposed", pagesCaptured: 2, elementsCaptured: 2, evidenceTruncated: true });
+  assert.deepEqual(result, { adaptationId: "adaptation.one", status: "proposed", pagesCaptured: 2, elementsCaptured: 2 });
   assert.equal(calls.length, 2);
   assert.deepEqual((calls[0] as any).initialEvidence.trust, "untrusted-page-evidence");
   assert.deepEqual((calls[1] as any).explorationEvidence.trust, "untrusted-page-evidence");
@@ -68,7 +68,7 @@ test("sends every element of a large page to Core whole, with no count or text c
   const elements = Array.from({ length: 400 }, (_, index) => ({ tagName: "button", selector: longSelector(index), visibleText: longText(index), name: longName(index), role: longRole }));
   const browser: WebFlowExplorationBrowser = { navigate: async () => undefined, captureSnapshot: async () => ({ ...(snapshot("https://example.test/", elements) as object), title: longTitle }) };
   let sent: any;
-  const result = await exploreWebsiteAndProposeFlow({ projectId: "project.one", flowId: "flow.one", instruction: "Inspect", startUrl: "https://example.test/", allowedOrigins: ["https://example.test"], limits: { maxPages: 1 } }, { browser, core: {
+  const result = await exploreWebsiteAndProposeFlow({ projectId: "project.one", flowId: "flow.one", instruction: "Inspect", startUrl: "https://example.test/", allowedOrigins: ["https://example.test"] }, { browser, core: {
     selectExplorationPages: async () => ({ locations: [] }),
     proposeFlowBootstrap: async input => { sent = input.explorationEvidence; return { adaptationId: "a", status: "proposed" }; },
   } });
@@ -78,7 +78,6 @@ test("sends every element of a large page to Core whole, with no count or text c
   const last = sent.pages[0].elements[399];
   assert.deepEqual(last, { tag: "button", selector: longSelector(399), role: longRole, name: longName(399), text: longText(399) });
   assert.equal(result.elementsCaptured, 400);
-  assert.equal(result.evidenceTruncated, false);
 });
 
 test("still screens secrets out of a page with no element cap", () => {
@@ -117,3 +116,17 @@ test("rejects Core-selected pages that were not present in the captured extensio
 });
 
 function snapshot(url: string, interactiveElements: unknown[]): unknown { return { url, title: "Fixture", viewport: { width: 100, height: 100, scrollX: 0, scrollY: 0 }, interactiveElements }; }
+
+test("captures every page Core selects: no count of pages cuts the selection", async () => {
+  const total = 15;
+  const links = Array.from({ length: total }, (_, index) => ({ tagName: "a", selector: `#p${index}`, visibleText: `P${index}`, href: `/p${index}` }));
+  const pages = new Map<string, unknown>([["https://example.test/start", { url: "https://example.test/start", title: "Start", interactiveElements: links }]]);
+  for (let index = 0; index < total; index += 1) pages.set(`https://example.test/p${index}`, { url: `https://example.test/p${index}`, title: `Page ${index}`, interactiveElements: [] });
+  let current = "";
+  const browser: WebFlowExplorationBrowser = { navigate: async url => { current = url; }, captureSnapshot: async () => pages.get(current) };
+  const result = await exploreWebsiteAndProposeFlow({ projectId: "project.one", flowId: "flow.one", instruction: "Read them all", startUrl: "https://example.test/start", allowedOrigins: ["https://example.test"] }, { browser, core: {
+    selectExplorationPages: async () => ({ locations: Array.from({ length: total }, (_, index) => `https://example.test/p${index}`) }),
+    proposeFlowBootstrap: async () => ({ adaptationId: "a", status: "proposed" }),
+  } });
+  assert.equal(result.pagesCaptured, total + 1, "the start page and all 15 selected, past the old 4 (max 10)");
+});

@@ -156,7 +156,7 @@ test("positive top-only proof requires actual complete frame enumeration and rep
   }
 });
 
-test("accepted previous state reuse retains private proof while forged and evicted refs do not", async () => {
+test("accepted previous state reuse retains private proof however many captures follow, while forged refs and an attempt that is over do not", async () => {
   const h = host([snapshot()]);
   const first = await h.capture();
   const before = await h.runtime.observeRuntimeRepeat!(first);
@@ -167,8 +167,29 @@ test("accepted previous state reuse retains private proof while forged and evict
   for (const stateRef of [{ ...first.stateRef, capturedAt: -1 }, { ...first.stateRef, stateSnapshotId: "foreign" }, { ...first.stateRef, stateRef: "foreign" }]) {
     assert.deepEqual(await h.runtime.observeRuntimeRepeat!({ ...first, stateRef }), { kind: "unavailable", reason: "missing" });
   }
-  for (let index = 0; index < 32; index++) await h.capture();
+  for (let index = 0; index < 60; index++) await h.capture();
+  assert.deepEqual(await h.runtime.observeRuntimeRepeat!(first), before);
+  const after = await h.capture(read, "after_action");
+  await h.runtime.inspectStateDiff!({ before: first.stateRef, after: after.stateRef, node: read, attemptId: first.attemptId });
+  assert.deepEqual(await h.runtime.observeRuntimeRepeat!(after), before, "the attempt's own checks still read both");
+  await h.capture();
   assert.deepEqual(await h.runtime.observeRuntimeRepeat!(first), { kind: "unavailable", reason: "missing" });
+});
+
+test("one identity is one token for the host's whole life, however many others it has named", async () => {
+  const at = (timeOrigin: number) => {
+    const page = snapshot();
+    (page.evidence as JsonObject).navigation = { timeOrigin };
+    return page;
+  };
+  const h = host([...Array.from({ length: 300 }, (_unused, index) => at(index + 1)), at(1)]);
+  const resources: unknown[] = [];
+  for (let index = 0; index <= 300; index++) {
+    const observed = await h.runtime.observeRuntimeRepeat!(await h.capture());
+    resources.push(observed.kind === "observed" ? observed.resource : undefined);
+  }
+  assert.equal(new Set(resources).size, 300);
+  assert.equal(resources[300], resources[0]);
 });
 
 test("abort and unreadable input fail closed with fixed reasons and no error text", async () => {

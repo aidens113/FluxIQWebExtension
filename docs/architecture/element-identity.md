@@ -497,8 +497,8 @@ exact after spacing and case are set aside, never fuzzy and never by position.
   a tie. Present contradictory ID/class signals keep their existing refusal;
   optional absent signals can still match through the remaining stable identity.
 - **Going back first** (`return-to-source-place.ts`). The host remembers the
-  `from` location of each attempt's before-action capture (`source-places.ts`,
-  last 64 attempts). If the source's attempt recorded a location that differs
+  `from` location of each attempt's before-action capture (`source-places.ts`),
+  for as long as the run holds the capture's state ref. If the source's attempt recorded a location that differs
   from the current page, the host navigates there with `web.browser.navigate`
   and answers `returned`. It answers `unavailable` when the move fails or the
   page cannot be read, and `same_place` otherwise. Only a location the run

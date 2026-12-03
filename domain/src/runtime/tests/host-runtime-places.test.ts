@@ -9,7 +9,7 @@ import test from "node:test";
 import { captured } from "./host/captured";
 import type { OutputDispatchResult } from "fluxiq";
 import type { JsonObject } from "fluxiq/core";
-import { automationStudioActionPermissionDenied } from "fluxiq/automation";
+import { automationStudioActionPermissionDenied, runAutomationStudioGraph, type AutomationStudioFlowDocument } from "fluxiq/automation";
 import { webAutomationOutputNodeId } from "../../output-nodes";
 import { createWebAutomationLlmEvidenceRuntime } from "../llm-evidence";
 import { createWebAutomationHostRuntime, type WebAutomationHostRuntimeGateway } from "../host-runtime";
@@ -58,6 +58,56 @@ test("a step's diff names its control's spot and the line it added, and no summa
   assert.equal(diff.addedCount, 1);
   for (const ref of [before, after]) assert.doesNotMatch(JSON.stringify(ref.summary), /i:[0-9a-f]{32}|#saved|nth-of-type/u);
   assert.doesNotMatch(JSON.stringify(diff), /#saved|nth-of-type|data-recipe-id/u);
+});
+
+test("every step of a long run through Core's own executor has its spot and its lists, and its place to come back to", async () => {
+  const points: unknown[] = [];
+  const boundary = createWebAutomationHostRuntime({ dispatch: async (request) => {
+    points.push(request.metadata.point);
+    return { outputId: request.outputId, ...box(["Oat porridge", "Pea soup"]) } as OutputDispatchResult<JsonObject>;
+  } });
+  const nodes = Array.from({ length: 80 }, (_unused, index) => ({ id: `save-${index}`, definitionId: "builtin.policy.action", parameterValues: { outputId: "web.dom.click", parameters: { selector: "#card > button" }, selector: "#card > button" } }));
+  const edges = nodes.slice(1).map((next, index) => ({ id: `edge-${index}`, sourceNodeId: nodes[index]!.id, sourcePortId: "success", targetNodeId: next.id, targetPortId: "in" }));
+  const flow: AutomationStudioFlowDocument = { schemaVersion: "0.1", flowId: "flow.long", ownerKind: "routine", ownerId: "routine.test", name: "Long run", createdAt: 1, updatedAt: 1, nodes, edges };
+  const trace = await runAutomationStudioGraph(
+    flow,
+    { delay: async () => undefined, hostRuntime: boundary, effectDispatcher: () => ({ status: "success", route: "success", outputs: { ok: true } }) }
+  );
+  assert.equal(trace.attempts.length, 80);
+  for (const attempt of trace.attempts) {
+    const diff = attempt.stateRefs?.stateDiff;
+    assert.match(String((diff?.spot as { item?: string } | undefined)?.item), /^i:/u, attempt.attemptId);
+    assert.equal((diff?.items as { before: string[] } | undefined)?.before.length, 3, attempt.attemptId);
+  }
+  const first = trace.attempts[0]!;
+  assert.equal(await boundary.returnToSourcePlace!({ node: nodes[79]!, source: nodes[0]!, sourceAttempt: { attemptId: first.attemptId, outputs: {}, startedAt: first.startedAt } }), "same_place");
+  assert.equal(points.at(-1), "reacquire", "it knew where the first step ran, and looked whether the page is there");
+});
+
+test("a step that ran many others inside it is still diffed from the page it began on", async () => {
+  const inner = Array.from({ length: 40 }, () => box(["Oat porridge", "Pea soup"]));
+  const boundary = createWebAutomationHostRuntime(seam([box(["Oat porridge", "Pea soup"]), ...inner, box(["Oat porridge", "Pea soup", "Rye loaf"])]));
+  const began = await captured(boundary, capture("before_action", "outer.attempt.1"));
+  for (let index = 1; index <= 20; index += 1) {
+    const before = await captured(boundary, capture("before_action", `inner.attempt.${index}`));
+    const after = await captured(boundary, capture("after_action", `inner.attempt.${index}`));
+    await boundary.inspectStateDiff!({ before, after, node, attemptId: `inner.attempt.${index}` });
+  }
+  const ended = await captured(boundary, capture("after_action", "outer.attempt.1"));
+  const diff = await boundary.inspectStateDiff!({ before: began, after: ended, node, attemptId: "outer.attempt.1" });
+  assert.match(String((diff.spot as { item?: string }).item), /^i:/u);
+  const items = diff.items as { before: string[]; after: string[] };
+  assert.equal(items.after.filter((item) => !items.before.includes(item)).length, 1);
+});
+
+test("the page a step ended on is read again when another run's step has since let it go", async () => {
+  const boundary = createWebAutomationHostRuntime(seam(Array.from({ length: 4 }, () => box(["Oat porridge", "Pea soup"]))));
+  const before = await captured(boundary, capture("before_action"));
+  const ended = await captured(boundary, capture("after_action"));
+  await boundary.inspectStateDiff!({ before, after: ended, node, attemptId: "save.attempt.1" });
+  await captured(boundary, capture("before_action", "other.attempt.1"));
+  const started = await captured(boundary, { ...capture("before_action", "save.attempt.2"), previousStateRef: ended });
+  assert.notEqual(started, ended, "the next step never starts on a page with no places");
 });
 
 test("the page the previous step ended on keeps its places, a move to another document names no items, and an unknown ref names neither key", async () => {

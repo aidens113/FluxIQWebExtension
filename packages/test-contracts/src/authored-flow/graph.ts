@@ -23,10 +23,10 @@ export type AuthoredFlowGraph = {
   /** Every edge of the Flow and its Subflow graphs, in the order the documents list them. */
   edges: AuthoredFlowEdge[];
   /**
-   * How many control nodes and edges the record does not hold: past
-   * `AUTHORED_FLOW_GRAPH_BOUNDS`, or with an identifier not shaped like one
-   * Core writes. Counted rather than dropped silently, so a partial graph
-   * never reads as the whole one.
+   * How many control nodes and edges the record does not hold because an
+   * identifier was not shaped like one Core writes. Counted rather than dropped
+   * silently, so a partial graph never reads as the whole one. The record holds
+   * every other node and edge, however large the Flow.
    */
   omitted: { controlNodes: number; edges: number };
 };
@@ -48,9 +48,3 @@ export type AuthoredFlowEdge = {
   targetNodeId: string;
   targetPortId: string | null;
 };
-
-/** How large one recorded graph may be. A live build's Flow is tens of nodes; these leave room and stop a runaway. */
-export const AUTHORED_FLOW_GRAPH_BOUNDS = Object.freeze({
-  controlNodes: 128,
-  edges: 512,
-});

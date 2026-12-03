@@ -71,9 +71,8 @@ export type CreatedFlowPermissionThreadControl = {
   automationStudioCall(endpoint: string, payload: Record<string, unknown>, bounds?: FluxIQHttpOptions, domainId?: string): Promise<unknown>;
 };
 
-/** A thread's turns are read a page at a time, and no build's thread runs past this many pages. */
+/** A thread's turns are read a page at a time, to the end. */
 const TURN_PAGE = 200;
-const MAX_PAGES = 20;
 
 /**
  * Every permission question on the Flow's own thread (subject `flow` and the
@@ -100,7 +99,7 @@ export async function readCreatedFlowPermissionAsks(
   const asked: Array<CreatedFlowPermissionAsked & { createdAt: number }> = [];
   for (const thread of threads) {
     let sinceTurnId: string | undefined;
-    for (let page = 0; page < MAX_PAGES; page += 1) {
+    for (;;) {
       const payload = record(await control.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId: thread.conversationId, limit: TURN_PAGE, ...(sinceTurnId ? { sinceTurnId } : {}) }, bounds, scope.domainId));
       const conversation = record(payload.conversation);
       const turns = Array.isArray(conversation.turns) ? conversation.turns.filter(isRecord) : [];
@@ -110,7 +109,7 @@ export async function readCreatedFlowPermissionAsks(
         asked.push({ askId: ask.askId, status: statusOf(ask.status), answer: answerOf(ask.answer), stop: judgeCreatedFlowPermissionStop(task, permissionQuestionOf(ask)), createdAt: typeof ask.createdAt === "number" ? ask.createdAt : 0 });
       }
       const last = turns.at(-1)?.turnId;
-      if (conversation.hasMore !== true || typeof last !== "string") break;
+      if (conversation.hasMore !== true || typeof last !== "string" || last === sinceTurnId) break;
       sinceTurnId = last;
     }
   }

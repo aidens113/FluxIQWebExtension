@@ -7,12 +7,19 @@ export type FakeClientOptions = {
   events?: ReadonlyArray<RunEventRecord & Record<string, unknown>>;
   /** Waits before each yielded event; with the signal it honours abort, as the SDK's follow does. */
   eventDelayMs?: number;
+  /** The running runs, newest first; one stopped is no longer listed. */
   running?: ReadonlyArray<string>;
+  /** How many runs one listing page holds (all of them when absent). */
+  pageSize?: number;
+  /** Runs that start while a listing page is read, by the number of the listing call. */
+  startedDuring?: Readonly<Record<number, string>>;
   failWith?: Error;
 };
 
 export function fakeClient(options: FakeClientOptions = {}): { client: FluxNodeRunClient; calls: Array<[string, ...unknown[]]> } {
   const calls: Array<[string, ...unknown[]]> = [];
+  const running = [...(options.running ?? [])];
+  let listings = 0;
   const fail = (): void => {
     if (options.failWith !== undefined) throw options.failWith;
   };
@@ -52,6 +59,8 @@ export function fakeClient(options: FakeClientOptions = {}): { client: FluxNodeR
     async stop(runId, reason) {
       calls.push(["stop", runId, reason]);
       fail();
+      const at = running.indexOf(runId);
+      if (at >= 0) running.splice(at, 1);
       return {};
     },
     async control(runId, action) {
@@ -67,7 +76,15 @@ export function fakeClient(options: FakeClientOptions = {}): { client: FluxNodeR
     async listRuns(query) {
       calls.push(["listRuns", query]);
       fail();
-      return { runs: (options.running ?? []).map((runId) => ({ runId, state: "running" })) };
+      listings += 1;
+      const started = options.startedDuring?.[listings];
+      // As Core's: a cursor whose run is no longer listed ends the listing.
+      const at = query.cursor === undefined ? -1 : running.indexOf(query.cursor);
+      if (query.cursor !== undefined && at < 0) return { runs: [] };
+      const page = running.slice(at + 1, at + 1 + (options.pageSize ?? running.length));
+      const more = at + 1 + page.length < running.length;
+      if (started !== undefined) running.unshift(started);
+      return { runs: page.map((runId) => ({ runId, state: "running" })), ...(more && page.length > 0 ? { nextCursor: page.at(-1)! } : {}) };
     }
   };
   return { client, calls };

@@ -449,11 +449,11 @@ that recorded it. Older builds kept it in `chrome.storage.local` under
 `fluxiq.queuedEvents`; the background removes that key at every start, which
 every upgrade does, and never reads it.
 
-The queue is bounded twice: at most 1,000 entries, and a byte budget of four
+The queue is bounded by storage only, never by a count of entries: a byte budget of four
 fifths of `chrome.storage.session.QUOTA_BYTES` (10 MB since Chrome 112; 10 MB
 assumed where the browser names none), measured as each entry's UTF-8 JSON
 (`background/connection/outbox/byte-budget.ts`), so a run of large snapshots can
-never fill the area the in-flight records and leases share. Past either limit
+never fill the area the in-flight records and leases share. Past that budget
 the oldest entries are dropped; an entry alone over the budget is never stored;
 and a storage write the browser refuses never throws out of a send: the oldest
 half of the queue is dropped and the write tried again. Every drop is counted in

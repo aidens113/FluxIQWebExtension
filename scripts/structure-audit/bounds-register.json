@@ -1,0 +1,2866 @@
+{
+  "entries": {
+    "apps/extension/src/background/automation-relay/automation-relay.ts": {
+      "limit": {
+        "class": "ui",
+        "reason": "the panel's Flow row names at most three of a Flow's primary Subflows; the Flow and all its Subflows are kept in Core and shown whole in the Flow view"
+      }
+    },
+    "apps/extension/src/background/connection/active-recording/active-recording.ts": {
+      "RECORDING_START_PROJECT_LOOKUP_BOUND_MS": {
+        "class": "timing",
+        "reason": "how long recording start waits for the project lookup; ends no run"
+      }
+    },
+    "apps/extension/src/background/connection/activity-log.ts": {
+      "RECENT_ACTIVITY_LIMIT": {
+        "class": "ui",
+        "reason": "entries of the panel's short recent-activity list; the longer activity log is kept separately and the run is unchanged"
+      }
+    },
+    "apps/extension/src/background/connection/project-context.ts": {
+      "CORE_PROJECT_CONTEXT_LOOKUP_BOUND_MS": {
+        "class": "timing",
+        "reason": "how long the project context lookup waits before carrying on; ends no run"
+      }
+    },
+    "apps/extension/src/background/connection/runtime-status.ts": {
+      "TARGET_NAME_MAX_LENGTH": {
+        "class": "ui",
+        "reason": "characters of a target name shown in the status line; the target itself is unchanged"
+      }
+    },
+    "apps/extension/src/background/connection/scripted-navigation/intent.ts": {
+      "MAX_PATHNAME_LENGTH": {
+        "class": "safety",
+        "reason": "input validation of a scripted navigation path"
+      },
+      "MAX_URL_LENGTH": {
+        "class": "safety",
+        "reason": "input validation of a scripted navigation URL"
+      }
+    },
+    "apps/extension/src/background/diagnostics/diagnostic-redaction.ts": {
+      "MAXIMUM_DIAGNOSTIC_TEXT_LENGTH": {
+        "class": "safety",
+        "reason": "length of a redacted diagnostic message in a problem report"
+      }
+    },
+    "apps/extension/src/background/diagnostics/problem/log.ts": {
+      "MAXIMUM_PROBLEM_LOG_ENTRIES": {
+        "class": "safety",
+        "reason": "the extension's own redacted problem log for support reports, held to the last 30 entries so nothing accumulates in extension storage; diagnostics of the extension, not run, build or Flow data"
+      }
+    },
+    "apps/extension/src/background/diagnostics/problem/report.ts": {
+      "PROBLEM_REPORT_ACTIVITY_LIMIT": {
+        "class": "ui",
+        "reason": "activity entries copied into a problem report for a person to read"
+      }
+    },
+    "apps/extension/src/background/diagnostics/recent-runs.ts": {
+      "PROBLEM_REPORT_RUN_LIMIT": {
+        "class": "ui",
+        "reason": "recent runs listed in a problem report; Core keeps all runs"
+      }
+    },
+    "apps/extension/src/background/extraction/definition.ts": {
+      "minItems": {
+        "class": "numeric",
+        "reason": "a preview read has no minimum row count; the value is zero"
+      }
+    },
+    "apps/extension/src/background/forget-delivery/forget-delivery.ts": {
+      "PENDING_FORGET_MAX_AGE_MS": {
+        "class": "threshold",
+        "reason": "a pending forget older than Core's own 60 day credential expiry is dropped because there is nothing to tell"
+      }
+    },
+    "apps/extension/src/background/page-pace/pace-settings.ts": {
+      "cooledSpacingCapMs": {
+        "class": "timing",
+        "reason": "the longest spacing a refusal backoff may reach between page loads; ends nothing"
+      }
+    },
+    "apps/extension/src/background/panel/page-url.ts": {
+      "MAX_PAGE_URL_LENGTH": {
+        "class": "safety",
+        "reason": "input validation of a page URL sent from the panel"
+      }
+    },
+    "apps/extension/src/background/trace-capture/remembered-scopes.ts": {
+      "TRACE_REMEMBERED_SCOPES": {
+        "class": "numeric",
+        "reason": "memo of a deterministic computation: per-trace-scope records of digests already uploaded; a record pushed out only means its digests are uploaded again and Core keeps one copy (remembered-scopes.ts), so no result changes"
+      }
+    },
+    "apps/extension/src/background/trace-capture/upload-bounds.ts": {
+      "TRACE_UPLOAD_BOUNDS.captureTimeoutMs": {
+        "class": "timing",
+        "reason": "time allowed to capture one trace piece"
+      },
+      "TRACE_UPLOAD_BOUNDS.uploadConcurrency": {
+        "class": "safety",
+        "reason": "parallel trace uploads at once; throttles, drops nothing"
+      },
+      "TRACE_UPLOAD_BOUNDS.uploadDeadlineMs": {
+        "class": "timing",
+        "reason": "deadline for a trace upload round"
+      },
+      "TRACE_UPLOAD_BOUNDS.uploadTimeoutMs": {
+        "class": "timing",
+        "reason": "time allowed for one trace upload"
+      }
+    },
+    "apps/extension/src/content/action-runtime/challenge-evidence.ts": {
+      "INTERSTITIAL_TEXT_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      },
+      "TEXT_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/file-input.ts": {
+      "UPLOAD_MAX_FILE_BYTES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a byte bound on an upload"
+      },
+      "UPLOAD_MAX_TOTAL_BYTES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a byte bound on an upload"
+      }
+    },
+    "apps/extension/src/content/action-runtime/humanness/misclick/before.ts": {
+      "NOTICE_MIN_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/action-runtime/humanness/misclick/point.ts": {
+      "GAP_MIN_PX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/action-runtime/humanness/point-near-centre.ts": {
+      "INSET_MIN_PX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      },
+      "REACH_MAX_PX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: a pixel distance for pointer or overlay placement"
+      }
+    },
+    "apps/extension/src/content/action-runtime/ignored-press/press-again.ts": {
+      "MAX_EXTRA_PRESSES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a count of extra presses of an ignored press"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/clearing-target.ts": {
+      "NAME_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      },
+      "NAME_SCAN_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/covering-layer.ts": {
+      "HEADER_MIN_BAND": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      },
+      "LAYER_SCAN_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_NAME_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/layer-text.ts": {
+      "LAYER_SCAN_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "LAYER_TEXT_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/obstruction/control-ref.ts": {
+      "SIGNAL_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/obstruction/layer.ts": {
+      "NAME_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/obstruction/stable-id.ts": {
+      "NAMES_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/obstruction/ways-out.ts": {
+      "SCAN_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "WAYS_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length or count of evidence carried with a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/overlays.ts": {
+      "DIALOG_SCAN_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/own-controls.ts": {
+      "MAX_CONTROLS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_LINKS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/press-guard/acting-control.ts": {
+      "WORDING_READ_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length or count of evidence carried with a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/press-ways-out.ts": {
+      "MAX_DISMISSALS_PER_ATTEMPT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a count of overlay dismissals per attempt"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/vocabulary.ts": {
+      "DISMISS_LABEL_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/interference/way-out.ts": {
+      "DISMISS_SCAN_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/action-runtime/obstruction/rate-limit.ts": {
+      "RETRY_AFTER_MAX_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/action-runtime/pass-row/aim.ts": {
+      "MAX_CLIMB": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_PART_NODES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/action-runtime/pass-row/row-slot.ts": {
+      "MAX_ROWS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: caps the rows slotted for a pass at 1000"
+      }
+    },
+    "apps/extension/src/content/action-runtime/rate-limit-notice.ts": {
+      "BUSY_LIMIT_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      },
+      "RETRY_AFTER_MAX_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/action-runtime/read-lookup/read-elements.ts": {
+      "MAX_READ_CANDIDATES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/action-runtime/read-lookup/scan-tag-matches.ts": {
+      "MAX_TEXT_SCAN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: text nodes scanned"
+      }
+    },
+    "apps/extension/src/content/action-runtime/recovery/budget.ts": {
+      "RECOVERY_BUDGET_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/action-runtime/recovery/refused-control.ts": {
+      "FINGERPRINT_TEXT_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/resolve-target.ts": {
+      "MAX_NAMED_CANDIDATES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/action-runtime/text-sighting/nearest-snippets.ts": {
+      "MIN_PAIR_LIKENESS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/action-runtime/text-sighting/sight-text.ts": {
+      "MAX_CANDIDATES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: candidates scanned"
+      },
+      "RUN_MAX_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/validation-outcome.ts": {
+      "VALIDATION_TEXT_MAX_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/action-runtime/written-lines/watch-written-lines.ts": {
+      "LINE_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/actions/click.ts": {
+      "RATE_LIMIT_WINDOW_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/actions/closest-options.ts": {
+      "limit": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class model-view: model view by fixed count: closest offered options listed, default 5"
+      }
+    },
+    "apps/extension/src/content/actions/type.ts": {
+      "MAX_CONTROL_NAME": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/activity-overlay/fit/margin.ts": {
+      "MIN_MARGIN_PX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/activity-overlay/overlay-view.ts": {
+      "MAX_LINE": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/activity-overlay/placement/page-probe.ts": {
+      "MAX_SHADOW_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/activity-overlay/status-pill.ts": {
+      "REATTACH_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a count of re-attachments of the overlay pill"
+      }
+    },
+    "apps/extension/src/content/element-finder.ts": {
+      "MAX_CLASS_SET_MATCHES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: matches of a class set"
+      },
+      "MAX_DRAWING_SCAN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/event-elements.ts": {
+      "MAX_OBSERVED_EVENT_ELEMENTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: tracks at most 500 event elements"
+      }
+    },
+    "apps/extension/src/content/evidence/changes.ts": {
+      "MAX_FINGERPRINT_TEXT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/evidence/controls.ts": {
+      "MAX_DRAWN_CONTROL_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/evidence/declared-cursor.ts": {
+      "MAX_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/evidence/front-layer.ts": {
+      "MAX_FRONT_LAYER_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/evidence/interactions.ts": {
+      "MAX_TRACKED_INTERACTIONS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: tracks at most 25 interactions"
+      }
+    },
+    "apps/extension/src/content/evidence/lead-statements.ts": {
+      "MAX_LANDMARK_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_RAW_CHARACTERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: raw characters of a lead statement"
+      },
+      "MAX_STATEMENT_CHARACTERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: characters of a lead statement"
+      }
+    },
+    "apps/extension/src/content/evidence/repeating.ts": {
+      "MIN_ITEMS_PER_RUN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/badge-name.ts": {
+      "MIN_NAMED_ITEMS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/cell-run/grid-cells.ts": {
+      "MIN_CELLS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/content-fields.ts": {
+      "minCoverage": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: a range minimum or counter initial value"
+      }
+    },
+    "apps/extension/src/content/extraction/continued-read/carried-condition-counts.ts": {
+      "kept": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: a range minimum or counter initial value"
+      }
+    },
+    "apps/extension/src/content/extraction/detect-pagination.ts": {
+      "MAX_ANCESTOR_LEVELS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_DRAWN_LABEL": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      },
+      "PROPOSED_MAX_PAGES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: proposes one page per read; Flows repeat Next page so extraction itself is not cut"
+      }
+    },
+    "apps/extension/src/content/extraction/feed-signal.ts": {
+      "MAX_FEED_ANCESTOR_LEVELS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/extraction/field-budget/kept-sources.ts": {
+      "MAX_PROPOSED_FIELDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: caps proposed columns (extraction keeps every column)"
+      }
+    },
+    "apps/extension/src/content/extraction/infer-fields.ts": {
+      "MAX_CANDIDATE_FIELDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: caps candidate columns (extraction keeps every column)"
+      },
+      "MAX_PATH_STEPS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_SCANNED_ITEMS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_SHAPE_SAMPLES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: items sampled to infer a field shape"
+      },
+      "MAX_STEP_CLASSES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/extraction/infer-list.ts": {
+      "MIN_ITEMS_PER_RUN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      },
+      "MIN_RECORD_VALUES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/item-attributes/item-attribute-sources.ts": {
+      "MAX_ITEM_ATTRIBUTES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: caps item attributes read per item (extraction keeps the element's whole data)"
+      }
+    },
+    "apps/extension/src/content/extraction/item-selector.ts": {
+      "MAX_CANDIDATE_CLASSES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MIN_SHAPE_PREFIX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/largest-runs.ts": {
+      "MAX_OFFERED_RUNS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: offers at most 24 detected runs"
+      },
+      "MAX_SCANNED_ELEMENTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: run detection scans at most 10000 elements"
+      },
+      "MIN_CHILDREN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      },
+      "MIN_ITEMS_PER_RUN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/link-words/own-words.ts": {
+      "MAX_LINK_TEXT_LEAVES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/extraction/load-retry.ts": {
+      "RETRY_LABEL_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      },
+      "RETRY_SCAN_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/extraction/page-advance/dropped-state.ts": {
+      "MIN_PART_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/page-advance/list-change.ts": {
+      "maxPages": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a continuation read of one scroll or one page (a fixed count of read steps); the Flow repeats it"
+      },
+      "maxScrolls": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a continuation read of one scroll or one page (a fixed count of read steps); the Flow repeats it"
+      }
+    },
+    "apps/extension/src/content/extraction/page-advance/load-pace.ts": {
+      "MAX_PACE_WAIT_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/extraction/page-advance/loader-pause/stated-wait.ts": {
+      "STATED_WAIT_MAX_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/extraction/page-advance/loader-pause/wait-out-pause.ts": {
+      "BACKOFF_MAX_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      },
+      "WORDS_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/extraction/page-advance/loader-progress/settlement.ts": {
+      "MIN_OBSERVATION_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/extraction/page-advance/refused-page.ts": {
+      "MAX_PAGE_RETRIES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a count of retries of a refused page read (the rule is first attempt plus 3 retries)"
+      },
+      "MAX_RATE_LIMITS_PER_READ": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a count of rate limits one read waits out before giving up"
+      },
+      "RETRY_READ_ALLOWANCE_MS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "apps/extension/src/content/extraction/pager-reading/drawn-control.ts": {
+      "MAX_CHILDREN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/extraction/placeholder-run/placeholder-run.ts": {
+      "MIN_PLACEHOLDER_RUN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/read-coverage/loader-notice.ts": {
+      "TEXT_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/extraction/read-coverage/session-wall.ts": {
+      "TEXT_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/extraction/read-coverage/unopened-replies.ts": {
+      "ITEM_LIMIT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: items examined for unopened replies"
+      },
+      "LABEL_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/extraction/record-group/group-records.ts": {
+      "MAX_WALKED_ELEMENTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MIN_ITEMS_PER_RUN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/record-pair.ts": {
+      "MIN_PAIR_CONTENT_FIELDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/section-link/section-link.ts": {
+      "MAX_PATH_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_SECTION_LEVELS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_WALKED_ELEMENTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MIN_ITEMS_PER_RUN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/single-record/key-value-record.ts": {
+      "MIN_PAIRS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/single-record/lone-record-level.ts": {
+      "MIN_CONTENT_FIELDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/extraction/single-record/lone-record.ts": {
+      "MAX_LEVELS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/extraction/template-kind/kind-columns.ts": {
+      "MAX_KIND_ITEMS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: items sampled to classify a kind"
+      }
+    },
+    "apps/extension/src/content/extraction/template-kind/kind-conditions.ts": {
+      "MAX_STEP_CLASSES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/extraction/text-disclosure/read-disclosing.ts": {
+      "MOST_PRESSES_PER_ROW": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: presses to disclose one row's text"
+      }
+    },
+    "apps/extension/src/content/extraction/value-statement.ts": {
+      "MAX_STATEMENT_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/facts/dom-page.ts": {
+      "NAME_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "apps/extension/src/content/facts/judge.ts": {
+      "MATCHED_TEXT_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: characters of page text a fact check matches in"
+      }
+    },
+    "apps/extension/src/content/identity/accessible-name.ts": {
+      "MAX_LABELLEDBY_IDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/candidates.ts": {
+      "MAX_CANDIDATES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: candidates scanned"
+      },
+      "MAX_LABEL_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      },
+      "MAX_SCANNED": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/context.ts": {
+      "MAX_HEADING_LEVELS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_HEADING_SIBLINGS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_HEADING_SUBTREE_QUERIES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_LABELLEDBY_IDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_LANDMARK_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/control-bar.ts": {
+      "MAX_PART_NODES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/control-row/row-bounds.ts": {
+      "ROW_BOUNDS.depth": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: DOM walk guard for a control's row (depth, scan)"
+      },
+      "ROW_BOUNDS.scan": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: DOM walk guard for a control's row (depth, scan)"
+      }
+    },
+    "apps/extension/src/content/identity/control-row/sole-ancestors.ts": {
+      "MAX_REACHABILITY_CHECKS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/destination/region.ts": {
+      "MAX_REGION_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/dialog.ts": {
+      "MAX_DIALOG_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_HEADING_NODES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/drawing.ts": {
+      "MAX_PARTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_WALKED": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/label.ts": {
+      "MAX_ASSOCIATED_LABELS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      },
+      "MAX_LABEL_WRAPPERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_NEARBY_SIBLINGS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/own-run.ts": {
+      "MAX_MEMBER_NODES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_RUN_MEMBERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: caps the members of an own run at 1000"
+      }
+    },
+    "apps/extension/src/content/identity/record.ts": {
+      "MAX_RECORD_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_RECORD_NODES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_ROW_NODES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: nodes of a row read"
+      },
+      "MAX_ROW_TEXT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: characters of row text read"
+      },
+      "MAX_ROW_VALUE": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length or count of evidence carried with a message"
+      }
+    },
+    "apps/extension/src/content/identity/reportable-text.ts": {
+      "MAX_DESCENDANTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/identity/stable-name.ts": {
+      "MAX_NODES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_RUNS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MIN_STABLE_LETTERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/picker/preview.ts": {
+      "minItems": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: a range minimum or counter initial value"
+      }
+    },
+    "apps/extension/src/content/repeat-exemplars.ts": {
+      "MAX_LISTED_CHOICES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: repeat choices listed to the model; belongs on the token allowance"
+      },
+      "MAX_RECORD_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MIN_RUN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/selector/shadow/element-from-point.ts": {
+      "MAX_SHADOW_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/selector/shadow/scope.ts": {
+      "MAX_HOST_SCAN": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/selector/unique-selector.ts": {
+      "MAX_DETACHED_STEPS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "apps/extension/src/content/selector/volatile-identifier.ts": {
+      "MIN_DIGIT_SHARE": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      },
+      "MIN_OPAQUE_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/trace-capture/capture-bounds.ts": {
+      "TRACE_CAPTURE_BOUNDS.captureDeadlineMs": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      },
+      "TRACE_CAPTURE_BOUNDS.fetchConcurrency": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: trace capture fetch concurrency"
+      },
+      "TRACE_CAPTURE_BOUNDS.fetchTimeoutMs": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      },
+      "TRACE_CAPTURE_BOUNDS.resourceBytes": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: bytes of page resources a trace capture keeps per resource and in total (debug trace upload)"
+      },
+      "TRACE_CAPTURE_BOUNDS.totalResourceBytes": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: bytes of page resources a trace capture keeps per resource and in total (debug trace upload)"
+      }
+    },
+    "apps/extension/src/page-world/page-work/requests.ts": {
+      "WAITING_FETCHES_MAX": {
+        "class": "safety",
+        "reason": "page-world memory guard against a page firing unbounded fetches: fetches awaiting their resource entry past 500 are forgotten oldest first, and a forgotten one stays counted as outstanding (settle waits longer, nothing is cut)"
+      }
+    },
+    "apps/extension/src/page-world/page-work/tracker.ts": {
+      "RUNS_KEPT": {
+        "class": "safety",
+        "reason": "page-world memory guard: idle request sources are swept once 512 are tracked, so a hostile page cannot grow the content script's memory; bookkeeping, not captured data"
+      }
+    },
+    "apps/extension/src/page-world/request-starts.ts": {
+      "OPEN_FETCHES_MAX": {
+        "class": "safety",
+        "reason": "page-world memory guard on open fetches (500, oldest forgotten), as above; bookkeeping for settle detection, not captured data"
+      },
+      "QUIET_SOURCES_MAX": {
+        "class": "safety",
+        "reason": "page-world memory guard on remembered quiet background addresses (2000); past it a new one is simply not marked quiet; bookkeeping, not captured data"
+      },
+      "RECORDS_MAX": {
+        "class": "safety",
+        "reason": "page-world memory guard on remembered request causes (1000, oldest forgotten); a forgotten cause is treated as a press's; bookkeeping, not captured data"
+      }
+    },
+    "apps/extension/src/panel/chat/asks/present-ask.ts": {
+      "TEXT_MAX": {
+        "class": "wire",
+        "reason": "a conversation turn's length, mirroring Core's AUTOMATION_STUDIO_CONVERSATION_TEXT_MAX"
+      }
+    },
+    "apps/extension/src/panel/recording/pending-recording-store.ts": {
+      "PENDING_MAX_AGE_MS": {
+        "class": "threshold",
+        "reason": "a remembered pending recording older than 12 hours is no longer waited for; a UI wait, not data"
+      }
+    },
+    "apps/extension/src/panel/recording/plain-words.ts": {
+      "max": {
+        "class": "ui",
+        "reason": "characters of a step description shown in the panel"
+      }
+    },
+    "apps/extension/src/runtime/automation-tab.ts": {
+      "SNAPSHOT_READINESS_MAX_AGE_MS": {
+        "class": "threshold",
+        "reason": "how stale a readiness snapshot may be before it is retaken"
+      }
+    },
+    "apps/extension/src/runtime/browser-download.ts": {
+      "MAX_DOWNLOAD_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "longest wait for a download"
+      },
+      "MIN_DOWNLOAD_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "least wait for a download"
+      }
+    },
+    "apps/extension/src/runtime/next-page-continuation.ts": {
+      "LAST_LANDING_BUDGET_MS": {
+        "class": "timing",
+        "reason": "floor of one millisecond on the time left for a continued page move"
+      }
+    },
+    "apps/extension/src/shared/action-progress/read-progress-message.ts": {
+      "MAX_SECONDS": {
+        "class": "numeric",
+        "reason": "largest seconds value read from a progress message (a day)"
+      }
+    },
+    "apps/extension/src/shared/activity/extension-activity-state.ts": {
+      "ACTIVITY_RECENT_LIMIT": {
+        "class": "ui",
+        "reason": "recent events in the activity feed; the chat reads each unit's full history separately"
+      }
+    },
+    "apps/extension/src/shared/constants.ts": {
+      "RECONNECT_MAX_DELAY_MS": {
+        "class": "timing",
+        "reason": "longest reconnect backoff"
+      }
+    },
+    "apps/extension/src/shared/dialog-channel.ts": {
+      "DIALOG_TEXT_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "length of text carried in a dialog message"
+      }
+    },
+    "apps/extension/src/shared/extraction-messages.ts": {
+      "EXTRACTION_PREVIEW_MAX_ROWS": {
+        "class": "ui",
+        "reason": "rows of the picker's confirmation preview shown to the person; the saved read definition is built separately and reads every row"
+      }
+    },
+    "domain/src/actions/cleared-check-wait.ts": {
+      "WEB_AUTOMATION_CLEARED_CHECK_WAIT_MAX_MS": {
+        "class": "wire",
+        "reason": "largest waited time a result may report"
+      }
+    },
+    "domain/src/actions/cleared-layers.ts": {
+      "WAY_OUT_ELEMENT_MAX_BYTES": {
+        "class": "wire",
+        "reason": "byte size of a way-out element on the wire"
+      },
+      "WAY_OUT_URL_MAX": {
+        "class": "wire",
+        "reason": "longest way-out URL on the wire"
+      },
+      "WEB_AUTOMATION_CLEARED_LAYERS_MAX": {
+        "class": "wire",
+        "reason": "cleared layers carried in one message"
+      },
+      "WEB_AUTOMATION_CLEARED_NAME_MAX": {
+        "class": "wire",
+        "reason": "longest cleared-layer name on the wire"
+      },
+      "WEB_AUTOMATION_CONTROL_REF_MAX_BYTES": {
+        "class": "wire",
+        "reason": "byte size of a control reference on the wire"
+      },
+      "WEB_AUTOMATION_LAYER_ID_MAX": {
+        "class": "wire",
+        "reason": "longest layer id on the wire"
+      }
+    },
+    "domain/src/actions/extraction/kept-values.ts": {
+      "WEB_AUTOMATION_EXTRACT_CONDITION_KEPT_VALUES_MOST": {
+        "class": "owned",
+        "reason": "t1134 (apps/extension/src/content): the domain accepts and carries every value that arrives, and Core shows them through the model-view token allowance (repeat-guard/narrowed-nothing.ts modelViewFirst); the only reader left is content/extraction/item-filter.ts:167, which still collects the first 3. Delete it with that condition."
+      }
+    },
+    "domain/src/actions/extraction/recorded-definition.ts": {
+      "LABEL_MAX_LENGTH": {
+        "class": "wire",
+        "reason": "longest column label in a stored definition or output"
+      }
+    },
+    "domain/src/actions/extraction/request.ts": {
+      "MAX_TIMER_DELAY_MS": {
+        "class": "numeric",
+        "reason": "2^31-1 ms, the longest delay Node's and the browsers' timers take: a longer one fires at once, so an authored page count whose timeout is past it would have no wait at all. It shortens no read (24.8 days) and caps no page count."
+      },
+      "WEB_AUTOMATION_EXTRACT_MAX_ITEMS": {
+        "class": "owned",
+        "reason": "t1134: dead constant, read by no product code and by no domain test; kept only because content/extraction/tests/list-reader/tests/reader.test.ts (lines 11, 766-785) imports it. Delete it, with its re-export in actions/types.ts, when that test stops."
+      },
+      "WEB_AUTOMATION_EXTRACT_MAX_PAGES": {
+        "class": "owned",
+        "reason": "t1134 (apps/extension/src/content, domain/src/runtime/llm-evidence): the domain no longer clamps or declares it (read-request.ts, schema.ts); the export is kept only for its remaining readers, content/extraction/pagination.ts:67 (the clamp that still cuts a page follow at 50), content/actions/extract/list.ts:315 and llm-evidence/structure/packet.ts:624. Delete it, and its re-export in actions/types.ts, with them."
+      },
+      "WEB_AUTOMATION_EXTRACT_MAX_SORT_KEYS": {
+        "class": "safety",
+        "reason": "sort keys one request compares by; later keys only break ties among ties"
+      }
+    },
+    "domain/src/actions/extraction/schema.ts": {
+      "minimum": {
+        "class": "numeric",
+        "reason": "least value of a legacy explicit read limit, one"
+      },
+      "pageBound.minimum": {
+        "class": "numeric",
+        "reason": "the schema's least page count is one"
+      }
+    },
+    "domain/src/actions/fact-check/answer-value.ts": {
+      "NAME_MAX": {
+        "class": "wire",
+        "reason": "longest name in a fact-check answer"
+      },
+      "SELECTOR_MAX": {
+        "class": "wire",
+        "reason": "longest selector in a fact-check answer"
+      }
+    },
+    "domain/src/actions/fact-check/answer.ts": {
+      "WEB_AUTOMATION_FACT_EXCERPT_MAX": {
+        "class": "wire",
+        "reason": "characters of a fact excerpt carried in an answer"
+      }
+    },
+    "domain/src/actions/obstruction.ts": {
+      "WEB_AUTOMATION_OBSTRUCTION_COVERS_MAX": {
+        "class": "wire",
+        "reason": "longest covers text carried per obstruction"
+      },
+      "WEB_AUTOMATION_OBSTRUCTION_NAME_MAX": {
+        "class": "wire",
+        "reason": "longest obstruction name"
+      },
+      "WEB_AUTOMATION_OBSTRUCTION_RETRY_MAX_MS": {
+        "class": "wire",
+        "reason": "largest retry-after an obstruction may report"
+      },
+      "WEB_AUTOMATION_OBSTRUCTION_WAYS_MAX": {
+        "class": "wire",
+        "reason": "ways out carried per obstruction"
+      }
+    },
+    "domain/src/actions/requires-chosen/value.ts": {
+      "WEB_AUTOMATION_REQUIRES_CHOSEN_MOST": {
+        "class": "wire",
+        "reason": "options one act may require chosen, mirroring Core's statement bound"
+      }
+    },
+    "domain/src/actions/schemas.ts": {
+      "minItems": {
+        "class": "numeric",
+        "reason": "a file list must hold at least one entry"
+      }
+    },
+    "domain/src/actions/text-sighting.ts": {
+      "WEB_AUTOMATION_VISIBLE_NEAR_MAX_ITEMS": {
+        "class": "wire",
+        "reason": "visible-near snippets carried with a text sighting"
+      },
+      "WEB_AUTOMATION_VISIBLE_NEAR_MAX_LENGTH": {
+        "class": "wire",
+        "reason": "characters of one visible-near snippet"
+      }
+    },
+    "domain/src/actions/types.ts": {
+      "WEB_AUTOMATION_UPLOAD_MAX_FILE_BYTES": {
+        "class": "safety",
+        "reason": "largest file one upload action may attach"
+      },
+      "WEB_AUTOMATION_UPLOAD_MAX_TOTAL_BYTES": {
+        "class": "safety",
+        "reason": "largest total of files one upload action may attach"
+      },
+      "WEB_AUTOMATION_VALIDATION_TEXT_MAX_LENGTH": {
+        "class": "wire",
+        "reason": "validation message text carried on a result"
+      }
+    },
+    "domain/src/element-fingerprint/matcher.ts": {
+      "bounds": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: schema or matcher range value"
+      }
+    },
+    "domain/src/element-fingerprint/shortfall.ts": {
+      "WEB_ELEMENT_IDENTITY_MINIMUM_SIGNALS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "domain/src/extraction/dataset-id.ts": {
+      "MAX_ID_LENGTH": {
+        "class": "wire",
+        "reason": "longest dataset id"
+      }
+    },
+    "domain/src/extraction/label-key.ts": {
+      "MAX_KEY_LENGTH": {
+        "class": "wire",
+        "reason": "longest column key"
+      }
+    },
+    "domain/src/extraction/signature.ts": {
+      "MAX_SIGNATURE_CLASSES": {
+        "class": "threshold",
+        "reason": "how many classes enter an item signature; a signature shape, no data is cut"
+      }
+    },
+    "domain/src/extraction/structure-detection.ts": {
+      "SECTION_LINK_PATH_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "longest section link path considered"
+      },
+      "WEB_AUTOMATION_SECTION_LINK_LABEL_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "longest section link label considered"
+      }
+    },
+    "domain/src/output-nodes/definitions.ts": {
+      "maxScrolls": {
+        "class": "safety",
+        "reason": "example value in the scroll tool description; the bound is the scroll count the model itself requests for scroll-until-stable, which ends a scroll, not a round or run"
+      }
+    },
+    "domain/src/output-nodes/extract-list/catalog-text.ts": {
+      "minItems": {
+        "class": "numeric",
+        "reason": "a read with minItems zero means no minimum"
+      }
+    },
+    "domain/src/output-nodes/extract-list/derived-record-output.ts": {
+      "LABEL_MAX_LENGTH": {
+        "class": "wire",
+        "reason": "longest column label in a stored definition or output"
+      }
+    },
+    "domain/src/output-nodes/extract-list/dispatch.ts": {
+      "FAILURE_SENTENCE_MAX": {
+        "class": "wire",
+        "reason": "length of one failure sentence, Core bounds expected and actual"
+      }
+    },
+    "domain/src/output-nodes/extract-list/record-output.ts": {
+      "LABEL_MAX_LENGTH": {
+        "class": "wire",
+        "reason": "longest column label in a stored definition or output"
+      }
+    },
+    "domain/src/output-nodes/targets/targets.ts": {
+      "MAX_RECORD_VALUES": {
+        "class": "wire",
+        "reason": "row identity values sent with a target (enough to tell rows apart); the read itself keeps whole rows"
+      },
+      "MAX_RECORD_VALUE_LENGTH": {
+        "class": "wire",
+        "reason": "characters of one row identity value, cut identically at both ends"
+      }
+    },
+    "domain/src/recording/web-state/element/identity.ts": {
+      "MAX_STATE_ID_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "domain/src/recording/web-state/element/selection.ts": {
+      "MAX_STATE_ELEMENTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: recorded state keeps at most 1500 elements"
+      }
+    },
+    "domain/src/recording/web-state/evidence/project.ts": {
+      "MAX_BLOCKED_SELECTORS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_BUSY_REGIONS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_DIALOGS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_FORMS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_FORM_CONTROLS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_LOADING_INDICATORS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_OVERLAY_BLOCKERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_REGIONS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_REPEATING": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      },
+      "MAX_REPEATING_FIELDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed count on what is captured or read"
+      }
+    },
+    "domain/src/recording/web-state/evidence/read.ts": {
+      "MAX_TEXT": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "domain/src/recording/web-state/visual-frame.ts": {
+      "MAX_VISUAL_FRAME_ELEMENTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: visual frame keeps at most 1000 elements"
+      }
+    },
+    "domain/src/requests/policy/validation.ts": {
+      "LIMITS.maxOrigins": {
+        "class": "safety",
+        "reason": "origins one request policy may allow"
+      },
+      "LIMITS.maxResponseBytes": {
+        "class": "safety",
+        "reason": "largest response cap a policy may set"
+      },
+      "LIMITS.maxTimeoutMs": {
+        "class": "timing",
+        "reason": "longest request timeout a policy may set"
+      },
+      "LIMITS.minResponseBytes": {
+        "class": "safety",
+        "reason": "least response cap a policy may set"
+      },
+      "LIMITS.minTimeoutMs": {
+        "class": "timing",
+        "reason": "least request timeout a policy may set"
+      },
+      "maxResponseBytes": {
+        "class": "safety",
+        "reason": "default response size cap for a page request, off by default"
+      }
+    },
+    "domain/src/runtime/expectation/conditions.ts": {
+      "MAX_DESCRIPTION_LENGTH": {
+        "class": "wire",
+        "reason": "length of a condition description"
+      }
+    },
+    "domain/src/runtime/failure/codes.ts": {
+      "WEB_AUTOMATION_RETRY_AFTER_MAX_MS": {
+        "class": "wire",
+        "reason": "largest retry-after a failure record may carry, matching Core's parser"
+      }
+    },
+    "domain/src/runtime/llm-evidence/control-spot/states.ts": {
+      "MAX_PLACES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: control-spot evidence considers at most 2000 places"
+      }
+    },
+    "domain/src/runtime/llm-evidence/control-spot/values.ts": {
+      "MAX_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      },
+      "MAX_PLACES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: control-spot evidence considers at most 2000 places"
+      }
+    },
+    "domain/src/runtime/llm-evidence/evidence-summary/page-text.ts": {
+      "MAX_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/harness-options/execute.ts": {
+      "WEB_RECOVERY_WAIT_BOUNDS.defaultMs": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      },
+      "WEB_RECOVERY_WAIT_BOUNDS.maxMs": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      },
+      "WEB_RECOVERY_WAIT_BOUNDS.minMs": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class timing: a wait or time budget that ends nothing by count"
+      }
+    },
+    "domain/src/runtime/llm-evidence/harness-options/options.ts": {
+      "maxItems": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: schema or matcher range value"
+      },
+      "minLength": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: a range minimum or counter initial value"
+      }
+    },
+    "domain/src/runtime/llm-evidence/layers.ts": {
+      "MOST_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/name-assumption.ts": {
+      "MAX_WEB_LLM_NAME_ASSUMPTIONS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/call-words.ts": {
+      "MAX_FIELDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/covered-target.ts": {
+      "MAX_CLOSERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      },
+      "MOST_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/layer/member.ts": {
+      "MOST_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/layer/own-controls.ts": {
+      "HEADER_MIN_BAND": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class threshold: a decision threshold on a measured value; cuts nothing"
+      },
+      "MOST_CONTROLS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/layer/runtime-clears.ts": {
+      "DISMISS_LABEL_MAX": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      },
+      "MOST_COVERS_CLEARED": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/own-layers/held-by.ts": {
+      "MOST_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/press-effect/acted-on-card.ts": {
+      "MOST_CHARACTERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/press-effect/acted-on.ts": {
+      "MOST_CHARACTERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      },
+      "MOST_LINES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      },
+      "MOST_WHOLE_CHARACTERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/press-effect/change/statement.ts": {
+      "MOST_LINES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/press-effect/notice.ts": {
+      "MOST_LINES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/press-effect/page-changes.ts": {
+      "MOST_CHANGES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/printed-handles/memory.ts": {
+      "kept.held.spent": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: initial counter value zero"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/replay.ts": {
+      "MAX_PRODUCED_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/standing-choices/memory.ts": {
+      "MOST_SAID": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      },
+      "REMEMBERED_CONTROLS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      },
+      "REMEMBERED_PAGES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      }
+    },
+    "domain/src/runtime/llm-evidence/node-run/written-step.ts": {
+      "MAX_DECLARED": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/page-view/header.ts": {
+      "MAX_COVER_WORDS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      },
+      "MOST_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/page-view/lean/allowance.ts": {
+      "WEB_LLM_MODEL_VIEW_ALLOWANCE.tokenAllowance": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class model-view: the model-view token allowance itself"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/extraction/refusal-issues.ts": {
+      "MAX_ISSUES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      },
+      "MAX_ISSUE_NAMES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/extraction/slot.ts": {
+      "limit": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: selection limit one, a task's own single-row selection"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/first-target-handle.ts": {
+      "MAX_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/handle-tokens.ts": {
+      "MAX_SEARCH_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/issue-position.ts": {
+      "MAX_CODE_LENGTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/printed/printed-handles.ts": {
+      "MAX_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/resolve-plan-node.ts": {
+      "MAX_ISSUE_CODES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/step-views/views.ts": {
+      "RETAINED_VIEWS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/target-packets.ts": {
+      "REMEMBERED_STALE_PAGES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      },
+      "RETAINED_FLOWS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      },
+      "RETAINED_PAGES_PER_FLOW": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/view-history.ts": {
+      "RETAINED_HANDLES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      },
+      "RETAINED_LOCATIONS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      }
+    },
+    "domain/src/runtime/llm-evidence/rejection-next/list-made-on.ts": {
+      "MAX_PATH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/rejection-next/unknown-column.ts": {
+      "MOST_NAMES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/stable-handles.ts": {
+      "RETAINED_FLOWS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      },
+      "WEB_LLM_TARGET_HANDLE_MAX_NUMBER": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: largest number in a handle name"
+      }
+    },
+    "domain/src/runtime/llm-evidence/structure/container-words.ts": {
+      "MOST_DEPTH": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class safety: a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
+      }
+    },
+    "domain/src/runtime/llm-evidence/structure/field-sample.ts": {
+      "MAX_SAMPLE": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/structure/handles.ts": {
+      "REMEMBERED_LISTS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      },
+      "REMEMBERED_LIST_KEYS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      },
+      "REMEMBERED_STALE_HANDLES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      },
+      "RETAINED_EXTRACTION_HANDLES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: a fixed-count memory of run/Flow state that drops its oldest part (an owner should end its life instead)"
+      }
+    },
+    "domain/src/runtime/llm-evidence/structure/item-row.ts": {
+      "MOST_CHARACTERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      },
+      "MOST_LINES": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      },
+      "MOST_WHOLE_CHARACTERS": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/structure/list-name.ts": {
+      "MAX_LIST_NAME": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: model view by fixed count: shortens what the model is shown; belongs on the token allowance"
+      }
+    },
+    "domain/src/runtime/llm-evidence/structure/stored-label.ts": {
+      "MAX_LABEL": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "domain/src/runtime/llm-evidence/structure/stored-labels.ts": {
+      "MAX_LABEL": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class wire: length of a name, label or text fragment carried in evidence or a message"
+      }
+    },
+    "domain/src/runtime/llm-evidence/tools.ts": {
+      "minimum": {
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class numeric: a range minimum or counter initial value"
+      }
+    },
+    "domain/src/runtime/route-state/effect/seen.ts": {
+      "MIN_ADDED_FOR_ABSENCE": {
+        "class": "threshold",
+        "reason": "fewest control names a step must add before their absence says the act did not land"
+      }
+    },
+    "domain/src/runtime/state-diff/places/pass-row/handle.ts": {
+      "MAX_DEPTH": {
+        "class": "safety",
+        "reason": "guard on the walk up from a control; far past any page"
+      }
+    },
+    "domain/src/runtime/state-diff/places/pass-row/holds.ts": {
+      "MAX_ROW_VALUE": {
+        "class": "wire",
+        "reason": "characters of a row value, matching the domain cut at 200 (targets.ts)"
+      }
+    },
+    "domain/src/runtime/state-diff/places/snapshot.ts": {
+      "MAX_DEPTH": {
+        "class": "safety",
+        "reason": "guard on the walk up the ancestors; far past any page"
+      }
+    },
+    "domain/src/target-normalization/normalize.ts": {
+      "MAX_DRAWING_LENGTH": {
+        "class": "safety",
+        "reason": "longest drawing token accepted when reading target input"
+      },
+      "max": {
+        "class": "safety",
+        "reason": "characters kept of a target attribute or value string when normalizing recorded target input (screens huge data URIs)"
+      }
+    },
+    "packages/browser-host/src/profile/remove-profile.ts": {
+      "maxRetries": {
+        "class": "timing",
+        "reason": "retries a file removal while Windows holds a lock; ends nothing"
+      }
+    },
+    "packages/browser-host/src/reaper/list-processes.ts": {
+      "maxBuffer": {
+        "class": "wire",
+        "reason": "child-process output buffer for the process table; an overflow errors, nothing is shortened"
+      }
+    },
+    "packages/real-site-policy/src/policy.ts": {
+      "limits.actionsPerMinute": {
+        "class": "safety",
+        "reason": "abuse guard: the most a real-site policy may declare for request, action, concurrency and run-minute rates (politeness toward real sites)"
+      },
+      "limits.concurrentRequests": {
+        "class": "safety",
+        "reason": "abuse guard: the most a real-site policy may declare for request, action, concurrency and run-minute rates (politeness toward real sites)"
+      },
+      "limits.maxRunMinutes": {
+        "class": "safety",
+        "reason": "abuse guard: the most a real-site policy may declare for request, action, concurrency and run-minute rates (politeness toward real sites)"
+      },
+      "limits.requestsPerMinute": {
+        "class": "safety",
+        "reason": "abuse guard: the most a real-site policy may declare for request, action, concurrency and run-minute rates (politeness toward real sites)"
+      }
+    },
+    "packages/test-contracts/src/authored-flow/node-validation.ts": {
+      "ORIGIN_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted shape of an output id, origin or withheld path"
+      },
+      "OUTPUT_ID_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted shape of an output id, origin or withheld path"
+      },
+      "WITHHELD_PATH_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted shape of an output id, origin or withheld path"
+      }
+    },
+    "packages/test-contracts/src/authored-flow/node.ts": {
+      "AUTHORED_FLOW_NODE_BOUNDS.depth": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded"
+      },
+      "AUTHORED_FLOW_NODE_BOUNDS.itemsPerArray": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded"
+      },
+      "AUTHORED_FLOW_NODE_BOUNDS.keysPerObject": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded"
+      },
+      "AUTHORED_FLOW_NODE_BOUNDS.textLength": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded"
+      },
+      "AUTHORED_FLOW_NODE_BOUNDS.withheldPaths": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded"
+      }
+    },
+    "packages/test-contracts/src/bench-report-validation.ts": {
+      "MAX_REPEAT": {
+        "class": "safety",
+        "reason": "input validation: the runner's --repeat upper bound"
+      }
+    },
+    "packages/test-contracts/src/clone-package.ts": {
+      "maximum": {
+        "class": "safety",
+        "reason": "input validation: longest accepted text field of a clone package"
+      }
+    },
+    "packages/test-contracts/src/demonstration/validate.ts": {
+      "SCENARIO_DEMONSTRATION_DESCRIPTION_MAX": {
+        "class": "safety",
+        "reason": "input validation: longest accepted scenario demonstration description"
+      }
+    },
+    "packages/test-contracts/src/evaluation.ts": {
+      "FACILITY_FAILURE_REFUSAL_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest refusal sentence a facility failure carries"
+      }
+    },
+    "packages/test-contracts/src/extraction-read/read.ts": {
+      "RUN_EXTRACTION_READ_BOUNDS.maxConditions": {
+        "class": "wire",
+        "reason": "mirrors the stored record schema's limits on declared fields and where conditions; refuses a malformed read, truncates nothing"
+      },
+      "RUN_EXTRACTION_READ_BOUNDS.maxFields": {
+        "class": "wire",
+        "reason": "mirrors the stored record schema's limits on declared fields and where conditions; refuses a malformed read, truncates nothing"
+      }
+    },
+    "packages/test-contracts/src/harness-recovery-validation.ts": {
+      "IDENTIFIER_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted kind or identifier"
+      },
+      "KIND_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted kind or identifier"
+      }
+    },
+    "packages/test-contracts/src/llm.ts": {
+      "DEFAULT_LLM_LAB_BUDGET.maxRetries": {
+        "class": "numeric",
+        "reason": "0: the Lab adds no provider retries of its own (live-llm-plan.ts refuses any other value); Core's own provider retry policy and the node retries still apply, so nothing is capped here"
+      },
+      "DEFAULT_LLM_LAB_BUDGET.timeoutMs": {
+        "class": "timing",
+        "reason": "per-request provider timeout"
+      },
+      "LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST": {
+        "class": "wire",
+        "reason": "the configured model's own context window, not a budget"
+      },
+      "LLM_LAB_MAX_ESTIMATED_COST_USD": {
+        "class": "safety",
+        "reason": "purse guard: the most --llm-max-cost-usd may declare (Core's largest configurable ceiling)"
+      },
+      "LLM_MODEL_MAX_OUTPUT_TOKENS": {
+        "class": "wire",
+        "reason": "the model's own maximum reply, mirrored from Core's AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS (128,000 for every configured Claude model) and pinned to it by the runner's plan test; the default reply allowance, not a Lab cap: the dollar purse bounds spending"
+      },
+      "maxConcurrentRuns": {
+        "class": "safety",
+        "reason": "one live run at a time inside one Lab process so paid work stays supervised"
+      },
+      "maxEstimatedCostUsd": {
+        "class": "numeric",
+        "reason": "0 spend for the provider-free profile (no paid calls)"
+      }
+    },
+    "packages/test-contracts/src/runtime-validation.ts": {
+      "minimum": {
+        "class": "numeric",
+        "reason": "default numeric range of a validated number (0 to MAX_SAFE_INTEGER); each caller passes its own"
+      }
+    },
+    "packages/test-contracts/src/scenario.ts": {
+      "maxItems": {
+        "class": "numeric",
+        "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+      },
+      "maxLength": {
+        "class": "safety",
+        "reason": "input validation: the one-sentence reason for a zero-provider-call claim"
+      },
+      "maximum": {
+        "class": "numeric",
+        "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+      },
+      "minItems": {
+        "class": "numeric",
+        "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+      },
+      "minLength": {
+        "class": "numeric",
+        "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+      },
+      "minProperties": {
+        "class": "numeric",
+        "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+      },
+      "minimum": {
+        "class": "numeric",
+        "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+      },
+      "pageBound.minimum": {
+        "class": "numeric",
+        "reason": "lower end (1) of a page/scroll count, an integer range"
+      }
+    },
+    "packages/test-contracts/src/validation.ts": {
+      "MAX_ATTEMPTS_PER_NODE": {
+        "class": "safety",
+        "reason": "input validation of a scenario's expected block (sentence length; attempts-per-node far above Core's three)"
+      },
+      "MAX_BECAUSE_CHARS": {
+        "class": "safety",
+        "reason": "input validation of a scenario's expected block (sentence length; attempts-per-node far above Core's three)"
+      }
+    },
+    "packages/test-evidence/src/contracts.ts": {
+      "maxBytes": {
+        "class": "numeric",
+        "reason": "0 means evidence capture is off in the disabled policy"
+      },
+      "maxScreenshots": {
+        "class": "numeric",
+        "reason": "0 means evidence capture is off in the disabled policy"
+      }
+    },
+    "packages/test-evidence/src/publication/publish-bundle-directory.ts": {
+      "maxRetries": {
+        "class": "timing",
+        "reason": "retries a directory removal on a transient lock; ends nothing"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/preflight/permission-probe.ts": {
+      "limit": {
+        "class": "wire",
+        "reason": "one page of the runs list, newest first (sdk listRuns): the later read lists only the 50 newest, which all fall within the 200 newest read before, so the before-set misses no run the comparison needs"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/preflight/site-challenge/prove-site-challenge.ts": {
+      "limit": {
+        "class": "wire",
+        "reason": "one page of the runs list, newest first (sdk listRuns): the later read lists only the 50 newest, which all fall within the 200 newest read before, so the before-set misses no run the comparison needs"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scoreboard/source.ts": {
+      "maxBuffer": {
+        "class": "wire",
+        "reason": "child-process output buffer; an overflow errors, nothing is shortened"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/bigbox-retail-rated-delivery-towels.ts": {
+      "minItems": {
+        "class": "threshold",
+        "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/company-website-apprentices.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      },
+      "minItems": {
+        "class": "threshold",
+        "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/company-website-saturday-certificate.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      },
+      "minItems": {
+        "class": "threshold",
+        "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/crossborder-marketplace-free-hubs-under-ten.ts": {
+      "CEILING": {
+        "class": "numeric",
+        "reason": "the price in euros the task asks for; task data, not a bound"
+      },
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      },
+      "minItems": {
+        "class": "threshold",
+        "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/everything-store-batteries-and-descaler.ts": {
+      "minItems": {
+        "class": "threshold",
+        "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/local-classifieds-save-dining-tables.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      },
+      "minItems": {
+        "class": "threshold",
+        "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+      },
+      "most": {
+        "class": "numeric",
+        "reason": "the three rows the task asks to repeat the step over; task data"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/processing-declarations.ts": {
+      "atMost": {
+        "class": "numeric",
+        "reason": "the task's own price filter (10); data, not a bound"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/professional-network-accept-messaged-invitations.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      },
+      "minItems": {
+        "class": "threshold",
+        "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+      }
+    },
+    "packages/test-runner/src/bench/answer-score/answer-score.ts": {
+      "budgetOut": {
+        "class": "numeric",
+        "reason": "initial value of a result counter"
+      }
+    },
+    "packages/test-runner/src/bench/bench-receipt.ts": {
+      "MAX_ATTEMPT": {
+        "class": "safety",
+        "reason": "input validation: largest accepted attempt number"
+      },
+      "MAX_RECEIPT_BYTES": {
+        "class": "wire",
+        "reason": "byte size of a bench receipt file"
+      }
+    },
+    "packages/test-runner/src/bench/campaign/machine-slots/acquire-machine-cell-slot.ts": {
+      "maxRetries": {
+        "class": "timing",
+        "reason": "retries a slot directory removal on a transient lock"
+      }
+    },
+    "packages/test-runner/src/bench/campaign/shard-plan.ts": {
+      "MAX_CAMPAIGN_SHARDS": {
+        "class": "safety",
+        "reason": "how many shards a campaign may be split into; a scheduling bound, no data is cut"
+      },
+      "MIN_CAMPAIGN_SHARDS": {
+        "class": "safety",
+        "reason": "how many shards a campaign may be split into; a scheduling bound, no data is cut"
+      }
+    },
+    "packages/test-runner/src/bench/compare-reports.ts": {
+      "P95_MINIMUM_SAMPLES": {
+        "class": "threshold",
+        "reason": "samples needed before a p95 is meaningful"
+      }
+    },
+    "packages/test-runner/src/bench/describe-error.ts": {
+      "limit": {
+        "class": "ui",
+        "reason": "one-line cut of an error message in a run record's problems"
+      }
+    },
+    "packages/test-runner/src/bench/persistence-discard-diagnostics.ts": {
+      "maxDiscardedActions": {
+        "class": "numeric",
+        "reason": "initial zero of a measured counter"
+      },
+      "maxDiscardedEvents": {
+        "class": "numeric",
+        "reason": "initial zero of a measured counter"
+      }
+    },
+    "packages/test-runner/src/bench/run-bench.ts": {
+      "MAX_REPEAT": {
+        "class": "safety",
+        "reason": "input validation: the runner's --repeat upper bound"
+      }
+    },
+    "packages/test-runner/src/browser-evidence.ts": {
+      "minimumScreenshotIntervalMs": {
+        "class": "timing",
+        "reason": "0 means no minimum gap between screenshots"
+      }
+    },
+    "packages/test-runner/src/clone-cache.ts": {
+      "DEFAULT_MAX_AGE_MS": {
+        "class": "numeric",
+        "reason": "memo of a deterministic computation: a cached clone package keyed by the Flow's revision fingerprint expires after 7 days and is rebuilt identically; no result changes"
+      },
+      "DEFAULT_MAX_ENTRIES": {
+        "class": "numeric",
+        "reason": "memo of a deterministic computation: the clone cache keeps the 32 newest packages; an evicted one is rebuilt identically from its Flow revision, so no result changes"
+      },
+      "DEFAULT_MAX_ENTRY_BYTES": {
+        "class": "numeric",
+        "reason": "memo of a deterministic computation: a clone package larger than 5 MB is not cached and is rebuilt each time; the package itself is unchanged"
+      }
+    },
+    "packages/test-runner/src/commands.ts": {
+      "MAX_REPLAYS": {
+        "class": "safety",
+        "reason": "input validation: the most --replays a person may ask for"
+      },
+      "maxConcurrentRuns": {
+        "class": "safety",
+        "reason": "one live run at a time inside one Lab process so paid work stays supervised"
+      }
+    },
+    "packages/test-runner/src/core-web-build/prepare.ts": {
+      "BUILD_BOUND.ceilingMs": {
+        "class": "timing",
+        "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+      },
+      "BUILD_BOUND.quietMs": {
+        "class": "timing",
+        "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+      },
+      "GATEWAY_BOUND.ceilingMs": {
+        "class": "timing",
+        "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+      },
+      "GATEWAY_BOUND.quietMs": {
+        "class": "timing",
+        "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+      }
+    },
+    "packages/test-runner/src/demo-llm-create-ui/generation-failure.ts": {
+      "ISSUE_CODE_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted issue code"
+      }
+    },
+    "packages/test-runner/src/demo-llm-create-ui/limits.ts": {
+      "EVIDENCE_GUIDED_CREATION_LIMITS.providerRetries": {
+        "class": "numeric",
+        "reason": "0: the demo profile adds no provider retries of its own; Core's provider retry policy and the node retries still apply"
+      },
+      "EVIDENCE_GUIDED_CREATION_LIMITS.timeoutSeconds": {
+        "class": "timing",
+        "reason": "per-call provider timeout"
+      },
+      "FIRST_LIVE_CREATION_LIMITS.providerRetries": {
+        "class": "numeric",
+        "reason": "0: the single-call profile adds no provider retries of its own; Core's provider retry policy still applies"
+      },
+      "FIRST_LIVE_CREATION_LIMITS.timeoutSeconds": {
+        "class": "timing",
+        "reason": "per-call provider timeout"
+      }
+    },
+    "packages/test-runner/src/demo-llm-create-ui/settings-save-failure.ts": {
+      "MAX_REPORTED_REVISION_DELTA": {
+        "class": "numeric",
+        "reason": "largest revision delta accepted as a plain integer"
+      }
+    },
+    "packages/test-runner/src/demo-llm-live.ts": {
+      "maxConcurrentRuns": {
+        "class": "safety",
+        "reason": "one live run at a time so paid work stays supervised"
+      },
+      "maxEstimatedCostUsd": {
+        "class": "rule",
+        "reason": "user: Lab tests at $0.25 per Flow purse (2026-10-12)"
+      },
+      "maxRetries": {
+        "class": "numeric",
+        "reason": "0: the diagnosis probe adds no provider retries of its own; Core's provider retry policy still applies"
+      }
+    },
+    "packages/test-runner/src/demo-operation-status.ts": {
+      "MAX_STATUS_BYTES": {
+        "class": "wire",
+        "reason": "byte size of the status file"
+      }
+    },
+    "packages/test-runner/src/demo-workspace/launcher/failure-detail.ts": {
+      "MAX_CAUSES": {
+        "class": "ui",
+        "reason": "how many causes and characters a failure message shows; the full failure is recorded elsewhere"
+      },
+      "MAX_MESSAGE_CHARACTERS": {
+        "class": "ui",
+        "reason": "how many causes and characters a failure message shows; the full failure is recorded elsewhere"
+      }
+    },
+    "packages/test-runner/src/demo-workspace/live-profile.ts": {
+      "maxConcurrentRuns": {
+        "class": "safety",
+        "reason": "one live run at a time so paid work stays supervised"
+      },
+      "maxEstimatedCostUsd": {
+        "class": "rule",
+        "reason": "user: Lab tests at $0.25 per Flow purse (2026-10-12)"
+      },
+      "maxRetries": {
+        "class": "numeric",
+        "reason": "0: the demo live profile adds no provider retries of its own; Core's provider retry policy and the node retries still apply"
+      }
+    },
+    "packages/test-runner/src/existing-fluxiq-control.ts": {
+      "DECLINED_REASON_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted declined-repair code"
+      },
+      "MAX_RUN_PROVIDER_CALLS": {
+        "class": "wire",
+        "reason": "mirrors Core's per-run call record limit (AUTOMATION_STUDIO_LLM_RUN_CALL_RECORD_LIMIT, 250, with providerCallsOmitted) so a run detail validates; it must be removed together with Core's limit, which is registered as cuts"
+      },
+      "bounds.maxX": {
+        "class": "numeric",
+        "reason": "a whole-plane viewport rectangle asking for every node"
+      },
+      "bounds.maxY": {
+        "class": "numeric",
+        "reason": "a whole-plane viewport rectangle asking for every node"
+      },
+      "bounds.minX": {
+        "class": "numeric",
+        "reason": "a whole-plane viewport rectangle asking for every node"
+      },
+      "bounds.minY": {
+        "class": "numeric",
+        "reason": "a whole-plane viewport rectangle asking for every node"
+      }
+    },
+    "packages/test-runner/src/existing-fluxiq-control/adaptation-consequences.ts": {
+      "MAX_DECLARED_ACTIONS": {
+        "class": "wire",
+        "reason": "mirrors Core's bounds on declarations and instruction quotes so records validate"
+      },
+      "MAX_INSTRUCTION_QUOTE": {
+        "class": "wire",
+        "reason": "mirrors Core's bounds on declarations and instruction quotes so records validate"
+      }
+    },
+    "packages/test-runner/src/existing-fluxiq-control/publishable-step-value.ts": {
+      "MAX_AMENDED_POSITION": {
+        "class": "safety",
+        "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry"
+      },
+      "MAX_AMENDMENT_REFUSALS": {
+        "class": "safety",
+        "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry"
+      },
+      "MAX_DRAFT_CHANGE_TARGETS": {
+        "class": "safety",
+        "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry"
+      },
+      "MAX_STEP_FIELDS": {
+        "class": "safety",
+        "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry"
+      },
+      "MAX_STEP_RECORD_FIELDS": {
+        "class": "safety",
+        "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry"
+      }
+    },
+    "packages/test-runner/src/extension-chat-check/prove/approved-client/panel-stream-reconnect.ts": {
+      "CHANGE_BOUND_MS": {
+        "class": "timing",
+        "reason": "waits for a proof step; ends nothing"
+      },
+      "REOPEN_BOUND_MS": {
+        "class": "timing",
+        "reason": "waits for a proof step; ends nothing"
+      },
+      "SETTLE_BOUND_MS": {
+        "class": "timing",
+        "reason": "waits for a proof step; ends nothing"
+      }
+    },
+    "packages/test-runner/src/extension-chat-check/prove/approved-client/panel-turn-push.ts": {
+      "ARRIVAL_BOUND_MS": {
+        "class": "timing",
+        "reason": "waits for a proof step; ends nothing"
+      },
+      "QUIET_BOUND_MS": {
+        "class": "timing",
+        "reason": "waits for a proof step; ends nothing"
+      }
+    },
+    "packages/test-runner/src/facility-failure/bounded-runner-message.ts": {
+      "maxChars": {
+        "class": "ui",
+        "reason": "one-line cut of a redacted runner message"
+      }
+    },
+    "packages/test-runner/src/facility-failure/core-refusal-failure.ts": {
+      "MAX_CAUSE_DEPTH": {
+        "class": "safety",
+        "reason": "cycle guard when following a failure's causes"
+      }
+    },
+    "packages/test-runner/src/failure.ts": {
+      "MAX_CAUSE_DEPTH": {
+        "class": "safety",
+        "reason": "cycle guard when following a failure's causes"
+      }
+    },
+    "packages/test-runner/src/flow-chart/read/chart-flow.ts": {
+      "MAX_VALUE": {
+        "class": "ui",
+        "reason": "chart label dimension; the Flow data is unchanged"
+      }
+    },
+    "packages/test-runner/src/flow-chart/wrap-chart-text.ts": {
+      "maxLines": {
+        "class": "ui",
+        "reason": "chart label dimension; the Flow data is unchanged"
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/artifact-screen.ts": {
+      "MAX_DEPTH": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded"
+      },
+      "MAX_ITEMS_PER_LIST": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded"
+      },
+      "MAX_KEYS_PER_OBJECT": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded"
+      },
+      "MAX_NAMED_KEY_DEPTH": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded"
+      },
+      "MAX_TEXT_LENGTH": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded"
+      },
+      "MAX_WITHHELD_PATHS": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded"
+      },
+      "kept": {
+        "class": "safety",
+        "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded"
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/chat/chat-fluxnode-run.ts": {
+      "limit": {
+        "class": "wire",
+        "reason": "one page of the runs list, newest first (sdk listRuns): the later read lists only the 50 newest, which all fall within the 200 newest read before, so the before-set misses no run the comparison needs"
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/chat/chat-thread.ts": {
+      "READ_BOUNDS.timeoutMs": {
+        "class": "timing",
+        "reason": "per-request read timeout"
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/document-identifier.ts": {
+      "MAX_IDENTIFIER_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/flow-shape.ts": {
+      "MAX_OUTPUT_ID_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/instruction-task.ts": {
+      "MAX_BECAUSE": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      },
+      "MAX_CONTROL_NAME": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      },
+      "MAX_ID_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      },
+      "MAX_INSTRUCTION_CHARACTERS": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/lane/fluxnode-name.ts": {
+      "PART_MAX": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/recorded-evidence/judge-demonstration-extract.ts": {
+      "MIN_STARS": {
+        "class": "threshold",
+        "reason": "the task's star threshold compared with a measured rating"
+      }
+    },
+    "packages/test-runner/src/flow-lane/harness-recovery.ts": {
+      "IDENTIFIER_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      },
+      "REFUSAL_CASE_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      }
+    },
+    "packages/test-runner/src/flow-lane/repair/lane-failure.ts": {
+      "CODE_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      }
+    },
+    "packages/test-runner/src/flow-lane/run-datasets.ts": {
+      "DATASET_PAGE_LIMIT": {
+        "class": "wire",
+        "reason": "Core clamps a dataset page to 200 rows; the request matches it"
+      }
+    },
+    "packages/test-runner/src/flow-lane/state-routing-attempt.ts": {
+      "CLOSED_WORD_MAX": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      }
+    },
+    "packages/test-runner/src/flow-lane/taken-route.ts": {
+      "MAX_EVALUATIONS": {
+        "class": "wire",
+        "reason": "mirrors Core's recorded route evaluations (16, router-runtime.ts MAX_RECORDED_EVALUATIONS, registered as cuts there); remove together with Core's bound"
+      },
+      "MAX_REASON_LENGTH": {
+        "class": "wire",
+        "reason": "mirrors Core's recorded route reason length (MAX_RECORDED_REASON_LENGTH); a reason Core wrote is never longer"
+      }
+    },
+    "packages/test-runner/src/fluxnode-host-proof/run-fluxnode-host-proof.ts": {
+      "budgetUsd": {
+        "class": "rule",
+        "reason": "user: \"Claude live tests default to $5 per build\" (2026-10-30)"
+      }
+    },
+    "packages/test-runner/src/http-control/index.ts": {
+      "CONTROL_REFUSAL_REASON_MAX_LENGTH": {
+        "class": "safety",
+        "reason": "bounds a refusal reason before it is recorded"
+      },
+      "FLUXIQ_HTTP_MAX_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "longest a request may be held open; a request timeout, not a run limit"
+      },
+      "LONG_REQUEST_MAX_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "longest a request may be held open; a request timeout, not a run limit"
+      }
+    },
+    "packages/test-runner/src/http-control/long-request.ts": {
+      "LONG_REQUEST_MAX_BODY_BYTES": {
+        "class": "wire",
+        "reason": "the most a long request reads back; an overflow errors"
+      }
+    },
+    "packages/test-runner/src/interactive-session.ts": {
+      "MAX_LINE_BYTES": {
+        "class": "wire",
+        "reason": "size of one control line"
+      },
+      "MAX_SELECTOR_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted selector"
+      },
+      "MAX_WAIT_MS": {
+        "class": "timing",
+        "reason": "longest one requested wait"
+      }
+    },
+    "packages/test-runner/src/lab-runs/playback-step/cleared-layers.ts": {
+      "CONTROL_MAX": {
+        "class": "wire",
+        "reason": "mirrors Core's bounds on cleared layers and a control word so records validate"
+      },
+      "LAYERS_MAX": {
+        "class": "wire",
+        "reason": "mirrors Core's bounds on cleared layers and a control word so records validate"
+      }
+    },
+    "packages/test-runner/src/lab-runs/step-screenshot-watcher.ts": {
+      "STOP_BUDGET_MS": {
+        "class": "timing",
+        "reason": "time allowed for the watcher to stop; ends nothing"
+      }
+    },
+    "packages/test-runner/src/live-llm/flow-spend.ts": {
+      "overCeiling": {
+        "class": "numeric",
+        "reason": "a measured counter or boolean initial value (over-ceiling, budget breaches)"
+      }
+    },
+    "packages/test-runner/src/live-llm/fluxnode-usage.ts": {
+      "budgetBreaches": {
+        "class": "numeric",
+        "reason": "a measured counter or boolean initial value (over-ceiling, budget breaches)"
+      }
+    },
+    "packages/test-runner/src/live-llm/live-llm-plan.ts": {
+      "CORE_MAX_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "per-request timeout"
+      }
+    },
+    "packages/test-runner/src/offline-trial-experiment/reads/answer-comparison.ts": {
+      "MAX_FIELDS": {
+        "class": "ui",
+        "reason": "how many differing fields a comparison lists"
+      }
+    },
+    "packages/test-runner/src/persistent-identity.ts": {
+      "MAX_CREDENTIAL_FILE_BYTES": {
+        "class": "wire",
+        "reason": "byte size of the credential file"
+      }
+    },
+    "packages/test-runner/src/person-simulation/asks.ts": {
+      "READ_BOUNDS.timeoutMs": {
+        "class": "timing",
+        "reason": "per-request read timeout"
+      }
+    },
+    "packages/test-runner/src/person-simulation/check-module.ts": {
+      "MAX_CLEAR_MS": {
+        "class": "timing",
+        "reason": "how long the Lab waits for a check or a held press"
+      },
+      "MAX_HOLD_MS": {
+        "class": "timing",
+        "reason": "how long the Lab waits for a check or a held press"
+      },
+      "MAX_TEXT": {
+        "class": "safety",
+        "reason": "input validation: longest accepted check text"
+      }
+    },
+    "packages/test-runner/src/person-simulation/panel-run-control.ts": {
+      "MAX_NOTE": {
+        "class": "safety",
+        "reason": "input validation: longest accepted note"
+      }
+    },
+    "packages/test-runner/src/person-simulation/play-person-check.ts": {
+      "MAX_NOTE": {
+        "class": "safety",
+        "reason": "input validation: longest accepted note"
+      }
+    },
+    "packages/test-runner/src/provider-failure/provider-failure-record.ts": {
+      "PROVIDER_FAILURE_BODY_MAX_CHARS": {
+        "class": "safety",
+        "reason": "refuses to keep a runaway proxy body larger than 64 KiB"
+      }
+    },
+    "packages/test-runner/src/redaction-attestation/leveldb-store/search-leveldb-file.ts": {
+      "DECODE_MAX_BYTES": {
+        "class": "safety",
+        "reason": "resource guard for decoding a store; a larger file is still searched raw"
+      }
+    },
+    "packages/test-runner/src/redaction-attestation/scenario-redaction-literals.ts": {
+      "MINIMUM_LITERAL_LENGTH": {
+        "class": "threshold",
+        "reason": "shortest literal worth scanning for; shorter ones report noise"
+      }
+    },
+    "packages/test-runner/src/run-expectations/extraction/mismatches.ts": {
+      "MAX_FIELDS_PER_RECORD": {
+        "class": "ui",
+        "reason": "how many mismatches are detailed in a report; every one is counted, the data is unchanged"
+      },
+      "MAX_RECORDS_PER_STEP": {
+        "class": "ui",
+        "reason": "how many mismatches are detailed in a report; every one is counted, the data is unchanged"
+      },
+      "MAX_VALUE_CHARACTERS": {
+        "class": "ui",
+        "reason": "how many mismatches are detailed in a report; every one is counted, the data is unchanged"
+      }
+    },
+    "packages/test-runner/src/run-lifecycle/pair-extension.ts": {
+      "CAUSE_MESSAGE_MAX": {
+        "class": "safety",
+        "reason": "bounds an error cause message and token before it is recorded"
+      },
+      "CAUSE_TOKEN_MAX": {
+        "class": "safety",
+        "reason": "bounds an error cause message and token before it is recorded"
+      }
+    },
+    "packages/test-runner/src/run-manifest/repository-changes.ts": {
+      "maxBuffer": {
+        "class": "wire",
+        "reason": "child-process output buffer; an overflow errors"
+      }
+    },
+    "packages/test-runner/src/run-scenario/decision-trace/publishable-tree.ts": {
+      "MAX_DEPTH": {
+        "class": "safety",
+        "reason": "publication screen of a copied decision trace; Core's own trace bounds are mirrored in MAX_STEP_ROWS"
+      },
+      "MAX_RECORD_FIELDS": {
+        "class": "safety",
+        "reason": "publication screen of a copied decision trace; Core's own trace bounds are mirrored in MAX_STEP_ROWS"
+      }
+    },
+    "packages/test-runner/src/run-scenario/extension-control-page.ts": {
+      "MAX_OPEN_ATTEMPTS": {
+        "class": "rule",
+        "reason": "\"the first attempt plus 3 retries\" (user, 2026-10-07), for opening the Lab's control page before a run starts"
+      }
+    },
+    "packages/test-runner/src/run-scenario/extension-start-trace/extension-start-trace.ts": {
+      "MAX_TEXT": {
+        "class": "safety",
+        "reason": "bounds the text of one trace entry"
+      }
+    },
+    "packages/test-runner/src/run-scenario/product-failure.ts": {
+      "MAX_CODE_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted identifier, code, name or text"
+      }
+    },
+    "packages/test-runner/src/run-scenario/ui-review/screen-overlay-text.ts": {
+      "MAX_TEXT": {
+        "class": "safety",
+        "reason": "bounds the text of an overlay record"
+      }
+    },
+    "packages/test-runner/src/run-scenario/window-capture/run-window-capture-helper.ts": {
+      "MAX_OUTPUT_BYTES": {
+        "class": "wire",
+        "reason": "size of the capture helper's output"
+      }
+    },
+    "packages/test-runner/src/scenario-steps/scripted-navigation.ts": {
+      "MAX_PATH_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted URL or path"
+      },
+      "MAX_URL_LENGTH": {
+        "class": "safety",
+        "reason": "input validation: longest accepted URL or path"
+      }
+    },
+    "packages/test-runner/src/secret-keys-ui.ts": {
+      "MAX_RESPONSE_BYTES": {
+        "class": "wire",
+        "reason": "size of a response body read"
+      }
+    },
+    "packages/test-runner/src/secret-leak-attestation.ts": {
+      "ABSOLUTE_LIMITS.maxApprovedPaths": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxApprovedPaths": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxDepth": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxFileBytes": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxFiles": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxTotalBytes": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_RUN_LIMITS.maxDepth": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_RUN_LIMITS.maxFileBytes": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_RUN_LIMITS.maxFiles": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "SECRET_LEAK_ATTESTATION_RUN_LIMITS.maxTotalBytes": {
+        "class": "safety",
+        "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+      },
+      "maxRetries": {
+        "class": "timing",
+        "reason": "retries removal of the staging directory on a transient lock"
+      }
+    },
+    "packages/test-runner/src/sqlite-store-reader/read-sqlite-stores.ts": {
+      "READER_OUTPUT_LIMIT_BYTES": {
+        "class": "wire",
+        "reason": "size of the reader's one-line outcome"
+      }
+    },
+    "packages/test-runner/src/startup-build/domain-setup.ts": {
+      "DOMAIN_SETUP_BOUND.ceilingMs": {
+        "class": "timing",
+        "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+      },
+      "DOMAIN_SETUP_BOUND.quietMs": {
+        "class": "timing",
+        "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+      }
+    },
+    "packages/test-runner/src/startup-build/host-build.ts": {
+      "HOST_BUILD_BOUND.ceilingMs": {
+        "class": "timing",
+        "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+      },
+      "HOST_BUILD_BOUND.quietMs": {
+        "class": "timing",
+        "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+      }
+    },
+    "packages/test-runner/src/trace-inspection/command-timings.ts": {
+      "maxMs": {
+        "class": "numeric",
+        "reason": "initial zero of a measured maximum"
+      }
+    },
+    "packages/test-runner/src/trace-parity/summarize-parity.ts": {
+      "TRACE_PARITY_ROW_CAP": {
+        "class": "ui",
+        "reason": "divergence rows shown in full; every divergence is still counted in the groups"
+      }
+    },
+    "packages/test-runner/src/ui-e2e/assertions/changed-fields.ts": {
+      "limit": {
+        "class": "ui",
+        "reason": "how many changed-field rows a test assertion lists"
+      }
+    },
+    "packages/test-runner/src/ui-e2e/journeys/dataset-judgement.ts": {
+      "limit": {
+        "class": "numeric",
+        "reason": "reads one row to learn the dataset schema; no row data is wanted"
+      }
+    },
+    "packages/test-runner/src/web-flow-exploration.ts": {
+      "MAX_INSTRUCTION_LENGTH": {
+        "class": "wire",
+        "reason": "Core's bound on an instruction and URL length"
+      },
+      "MAX_URL_LENGTH": {
+        "class": "wire",
+        "reason": "Core's bound on an instruction and URL length"
+      }
+    },
+    "packages/test-runner/src/workspace-lock.ts": {
+      "MAX_LOCK_BYTES": {
+        "class": "wire",
+        "reason": "byte size of the lock file"
+      }
+    }
+  }
+}

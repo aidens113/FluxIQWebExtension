@@ -171,11 +171,50 @@ test("Flow adaptation listing fails closed on a cross-scope response", async (t)
   await assert.rejects(() => client.listFlowAdaptations("project.web", "flow.main", "proposed"), /escaped the requested parent Flow/);
 });
 
-test("Flow adaptation listing rejects a truncated bounded page", async (t) => {
-  const client = await mockedClient(t, url => endpoint(url) === "list-flow-adaptations"
-    ? json({ ok: true, payload: { adaptations: [{ adaptationId: "adaptation.pending", projectId: "project.web", flowId: "flow.main", status: "proposed" }], page: { total: 2 } } })
-    : (() => { throw new Error(`unexpected ${url.pathname}`); })());
-  await assert.rejects(() => client.listFlowAdaptations("project.web", "flow.main", "proposed"), /not a complete bounded page/);
+test("every list is read to the end, page by page: no first-page cut", async (t) => {
+  const body = (url: URL, init: RequestInit): Record<string, unknown> => JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
+  const calls: Array<{ endpoint: string; offset?: unknown; cursor?: unknown }> = [];
+  const offsetPage = (rows: unknown[], request: Record<string, unknown>) => {
+    const offset = Number(request.offset ?? 0);
+    const limit = Number(request.limit ?? 100);
+    return { rows: rows.slice(offset, offset + limit), page: { total: rows.length, limit, offset } };
+  };
+  const adaptations = Array.from({ length: 250 }, (_, index) => ({ adaptationId: `adaptation.${index}`, projectId: "project.web", flowId: "flow.main", status: "proposed" }));
+  const runs = Array.from({ length: 130 }, (_, index) => ({ ...summary, runId: `run.${index}` }));
+  const subflows = Array.from({ length: 120 }, (_, index) => ({ projectId: "project.web", flowId: "flow.main", subflowId: `subflow.${index}`, graphFlowId: `flow.graph.${index}`, name: `S${index}`, status: "active", role: "primary" }));
+  const events = Array.from({ length: 5 }, (_, index) => ({ ...event, sequence: index + 1, eventId: `event.${index}` }));
+  const client = await mockedClient(t, (url, init) => {
+    const request = body(url, init);
+    calls.push({ endpoint: endpoint(url), offset: request.offset, cursor: request.cursor });
+    if (endpoint(url) === "list-flow-adaptations") {
+      const { rows, page } = offsetPage(adaptations, request);
+      return json({ ok: true, payload: { adaptations: rows, page } });
+    }
+    if (endpoint(url) === "list-flow-runs") {
+      const { rows, page } = offsetPage(runs, request);
+      return json({ ok: true, payload: { runs: rows, page } });
+    }
+    if (endpoint(url) === "list-flow-subflows") {
+      const { rows, page } = offsetPage(subflows, request);
+      return json({ ok: true, payload: { subflows: rows, page } });
+    }
+    if (endpoint(url) === "get-graph-viewport") {
+      const first = request.cursor === undefined;
+      return json({ ok: true, payload: { page: { graphRevision: 7, nodes: [{ nodeId: first ? "one" : "two", x: 0, y: 0 }], edges: [{ edgeId: first ? "edge.one" : "edge.two" }], nextCursor: first ? "cursor.2" : null, hasMore: first } } });
+    }
+    if (endpoint(url) === "list-flow-run-events") {
+      const first = request.cursor === undefined;
+      return json({ ok: true, payload: { events: first ? events.slice(0, 3) : events.slice(3), nextCursor: first ? "events.2" : null, hasMore: first } });
+    }
+    throw new Error(`unexpected ${url.pathname}`);
+  });
+  assert.equal((await client.listFlowAdaptations("project.web", "flow.main", "proposed")).length, 250, "past the old 100-adaptation first page");
+  assert.equal((await client.listFlowRuns("project.web", "flow.main")).length, 130, "past the old 25-run first page");
+  assert.equal((await client.listFlowSubflows("project.web", "flow.main")).length, 120, "past the old 100-subflow first page");
+  const viewport = await client.getFlowGraphViewport("project.web", "flow.main");
+  assert.deepEqual([viewport.nodeCount, viewport.edgeCount, viewport.nodes.map(node => node.nodeId)], [2, 2, ["one", "two"]], "both viewport pages");
+  assert.equal((await client.listAllRunEvents("project.web", "run.one")).length, 5, "both pages of the run log");
+  assert.ok(calls.some(call => call.endpoint === "list-flow-adaptations" && call.offset === 200));
 });
 
 test("uses only the explicit authorized Core seam for legacy representation migration", async (t) => {

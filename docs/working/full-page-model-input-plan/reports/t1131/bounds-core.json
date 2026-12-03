@@ -1,0 +1,4028 @@
+[
+ {
+  "path": "packages/contracts/src/apps/validation/unique.ts",
+  "line": 4,
+  "key": "maximum",
+  "form": "d"
+ },
+ {
+  "path": "packages/contracts/src/connection/server-credential.ts",
+  "line": 18,
+  "key": "API_KEY_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/connection/server-credential.ts",
+  "line": 19,
+  "key": "TOKEN_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/failure/record.ts",
+  "line": 29,
+  "key": "RUNTIME_FAILURE_RECORD_LIMITS.codeMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/failure/record.ts",
+  "line": 30,
+  "key": "RUNTIME_FAILURE_RECORD_LIMITS.textMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/failure/record.ts",
+  "line": 32,
+  "key": "RUNTIME_FAILURE_RECORD_LIMITS.retryAfterMsMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/data/expression.ts",
+  "line": 72,
+  "key": "DATA_EXPRESSION_LIMITS.maxDepth",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/data/expression.ts",
+  "line": 72,
+  "key": "DATA_EXPRESSION_LIMITS.maxNodes",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/data/expression.ts",
+  "line": 72,
+  "key": "DATA_EXPRESSION_LIMITS.maxMembers",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/data/pipeline.ts",
+  "line": 15,
+  "key": "DATA_PIPELINE_MAX_STEPS",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/flow/fluxnode-name.ts",
+  "line": 17,
+  "key": "FLUXNODE_NAME_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/flow/path.ts",
+  "line": 13,
+  "key": "FLOW_PATH_LIMITS.maxSegments",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/flow/path.ts",
+  "line": 13,
+  "key": "FLOW_PATH_LIMITS.maxSegmentLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/flow/path.ts",
+  "line": 13,
+  "key": "FLOW_PATH_LIMITS.maxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/json/value.ts",
+  "line": 11,
+  "key": "JSON_VALUE_MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/overrides/limits.ts",
+  "line": 5,
+  "key": "FLUXNODE_OVERRIDE_LIMITS.promptAppendMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/overrides/limits.ts",
+  "line": 6,
+  "key": "FLUXNODE_OVERRIDE_LIMITS.promptReplaceMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/overrides/limits.ts",
+  "line": 7,
+  "key": "FLUXNODE_OVERRIDE_LIMITS.toolAppendMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/overrides/limits.ts",
+  "line": 8,
+  "key": "FLUXNODE_OVERRIDE_LIMITS.toolReplaceMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/overrides/limits.ts",
+  "line": 9,
+  "key": "FLUXNODE_OVERRIDE_LIMITS.criterionMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/overrides/limits.ts",
+  "line": 10,
+  "key": "FLUXNODE_OVERRIDE_LIMITS.criteriaMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/overrides/limits.ts",
+  "line": 11,
+  "key": "FLUXNODE_OVERRIDE_LIMITS.totalTextMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/spec/definition.ts",
+  "line": 17,
+  "key": "FLUXNODE_SPEC_LIMITS.goalMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/spec/definition.ts",
+  "line": 17,
+  "key": "FLUXNODE_SPEC_LIMITS.startMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/spec/definition.ts",
+  "line": 17,
+  "key": "FLUXNODE_SPEC_LIMITS.usesMax",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/spec/options.ts",
+  "line": 9,
+  "key": "FLUXNODE_MIN_RETRIES",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/spec/options.ts",
+  "line": 12,
+  "key": "FLUXNODE_DEFAULT_BUDGET_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/type-schema/secret-min-length.ts",
+  "line": 6,
+  "key": "JSON_TYPE_SECRET_MIN_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/type-schema/type-schema.ts",
+  "line": 86,
+  "key": "JSON_TYPE_SCHEMA_LIMITS.maxDepth",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/type-schema/type-schema.ts",
+  "line": 87,
+  "key": "JSON_TYPE_SCHEMA_LIMITS.maxSchemas",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/type-schema/type-schema.ts",
+  "line": 88,
+  "key": "JSON_TYPE_SCHEMA_LIMITS.maxProperties",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/type-schema/type-schema.ts",
+  "line": 89,
+  "key": "JSON_TYPE_SCHEMA_LIMITS.maxEnumValues",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/type-schema/type-schema.ts",
+  "line": 90,
+  "key": "JSON_TYPE_SCHEMA_LIMITS.maxAlternatives",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/fluxnode/type-schema/type-schema.ts",
+  "line": 91,
+  "key": "JSON_TYPE_SCHEMA_LIMITS.maxTextLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/humanness/bounds.ts",
+  "line": 8,
+  "key": "HUMANNESS_MIN",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/humanness/bounds.ts",
+  "line": 9,
+  "key": "HUMANNESS_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/iam/frn/frn.ts",
+  "line": 24,
+  "key": "FRN_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/iam/policy/condition/block.ts",
+  "line": 7,
+  "key": "IAM_CONDITION_MAX_VALUES",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/iam/policy/document.ts",
+  "line": 9,
+  "key": "IAM_POLICY_MAX_STATEMENTS",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/iam/policy/statement.ts",
+  "line": 6,
+  "key": "IAM_STATEMENT_MAX_ENTRIES",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/platform/connect/client.ts",
+  "line": 22,
+  "key": "FLUXIQ_CONNECT_LIMITS.authorizationCodeTtlMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/platform/connect/client.ts",
+  "line": 23,
+  "key": "FLUXIQ_CONNECT_LIMITS.referenceCodeTtlMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/platform/connect/client.ts",
+  "line": 24,
+  "key": "FLUXIQ_CONNECT_LIMITS.referenceCodeLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/platform/connect/client.ts",
+  "line": 25,
+  "key": "FLUXIQ_CONNECT_LIMITS.maxPendingReferenceCodesPerIp",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/platform/connect/client.ts",
+  "line": 26,
+  "key": "FLUXIQ_CONNECT_LIMITS.maxPendingReferenceCodes",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/platform/connect/client.ts",
+  "line": 27,
+  "key": "FLUXIQ_CONNECT_LIMITS.credentialLifetimeMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/platform/connect/client.ts",
+  "line": 28,
+  "key": "FLUXIQ_CONNECT_LIMITS.previousCredentialGraceMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/platform/connect/client.ts",
+  "line": 29,
+  "key": "FLUXIQ_CONNECT_LIMITS.maxConnectedClientsPerAccount",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/platform/discovery/discovery-document.ts",
+  "line": 9,
+  "key": "FLUXIQ_DISCOVERY_MAX_AGE_SECONDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/platform/model-keys/model-access.ts",
+  "line": 47,
+  "key": "MAX_MESSAGE_CHARS",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/platform/url/public-url.ts",
+  "line": 10,
+  "key": "PUBLIC_URL_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/platform/url/same-origin-path.ts",
+  "line": 5,
+  "key": "SAME_ORIGIN_PATH_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/dataset.ts",
+  "line": 14,
+  "key": "AUTOMATION_STUDIO_RUN_DATASET_EXPORT_LIMITS.inlineMaxRows",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/dataset.ts",
+  "line": 15,
+  "key": "AUTOMATION_STUDIO_RUN_DATASET_EXPORT_LIMITS.inlineMaxBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/output.ts",
+  "line": 13,
+  "key": "AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS.labelMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/output.ts",
+  "line": 15,
+  "key": "AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS.recordsPathMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/output.ts",
+  "line": 16,
+  "key": "AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS.recordsPathMaxSegments",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/output.ts",
+  "line": 18,
+  "key": "AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS.maxRecordsDefault",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/output.ts",
+  "line": 20,
+  "key": "AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS.maxRecordsCeiling",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/output.ts",
+  "line": 22,
+  "key": "AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS.rowMaxBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/output.ts",
+  "line": 24,
+  "key": "AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS.jsonCellMaxDepth",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/output.ts",
+  "line": 26,
+  "key": "AUTOMATION_STUDIO_RECORD_OUTPUT_LIMITS.maxRowsPerDatasetPerRun",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/process/processing-vocabulary.ts",
+  "line": 20,
+  "key": "AUTOMATION_STUDIO_RECORD_PROCESSING_LIMITS.maxSortKeys",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/process/processing-vocabulary.ts",
+  "line": 23,
+  "key": "AUTOMATION_STUDIO_RECORD_PROCESSING_LIMITS.limitCeiling",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/process/processing-vocabulary.ts",
+  "line": 25,
+  "key": "AUTOMATION_STUDIO_RECORD_PROCESSING_LIMITS.minRowsDefault",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/process/read-date.ts",
+  "line": 47,
+  "key": "min",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/process/read-date.ts",
+  "line": 47,
+  "key": "mins",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/schema.ts",
+  "line": 25,
+  "key": "AUTOMATION_STUDIO_RECORD_SCHEMA_LIMITS.maxFields",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/record-sets/schema.ts",
+  "line": 30,
+  "key": "AUTOMATION_STUDIO_RECORD_SCHEMA_LIMITS.labelMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/task-attempts/limits.ts",
+  "line": 10,
+  "key": "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.wordsMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/task-attempts/limits.ts",
+  "line": 12,
+  "key": "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.nameMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/task-attempts/limits.ts",
+  "line": 14,
+  "key": "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.answerMaxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/task-attempts/limits.ts",
+  "line": 16,
+  "key": "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.previewMaxRows",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/task-attempts/limits.ts",
+  "line": 18,
+  "key": "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.previewMaxBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/task-attempts/limits.ts",
+  "line": 20,
+  "key": "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.previewCellMaxDepth",
+  "form": "c"
+ },
+ {
+  "path": "packages/contracts/src/task-attempts/limits.ts",
+  "line": 22,
+  "key": "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.establishedZeroModelRuns",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/action-progress/reading.ts",
+  "line": 12,
+  "key": "MAX_SECONDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/audit-log.ts",
+  "line": 7,
+  "key": "CLIENT_GATEWAY_DEFAULT_AUDIT_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/command-ledger/controller.ts",
+  "line": 7,
+  "key": "ClientGatewayCommandLedgerController.HASH_LIMIT_BYTES",
+  "form": "b"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/command-ledger/controller.ts",
+  "line": 8,
+  "key": "ClientGatewayCommandLedgerController.HASH_MAX_DEPTH",
+  "form": "b"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/command-ledger/controller.ts",
+  "line": 9,
+  "key": "ClientGatewayCommandLedgerController.HASH_MAX_NODES",
+  "form": "b"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/command-ledger/unsent-refusal.ts",
+  "line": 7,
+  "key": "maxBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/command-ledger/unsent-refusal.ts",
+  "line": 7,
+  "key": "maxDepth",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/command-ledger/unsent-refusal.ts",
+  "line": 7,
+  "key": "maxNodes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/command-reconcile/allowance.ts",
+  "line": 15,
+  "key": "COMMAND_RECONCILE_ALLOWANCE_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/project-focus/conversation-delivery.ts",
+  "line": 49,
+  "key": "RETRY_WAIT_CEILING_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/security/pairing-limits.ts",
+  "line": 13,
+  "key": "CLIENT_GATEWAY_DEFAULT_PAIRING_LIMITS.total",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/sessions.ts",
+  "line": 26,
+  "key": "MAX_UNOWNED_ENDED_SESSIONS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/service/views.ts",
+  "line": 11,
+  "key": "MAX_SUMMARY_PAGE_SIZE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/trace-replay/session-references/evaluation.ts",
+  "line": 60,
+  "key": "bound",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/client-gateway/trace-replay/walk/walk.ts",
+  "line": 42,
+  "key": "MAX_SETTLE_TURNS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/components/automation/control-flow/for-each.ts",
+  "line": 63,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/components/automation/control-flow/repeat.ts",
+  "line": 54,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/components/automation/data/write-records.ts",
+  "line": 13,
+  "key": "MAXIMUM_ROW_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/components/automation/data/write-records.ts",
+  "line": 15,
+  "key": "NAMED_FIELDS_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/components/automation/database/update.ts",
+  "line": 25,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/components/automation/parameter-bindings.ts",
+  "line": 13,
+  "key": "MAXIMUM_PARAMETER_VALUE_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/components/automation/policy/recovery.ts",
+  "line": 31,
+  "key": "maxAttempts",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/data-graph/execution/run.ts",
+  "line": 82,
+  "key": "maxAttempts",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/defensive/output-reads.ts",
+  "line": 14,
+  "key": "MAXIMUM_BINDING_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/defensive/retry-hint.ts",
+  "line": 11,
+  "key": "AUTOMATION_STUDIO_MAX_RETRY_HINT_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/defensive/retry-wait.ts",
+  "line": 10,
+  "key": "AUTOMATION_STUDIO_MAX_RETRY_WAIT_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/defensive/retry-wait.ts",
+  "line": 23,
+  "key": "AUTOMATION_STUDIO_MAX_NODE_RETRY_WAIT_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/defensive/retry-wait.ts",
+  "line": 31,
+  "key": "ALLOWANCES_SIZED_FOR_RETRIES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/defensive/thrown-error.ts",
+  "line": 62,
+  "key": "MAXIMUM_CAUSE_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/executed-locations/locations.ts",
+  "line": 33,
+  "key": "MAXIMUM_FRAME_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/frames/call-subflow.ts",
+  "line": 91,
+  "key": "maxAttempts",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/frames/part-pin.ts",
+  "line": 14,
+  "key": "AUTOMATION_STUDIO_PART_CALL_MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/graph-navigation/start-node.ts",
+  "line": 10,
+  "key": "NAMED_NODE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/iteration-allowance.ts",
+  "line": 21,
+  "key": "AUTOMATION_STUDIO_MAX_STEPS_WITHOUT_PROGRESS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/lifecycle-run/body-inputs.ts",
+  "line": 20,
+  "key": "MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/lifecycle-run/dispatch/records.ts",
+  "line": 22,
+  "key": "SUBJECT_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/lifecycle/graph-registrations.ts",
+  "line": 68,
+  "key": "maxRuns",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/node-execution/obstruction/read.ts",
+  "line": 16,
+  "key": "RETRY_AFTER_MAX_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/node-execution/opaque-ref.ts",
+  "line": 15,
+  "key": "REF_MAX_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/node-execution/opaque-ref.ts",
+  "line": 18,
+  "key": "REF_MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/node-execution/shared-inputs.ts",
+  "line": 34,
+  "key": "SHARED_TEXT_MIN_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/node-execution/whole-inputs.ts",
+  "line": 5,
+  "key": "MAXIMUM_ANSWER_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/pacing/announced-wait.ts",
+  "line": 7,
+  "key": "AUTOMATION_STUDIO_ANNOUNCED_WAIT_MIN_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/pacing/pace-keeper.ts",
+  "line": 53,
+  "key": "AUTOMATION_STUDIO_MAX_LEARNED_PACE_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/records/read/list-key.ts",
+  "line": 12,
+  "key": "MAX_LIST_KEY_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/records/summary.ts",
+  "line": 52,
+  "key": "MAXIMUM_SUMMARY_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/repeat-progress/no-progress.ts",
+  "line": 54,
+  "key": "AUTOMATION_STUDIO_REPEAT_NO_PROGRESS_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/retry-policy.ts",
+  "line": 50,
+  "key": "maxAttempts",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/state-routing/optional-not-shown.ts",
+  "line": 72,
+  "key": "ceilingMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/state-routing/progress-guard.ts",
+  "line": 15,
+  "key": "AUTOMATION_STUDIO_STATE_ROUTE_RETURN_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/step-loop/incident-repair.ts",
+  "line": 164,
+  "key": "max",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/step-skip/not-run-said.ts",
+  "line": 16,
+  "key": "LABEL_CAP",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/target-reacquire/lineage.ts",
+  "line": 34,
+  "key": "MAXIMUM_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/trace/withholding.ts",
+  "line": 81,
+  "key": "MAXIMUM_WITHHOLDING_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/trace/withholding.ts",
+  "line": 236,
+  "key": "MAXIMUM_INPUT_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/automation/transitions/recorded.ts",
+  "line": 38,
+  "key": "AUTOMATION_STUDIO_READINESS_CAP_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/engine/index.ts",
+  "line": 173,
+  "key": "maxSteps",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/fixtures/flow-expansion.ts",
+  "line": 130,
+  "key": "maxInterventionsPerRun",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/fixtures/flow-expansion.ts",
+  "line": 131,
+  "key": "maxEstimatedCostUsdPerRun",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/fixtures/large-project.ts",
+  "line": 213,
+  "key": "maxInterventionsPerRun",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/fixtures/large-project.ts",
+  "line": 214,
+  "key": "maxEstimatedCostUsdPerRun",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/fixtures/recorded-task.ts",
+  "line": 282,
+  "key": "maxAttempts",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/fixtures/recorded-task.ts",
+  "line": 283,
+  "key": "maxRecoveryAttempts",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/flow-size/flow-size-settings.ts",
+  "line": 30,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/flow-size/flow-size-settings.ts",
+  "line": 36,
+  "key": "maximum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/flows.ts",
+  "line": 213,
+  "key": "minimumStabilityScore",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/flows.ts",
+  "line": 229,
+  "key": "maxCostUsdPerTrainingWindow",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/run-cost-ceiling/run-cost-ceiling-env.ts",
+  "line": 5,
+  "key": "AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_DEFAULT_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/run-cost-ceiling/run-cost-ceiling-env.ts",
+  "line": 6,
+  "key": "AUTOMATION_STUDIO_LLM_TEST_RUN_COST_CEILING_DEFAULT_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/run-cost-ceiling/run-cost-ceiling-env.ts",
+  "line": 7,
+  "key": "AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_MAX_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/validation/adaptation.ts",
+  "line": 11,
+  "key": "VALIDATION_BASIS_MAX_ENTRIES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/validation/adaptation.ts",
+  "line": 12,
+  "key": "ORIGIN_ID_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/validation/adaptation.ts",
+  "line": 13,
+  "key": "ORIGIN_SIGNATURE_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/validation/adaptation.ts",
+  "line": 14,
+  "key": "ORIGIN_MAX_INSTRUCTION_IDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/validation/adaptation.ts",
+  "line": 15,
+  "key": "DETERMINISTIC_PATH_ID_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/authoring/model/validation/adaptation.ts",
+  "line": 16,
+  "key": "DETERMINISTIC_PATH_LABEL_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/executable/adaptation/contracts.ts",
+  "line": 5,
+  "key": "AUTOMATION_STUDIO_NODE_ADAPTATION_IDS_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/executable/adaptation/ids.ts",
+  "line": 5,
+  "key": "ADAPTATION_ID_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/executable/outline/edit/value-edit.ts",
+  "line": 16,
+  "key": "MOST_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/flows/executable/outline/graph/binding-paths.ts",
+  "line": 6,
+  "key": "MAXIMUM_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/composite-execution/owner.ts",
+  "line": 67,
+  "key": "maxAttempts",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/panel-capabilities/parse.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_PANEL_CAPABILITY_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/run-control/run-controller.ts",
+  "line": 40,
+  "key": "MAX_TEXT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service.ts",
+  "line": 557,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service.ts",
+  "line": 1035,
+  "key": "maxAttempts",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/adaptations/unit-repair-apply.ts",
+  "line": 87,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/apply-proven/apply-proven.ts",
+  "line": 38,
+  "key": "minX",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/apply-proven/apply-proven.ts",
+  "line": 38,
+  "key": "minY",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/apply-proven/apply-proven.ts",
+  "line": 38,
+  "key": "maxX",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/apply-proven/apply-proven.ts",
+  "line": 38,
+  "key": "maxY",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/apply-proven/apply-proven.ts",
+  "line": 63,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/attempt-store/locator.ts",
+  "line": 26,
+  "key": "KEPT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/attempt-store/store.ts",
+  "line": 39,
+  "key": "KEPT_ATTEMPTS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/caller/options.ts",
+  "line": 17,
+  "key": "MOST_KEY_CHARS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/caller/options.ts",
+  "line": 19,
+  "key": "MOST_BUDGET_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/caller/scope-rule.ts",
+  "line": 20,
+  "key": "MOST_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/caller/scope-rule.ts",
+  "line": 21,
+  "key": "MOST_STRINGS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/chat-permission/store.ts",
+  "line": 32,
+  "key": "KEPT_NEEDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/flow-run/input-bound-steps.ts",
+  "line": 33,
+  "key": "MOST_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/flow-run/input-valued-steps.ts",
+  "line": 18,
+  "key": "MOST_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/flow-run/stopped-note.ts",
+  "line": 14,
+  "key": "MOST_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/loop-signal/told-fresh-round.ts",
+  "line": 17,
+  "key": "MOST_TOLD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/offline-engine/zero-calls.ts",
+  "line": 22,
+  "key": "ceilingUsd",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/result-feed/feed.ts",
+  "line": 312,
+  "key": "kept",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/result-feed/list-move.ts",
+  "line": 25,
+  "key": "MAX_LIST_KEY_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/result-feed/list-move.ts",
+  "line": 27,
+  "key": "MAX_SAID_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/result-feed/list-move.ts",
+  "line": 28,
+  "key": "MAX_PLACE_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/result-feed/list-pager.ts",
+  "line": 19,
+  "key": "MAX_LIST_KEY_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/screened-note.ts",
+  "line": 7,
+  "key": "MAX_CHARS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/store.ts",
+  "line": 30,
+  "key": "KEPT_NOTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/store.ts",
+  "line": 31,
+  "key": "KEPT_ATTEMPTS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/store.ts",
+  "line": 32,
+  "key": "KEPT_INDEX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/store.ts",
+  "line": 33,
+  "key": "KEPT_FLOW_BASES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/trail/held.ts",
+  "line": 25,
+  "key": "MOST_HELD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/witnesses/before-readings.ts",
+  "line": 18,
+  "key": "MOST_HELD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/answer-first/witnesses/carried-evidence.ts",
+  "line": 15,
+  "key": "MOST_HELD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/candidate-failure/refusal-codes.ts",
+  "line": 31,
+  "key": "MAX_ISSUES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/candidate-trial/landed-acts.ts",
+  "line": 338,
+  "key": "MAX_LOCATION",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/candidate-trial/target-on-page.ts",
+  "line": 82,
+  "key": "NEAR_MISS_MIN_SCORE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/candidate-trial/target-on-page.ts",
+  "line": 85,
+  "key": "NEAR_MISS_MIN_LEAD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/conversation-requests/on-screen.ts",
+  "line": 4,
+  "key": "START_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/conversation-requests/thread-of-request.ts",
+  "line": 31,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/datasets/export-encoder.ts",
+  "line": 43,
+  "key": "footerMaxBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/datasets/run-datasets.ts",
+  "line": 310,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/flow-bootstrap-commands/evidence-trace.ts",
+  "line": 157,
+  "key": "MAX_ROW_AMENDMENT_REFUSALS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/flow-bootstrap-commands/instruction-inventory.ts",
+  "line": 15,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/flows/graph-patch.ts",
+  "line": 51,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/flows/store.ts",
+  "line": 56,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/flows/subflow-migration.ts",
+  "line": 43,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/act-scope/pipeline-source-of.ts",
+  "line": 20,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/create-fluxnode-service.ts",
+  "line": 312,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/events/person-sink.ts",
+  "line": 19,
+  "key": "MOST_REASON",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/events/sanitise.ts",
+  "line": 6,
+  "key": "FLUXNODE_MOST_LABEL",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/events/sanitise.ts",
+  "line": 7,
+  "key": "FLUXNODE_MOST_PERSON_TEXT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/evidence/dataset-evidence.ts",
+  "line": 66,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/outputs/shaped-outputs.ts",
+  "line": 35,
+  "key": "MOST_LINEAGE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/pin/pins.ts",
+  "line": 33,
+  "key": "KEPT_PROPOSALS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/datasets.ts",
+  "line": 7,
+  "key": "MOST_HELD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/result.ts",
+  "line": 8,
+  "key": "MOST_LINEAGE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/result.ts",
+  "line": 9,
+  "key": "MOST_DATASETS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/run-fluxnode-pipeline.ts",
+  "line": 29,
+  "key": "MOST_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/sdk-port.ts",
+  "line": 6,
+  "key": "MOST_RECORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/result-of.ts",
+  "line": 39,
+  "key": "MOST_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/run-store/project-store.ts",
+  "line": 20,
+  "key": "KEPT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/secrets/secret-defaults.ts",
+  "line": 4,
+  "key": "MOST_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/fluxnode/target-of.ts",
+  "line": 27,
+  "key": "MOST_BUDGET_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/input-basis/store.ts",
+  "line": 47,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/instruction-led/recording-steps.ts",
+  "line": 24,
+  "key": "LABEL_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/instruction-led/recording-steps.ts",
+  "line": 25,
+  "key": "KIND_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/pipelines/types.ts",
+  "line": 74,
+  "key": "PIPELINE_LINEAGE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/project-parts/get.ts",
+  "line": 13,
+  "key": "MAX_CALL_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/project-parts/list.ts",
+  "line": 18,
+  "key": "DEFAULT_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/project-parts/list.ts",
+  "line": 19,
+  "key": "MAX_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/session-listing/candidate-trial.ts",
+  "line": 10,
+  "key": "MAX_SCALAR_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/session-listing/filter.ts",
+  "line": 13,
+  "key": "AUTOMATION_STUDIO_RUNTIME_SESSION_PAGE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/session-listing/filter.ts",
+  "line": 37,
+  "key": "MAX_ID_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/summaries/frame-attempts.ts",
+  "line": 34,
+  "key": "MAX_ID_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/summaries/skipped.ts",
+  "line": 19,
+  "key": "MAX_ROW_CHARS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/service/summaries/store.ts",
+  "line": 123,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-certification.ts",
+  "line": 367,
+  "key": "maxAppendP95Ms",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-certification.ts",
+  "line": 369,
+  "key": "maxRetainedHeapMiB",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-certification.ts",
+  "line": 369,
+  "key": "maxSingleTaskMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-certification.ts",
+  "line": 370,
+  "key": "elapsedBudgetMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-certification.ts",
+  "line": 370,
+  "key": "payloadBudgetBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-fixtures.ts",
+  "line": 225,
+  "key": "maxBatchSize",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-graph-store.ts",
+  "line": 27,
+  "key": "minX",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-graph-store.ts",
+  "line": 27,
+  "key": "minY",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-graph-store.ts",
+  "line": 27,
+  "key": "maxX",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-graph-store.ts",
+  "line": 27,
+  "key": "maxY",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/automation-service/testing/scale-graph-store.ts",
+  "line": 27,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/environments/evidence/show-more/tool.ts",
+  "line": 21,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/canonical-authority/whole-sql.ts",
+  "line": 74,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/ownership/owner-records.ts",
+  "line": 7,
+  "key": "MAX_PROJECT_ID_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/paging.ts",
+  "line": 4,
+  "key": "AUTOMATION_STUDIO_DEFAULT_PAGE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/paging.ts",
+  "line": 5,
+  "key": "AUTOMATION_STUDIO_MAX_PAGE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/adaptation-store.ts",
+  "line": 661,
+  "key": "FAILURE_SIGNATURE_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/administration.ts",
+  "line": 260,
+  "key": "limit",
+  "form": "d"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/change-feed-retention/policy.ts",
+  "line": 18,
+  "key": "keepMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/change-feed-retention/policy.ts",
+  "line": 19,
+  "key": "keepRows",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/compiled-plan-store.ts",
+  "line": 77,
+  "key": "maxCachedBytes",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/content-address/keyring.ts",
+  "line": 30,
+  "key": "MAX_FIELD_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/content-reseal/reseal.ts",
+  "line": 67,
+  "key": "MAX_BATCH_SIZE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/content-reseal/reseal.ts",
+  "line": 69,
+  "key": "MAX_PASSES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/content-store.ts",
+  "line": 499,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/dataset-occurrences/store.ts",
+  "line": 49,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/event-chunk-store.ts",
+  "line": 52,
+  "key": "maxEvents",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/event-chunk-store.ts",
+  "line": 57,
+  "key": "maxBytes",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/event-stream-writer.ts",
+  "line": 65,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/flow-resource-repository.ts",
+  "line": 460,
+  "key": "maxRevision",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/gateway-trace-chunk-codec/chunk-bounds.ts",
+  "line": 19,
+  "key": "GATEWAY_TRACE_CHUNK_BOUNDS.inlineBelowBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/gateway-trace-chunk-codec/chunk-bounds.ts",
+  "line": 21,
+  "key": "GATEWAY_TRACE_CHUNK_BOUNDS.minBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/gateway-trace-chunk-codec/chunk-bounds.ts",
+  "line": 23,
+  "key": "GATEWAY_TRACE_CHUNK_BOUNDS.averageBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/gateway-trace-chunk-codec/chunk-bounds.ts",
+  "line": 25,
+  "key": "GATEWAY_TRACE_CHUNK_BOUNDS.maxBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/gateway-trace-chunk-codec/chunk-bounds.ts",
+  "line": 27,
+  "key": "GATEWAY_TRACE_CHUNK_BOUNDS.strictMask",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/gateway-trace-chunk-codec/chunk-bounds.ts",
+  "line": 29,
+  "key": "GATEWAY_TRACE_CHUNK_BOUNDS.looseMask",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/gateway-trace-rekey/budget.ts",
+  "line": 7,
+  "key": "MAX_BATCH_SIZE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/graph-store.ts",
+  "line": 11,
+  "key": "AUTOMATION_STUDIO_GRAPH_VIEWPORT_NODE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/graph-store.ts",
+  "line": 444,
+  "key": "minX",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/graph-store.ts",
+  "line": 444,
+  "key": "minY",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/graph-store.ts",
+  "line": 444,
+  "key": "maxX",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/graph-store.ts",
+  "line": 444,
+  "key": "maxY",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/migration-cutover.ts",
+  "line": 297,
+  "key": "maxFiles",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/migration-cutover.ts",
+  "line": 522,
+  "key": "maxEvents",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/object-repository.ts",
+  "line": 343,
+  "key": "limit",
+  "form": "d"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/parts/store.ts",
+  "line": 34,
+  "key": "MAX_PAGE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/recording-stream/projection.ts",
+  "line": 27,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/recording-stream/store.ts",
+  "line": 19,
+  "key": "maxEvents",
+  "form": "d"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/recording-stream/store.ts",
+  "line": 166,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/retention-store.ts",
+  "line": 38,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/reusable-llm-context-digest/rekey.ts",
+  "line": 49,
+  "key": "MAX_BATCH_SIZE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/reusable-llm-context-store.ts",
+  "line": 17,
+  "key": "AUTOMATION_STUDIO_REUSABLE_LLM_CONTEXT_MAX_TTL_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/reusable-llm-context-store.ts",
+  "line": 19,
+  "key": "MAX_TAGS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/reusable-llm-context-store.ts",
+  "line": 20,
+  "key": "MAX_SOURCE_IDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/reusable-llm-context-store.ts",
+  "line": 22,
+  "key": "MAX_JSON_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/reusable-llm-context-store.ts",
+  "line": 240,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/run-dataset-store.ts",
+  "line": 105,
+  "key": "STREAM_READ_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/run-dataset-store.ts",
+  "line": 106,
+  "key": "AUDIT_LIST_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/run-dataset-store.ts",
+  "line": 108,
+  "key": "SEARCH_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/run-dataset-store.ts",
+  "line": 109,
+  "key": "NODE_KEY_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/run-dataset-store.ts",
+  "line": 110,
+  "key": "BATCH_KEY_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/runtime-stream-store.ts",
+  "line": 291,
+  "key": "maxEvents",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/runtime-stream-store.ts",
+  "line": 312,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/statement-cache.ts",
+  "line": 10,
+  "key": "MAX_CACHED_STATEMENTS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/ui-cache-store.ts",
+  "line": 6,
+  "key": "AUTOMATION_STUDIO_UI_CACHE_MAX_BATCH_ENTRIES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/ui-cache-store.ts",
+  "line": 7,
+  "key": "AUTOMATION_STUDIO_UI_CACHE_MAX_ENTRY_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/ui-cache-store.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_UI_CACHE_MAX_KEY_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/automation/project/ui-cache-store.ts",
+  "line": 178,
+  "key": "limit",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/framework/persistence/program-state/state-root.ts",
+  "line": 6,
+  "key": "CACHE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/commerce/runtime/cloud-admission-service.ts",
+  "line": 79,
+  "key": "limit",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/custody/keyring/windows-protection.ts",
+  "line": 7,
+  "key": "maxBuffer",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/iam/audit/buffered-sink.ts",
+  "line": 5,
+  "key": "DEFAULT_MAX_ROWS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/iam/audit/buffered-sink.ts",
+  "line": 6,
+  "key": "DEFAULT_RETAINED_ROWS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/iam/audit/store.ts",
+  "line": 10,
+  "key": "DEFAULT_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/iam/audit/store.ts",
+  "line": 12,
+  "key": "MAX_DECIMAL_REQUEST_ID",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/iam/catalog/generate-iam-action-catalog.ts",
+  "line": 9,
+  "key": "MAX_SOURCES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/iam/store/limits/max-attached-policies.ts",
+  "line": 2,
+  "key": "IAM_MAX_ATTACHED_POLICIES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/iam/store/limits/max-policy-versions.ts",
+  "line": 2,
+  "key": "IAM_MAX_POLICY_VERSIONS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/panel/brand/check-panel-brand-contrast.ts",
+  "line": 5,
+  "key": "TEXT_MINIMUM",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/panel/brand/check-panel-brand-contrast.ts",
+  "line": 6,
+  "key": "FOCUS_MINIMUM",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts",
+  "line": 5,
+  "key": "LOCAL_LIMITS.maxFrameBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts",
+  "line": 5,
+  "key": "LOCAL_LIMITS.pendingPairingsTotal",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts",
+  "line": 6,
+  "key": "HOSTED_LIMITS.maxFrameBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts",
+  "line": 6,
+  "key": "HOSTED_LIMITS.helloDeadlineMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts",
+  "line": 6,
+  "key": "HOSTED_LIMITS.messagesPerSecond",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts",
+  "line": 6,
+  "key": "HOSTED_LIMITS.messageBurst",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts",
+  "line": 6,
+  "key": "HOSTED_LIMITS.pendingPairingsPerAddress",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts",
+  "line": 6,
+  "key": "HOSTED_LIMITS.pendingPairingsTotal",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/provisioning/context/is-weak-password.ts",
+  "line": 2,
+  "key": "MINIMUM_PASSWORD_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/provisioning/context/is-weak-password.ts",
+  "line": 5,
+  "key": "MAXIMUM_PASSWORD_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/provisioning/service/input-issues.ts",
+  "line": 13,
+  "key": "MAX_ISSUES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/provisioning/service/input-issues.ts",
+  "line": 14,
+  "key": "MAX_PATH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/platform/provisioning/service/input-issues.ts",
+  "line": 15,
+  "key": "MAX_MESSAGE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/_shared/assistant/tool-name.ts",
+  "line": 2,
+  "key": "ASSISTANT_TOOL_NAME_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/_shared/iam/id-segment.ts",
+  "line": 7,
+  "key": "HEX_MAX_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/_shared/iam/program-iam-gate.ts",
+  "line": 57,
+  "key": "CACHE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/_shared/password-kdf/kdf-salt.ts",
+  "line": 4,
+  "key": "MAX_KDF_SALT_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/_shared/password-kdf/kdf-salt.ts",
+  "line": 6,
+  "key": "MAX_KDF_SALT_TEXT_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/_shared/runtime.ts",
+  "line": 189,
+  "key": "SERVICE_ENDED_SESSION_MAX_AGE_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/automation-studio/api/handlers/runtime-sessions.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_RUNTIME_SESSION_LISTING_MAX_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/automation-studio/api/handlers/task/project-tasks.ts",
+  "line": 26,
+  "key": "TITLE_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/automation-studio/api/handlers/task/project-tasks.ts",
+  "line": 27,
+  "key": "DEFAULT_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/automation-studio/api/handlers/task/project-tasks.ts",
+  "line": 28,
+  "key": "MAX_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/background-tasks/runtime/service.ts",
+  "line": 251,
+  "key": "limit",
+  "form": "d"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/compute-control/runtime/service.ts",
+  "line": 76,
+  "key": "limit",
+  "form": "d"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/database-manager/runtime/service.ts",
+  "line": 169,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/deployment-sync/runtime/service.ts",
+  "line": 304,
+  "key": "maxBuffer",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/identity-access/runtime/sessions/credential-attempts.ts",
+  "line": 15,
+  "key": "MAX_FAILURES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/secret-keys/api/model-key-endpoints.ts",
+  "line": 21,
+  "key": "MAX_NAME_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/secret-keys/runtime/held-keys.ts",
+  "line": 7,
+  "key": "MAX_TIMER_DELAY_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/secret-keys/runtime/model-key-settings.ts",
+  "line": 9,
+  "key": "MAX_MODEL_ID_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/secret-keys/runtime/service.ts",
+  "line": 94,
+  "key": "MAX_SECRET_REVEAL_AUTHORIZATION_TTL_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/programs/secret-keys/runtime/unlocks/credential-unlocks.ts",
+  "line": 47,
+  "key": "SESSIONS_ENDED_REMEMBERED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/cross-check.ts",
+  "line": 61,
+  "key": "MAX_QUOTE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/declaration.ts",
+  "line": 176,
+  "key": "MAX_NAME_INPUT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/instructed.ts",
+  "line": 69,
+  "key": "MAX_QUOTE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/instructed.ts",
+  "line": 70,
+  "key": "MIN_QUOTE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/instructed.ts",
+  "line": 169,
+  "key": "minItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/instructed.ts",
+  "line": 170,
+  "key": "maxItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/instruction-route/schema.ts",
+  "line": 14,
+  "key": "AUTOMATION_STUDIO_INSTRUCTION_ROUTE_MAX_WAYPOINTS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/instruction-route/schema.ts",
+  "line": 24,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permission-requests/instruction-route/schema.ts",
+  "line": 27,
+  "key": "minItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permissions/request.ts",
+  "line": 91,
+  "key": "AUTOMATION_STUDIO_ACTION_PERMISSION_CONTROL_NAME_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permissions/request.ts",
+  "line": 96,
+  "key": "MAX_INSTRUCTION_IDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/action-permissions/request.ts",
+  "line": 97,
+  "key": "MAX_SENTENCE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/limits.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_ACTIVITY_LIMITS.label",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/limits.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_ACTIVITY_LIMITS.title",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/limits.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_ACTIVITY_LIMITS.text",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/limits.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_ACTIVITY_LIMITS.recent",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/limits.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_ACTIVITY_LIMITS.statusText",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/limits.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_ACTIVITY_LIMITS.statusSeconds",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/project-card-bounds.ts",
+  "line": 24,
+  "key": "LIMITS.text",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/project-card-bounds.ts",
+  "line": 24,
+  "key": "LIMITS.reason",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/project-card-bounds.ts",
+  "line": 24,
+  "key": "LIMITS.entries",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/text/human-label.ts",
+  "line": 9,
+  "key": "MIN_HASH_PART",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/text/human-label.ts",
+  "line": 41,
+  "key": "max",
+  "form": "d"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/activity/text/reason-text.ts",
+  "line": 182,
+  "key": "max",
+  "form": "d"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/adaptation/live-patch/handler-build.ts",
+  "line": 53,
+  "key": "maxRuns",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/adaptation/live-patch/overlay.ts",
+  "line": 168,
+  "key": "MAX_HANDLER_ID_ATTEMPTS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/adaptation/recovery/repair-context/parameter-screen.ts",
+  "line": 106,
+  "key": "MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/agents/budget/purse.ts",
+  "line": 88,
+  "key": "AutomationStudioLlmBuildPurse.allowanceKeptBackCalls",
+  "form": "b"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/agents/ledger/ledger.ts",
+  "line": 203,
+  "key": "budgetBreaches",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/agents/ledger/record.ts",
+  "line": 61,
+  "key": "MAX_ISSUE_CODES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/answer-first/act-record/control-name.ts",
+  "line": 13,
+  "key": "MOST_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/answer-first/act-record/control-name.ts",
+  "line": 14,
+  "key": "MOST_CHARACTERS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/answer-first/act-record/cut-words.ts",
+  "line": 4,
+  "key": "AUTOMATION_STUDIO_ATTEMPT_ACT_MOST_ITEM_CHARACTERS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/answer-first/attempt-purse/default-budget.ts",
+  "line": 4,
+  "key": "AUTOMATION_STUDIO_ANSWER_FIRST_DEFAULT_BUDGET_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/attempt-withholding.ts",
+  "line": 17,
+  "key": "MAXIMUM_WITHHOLDING_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/ask/cleared-wait.ts",
+  "line": 8,
+  "key": "MAX_WAITED_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/build.ts",
+  "line": 75,
+  "key": "AUTOMATION_STUDIO_BUILD_REQUEST_MAX_CHARS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/build.ts",
+  "line": 131,
+  "key": "TITLE_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/call-context.ts",
+  "line": 77,
+  "key": "MAX_ROW_NAME",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/call-context.ts",
+  "line": 81,
+  "key": "MAX_LIST_NAME",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/call-context.ts",
+  "line": 83,
+  "key": "MAX_TARGET_NAME",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/call-context.ts",
+  "line": 97,
+  "key": "MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/decision-answer/edit-words.ts",
+  "line": 35,
+  "key": "MAX_NAMED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/decision-answer/edit-words.ts",
+  "line": 37,
+  "key": "MAX_NAME",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/folded-reason.ts",
+  "line": 7,
+  "key": "MAX_FOLDED_REASON",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/loop/row.ts",
+  "line": 8,
+  "key": "MAX_ROW_NAME",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/step/started.ts",
+  "line": 10,
+  "key": "LABEL_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/wording/act-words.ts",
+  "line": 52,
+  "key": "MAX_NAME",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/wording/action.ts",
+  "line": 41,
+  "key": "MAX_SAID",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/wording/action.ts",
+  "line": 133,
+  "key": "MAX_FIELD_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/wording/core-tool.ts",
+  "line": 11,
+  "key": "MAX_NAMED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/wording/issue-words.ts",
+  "line": 100,
+  "key": "MAX_NAMED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/wording/left-told.ts",
+  "line": 66,
+  "key": "MAX_NAMED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/wording/left-told.ts",
+  "line": 109,
+  "key": "MAX_WHERE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-activity/wording/page-name.ts",
+  "line": 12,
+  "key": "MAX_TITLE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/automation-host/route-state/value.ts",
+  "line": 7,
+  "key": "AUTOMATION_STUDIO_ROUTE_SIGNATURE_MAX_CHARACTERS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/assistant/allowance.ts",
+  "line": 6,
+  "key": "PANEL_ASSISTANT_DEFAULT_ALLOWANCE_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/assistant/loop/call-step.ts",
+  "line": 29,
+  "key": "ATTACHMENT_REF_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/assistant/panel-assistant.ts",
+  "line": 122,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/attached-recording/problem.ts",
+  "line": 12,
+  "key": "DESCRIPTION_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/attachments/flow-graph-diff.ts",
+  "line": 19,
+  "key": "MAX_ENTRIES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/attachments/flow-graph-diff.ts",
+  "line": 20,
+  "key": "MAX_TEXT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/commands/confirmation.ts",
+  "line": 22,
+  "key": "ATTACHMENT_REF_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/conversations.ts",
+  "line": 277,
+  "key": "limit",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/inputs.ts",
+  "line": 18,
+  "key": "MAX_ATTACHMENT_REF",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/inputs.ts",
+  "line": 19,
+  "key": "MAX_OPTIONS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/inputs.ts",
+  "line": 22,
+  "key": "AUTOMATION_STUDIO_CONVERSATION_TITLE_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/inputs.ts",
+  "line": 24,
+  "key": "AUTOMATION_STUDIO_CONVERSATION_ANSWER_VALUE_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/instructions/fallback.ts",
+  "line": 25,
+  "key": "DESCRIBED_JOB_MIN_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/instructions/interpret.ts",
+  "line": 48,
+  "key": "AUTOMATION_STUDIO_CONVERSATION_INTERPRET_LIMITS.attemptTimeoutMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/instructions/interpret.ts",
+  "line": 49,
+  "key": "AUTOMATION_STUDIO_CONVERSATION_INTERPRET_LIMITS.deadlineMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/instructions/interpret.ts",
+  "line": 50,
+  "key": "AUTOMATION_STUDIO_CONVERSATION_INTERPRET_LIMITS.backoffMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/instructions/parse.ts",
+  "line": 27,
+  "key": "TEXT_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/instructions/respond.ts",
+  "line": 44,
+  "key": "ATTACHMENT_REF_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/instructions/says-what-to-do.ts",
+  "line": 14,
+  "key": "INSTRUCTION_MIN_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/title-from-message.ts",
+  "line": 6,
+  "key": "AUTOMATION_STUDIO_CONVERSATION_FIRST_MESSAGE_TITLE_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/conversations/turn.ts",
+  "line": 17,
+  "key": "AUTOMATION_STUDIO_CONVERSATION_TEXT_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/environment-nodes/identity/match/candidates/search-plan.ts",
+  "line": 9,
+  "key": "ALLOWANCE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/environment-nodes/identity/match/indexed.ts",
+  "line": 9,
+  "key": "CEILING_SLACK",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/environment-nodes/view/default-token-allowance.ts",
+  "line": 2,
+  "key": "ENVIRONMENT_VIEW_DEFAULT_TOKEN_ALLOWANCE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/environment-nodes/view/min-run-length.ts",
+  "line": 2,
+  "key": "ENVIRONMENT_VIEW_MIN_RUN_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/answerability/instruction-columns.ts",
+  "line": 57,
+  "key": "MAX_COLUMN_NAME",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/answerability/instruction-columns.ts",
+  "line": 58,
+  "key": "MAX_COLUMN_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/assemble-draft.ts",
+  "line": 480,
+  "key": "NODE_LABEL_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/consequences.ts",
+  "line": 30,
+  "key": "MAX_CONSEQUENCES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/consequences.ts",
+  "line": 31,
+  "key": "MAX_CONSEQUENCE_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/draft-bindings.ts",
+  "line": 61,
+  "key": "MAXIMUM_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/draft-routing.ts",
+  "line": 384,
+  "key": "minimum",
+  "form": "e"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/parse.ts",
+  "line": 60,
+  "key": "MAX_SCRIPT_LINES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/parse.ts",
+  "line": 62,
+  "key": "MAX_VALUE_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/plan-shapes.ts",
+  "line": 58,
+  "key": "MAX_NESTED_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/script-binding.ts",
+  "line": 40,
+  "key": "MAXIMUM_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/values.ts",
+  "line": 46,
+  "key": "HANDLE_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/evidence-loop-steps.ts",
+  "line": 223,
+  "key": "MAX_EVIDENCE_STEP_AMENDMENT_REFUSALS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/evidence-loop-steps.ts",
+  "line": 230,
+  "key": "EVIDENCE_STEP_MAX_AMENDED_POSITION",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/evidence-loop-steps.ts",
+  "line": 324,
+  "key": "EVIDENCE_STEP_MAX_TIMESTAMP_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/evidence-loop-steps.ts",
+  "line": 410,
+  "key": "MAX_DRAFT_CHANGE_TARGETS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/build-ending.ts",
+  "line": 112,
+  "key": "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_BUILD_ENDING_MAX_MESSAGE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/build-ending.ts",
+  "line": 114,
+  "key": "MAX_NOT_DONE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/build-ending.ts",
+  "line": 115,
+  "key": "MAX_QUOTE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/candidate-kept.ts",
+  "line": 19,
+  "key": "MAX_COUNT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/diagnostic.ts",
+  "line": 215,
+  "key": "MAX_DIAGNOSTIC_ENDED_BECAUSE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/diagnostic.ts",
+  "line": 219,
+  "key": "MAX_DIAGNOSTIC_ISSUE_CODES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/refused-steps.ts",
+  "line": 25,
+  "key": "MAX_STEPS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/refused-steps.ts",
+  "line": 27,
+  "key": "MAX_STEP_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/act/object.ts",
+  "line": 43,
+  "key": "MIN_WORD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/check.ts",
+  "line": 136,
+  "key": "MAX_CLAIM_TEXT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/check.ts",
+  "line": 138,
+  "key": "MIN_DISTINCTIVE_WORD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/parameter-schema/fit.ts",
+  "line": 37,
+  "key": "MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 17,
+  "key": "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_LIMITS.maxSubflows",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 18,
+  "key": "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_LIMITS.maxStringLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_LIMITS.horizontalSpacing",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 20,
+  "key": "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_LIMITS.verticalSpacing",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 24,
+  "key": "AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_LIMITS.maxSummaryLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 25,
+  "key": "AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_LIMITS.maxNameLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 26,
+  "key": "AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_LIMITS.maxSubflows",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 27,
+  "key": "AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_LIMITS.maxRules",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 28,
+  "key": "AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_LIMITS.maxRouteTags",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 29,
+  "key": "AUTOMATION_STUDIO_EVIDENCE_FLOW_BOOTSTRAP_LIMITS.maxParametersPerNode",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 40,
+  "key": "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_PACE_LIMITS.minPaceMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/limits.ts",
+  "line": 41,
+  "key": "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_PACE_LIMITS.maxPaceMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/output-schema.ts",
+  "line": 37,
+  "key": "minItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/output-schema.ts",
+  "line": 37,
+  "key": "maxItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/output-schema.ts",
+  "line": 47,
+  "key": "minContains",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/output-schema.ts",
+  "line": 48,
+  "key": "maxContains",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/output-schema.ts",
+  "line": 55,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/output-schema.ts",
+  "line": 55,
+  "key": "maxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/output-schema.ts",
+  "line": 93,
+  "key": "maxProperties",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/parsing.ts",
+  "line": 187,
+  "key": "MAX_FACTS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/parsing.ts",
+  "line": 188,
+  "key": "MAX_REQUIRES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/parsing.ts",
+  "line": 189,
+  "key": "MAX_INTERFACE_PORTS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/route-condition.ts",
+  "line": 70,
+  "key": "AUTOMATION_STUDIO_ROUTE_CONDITION_LIMITS.maxGroupSize",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/route-condition.ts",
+  "line": 72,
+  "key": "AUTOMATION_STUDIO_ROUTE_CONDITION_LIMITS.maxDepth",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/route-condition.ts",
+  "line": 74,
+  "key": "AUTOMATION_STUDIO_ROUTE_CONDITION_LIMITS.maxExpectedLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/routing-context.ts",
+  "line": 83,
+  "key": "MAX_STATE_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/size-limits.ts",
+  "line": 40,
+  "key": "MIN_PLAN_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/size-limits.ts",
+  "line": 42,
+  "key": "MIN_RESULT_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/size-limits.ts",
+  "line": 52,
+  "key": "maxEdgesPerSubflow",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/size-limits.ts",
+  "line": 54,
+  "key": "maxTotalEdges",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/validation.ts",
+  "line": 313,
+  "key": "MAX_CONTRACT_ISSUE_CODE_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/validation.ts",
+  "line": 559,
+  "key": "MAXIMUM_NESTED_PARAMETER_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/reachability/location-agreement.ts",
+  "line": 24,
+  "key": "MIN_SHARED_LOCATION_CHARACTERS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/reachability/location-agreement.ts",
+  "line": 27,
+  "key": "MAX_VALUES_PER_STEP",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/reachability/location-agreement.ts",
+  "line": 28,
+  "key": "MAX_VALUE_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-examples/validate.ts",
+  "line": 6,
+  "key": "MAX_AUTHORED_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-examples/validate.ts",
+  "line": 7,
+  "key": "MAX_SECTION_LINES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/fact-condition.ts",
+  "line": 54,
+  "key": "HANDLE_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/fact-condition.ts",
+  "line": 55,
+  "key": "MAX_TEXT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/fact-locator.ts",
+  "line": 24,
+  "key": "MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/repeat/pace.ts",
+  "line": 31,
+  "key": "min",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/repeat/pace.ts",
+  "line": 31,
+  "key": "mins",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/repeat/row-fields.ts",
+  "line": 37,
+  "key": "MAXIMUM_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/start-location.ts",
+  "line": 40,
+  "key": "AUTOMATION_STUDIO_FLOW_START_LOCATION_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/unanswered-said.ts",
+  "line": 6,
+  "key": "UNANSWERED_QUOTE_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/unfinished-build/finishing-verdict.ts",
+  "line": 23,
+  "key": "ADVICE_MAX_CHARS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/verification/detached/execution.ts",
+  "line": 152,
+  "key": "maxAdaptationOrLlmAttemptsPerRun",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/bootstrap/verification/from-node.ts",
+  "line": 13,
+  "key": "MAX_KEY_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/domain-build-state/storage/files.ts",
+  "line": 42,
+  "key": "maxRetries",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/draft/amendment/edits/schema.ts",
+  "line": 15,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/draft/amendment/edits/schema.ts",
+  "line": 24,
+  "key": "maximum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/draft/binding-forms.ts",
+  "line": 71,
+  "key": "MAXIMUM_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/draft/binding-render.ts",
+  "line": 21,
+  "key": "MAXIMUM_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/flow-authoring/draft/control-words.ts",
+  "line": 27,
+  "key": "MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/action-batch/grammar/schema.ts",
+  "line": 32,
+  "key": "minItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/configuration-issue/issue.ts",
+  "line": 26,
+  "key": "MAX_TOOLS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/configuration-issue/issue.ts",
+  "line": 28,
+  "key": "MAX_DESCRIPTION",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/domain-instructions/max-length.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_LLM_DOMAIN_SYSTEM_INSTRUCTIONS_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/draft-statement/chosen.ts",
+  "line": 8,
+  "key": "MOST_AT_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/evidence-loop-decision.ts",
+  "line": 409,
+  "key": "minItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/evidence-progress/progress-trace.ts",
+  "line": 116,
+  "key": "MAX_LISTED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/evidence-progress/refusal-run.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_LLM_EVIDENCE_MAX_SAME_REFUSALS_IN_A_ROW",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/evidence-recall/tool.ts",
+  "line": 14,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/evidence-recall/tool.ts",
+  "line": 14,
+  "key": "maxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/evidence-recall/tool.ts",
+  "line": 14,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/evidence-value/json.ts",
+  "line": 4,
+  "key": "AUTOMATION_STUDIO_LLM_JSON_MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/builtin.ts",
+  "line": 142,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/option.ts",
+  "line": 23,
+  "key": "AUTOMATION_STUDIO_HARNESS_OPTION_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/plan/node-handles.ts",
+  "line": 46,
+  "key": "MAX_LOCATION_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/plan/node-handles.ts",
+  "line": 61,
+  "key": "MAX_SEARCH_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/plan/parameter-resolution.ts",
+  "line": 195,
+  "key": "MAX_REFUSAL_CODES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/plan/parameter-resolution.ts",
+  "line": 198,
+  "key": "MAX_RESOLVED_PARAMETER_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/plan/parameter-resolution.ts",
+  "line": 200,
+  "key": "MAX_HANDLE_VIEWS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/plan/parameter-resolution.ts",
+  "line": 201,
+  "key": "MAX_VIEW_LOCATION_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/plan/parameter-resolution.ts",
+  "line": 203,
+  "key": "MAX_CONTROL_STATE_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/plan/step-consequences.ts",
+  "line": 68,
+  "key": "MAX_DECLARED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness-options/registry.ts",
+  "line": 52,
+  "key": "OBSERVED_STATE_KEY_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/json-bounds.ts",
+  "line": 28,
+  "key": "AUTOMATION_STUDIO_JSON_MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/runtime-patch-schema.ts",
+  "line": 57,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/runtime-patch-schema.ts",
+  "line": 57,
+  "key": "maxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/runtime-patch-schema.ts",
+  "line": 86,
+  "key": "minItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/runtime-patch-schema.ts",
+  "line": 124,
+  "key": "minProperties",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/runtime-patch-schema.ts",
+  "line": 144,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/runtime-patch-schema.ts",
+  "line": 351,
+  "key": "maxItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 154,
+  "key": "AUTOMATION_STUDIO_LLM_DIAGNOSIS_TEXT_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 166,
+  "key": "AUTOMATION_STUDIO_RUNTIME_TARGET_HANDLE_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 167,
+  "key": "AUTOMATION_STUDIO_RUNTIME_TARGET_MAX_HANDLES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 168,
+  "key": "AUTOMATION_STUDIO_RUNTIME_TARGET_MAX_SERIALIZED_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 238,
+  "key": "AUTOMATION_STUDIO_RUNTIME_PATCH_MAX_STEPS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 241,
+  "key": "AUTOMATION_STUDIO_RUNTIME_PATCH_STEP_MAX_SERIALIZED_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 341,
+  "key": "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxConditions",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 343,
+  "key": "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxFactLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 345,
+  "key": "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxValueLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 347,
+  "key": "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxIdLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 349,
+  "key": "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxScopeNodeIds",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/harness/structured-response.ts",
+  "line": 351,
+  "key": "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxResolveOutputsLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/loop-decision/read.ts",
+  "line": 15,
+  "key": "MAX_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/loop-decision/tool.ts",
+  "line": 28,
+  "key": "maxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-reruns/tool.ts",
+  "line": 19,
+  "key": "minItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-reruns/tool.ts",
+  "line": 21,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/describe-nodes.ts",
+  "line": 33,
+  "key": "MAX_IDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/describe-nodes.ts",
+  "line": 61,
+  "key": "minItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/dry-run-gate.ts",
+  "line": 257,
+  "key": "MAX_REPLAYS_OF_ONE_DRAFT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/offline/tool.ts",
+  "line": 31,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/offline/tool.ts",
+  "line": 36,
+  "key": "maxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/replay/row-fields.ts",
+  "line": 23,
+  "key": "MAXIMUM_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/result/tool.ts",
+  "line": 39,
+  "key": "maxLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/run/flow.ts",
+  "line": 38,
+  "key": "MAX_TOOLS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/run/flow.ts",
+  "line": 77,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/run/node.ts",
+  "line": 167,
+  "key": "maxItems",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/run/part.ts",
+  "line": 77,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/node-tools/run/part.ts",
+  "line": 78,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/provider-task/decision-tools/tool-name.ts",
+  "line": 4,
+  "key": "MOST_NAME_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/provider-task/output-schema.ts",
+  "line": 11,
+  "key": "AUTOMATION_STUDIO_EVIDENCE_DECISION_MAX_SUMMARY_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/provider-task/output-schema.ts",
+  "line": 24,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/provider-task/output-schema.ts",
+  "line": 41,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/provider-task/output-schema.ts",
+  "line": 41,
+  "key": "maximum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/provider-task/unbounded-json.ts",
+  "line": 15,
+  "key": "AUTOMATION_STUDIO_LLM_MAX_CONTEXT_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/repeat-guard/feedback.ts",
+  "line": 25,
+  "key": "AUTOMATION_STUDIO_LLM_EVIDENCE_MAX_REFUSED_REPEATS_IN_A_ROW",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/repeat-guard/loop-detection/limits.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_LLM_LOOP_MAX_CYCLE_PERIOD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/repeat-guard/loop-detection/watch.ts",
+  "line": 66,
+  "key": "CAME_BACK_KEPT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/repeat-guard/searching.ts",
+  "line": 37,
+  "key": "AUTOMATION_STUDIO_LLM_EVIDENCE_MAX_LOOKS_IN_A_ROW",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/stages/registry.ts",
+  "line": 30,
+  "key": "AUTOMATION_STUDIO_LOOP_STAGE_INSTRUCTION_LIMIT",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/step-log/attempts.ts",
+  "line": 2,
+  "key": "REMEMBERED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/step-log/span.ts",
+  "line": 15,
+  "key": "LABEL_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/step-log/summary.ts",
+  "line": 2,
+  "key": "MAX_SUMMARY",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/unknown-tool/nearest-tool-id.ts",
+  "line": 9,
+  "key": "MAX_EDIT_SHARE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/unusable-decision.ts",
+  "line": 96,
+  "key": "UNKNOWN_TOOL_MAX_ID_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/verification-checked/answer-records.ts",
+  "line": 19,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/verification-checked/schema.ts",
+  "line": 20,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/verification-defects/schema.ts",
+  "line": 37,
+  "key": "minLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/llm/view-channel/tool.ts",
+  "line": 14,
+  "key": "minimum",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/loop-limits/flow-bootstrap-evidence-loop.ts",
+  "line": 79,
+  "key": "minToolCalls",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/model-presentation/view-allowance.ts",
+  "line": 11,
+  "key": "MODEL_VIEW_ALLOWANCE_TOKENS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/catalog/anthropic.ts",
+  "line": 10,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-sonnet-5-5.contextTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/catalog/anthropic.ts",
+  "line": 10,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-sonnet-5-5.maxOutputTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/catalog/anthropic.ts",
+  "line": 11,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-haiku-5-5.contextTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/catalog/anthropic.ts",
+  "line": 11,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-haiku-5-5.maxOutputTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/catalog/anthropic.ts",
+  "line": 12,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-opus-5-5.contextTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/catalog/anthropic.ts",
+  "line": 12,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-opus-5-5.maxOutputTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/catalog/anthropic.ts",
+  "line": 14,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_MAX_CONTEXT_TOKENS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/contracts.ts",
+  "line": 116,
+  "key": "AUTOMATION_STUDIO_LLM_MAX_TIMEOUT_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/refusal/record.ts",
+  "line": 42,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.messageLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/refusal/record.ts",
+  "line": 44,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.fieldLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/refusal/record.ts",
+  "line": 46,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.mediaTypeLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/refusal/record.ts",
+  "line": 48,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.withheldEntries",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/refusal/record.ts",
+  "line": 50,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.requestStringLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/refusal/record.ts",
+  "line": 51,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.requestDepth",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/refusal/record.ts",
+  "line": 52,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.requestEntries",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/refused-words.ts",
+  "line": 18,
+  "key": "MOST_SAID",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/throw/read.ts",
+  "line": 67,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_THROW_LIMITS.messageLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/failures/throw/read.ts",
+  "line": 69,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_THROW_LIMITS.unscreenedMessageLength",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/limits/model-limits.ts",
+  "line": 26,
+  "key": "AUTOMATION_STUDIO_DEEPSEEK_MODEL_LIMITS.deepseek-flash.contextTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/limits/model-limits.ts",
+  "line": 26,
+  "key": "AUTOMATION_STUDIO_DEEPSEEK_MODEL_LIMITS.deepseek-flash.maxOutputTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/limits/model-limits.ts",
+  "line": 27,
+  "key": "AUTOMATION_STUDIO_DEEPSEEK_MODEL_LIMITS.deepseek-v4-pro.contextTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/limits/model-limits.ts",
+  "line": 27,
+  "key": "AUTOMATION_STUDIO_DEEPSEEK_MODEL_LIMITS.deepseek-v4-pro.maxOutputTokens",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/limits/request.ts",
+  "line": 30,
+  "key": "AUTOMATION_STUDIO_LLM_DEFAULT_MAX_ESTIMATED_COST_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/limits/request.ts",
+  "line": 31,
+  "key": "AUTOMATION_STUDIO_LLM_ABSOLUTE_MAX_ESTIMATED_COST_USD",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/providers/anthropic/grammar.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_GRAMMAR_LIMITS.strictTools",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/providers/anthropic/grammar.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_GRAMMAR_LIMITS.optional",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/providers/anthropic/grammar.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_ANTHROPIC_GRAMMAR_LIMITS.unions",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/providers/anthropic/schema-misses.ts",
+  "line": 18,
+  "key": "MOST_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/providers/anthropic/schema-misses.ts",
+  "line": 22,
+  "key": "MOST_OPTIONS_SAID",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/retry/limits.ts",
+  "line": 25,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.baseWaitMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/retry/limits.ts",
+  "line": 31,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.longestWaitMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/retry/limits.ts",
+  "line": 40,
+  "key": "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.jitterRatio",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/transport/bounded-read.ts",
+  "line": 11,
+  "key": "AUTOMATION_STUDIO_LLM_DEFAULT_MAX_RESPONSE_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/transport/bounded-read.ts",
+  "line": 12,
+  "key": "AUTOMATION_STUDIO_LLM_ABSOLUTE_MAX_RESPONSE_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/transport/refusal.ts",
+  "line": 8,
+  "key": "AUTOMATION_STUDIO_DEEPSEEK_REFUSAL_MESSAGE_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/models/transport/refusal.ts",
+  "line": 19,
+  "key": "AUTOMATION_STUDIO_DEEPSEEK_REFUSAL_FIELD_MAX_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/project-parts/card/fixed-values.ts",
+  "line": 18,
+  "key": "VALUE_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/project-parts/card/target-leaves.ts",
+  "line": 10,
+  "key": "MAX_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/project-parts/card/words.ts",
+  "line": 18,
+  "key": "LIMIT_OF.name",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/project-parts/card/words.ts",
+  "line": 18,
+  "key": "LIMIT_OF.purpose",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/project-parts/card/words.ts",
+  "line": 18,
+  "key": "LIMIT_OF.port",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/recording/gateway-trace/episodes.ts",
+  "line": 22,
+  "key": "maxEvents",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/recording/gateway-trace/episodes.ts",
+  "line": 22,
+  "key": "maxArtifactBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/recording/gateway-trace/termination.ts",
+  "line": 9,
+  "key": "MAX_DETAIL_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/repeat/digest.ts",
+  "line": 7,
+  "key": "maxDepth",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/repeat/digest.ts",
+  "line": 7,
+  "key": "maxBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/repeat/digest.ts",
+  "line": 7,
+  "key": "maxNodes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/build-test/read-rows.ts",
+  "line": 58,
+  "key": "CONDITION_NAME_MAX",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/flow-less/judge.ts",
+  "line": 116,
+  "key": "READING_MOST",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/flow-less/judge.ts",
+  "line": 311,
+  "key": "max",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/judge-evidence/page-of.ts",
+  "line": 8,
+  "key": "MOST_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/request-rows/rerun-rows.ts",
+  "line": 33,
+  "key": "PREFIX_MIN_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/request-rows/row/naming.ts",
+  "line": 36,
+  "key": "PREFIX_MIN_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/request-rows/words.ts",
+  "line": 20,
+  "key": "ID_MIN_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/run-trail/repeats.ts",
+  "line": 12,
+  "key": "STUB_MINIMUM_CHARACTERS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/result-verification/site-change/screened.ts",
+  "line": 10,
+  "key": "TEXT_CAP",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/router-runtime/router-runtime.ts",
+  "line": 28,
+  "key": "MAX_RECORDED_REASON_LENGTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/run-secrets/without-run-secrets.ts",
+  "line": 6,
+  "key": "MOST_DEPTH",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/target-matching/attribute-comparison/calibration.ts",
+  "line": 72,
+  "key": "bounds",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/runtime/target-matching/matcher.ts",
+  "line": 20,
+  "key": "bounds",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/server/client-gateway-routes/read-upload-body.ts",
+  "line": 6,
+  "key": "maximum",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/server/client-gateway-websocket/read-frame.ts",
+  "line": 21,
+  "key": "WEBSOCKET_MAX_HEADER_BYTES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/server/client-gateway-websocket/transport-limits.ts",
+  "line": 11,
+  "key": "UNSET_LIMITS.maxFrameBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/server/client-gateway-websocket/transport-limits.ts",
+  "line": 16,
+  "key": "UNSET_LIMITS.pendingPairingsTotal",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/server/fluxnode-api/handler-options.ts",
+  "line": 10,
+  "key": "maxBodyBytes",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/server/fluxnode-api/handler-options.ts",
+  "line": 10,
+  "key": "keepAliveMs",
+  "form": "c"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-action/action-of.ts",
+  "line": 135,
+  "key": "MAX_SHORT_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-action/action-of.ts",
+  "line": 136,
+  "key": "MAX_SHORT_CHARS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-action/check-why.ts",
+  "line": 12,
+  "key": "MAX_CLAUSE",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-action/refusal.ts",
+  "line": 22,
+  "key": "MAX_REASONS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-status/pacer.ts",
+  "line": 156,
+  "key": "UNITS_REMEMBERED",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-status/pacer.ts",
+  "line": 159,
+  "key": "MAX_DETAIL",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-status/pacer.ts",
+  "line": 161,
+  "key": "MAX_ENDING_DETAIL",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-status/pacer.ts",
+  "line": 163,
+  "key": "CORE_BOUND",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-status/project/project-card.ts",
+  "line": 34,
+  "key": "MAX_ENTRIES",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/activity-status/steady/said-once.ts",
+  "line": 10,
+  "key": "MIN_WORDS",
+  "form": "a"
+ },
+ {
+  "path": "packages/fluxiq/src/ui/person-facing/stutter.ts",
+  "line": 4,
+  "key": "MIN_RUN",
+  "form": "a"
+ },
+ {
+  "path": "packages/sdk/src/client/answer-event.ts",
+  "line": 9,
+  "key": "MAX_TEXT",
+  "form": "a"
+ },
+ {
+  "path": "packages/sdk/src/client/follow-run.ts",
+  "line": 20,
+  "key": "RECONNECT_WAIT_CEILING_MS",
+  "form": "a"
+ },
+ {
+  "path": "packages/sdk/src/client/run-check.ts",
+  "line": 10,
+  "key": "MAX_REASON",
+  "form": "a"
+ }
+]

@@ -240,8 +240,7 @@ export const WEB_AUTOMATION_EXTRACT_CONDITION_PRESENCE = ["present", "absent"] a
  * - `numbered`: visit the page controls `pages` selects, reading at most
  *   `maxPages` pages, the first included.
  *
- * Every bound is held to `WEB_AUTOMATION_EXTRACT_MAX_PAGES`, as the scenario
- * contract holds its own.
+ * Every bound is the author's own, and nothing here holds it to another.
  *
  * **Retired in a Flow (read-list redesign S4).** A Flow's read reads one page;
  * a Next page step and a repeat go through the rest. So a Flow dispatch refuses
@@ -475,7 +474,11 @@ export type WebAutomationExtractListRequest = {
 /** The one value `answer` takes. */
 export const WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT = "kept" as const satisfies NonNullable<WebAutomationExtractListRequest["answer"]>;
 
-/** Upper bound on the pages one `web.dom.extract_list` may follow, mirroring the scenario contract's own. */
+/**
+ * The bound the content scripts still hold a page follow to, and the scrolls a declared feed is proposed with
+ * (`content/extraction/pagination.ts`, `runtime/llm-evidence/structure/packet.ts`). Nothing else reads it: a request
+ * carries its author's own count.
+ */
 export const WEB_AUTOMATION_EXTRACT_MAX_PAGES = 50;
 
 /** @deprecated Historical preview allowance only. Never constrain capture, processing or loop inputs with it. */
@@ -491,6 +494,9 @@ export const WEB_AUTOMATION_EXTRACT_MAX_ITEMS = 1_000;
  */
 export const WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS = 10_000;
 
+/** The longest delay a timer can be set to, in Node and in browsers: one asked for longer fires at once. */
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
 /**
  * The timeout a recorded `extract_list` node declares: the per-page wait times
  * the pages the request may read, which is `maxPages` for every mode that
@@ -504,5 +510,5 @@ export const WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS = 10_000;
 export function webAutomationExtractListTimeoutMs(request: WebAutomationExtractListRequest): number {
   const paginate = request.paginate;
   const pages = paginate === undefined ? 1 : paginate.mode === "scroll" ? paginate.maxScrolls : paginate.maxPages;
-  return WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS * pages;
+  return Math.min(WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS * pages, MAX_TIMER_DELAY_MS);
 }

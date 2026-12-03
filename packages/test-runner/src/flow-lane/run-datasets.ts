@@ -79,8 +79,6 @@ export type FlowRunDataset = RunDatasetSummary & {
 
 /** Core clamps a dataset page to 200 rows (CD20), so asking for more reads no faster and asking for fewer costs a round trip. */
 const DATASET_PAGE_LIMIT = 200;
-/** A cursor that never ends is Core misbehaving, not a large dataset: 200 pages is 40,000 rows, far past the 1,000-item extraction cap. */
-const MAX_DATASET_PAGES = 200;
 
 /**
  * The dataset summaries a run detail carries, or `[]` when it carries none.
@@ -155,7 +153,7 @@ async function readDataset(
   let nonStringValues = 0;
   let cursor: string | null = null;
   let pages = 0;
-  while (pages < MAX_DATASET_PAGES) {
+  for (;;) {
     const payload = asRecord(
       await control.automationStudioCall("get-run-dataset-page", { projectId, runId, datasetId: summary.datasetId, limit: DATASET_PAGE_LIMIT, cursor }, bounds, domainId),
       "run dataset page payload",

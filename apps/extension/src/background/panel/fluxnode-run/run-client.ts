@@ -13,7 +13,8 @@ export type FluxNodeRunClient = {
   stop(runId: string, reason?: string): Promise<unknown>;
   control(runId: string, action: "take_over" | "hand_back"): Promise<unknown>;
   getRun(runId: string): Promise<unknown>;
-  listRuns(query: { state?: string; limit?: number }): Promise<{ readonly runs: ReadonlyArray<{ readonly runId: string; readonly state?: string }> }>;
+  /** One page of the runs, newest first; `nextCursor` names the next page while there is one. */
+  listRuns(query: { state?: string; cursor?: string }): Promise<{ readonly runs: ReadonlyArray<{ readonly runId: string; readonly state?: string }>; readonly nextCursor?: string | undefined }>;
 };
 
 /** The paired browser's client, or undefined while it is not paired. Read per call, so a token FluxIQ rotated is the one sent. */

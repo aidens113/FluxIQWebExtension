@@ -3,7 +3,7 @@ import type { CapturedEvidenceEvent, CapturePolicy } from "@fluxiq-web-extension
 type Timers = { set: (callback: () => void, ms: number) => unknown; clear: (handle: unknown) => void };
 
 export type PeriodicCaptureInput = {
-  /** The run's capture policy: nothing is taken under `none`, and the periodic share stays inside `maxScreenshots`. */
+  /** The run's capture policy: nothing is taken under `none`. */
   policy: Pick<CapturePolicy, "screenshots" | "maxScreenshots">;
   /** Publishes one checkpoint event through the run's evidence controller, which owns the picture, the quota and the bytes. */
   trigger: (summary: string, details: Record<string, unknown>) => Promise<Pick<CapturedEvidenceEvent, "screenshot">>;
@@ -13,8 +13,6 @@ export type PeriodicCaptureInput = {
 };
 
 const DEFAULT_INTERVAL_MS = 15_000;
-/** The share of `maxScreenshots` periodic pictures may use, so the run's own moments -- a failure above all -- still have room. */
-const PERIODIC_SHARE = 0.8;
 
 const realTimers: Timers = {
   set: (callback, ms) => { const handle = setTimeout(callback, ms); handle.unref(); return handle; },
@@ -28,15 +26,13 @@ const realTimers: Timers = {
  *
  * Each picture is a `checkpoint` evidence event published through the run's
  * own controller, so it is taken under `checkpoints` and `events` policies
- * alike and counted against the same `maxScreenshots` and `maxBytes`. Ticks
- * never overlap: the next is scheduled when the last has finished. It stops at
- * its share of the quota, when the controller answers `quota`, when a publish
- * fails, and at `stop`. It never throws, and its timer never keeps the process
+ * alike. Ticks never overlap: the next is scheduled when the last has
+ * finished. No count of pictures ends it: it stops when a quota the caller
+ * declared answers `quota`, when a publish fails, and at `stop`. It never throws, and its timer never keeps the process
  * alive; a failed publish is kept in `failure` rather than failing the run.
  */
 export class PeriodicCapture {
   private readonly intervalMs: number;
-  private readonly maxCaptures: number;
   private readonly nowMs: () => number;
   private readonly timers: Timers;
   private readonly startedAt: number;
@@ -50,7 +46,6 @@ export class PeriodicCapture {
 
   constructor(private readonly input: PeriodicCaptureInput) {
     this.intervalMs = input.intervalMs ?? DEFAULT_INTERVAL_MS;
-    this.maxCaptures = input.policy.screenshots === "none" ? 0 : Math.floor(input.policy.maxScreenshots * PERIODIC_SHARE);
     this.nowMs = input.nowMs ?? Date.now;
     this.timers = input.timers ?? realTimers;
     this.startedAt = this.nowMs();
@@ -58,7 +53,7 @@ export class PeriodicCapture {
 
   /** Begins the periodic pictures; a second call, or one after `stop`, does nothing. */
   start(): void {
-    if (this.running || this.stopped || this.maxCaptures === 0) return;
+    if (this.running || this.stopped || this.input.policy.screenshots === "none") return;
     this.running = true;
     this.schedule();
   }
@@ -74,7 +69,7 @@ export class PeriodicCapture {
   }
 
   private schedule(): void {
-    if (this.stopped || this.taken >= this.maxCaptures) return;
+    if (this.stopped) return;
     this.timer = this.timers.set(() => {
       this.inFlight = this.tick();
     }, this.intervalMs);

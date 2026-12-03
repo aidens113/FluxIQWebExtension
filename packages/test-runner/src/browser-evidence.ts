@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import type { Page } from "@playwright/test";
+import { EVIDENCE_UNCAPPED } from "@fluxiq-web-extension/test-contracts";
 import { EvidenceBundle, EvidenceCaptureController, createCorrelationId } from "@fluxiq-web-extension/test-evidence";
 
 export type BrowserEvidenceSurface = "panel" | "extension" | "scenario";
@@ -36,11 +37,11 @@ export class BrowserEvidenceRecorder {
       trace: "off",
       video: "off",
       sampleFps,
-      maxScreenshots: 10_000,
-      maxBytes: 512 * 1024 * 1024,
+      // Every scheduled moment is captured; identical frames are deduplicated, not counted.
+      maxScreenshots: EVIDENCE_UNCAPPED,
+      maxBytes: EVIDENCE_UNCAPPED,
       reviewRequired: true,
       minimumScreenshotIntervalMs: 0,
-      deduplicateScreenshots: false,
     }, {
       capture: async event => {
         const requested = event.details?.surface;

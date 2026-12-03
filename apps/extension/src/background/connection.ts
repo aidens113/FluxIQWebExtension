@@ -39,12 +39,11 @@ import { activeTab, observedTabFrames, allTabs, ensureContentScript, sendToTab }
 import { configureOwnPages, tabReads } from "./tab-gate";
 import { ownPageAddresses } from "../shared/own-pages";
 import { captureActionBoundary } from "./action-evidence";
-import { DEFAULT_CORE_API_URL, MAX_EVENT_QUEUE_SIZE } from "../shared/constants";
+import { DEFAULT_CORE_API_URL } from "../shared/constants";
 import { ActivityRelay, OverlayTarget, overlayPreferenceStorage } from "./activity/index";
 import { modelAccessChangedFor } from "./model-access/index";
 import { chromeProjectChoiceStorage, conversationChangedFor, panelChangesFor, ProjectFocus, resyncChange } from "./projects/index";
 import { RecordedStepIndex } from "./recorded-steps";
-import { ClientGatewayOutbox } from "@fluxiq/client-gateway-websocket";
 import type { AutomationStudioRecordingCapturePolicy } from "fluxiq/components/automation";
 import { allowedCapture, CapturePolicySource, effectiveSettings } from "./capture-policy/index";
 import { reportSavedStateRepair, writeSession } from "./storage";
@@ -58,8 +57,7 @@ import {
   compactObject,
   ContentAttachment,
   EventSequence,
-  extensionOutboxByteBudget,
-  extensionOutboxStore,
+  extensionOutbox,
   fetchCoreRecordings,
   GatewaySession,
   NavigationRecorder,
@@ -177,10 +175,7 @@ export class FluxIQConnection {
       },
       // Session storage (worker memory without it): queued page data never
       // outlives the browser session that recorded it.
-      outbox: new ClientGatewayOutbox(
-        extensionOutboxStore(inFlightRecordArea(), { onRepaired: (fields) => reportSavedStateRepair("offline queue", fields) }),
-        { limit: MAX_EVENT_QUEUE_SIZE, byteBudget: extensionOutboxByteBudget() }
-      ),
+      outbox: extensionOutbox(inFlightRecordArea(), { onRepaired: (fields) => reportSavedStateRepair("offline queue", fields) }),
       queueContext: () => ({
         projectId: this.projects.activeRecordingProject() ?? this.session.projectId ?? null,
         recordingId: this.recording.recordingId() ?? null
