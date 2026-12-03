@@ -306,3 +306,13 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - `pnpm --filter web check` -> exit 0.
   - Core `node scripts/structure-audit.mjs` -> "passed (455 warning(s), 1325 baselined)".
 - Not verified: the screen in a real browser; Ed25519 in browsers other than Node 22's Web Crypto; an end-to-end `FluxIQ.connect` with a key made on the screen.
+
+### 2026-12-02 - README and docs for any client (t1136)
+- Owner: worker-heavy t1136-readme; lead (review, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1136-readme.md`.
+- Changed: Core `README.md` (rewritten around a kiosk the reader builds; `runtime: kiosk.runtime` explained where it first appears; no web terms beyond one example), `docs/fluxnodes/**` (not `guides/runs-and-people.md`), `packages/{fluxiq,contracts,client-gateway-websocket,ui-components}/README.md`, `docs/fluxnodes/quick-start/` (the reader's files), `packages/fluxiq/src/tests/readme-quick-start.test.ts` with its project helper.
+- Why: the user (2026-12-02): "The current readme on dev is a bit confusing with thte code examples. Mostly with the runtime variable", "Remove that [the web extension] from readme. THE WEB CLIENT IS ITS OWN CLIENT!", "Fluxiq should assume any client can be used".
+- Product problems it found, each with an owner: environments could not return data (t1134), a failing model asked over 900 times (t1131), two `fluxiq` commands and no `clientId` requirement (t1138), the packages are not on npm (the user's go-ahead), a first local run needs the panel (the user's question).
+- Validation: lead, in the task's Core tree.
+  - `node ../../scripts/vitest-groups.mjs --groups=parallel,real-sql src/tests/readme-quick-start.test.ts` -> "1 passed (1)", 4 tests: the blocks match the files, no other web word, they typecheck, the start runs `achieved explored 5` then `achieved replayed 0`.
+  - `check-docs.mjs` over the changed docs -> "blocks checked: 72", "typecheck: PASS"; `tsc` over the two new test files -> exit 0; worker's `check-links.mjs` -> "links checked: 191; broken: 0"; `node scripts/structure-audit.mjs` -> "passed (458 warning(s), 1325 baselined)".
+- Not verified: the quick start's panel step in a real panel (management not authorised); a real model; a fresh-clone `pnpm build`.
