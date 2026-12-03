@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT, AUTOMATION_STUDIO_AUTHORING_MODE_ENV, AUTOMATION_STUDIO_LLM_BUILD_CALL_LIMIT_ENV, AUTOMATION_STUDIO_LLM_BUILD_CALL_LIMIT_SCOPE_ENV } from "fluxiq/automation";
@@ -51,15 +51,33 @@ export type TopologyPaths = {
    */
   stepLogDirectory?: string;
   /**
-   * Whether Core captures client gateway traces (`FLUXIQ_CLIENT_GATEWAY_TRACE`,
-   * decision D11): true, or absent, turns it on; false turns it off, for the
+   * Whether Core captures client gateway traces (`server.gatewayTrace` in the
+   * run's settings file, decision D11): true, or absent, turns it on; false turns it off, for the
    * tracing-overhead measurement.
    */
   tracing?: boolean;
 };
 
-/** Core's client gateway trace switch, read once at start (`programs/_shared/runtime.ts` in Core). */
-const CLIENT_GATEWAY_TRACE_ENV = "FLUXIQ_CLIENT_GATEWAY_TRACE";
+/** The variable that names a Core's settings file (`platform/server-settings/file/named.ts` in Core). */
+const SETTINGS_FILE_ENV = "FLUXIQ_SETTINGS_FILE";
+
+/** The settings file of one run's Core: inside the run's own directory, never shared or tracked. */
+export function labServerSettingsPath(allocation: RunAllocation): string {
+  return path.join(allocation.runRoot, "fluxiq.settings.json");
+}
+
+/**
+ * Writes the run's `fluxiq.settings.json` (settings plan, E3). It holds one value,
+ * `server.gatewayTrace` (decision D11): true unless `paths.tracing` is false. Call it
+ * before starting the Core `buildFluxIQEnvironment` makes the environment for.
+ */
+export function writeLabServerSettings(allocation: RunAllocation, paths: Pick<TopologyPaths, "tracing">): string {
+  const file = labServerSettingsPath(allocation);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ version: 1, settings: { server: { gatewayTrace: paths.tracing !== false } } }, null, 2)}
+`, "utf8");
+  return file;
+}
 
 export function buildScenarioEnvironment(allocation: RunAllocation, seed: number, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return {
@@ -113,9 +131,9 @@ export function webPanelHostModulePath(repositoryRoot: string): string {
  * No run chooses it, so the Lab takes no flag for it. Core has no candidate
  * trials any more, so no Core gets a candidate start hook.
  *
- * `FLUXIQ_CLIENT_GATEWAY_TRACE` is "1" for every Core the Lab starts, set
- * after the inherited environment so a launcher's value cannot switch it off
- * (decision D11); only `paths.tracing` false gives "0".
+ * `FLUXIQ_SETTINGS_FILE` names the run's own settings file (`writeLabServerSettings`),
+ * set after the inherited environment so a launcher's file cannot switch client
+ * gateway tracing off (decision D11); only `paths.tracing` false writes it off.
  */
 export function buildFluxIQEnvironment(allocation: RunAllocation, paths: TopologyPaths, base: NodeJS.ProcessEnv = process.env, args: readonly string[] = process.argv): NodeJS.ProcessEnv {
   const hostModulePath = paths.hostModulePath ?? webPanelHostModulePath(paths.repositoryRoot);
@@ -129,7 +147,7 @@ export function buildFluxIQEnvironment(allocation: RunAllocation, paths: Topolog
   return {
     FLUXIQ_BUILD_PROGRESS_TRACE: "1",
     ...inherited,
-    [CLIENT_GATEWAY_TRACE_ENV]: paths.tracing === false ? "0" : "1",
+    [SETTINGS_FILE_ENV]: labServerSettingsPath(allocation),
     [LAB_COST_CEILING_ENV]: costCeiling,
     [LAB_COST_CEILING_SCOPE_ENV]: "test",
     ...(paths.modelProvidersEnabled === undefined ? {} : { FLUXIQ_MODEL_PROVIDERS_ENABLED: String(paths.modelProvidersEnabled) }),

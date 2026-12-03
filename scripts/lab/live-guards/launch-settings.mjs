@@ -47,8 +47,6 @@ export function describeLaunchSettings(args, env) {
     if (given === undefined || given.trim() === "") return;
     reading[setting] = { value: readsAsOn(given), setBy: "server", source: name };
   };
-  // Core's gateway-trace switch is the recording switch the Lab's Core reads today.
-  variable("FLUXIQ_CLIENT_GATEWAY_TRACE", "recordings");
   variable("FLUXIQ_RECORDINGS", "recordings");
   variable("FLUXIQ_OFFLINE_ENGINE", "offlineEngine");
   return reading;
