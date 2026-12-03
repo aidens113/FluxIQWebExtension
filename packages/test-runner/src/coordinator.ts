@@ -2,7 +2,7 @@ import { access, rm } from "node:fs/promises";
 import path from "node:path";
 import { allocatePersistentRun, allocateRun, type RunAllocation } from "./allocation.js";
 import { coreWebServerProcessSpec, prepareCoreWebBuild } from "./core-web-build/index.js";
-import { buildFluxIQEnvironment, buildScenarioEnvironment, webPanelHostModulePath } from "./environment.js";
+import { buildFluxIQEnvironment, buildScenarioEnvironment, webPanelHostModulePath, writeLabServerSettings } from "./environment.js";
 import { RunnerFailure } from "./failure.js";
 import { waitForHttp, type FluxIQCredentials } from "./http-control/index.js";
 import { ExistingFluxIQControlClient } from "./existing-fluxiq-control.js";
@@ -144,6 +144,7 @@ export async function startTopology(options: TopologyOptions, supervisor = new P
       ...(options.signal ? { signal: options.signal } : {}),
     });
 
+    writeLabServerSettings(allocation, options.tracing === undefined ? {} : { tracing: options.tracing });
     const coreProcess = coreWebServerProcessSpec({
       name: "fluxiq-web", build: coreWebBuild, port: allocation.webPort,
       env: buildFluxIQEnvironment(allocation, { repositoryRoot, fluxiqRepositoryRoot, hostModulePath, ...(options.modelProvidersEnabled === undefined ? {} : { modelProvidersEnabled: options.modelProvidersEnabled }), ...(options.stepLogDirectory ? { stepLogDirectory: options.stepLogDirectory } : {}), ...(options.candidateTrialFixtureReset === undefined ? {} : { candidateTrialFixtureReset: options.candidateTrialFixtureReset }), ...(options.tracing === undefined ? {} : { tracing: options.tracing }) }, options.environment, options.args),

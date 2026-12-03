@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_MODEL, LLM_LAB_SCHEMA_VERSION } from "@fluxiq-web-extension/test-contracts";
 import type { RunAllocation } from "../allocation.js";
-import { PROVIDER_SECRET_ENVIRONMENT_VARIABLES, buildFluxIQEnvironment, buildScenarioEnvironment, webPanelHostModulePath, withoutProviderSecrets } from "../environment.js";
+import { PROVIDER_SECRET_ENVIRONMENT_VARIABLES, buildFluxIQEnvironment, buildScenarioEnvironment, webPanelHostModulePath, withoutProviderSecrets, writeLabServerSettings } from "../environment.js";
 import { LiveLlmRun, planLiveLlmExecution } from "../live-llm/index.js";
 import { AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT } from "fluxiq/automation";
 
@@ -148,11 +150,24 @@ test("every Lab-started Core is given Core's one mode, answer-first, and never a
   assert.equal(buildFluxIQEnvironment(allocation, paths, {}, []).FLUXIQ_AUTHORING_MODE, "answer-first", "set explicitly, never left to Core's default");
 });
 
-test("every Lab-started Core traces its client gateway unless the topology turns it off, and an inherited value never switches it (D11)", () => {
-  const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
-  assert.equal(buildFluxIQEnvironment(allocation, paths, {}, []).FLUXIQ_CLIENT_GATEWAY_TRACE, "1");
-  assert.equal(buildFluxIQEnvironment(allocation, paths, { FLUXIQ_CLIENT_GATEWAY_TRACE: "0" }, []).FLUXIQ_CLIENT_GATEWAY_TRACE, "1");
-  assert.equal(buildFluxIQEnvironment(allocation, { ...paths, tracing: true }, { FLUXIQ_CLIENT_GATEWAY_TRACE: "0" }, []).FLUXIQ_CLIENT_GATEWAY_TRACE, "1");
-  assert.equal(buildFluxIQEnvironment(allocation, { ...paths, tracing: false }, {}, []).FLUXIQ_CLIENT_GATEWAY_TRACE, "0");
-  assert.equal(buildFluxIQEnvironment(allocation, { ...paths, tracing: false }, { FLUXIQ_CLIENT_GATEWAY_TRACE: "1" }, []).FLUXIQ_CLIENT_GATEWAY_TRACE, "0");
+test("every Lab-started Core is given its run's settings file, with gateway tracing on unless the topology turns it off, and an inherited file never switches it (D11)", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fluxiq-trace-settings-"));
+  try {
+    const own: RunAllocation = { ...allocation, runRoot: path.join(dir, "run-a") };
+    const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
+    const file = path.join(own.runRoot, "fluxiq.settings.json");
+    const traced = (tracing?: boolean): unknown => {
+      writeLabServerSettings(own, tracing === undefined ? {} : { tracing });
+      return JSON.parse(readFileSync(file, "utf8"));
+    };
+    assert.deepEqual(traced(), { version: 1, settings: { server: { gatewayTrace: true } } });
+    assert.deepEqual(traced(true), { version: 1, settings: { server: { gatewayTrace: true } } });
+    assert.deepEqual(traced(false), { version: 1, settings: { server: { gatewayTrace: false } } });
+    for (const inherited of [{}, { FLUXIQ_SETTINGS_FILE: "C:/elsewhere/fluxiq.settings.json" }]) {
+      const child = buildFluxIQEnvironment(own, paths, inherited, []);
+      assert.equal(child.FLUXIQ_SETTINGS_FILE, file);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
