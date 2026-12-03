@@ -374,6 +374,14 @@ Keep current-state design in `docs/architecture/` and task-specific plans in
 `docs/working/`. Generated material under `.fluxiq/cache/docs/` is reference
 output, not a substitute for authored documentation.
 
+**Core's docs and README assume any client (user, 2026-12-02):** "THE WEB CLIENT IS ITS OWN
+CLIENT!"; "Fluxiq should assume any client can be used. So dont use terminology related
+to web please. You can use examples but thats it."; "The docs need to be easy to
+understand, especially the readme!" Core's README and `docs/fluxnodes/` never mention the
+web extension and use no web terms outside an example. This repository's own README
+documents the web client, because it is that client. Every name in a code example is
+introduced before the example that uses it.
+
 ## Validation
 
 **Full suites run at most twice a day (user, 2026-10-01).** A merge into `dev`
@@ -447,7 +455,11 @@ reporting. Overrides are files only the user creates
 about mem, we have pagefile". The page file (32 GB initial, 48 GB maximum)
 gives the machine commit headroom. Do not delay, serialize or skip lanes,
 builds or visible browser runs because free physical memory looks low; dispatch
-them and let the heavy gate queue its heavy steps.
+them and let the heavy gate queue its heavy steps. The gate is
+`node C:/Users/osrs_/FluxStuff/fxwork/.heavy-slots/heavy-slot.mjs run <label> -- <command>`:
+every brief tells its agent to run each typecheck, vitest group, build and audit
+through it, one at a time per team (2026-12-02: four teams' ungated typechecks left
+78 MB free and failed tests by timeout).
 
 Authoring worktrees live under `fxwork/` beside the checkout
 (`C:/Users/osrs_/FluxStuff/fxwork/` here), never under `fxlab/`, which holds the

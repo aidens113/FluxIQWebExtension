@@ -1,9 +1,9 @@
 # Settings Plan
 
 Status: Active
-Status detail: Design written (t1128) and approved by the lead with an MVP cut (no compatibility layers, no run-page settings panel, 2026-12-02); E1 next; which layers may set access settings waits on the user.
+Status detail: E1 (registry and resolver, contracts 0.37.0, t1133), E2 (runtime pieces, fluxiq 0.70.0, t1135) and E3 (the self-host file, fluxiq 0.72.0, t1137, with the Lab's trace part of E9) merged by 2026-12-03; E4, E6 and E8 next. MVP cut approved by the user (no compatibility layers, no run-page settings panel). Which layers may set access settings waits on the user.
 Created: 2026-12-01
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 Owner: Senior supervisor agent
 Scope: Phase E of the FluxNode-only plan: one registry of every FluxIQ setting, one resolver over seven layers (default, self-host file, panel workspace, panel project, client, FluxNode, run), the self-host settings file, overrides on both client paths, and a record of every effective value and its layer on each run.
 Paired document: ../!FluxIQ/docs/working/settings-plan.md (Core owns the registry contract)
@@ -48,15 +48,24 @@ Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, w
   - no reader for old `automation.offline-settings` records and no alias route: the new route replaces the offline route outright;
   - no "Settings this run used" panel on the run page (E7's `RunSettings.tsx`); the run's record keeps its settings, the Lab's guard and the SDK CLI read them;
   - kept because they cost nothing extra: the wire shapes of `options` and `overrides`, so spec hashes do not move.
-- **Not done:** all of it. Nothing is built.
+- **E1 merged (t1133, 2026-12-02; report `settings-plan/reports/t1133-e1.md`):** `@fluxiq/contracts/settings` (0.37.0) holds the registry (27 behaviour, 8 access), `resolveSettings` over the seven layers, `settingsPurseUsd`, `checkSettingsAtLayer`, the run settings schema and the optional `settings` on the run result. `options` and `overrides` keep their shape, built from the registry's own schemas. No `aliases`, no `locks`. `SETTING_LAYERS` lives in settings; `FLUXNODE_SETTING_SOURCES` re-exports it. Client settings accept every client-settable behaviour key. No runtime reads the registry yet.
+- **E2 merged (t1135, 2026-12-02; report `settings-plan/reports/t1135-e2.md`):** Core `framework/settings/**` (panel store for workspace and project, per-service `SettingsBinding`, calling layers, `resolveSettingsForRun`) and `runtime/run-settings/**` (the run frame and server layer, shared by two copies of Core in one process). `offline-settings` is thin wrappers until E4. The process-wide server layer (`bindAutomationStudioServerSettings`) is separate from the per-service binding: E3 and E4 must bind both. Nothing reads old `automation.offline-settings` records.
+- **E3 merged (t1137, 2026-12-03; reports `settings-plan/reports/t1137-{e3,e9-trace}.md`):** Core `platform/server-settings/**` reads `fluxiq.settings.json`, named by `fluxiq dev --settings` or `FLUXIQ_SETTINGS_FILE` (the flag wins), reports every problem at once and stops a start that names a missing file. Its values reach the `server` layer of both the per-service binding and the process. The web panel and `fluxiq-cloud` carry it too. `server.gatewayTrace` replaces `FLUXIQ_CLIENT_GATEWAY_TRACE`, and the Lab writes a settings file per run (`launch-settings.mjs`).
+  - **Not announced to self-hosters yet.** Only `recordings`, `offlineEngine` and `server.gatewayTrace` act; the rest resolve with no reader until E4, E5 and E8.
+  - E8: delete `runtime/recording/gateway-trace/{environment,from-environment}.ts`; the server half needs its own schemas (contracts' or zod in `fluxiq`).
+  - E5: move `FLUXIQ_LLM_DEFAULT_MODEL` and the cost ceiling pair; the Lab sets both until then.
+  - E6 and E7 need the plain problem words of `platform/server-settings/problems/`, so they may move to contracts.
+- **Carried into later phases (lead's decisions on E1's questions):**
+  - E4: a spec or run request that fails to parse reports `checkSettingsAtLayer`'s named issue ("a FluxNode cannot set ..."), not zod's generic unknown key; the schema stays typed. Read the client's humanness as `context.humanness ?? clientSettings.startingHumanness`.
+  - E5: a test in `packages/fluxiq` that each registry default equals the runtime constant it replaced (20000, 10 minutes, 5000, 60000, [250, 1000, 2000], 0.5 were copied by hand); `budgetCeilingUsd` is accepted as a FluxNode option and does nothing until E5 moves its reader.
+  - `fluxnode/overrides/refusals.ts` keeps its own list of override keys: a new key goes there too, until a phase derives it from the registry.
+  - Pointer entries (`models.keys`, `models.keyChoice`, `iam.policies` at default and workspace; `tenancy.isolation` at default and server) are the worker's reading, accepted.
 - **Next:**
   1. The access question is with the user (Open Questions 1).
-  2. E1 starts on a paired task; the Core paired document exists (`../!FluxIQ/docs/working/settings-plan.md`).
-  3. Phases E1 to E3 are serial (contracts, then the runtime, then the file).
-  4. E4 (the FluxNode service), E6 (the SDK) and E8 (server-only settings) can then run in parallel: they touch disjoint files.
-  5. E5 (the engine readers) follows E4.
-  6. E7 (the panel) follows E4.
-  7. E9 (downstream) and E10 (docs) go last.
+  2. E4 (the FluxNode service), E6 (the SDK) and E8 (server-only settings) in parallel: they touch disjoint files. E4 waits for t1131 and t1138, which own the FluxNode service now.
+  3. E5 (the engine readers) follows E4.
+  4. E7 (the panel) follows E4.
+  5. E9 (downstream) and E10 (docs) go last.
 - **Blocked:** E1 may start without the access answer, because the switch is one constant, but E7's panel access controls and E10's docs wait for it.
 
 ## Findings
@@ -426,3 +435,34 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
 - Owner: lead, after the user asked "is there anything else in the plan not really needed for mvp? other than features i explicitely asked for like core being only accessible via fluxnodes regardless of client".
 - Changed: Current State "MVP scope"; phases E2, E3, E7, E8 and E9 and the design text: no legacy variable aliases, no reader for old offline-settings records, no alias route, no run-page settings panel. The user approved: "no backwards compatability, rest are good". The Core paired document now exists.
 - Validation: `node scripts/structure-audit.mjs --rule working-docs` -> "passed (0 warning(s), 2 baselined)".
+
+### 2026-12-02 - E1: the registry and the resolver (t1133)
+- Owner: worker-heavy t1133-e1; lead (decisions, verification). Brief and report: `settings-plan/{briefs/t1133-e1.md,reports/t1133-e1.md}`.
+- Changed: Core `packages/contracts/src/settings/**` (new), `settings.ts` (new export), `fluxnode/spec/options.ts`, `fluxnode/overrides/shape.ts`, `fluxnode/run/{context,index,result,setting-sources,settings}.ts`, `connection/client-settings.ts`, their tests; contracts 0.37.0.
+- Lead's decisions: Current State, "Carried into later phases".
+- Validation: lead, in the task's Core tree.
+  - `npx tsc --noEmit -p .` (contracts) -> exit 0; `npx vitest run` -> "162 passed (162)", 1418 tests.
+  - `pnpm --filter @fluxiq/contracts build` and `--filter @fluxiq/sdk build` -> reused, stamps match; `npx tsc --noEmit -p .` (sdk) -> exit 0; `npx vitest run` (sdk) -> "24 passed (24)".
+  - `node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit -p .` (fluxiq) -> exit 0.
+  - `node scripts/structure-audit.mjs` -> "passed (457 warning(s), 1325 baselined)".
+- Not verified: registry defaults against the runtime constants (E5 adds that test); no runtime reads the registry yet.
+
+### 2026-12-02 - E2: the runtime pieces (t1135)
+- Owner: worker t1135-e2; lead (verification). Brief and report: `settings-plan/{briefs/t1135-e2.md,reports/t1135-e2.md}`.
+- Changed: Core `packages/fluxiq/src/framework/settings/**` and `runtime/run-settings/**` (new), `framework/automation-service/service/offline-settings/**` (thin wrappers); fluxiq 0.70.0.
+- Validation: lead, in the task's Core tree.
+  - `node ../../scripts/vitest-groups.mjs --groups=parallel,real-sql src/framework/settings src/runtime/run-settings src/framework/automation-service/service/offline-settings src/framework/automation-service/service/flow-recordings src/framework/automation-service/service/fluxnode src/programs/_shared src/framework/environments/offline` -> parallel "74 passed (74)"; real-sql "3 failed | 36 passed (39)" under heavy load.
+  - The three failing files alone, through the heavy-slot gate -> "3 passed (3)", 9 tests; the same three on plain `dev` -> "3 passed (3)" alone and 2 failed under the same load. Load only (a run ending `stopped`, a 180 s timeout), not E2.
+  - `node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit -p .` -> exit 0; `node scripts/structure-audit.mjs` -> "passed (457 warning(s), 1325 baselined)".
+- Not verified: no host binds the server layer yet (E3); no runtime reader uses the new code outside the offline wrappers (E4, E5).
+
+### 2026-12-03 - E3: the self-host settings file, and the Lab's trace setting (t1137)
+- Owner: workers t1137-e3 and t1137-e9-trace; lead (the stale `web-workspaces.test.ts` expectation, integration, verification). Briefs and reports: `settings-plan/{briefs,reports}/t1137-*.md`.
+- Changed: Core `platform/server-settings/**` (new), `schemas/fluxiq.settings.schema.json` (generated), `server/cli/**`, `framework/index.ts`, `programs/_shared/runtime.ts`, `apps/web/src/lib/**`, `packages/cloud/**`; fluxiq 0.72.0. Downstream `packages/test-runner/src/{environment,coordinator,demo-workspace}**`, `scripts/lab/live-guards/launch-settings.mjs`.
+- Validation: lead, in the task's trees with `dev` (t1130) merged in, through the gate.
+  - `pnpm --filter @fluxiq/contracts --filter @fluxiq/sdk --filter fluxiq --filter @fluxiq/client-gateway-websocket --filter @fluxiq/ui-components build` -> all Done; `node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit -p .` in `packages/fluxiq` and `apps/web` -> exit 0 each (the web one on its default heap ran out of memory first).
+  - `vitest-groups --groups=parallel,real-sql` over server-settings, cli, programs/_shared, settings, run-settings, offline-settings, gateway-trace and the README test -> "71 passed (71)", 492 tests; "15 passed (15)", 60 tests.
+  - The same over `apps/web` `src/lib/tests src/lib/workspaces src/app/api/panel/offline-settings` -> "31 passed (31)", 306 tests; "5 passed (5)", 68 tests (three of these failed on `dev` before).
+  - Core `node scripts/structure-audit.mjs` -> "passed (459 warning(s), 1325 baselined)".
+  - Downstream: `node --test dist/tests/environment.test.js dist/tests/coordinator-existing.test.js` (test-runner, built) -> 21 pass, 0 fail; `node --test scripts/lab/live-guards/tests/rules.test.mjs` -> 9 pass, 0 fail; `node scripts/structure-audit.mjs` -> its one violation was this document's index row, regenerated with `--rule working-docs --update`.
+- Not verified: a real `next start`, a cloud deployment, a Lab run.

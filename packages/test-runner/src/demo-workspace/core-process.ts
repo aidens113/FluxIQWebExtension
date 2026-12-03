@@ -7,7 +7,7 @@ import { allocateLoopbackPort, assertLoopbackPortBindable } from "../allocation.
 import { WebPanelAuthSessionCache } from "../auth-session.js";
 import { coreWebServerProcessSpec, prepareCoreWebBuild } from "../core-web-build/index.js";
 import { ExistingFluxIQControlClient } from "../existing-fluxiq-control.js";
-import { buildFluxIQEnvironment, webPanelHostModulePath } from "../environment.js";
+import { buildFluxIQEnvironment, webPanelHostModulePath, writeLabServerSettings } from "../environment.js";
 import { RunnerFailure } from "../failure.js";
 import { waitForHttp } from "../http-control/index.js";
 import { processLogPath, ProcessSupervisor } from "../process-supervisor.js";
@@ -117,6 +117,7 @@ export async function startPersistentDemoCore(config: DemoWorkspaceConfiguration
       gatewayPort,
       controllerToken: randomBytes(32).toString("base64url"),
     };
+    writeLabServerSettings(allocation, {});
     supervisor.start(coreWebServerProcessSpec({
       name: "demo-fluxiq-web",
       build: coreWebBuild,
