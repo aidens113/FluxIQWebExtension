@@ -336,3 +336,14 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - `test-domain.mjs ten-scenario-offline-proof toggle-offline-proof judged-lasting-act` -> "# pass 4": explore 4, offline engine 0, replay 0, imported replay 0, and `alreadySavedReplay` `{"status":"achieved","path":"replayed","modelCalls":0}` (was `stopped`, 1).
 - Not verified: a live extension or browser, any live model run, a panel view of a run waiting for secrets, a Core restart mid-attempt for the before page.
 - Follow-up: round 3 (t1138). Also open: `@fluxiq/ui-components` shows the wrong words for a wait for secrets, and the chat and panel have nowhere to give them.
+
+### 2026-12-03 - The README's example is a very simple website (t1141)
+- Owner: worker t1141-readme (Fable, the user's choice for this session); lead (brief, review of the README and guides, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1141-readme*.md`.
+- Changed: Core `README.md`, `docs/fluxnodes/**` (quick start files are now `shop.mjs`, `shop-client.mjs`, `buy-mug.mjs`, `run.mjs`, `check-shop.mjs`), the lists that named a kiosk, the package READMEs, `readme-quick-start{,-project}` tests; both `AGENTS.md` files carry the user's words.
+- Why: the user (2026-12-03): "There are some weird things like in the first graph it shows "a kiosk, app". Just put like "website, app, etc"", "Nobody knows what a kiosk really means in this context ... rewrite the kiosk example to seomthing more relatable. EG a very simple website. Exact same way you did with the kiosk".
+- Validation: lead, in the task's trees, through the heavy gate.
+  - `vitest-groups.mjs --groups=real-sql src/tests/readme-quick-start.test.ts` -> "1 passed (1)", 4 tests (explored 5 calls, replayed 0).
+  - Core `structure-audit.mjs` -> "passed (459 warning(s), 1325 baselined)"; downstream -> "passed (243 warning(s), 524 baselined)".
+  - Worker: `check-docs.mjs` -> "blocks checked: 77", "typecheck: PASS"; `check-links.mjs` -> "links checked: 451; broken: 1" (`docs/architecture/package-boundaries.md:595`, older).
+- Not verified: the quick start by hand in a real panel; the PowerShell lines; a real model on the shop (t1140 does real models).
+- Follow-up: `docs/architecture/environments.md:358` holds a `ts` fragment that does not parse and stops the docs checker (t1134 edits that file); `CONTRIBUTING.md:9` still says kiosk.
