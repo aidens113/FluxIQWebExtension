@@ -8,6 +8,6 @@ import { extensionOutboxByteBudget } from "./byte-budget";
 import { extensionOutboxStore } from "./store";
 
 export function extensionOutbox(area: ClientGatewayStorageArea, options: { onRepaired?: (fields: string[]) => void } = {}): ClientGatewayOutbox {
-  // Core's outbox counts entries unless it is given a count; every countable one is no count.
-  return new ClientGatewayOutbox(extensionOutboxStore(area, options), { limit: Number.MAX_SAFE_INTEGER, byteBudget: extensionOutboxByteBudget() });
+  // No entry count: Core's outbox has none unless it is given one.
+  return new ClientGatewayOutbox(extensionOutboxStore(area, options), { byteBudget: extensionOutboxByteBudget() });
 }

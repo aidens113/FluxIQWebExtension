@@ -25,6 +25,7 @@
 // class the task does not declare is refused (`other_classes`), as an ask about the wrong control
 // always was.
 
+import { readConversationTurns } from "../../core-pages/index.js";
 import type { FluxIQHttpOptions } from "../../http-control/index.js";
 import type { LiveInstructionTask } from "./instruction-task.js";
 
@@ -71,9 +72,6 @@ export type CreatedFlowPermissionThreadControl = {
   automationStudioCall(endpoint: string, payload: Record<string, unknown>, bounds?: FluxIQHttpOptions, domainId?: string): Promise<unknown>;
 };
 
-/** A thread's turns are read a page at a time, to the end. */
-const TURN_PAGE = 200;
-
 /**
  * Every permission question on the Flow's own thread (subject `flow` and the
  * Flow's id), and on the chat the build was started from when it was
@@ -98,19 +96,11 @@ export async function readCreatedFlowPermissionAsks(
     .filter((thread) => typeof thread.conversationId === "string" && ((isRecord(thread.subject) && thread.subject.kind === "flow" && thread.subject.id === scope.flowId) || thread.conversationId === scope.conversationId));
   const asked: Array<CreatedFlowPermissionAsked & { createdAt: number }> = [];
   for (const thread of threads) {
-    let sinceTurnId: string | undefined;
-    for (;;) {
-      const payload = record(await control.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId: thread.conversationId, limit: TURN_PAGE, ...(sinceTurnId ? { sinceTurnId } : {}) }, bounds, scope.domainId));
-      const conversation = record(payload.conversation);
-      const turns = Array.isArray(conversation.turns) ? conversation.turns.filter(isRecord) : [];
-      for (const turn of turns) {
-        const ask = isRecord(turn.ask) ? turn.ask : undefined;
-        if (!ask || ask.kind !== "permission" || typeof ask.askId !== "string") continue;
-        asked.push({ askId: ask.askId, status: statusOf(ask.status), answer: answerOf(ask.answer), stop: judgeCreatedFlowPermissionStop(task, permissionQuestionOf(ask)), createdAt: typeof ask.createdAt === "number" ? ask.createdAt : 0 });
-      }
-      const last = turns.at(-1)?.turnId;
-      if (conversation.hasMore !== true || typeof last !== "string" || last === sinceTurnId) break;
-      sinceTurnId = last;
+    const turns = await readConversationTurns((request) => control.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId: thread.conversationId, limit: request.limit, ...(request.sinceTurnId === undefined ? {} : { sinceTurnId: request.sinceTurnId }) }, bounds, scope.domainId));
+    for (const turn of turns) {
+      const ask = isRecord(turn.ask) ? turn.ask : undefined;
+      if (!ask || ask.kind !== "permission" || typeof ask.askId !== "string") continue;
+      asked.push({ askId: ask.askId, status: statusOf(ask.status), answer: answerOf(ask.answer), stop: judgeCreatedFlowPermissionStop(task, permissionQuestionOf(ask)), createdAt: typeof ask.createdAt === "number" ? ask.createdAt : 0 });
     }
   }
   return asked.sort((left, right) => left.createdAt - right.createdAt).map(({ createdAt: _createdAt, ...entry }) => Object.freeze(entry));

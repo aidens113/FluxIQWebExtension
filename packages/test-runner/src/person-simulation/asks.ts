@@ -9,6 +9,7 @@
 // during a build and on the run's thread during a run, and Core waits in place
 // for the answer.
 
+import { readConversationTurns } from "../core-pages/index.js";
 import type { FluxIQHttpOptions } from "../http-control/index.js";
 import { permissionQuestionOf } from "../flow-lane/index.js";
 import type { PersonHandOffStage } from "./hand-off-record.js";
@@ -63,8 +64,6 @@ export type PersonChatAnswerer = (ask: PendingPersonAsk, answer: PersonAskAnswer
 export type PersonAskScope = { projectId: string; domainId: string };
 
 const READ_BOUNDS: FluxIQHttpOptions = { timeoutMs: 10_000 };
-/** A thread's turns are read a page at a time. */
-const TURN_PAGE = 200;
 
 /**
  * Every ask for a person still waiting in the project, oldest first.
@@ -108,20 +107,9 @@ export async function answerPermissionAsk(control: PersonAskControl, scope: Pers
   await control.automationStudioCall("answer-ask", { projectId: scope.projectId, askId, kind: answer }, READ_BOUNDS, scope.domainId);
 }
 
-/** Every turn of one thread, a page at a time. */
+/** Every turn of one thread, a page at a time (`readConversationTurns` ends it; a thread that loops is thrown). */
 async function turnsOf(control: PersonAskControl, scope: PersonAskScope, conversationId: string): Promise<Record<string, unknown>[]> {
-  const turns: Record<string, unknown>[] = [];
-  let sinceTurnId: string | undefined;
-  for (;;) {
-    const payload = record(await control.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId, limit: TURN_PAGE, ...(sinceTurnId ? { sinceTurnId } : {}) }, READ_BOUNDS, scope.domainId));
-    const thread = isRecord(payload.conversation) ? payload.conversation : {};
-    const read = Array.isArray(thread.turns) ? thread.turns.filter(isRecord) : [];
-    turns.push(...read);
-    const last = read.at(-1)?.turnId;
-    if (thread.hasMore !== true || typeof last !== "string" || last === sinceTurnId) break;
-    sinceTurnId = last;
-  }
-  return turns;
+  return await readConversationTurns((request) => control.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId, limit: request.limit, ...(request.sinceTurnId ? { sinceTurnId: request.sinceTurnId } : {}) }, READ_BOUNDS, scope.domainId));
 }
 
 /**

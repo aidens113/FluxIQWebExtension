@@ -367,7 +367,7 @@ export const CONFIG = {
   // Every fixed numeric bound under these POSIX prefixes (`*` is one segment) is
   // registered with a class and a reason; see rules/bounds-register.mjs.
   boundsRegister: {
-    paths: ["domain/src/", "apps/extension/src/", "packages/*/src/"],
+    paths: ["domain/src/", "apps/*/src/", "packages/*/src/"],
     register: "scripts/structure-audit/bounds-register.json"
   },
 

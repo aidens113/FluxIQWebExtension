@@ -1,36 +1,27 @@
-// What the host keeps beside a state ref it gave Core: held by the ref itself,
-// so it lives exactly as long as Core holds that ref (its run's attempts do),
-// and goes with it. Core hands some refs back whole and some as a copy of their
-// ids, so a ref is also found by its `stateRef` while the one given is alive.
-
-import { createWebWeakIndex } from "./weak-index";
+// What the host keeps beside a state ref it gave Core, held by the host itself
+// under the ref's id, so what is kept never depends on the collector (t1131
+// finding 21). Core hands some refs back whole and some as a copy of their ids,
+// and either finds the value. How long a value is kept is the run's to say
+// (`./run-lives.ts`).
 
 export type WebStateRef = { readonly stateRef: string };
 
 export type WebStateRefMemory<V> = {
-  /** Keep `value` for `ref`, which must be the ref object Core is given. */
   keep(ref: WebStateRef, value: V): void;
   of(ref: WebStateRef | undefined): V | undefined;
-  /** Let go of what is kept for `ref` now, before Core lets the ref go. */
+  /** Let go of what is kept for `ref`. */
   drop(ref: WebStateRef): void;
 };
 
 export function createWebStateRefMemory<V>(): WebStateRefMemory<V> {
-  const given = createWebWeakIndex<WebStateRef>();
-  const kept = new WeakMap<WebStateRef, V>();
-  const own = (ref: WebStateRef): WebStateRef | undefined => kept.has(ref) ? ref : given.of(ref.stateRef);
+  const kept = new Map<string, V>();
   return {
     keep(ref, value) {
-      kept.set(ref, value);
-      given.set(ref.stateRef, ref);
+      kept.set(ref.stateRef, value);
     },
-    of(ref) {
-      const found = ref === undefined ? undefined : own(ref);
-      return found === undefined ? undefined : kept.get(found);
-    },
+    of: (ref) => ref === undefined ? undefined : kept.get(ref.stateRef),
     drop(ref) {
-      const found = own(ref);
-      if (found !== undefined) kept.delete(found);
+      kept.delete(ref.stateRef);
     }
   };
 }

@@ -31,3 +31,4 @@ export {
   type ActivityOverlayPreference,
   type ExtensionActivityState
 } from "./extension-activity-state.js";
+export type { ActivityStoryPart } from "./story-part.js";

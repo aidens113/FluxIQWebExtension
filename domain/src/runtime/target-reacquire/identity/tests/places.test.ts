@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collect } from "../../../state-refs/tests/collect";
 import { createWebTargetPlaces } from "../places";
 import type { WebTargetCaptureProvenance } from "../provenance";
 
@@ -51,17 +50,13 @@ test("the first attempt's place is proved however many captures and attempts fol
   assert.deepEqual(places.of({ attemptId: "attempt.first", beforeAction: { ...STATE } }, TOP_SCOPE), TOP);
 });
 
-test("a capture's place goes when its run lets its ref go, and a ref that is gone cannot be rebound", async () => {
+test("t1131 finding 21: a capture whose attempt is over begins no other, and the attempt that began on it keeps its place", () => {
   const places = createWebTargetPlaces();
-  let run: (typeof STATE) | undefined = { ...STATE, stateRef: "web.state.7", stateSnapshotId: "web.state.7" };
-  places.keep(run, TOP);
-  places.bind("attempt.first", run);
-  const copy = { ...run };
-  await collect();
-  assert.deepEqual(places.of({ attemptId: "attempt.first", beforeAction: copy }, TOP_SCOPE), TOP, "its run still holds it");
-  run = undefined;
-  await collect();
-  assert.equal(places.of({ attemptId: "attempt.first", beforeAction: copy }, TOP_SCOPE), undefined);
-  places.bind("attempt.reused", copy);
-  assert.equal(places.of({ attemptId: "attempt.reused", beforeAction: copy }, TOP_SCOPE), undefined);
+  places.keep(STATE, TOP);
+  places.bind("attempt.first", STATE);
+  places.drop({ stateRef: STATE.stateRef });
+  assert.deepEqual(places.of({ attemptId: "attempt.first", beforeAction: { ...STATE } }, TOP_SCOPE), TOP);
+  assert.equal(places.captured(STATE), undefined);
+  places.bind("attempt.reused", STATE);
+  assert.equal(places.of({ attemptId: "attempt.reused", beforeAction: STATE }, TOP_SCOPE), undefined);
 });

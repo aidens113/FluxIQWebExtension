@@ -516,13 +516,8 @@ function runLlmAccounting(value: JsonRecord): ExistingRunLlmAccounting {
   };
 }
 
-/**
- * The most per-call lines one run detail may carry: Core's own record limit
- * (`AUTOMATION_STUDIO_LLM_RUN_CALL_RECORD_LIMIT`, equal to its call backstop).
- */
 /** Core clamps a viewport page to its own size; the read continues to the end, so this only sets how many calls a long read takes. */
 const GRAPH_VIEWPORT_PAGE = 500;
-const MAX_RUN_PROVIDER_CALLS = 250;
 
 /**
  * Core's per-call lines, or `undefined` when it published none. A line that
@@ -534,7 +529,6 @@ function runProviderCalls(gate: JsonRecord): { calls: ExistingRunProviderCall[];
   const at = "runDetail.metadata.llmGate.providerCalls";
   if (gate.providerCalls === undefined && gate.providerCallsOmitted === undefined) return undefined;
   const lines = array(gate.providerCalls, at);
-  if (lines.length > MAX_RUN_PROVIDER_CALLS) invalid(`${at} exceeds ${MAX_RUN_PROVIDER_CALLS} entries`);
   const omitted = integer(gate.providerCallsOmitted, "runDetail.metadata.llmGate.providerCallsOmitted");
   const identifier = (value: unknown, field: string): string | null => {
     if (value === null) return null;

@@ -880,8 +880,7 @@ the unit readers, the wording and the clock. They live in Core's
 `packages/fluxiq/src/ui/activity-status/` (and its `project/`) and are
 imported from `fluxiq/ui`: `ActivityPacer`, `ACTIVITY_DETAIL_INTERVAL_MS`,
 `activityHeadline`, `endingKindOf`, `SupervisorEnding`, `RunRetry`,
-`CandidateTrial`, `UnitSituation`, `UnitHistory`, `ACTIVITY_HISTORY_LIMITS`,
-`FanOutGate`, `ACTIVITY_FAN_OUT_INTERVAL_MS`, `systemActivityClock`,
+`CandidateTrial`, `UnitSituation`, `UnitHistory`, `FanOutGate`, `ACTIVITY_FAN_OUT_INTERVAL_MS`, `systemActivityClock`,
 `activityWording`, `cutAtWord`, `longestWordCut`, `isHeadlineEcho`,
 `isModelThought`, `isInternalStep`, `notTriedOutcome`, `declinedSubmission`,
 `stepRecovery`, `stepSkip`, `activityAgent`, `projectCard` and the
@@ -907,24 +906,22 @@ no longer on the page" with a "Not done" card, never "Didn't work".
 - keeps `current` and the last `ACTIVITY_RECENT_LIMIT` (60) events in memory
   only, so a worker restart forgets them. The conversation thread stays the
   durable record;
-- keeps, beside them, each recent unit of work's whole story for the chat
-  (`history`, `UnitHistory`): every decision Core explained (a `thought` with
-  text), every check and repair, every action's start and end, every run step
-  and the unit's final event, in arrival order, bounded by
-  `ACTIVITY_HISTORY_LIMITS` (the last 10 units, at most 500 events each, the
-  newest kept). A decision still being made ("Deciding the next step", no
-  text), a pure status change and Core's bookkeeping (`isInternalStep`) are
-  left out. The current build -- the build (by subject id) in progress heard
-  from last, in progress while any unit of it has not sent its final event --
-  is kept whole up to `buildEventsCeiling` (5,000) and is never the unit
-  dropped for a newer one, because a build with a project supervisor,
-  several builders, the validator and a repair passes 500 events, and can
-  pass ten units, on its own (automation-project-agents-plan, since t539).
-  Once it ends, or another build becomes current, it is one more unit,
-  trimmed to 500. A trim takes the oldest unpinned events first: the
-  person's `request` and every `note` row carrying a project card stay, the
-  plan card last of all, so a 1,500-event build still shows the plan it was
-  built from. The pacer and the overlay are untouched by it;
+- keeps, beside them, the whole story of the work each thread shows
+  (`WorkStory` over Core's `UnitHistory`): every decision Core explained (a
+  `thought` with text), every check and repair, every action's start and end,
+  every run step and the unit's final event, in arrival order. A decision still
+  being made ("Deciding the next step", no text), a pure status change and
+  Core's bookkeeping (`isInternalStep`) are left out. No count trims it: a unit
+  owns its story, and it is released once the unit is finished (Core's
+  conversation holds it) and newer work begins in a thread where none goes on.
+  Units that work together, a build's supervisor, builders, validator and
+  repair, release none of each other. The story is told in parts, never whole
+  (`ActivityStoryPart`): a read answers its start, each broadcast only what was
+  not told yet, and what one part cannot carry goes out in the next. The
+  panel's activity port (`panel/chat/transport/ports/activity.ts`,
+  `story-hold.ts`) puts the parts together into the chat's `history`, reads
+  again when it missed one, and keeps a conversation's earlier work for as long
+  as the page is open. The pacer and the overlay are untouched by it;
 - folds the events into one paced **display** (`ActivityPacer`, below), which
   is what the overlay and the chat's live line draw;
 - puts up a **starting status** the moment the person sends a message
@@ -955,7 +952,8 @@ no longer on the page" with a "Not done" card, never "Didn't work".
   `extension-start.local.json`. The answer is handed back to the panel
   unchanged. The content script has no timer for it;
 - broadcasts `{ type: "fluxiq.activity.changed", state }` to the extension's
-  pages when the event list, the display or the overlay preference changed;
+  pages when the event list, the display or the overlay preference changed,
+  with the part of the story told since the one before as `state.story`;
 - sends `{ type: "fluxiq.activity.overlay", activity, display, overlay,
   topFrameOnly: true }` to the top frame of the automation's tab
   (`OverlayTarget`, below) through `ensureContentScript` then `sendToTab`, when

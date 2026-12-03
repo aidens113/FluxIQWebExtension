@@ -11,8 +11,6 @@ import { readProjectTasks } from "./read-project-tasks";
 
 const GONE = "That task is no longer here.";
 const PAGE = 100;
-/** The most pages a search reads: Core has no search over a task's words, so a search reads the list and filters it here. */
-const SEARCH_PAGES = 10;
 
 function matches(task: TaskSummary, text: string): boolean {
   return `${task.title} ${task.latest.result?.answerText?.text ?? ""}`.toLowerCase().includes(text);
@@ -23,11 +21,14 @@ export function createTasksPort(request: PanelStore["request"], results: ChatRes
   const everyTask = async (projectId: string): Promise<ChatResult<TaskSummary[]>> => {
     const tasks: TaskSummary[] = [];
     let cursor: string | undefined;
-    for (let page = 0; page < SEARCH_PAGES; page += 1) {
+    // Core has no search over a task's words, so a search reads the whole list and filters it here, to its last page (t1131 finding 16).
+    const seen = new Set<string>();
+    for (;;) {
       const read = await readProjectTasks(request, { projectId, limit: PAGE, ...(cursor === undefined ? {} : { cursor }) });
       if (!read.ok) return read;
       tasks.push(...read.value.tasks);
-      if (read.value.nextCursor === null) break;
+      if (read.value.nextCursor === null || seen.has(read.value.nextCursor)) break;
+      seen.add(read.value.nextCursor);
       cursor = read.value.nextCursor;
     }
     return { ok: true, value: tasks };

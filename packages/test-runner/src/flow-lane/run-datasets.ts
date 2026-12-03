@@ -152,6 +152,7 @@ async function readDataset(
   const records: ExtractionRecord[] = [];
   let nonStringValues = 0;
   let cursor: string | null = null;
+  const given = new Set<string>();
   let pages = 0;
   for (;;) {
     const payload = asRecord(
@@ -167,7 +168,9 @@ async function readDataset(
       nonStringValues += read.nonStringValues;
     }
     const next = typeof page.nextCursor === "string" && page.nextCursor ? page.nextCursor : null;
-    if (next === null || next === cursor) break;
+    if (next === null) break;
+    if (given.has(next)) throw new RunnerFailure("runtime.behavior", "Core's dataset does not end: it gave a cursor it had already given in this read, so the list loops.", { details: { pages } });
+    given.add(next);
     cursor = next;
   }
   if (records.length !== summary.recordCount) {

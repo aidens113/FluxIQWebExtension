@@ -52,48 +52,39 @@ test("the automations list reads Flows, then their newest runs, and joins nothin
   assert.deepEqual(reply, { ok: true, payload: { flows: [{ flowId: "flow-1" }], runs: [{ runId: "run-1", flowId: "flow-1" }] } });
   assert.deepEqual(h.calls.map((call) => [call.endpoint, call.payload]), [
     ["list-flow-summaries", { projectId: "project-1" }],
-    ["list-flow-runs", { projectId: "project-1", sort: "updated", direction: "desc", limit: 100, offset: 0 }]
+    ["list-flow-runs", { projectId: "project-1", flowId: "flow-1", sort: "updated", direction: "desc", limit: 1 }]
   ]);
 });
 
-/** A project whose runs, newest first, are `runs`, paged as Core pages them. */
-function pagedRuns(flows: string[], runs: Array<{ runId: string; flowId: string }>, refuseAt = Infinity) {
-  const offsets: number[] = [];
+/** A project whose Flows' runs, newest first, are `runs`, answered as Core answers a per-Flow read. */
+function projectRuns(flows: string[], runs: Array<{ runId: string; flowId: string }>, refuseFor?: string) {
+  const asked: Array<Record<string, unknown>> = [];
   const h = harness({}, { call: async (endpoint, payload) => {
     if (endpoint === "list-flow-summaries") return { ok: true, payload: { flows: flows.map((flowId) => ({ flowId })) } };
-    const offset = Number(payload.offset);
-    offsets.push(offset);
-    if (offset >= refuseAt) return { ok: false, code: "failed", error: "No." };
-    const page = runs.slice(offset, offset + Number(payload.limit));
-    return { ok: true, payload: { runs: page, page: { runs: page, total: runs.length, offset } } };
+    asked.push(payload);
+    if (payload.flowId === refuseFor) return { ok: false, code: "failed", error: "No." };
+    const page = runs.filter((run) => run.flowId === payload.flowId).slice(0, Number(payload.limit));
+    return { ok: true, payload: { runs: page, page: { total: page.length } } };
   } });
-  return { ...h, offsets };
+  return { ...h, asked };
 }
 
-test("a Flow whose last run is far behind the newest is still shown with it, and each Flow with its newest only", async () => {
-  const runs = [...Array.from({ length: 450 }, (_unused, index) => ({ runId: `busy-${index}`, flowId: "busy" })), { runId: "old-1", flowId: "quiet" }, { runId: "old-0", flowId: "quiet" }];
-  const h = pagedRuns(["busy", "quiet"], runs);
+test("t1131 finding 23: a Flow far behind the newest, and one that never ran, cost one read each, never the project's run history", async () => {
+  const runs = [...Array.from({ length: 5_000 }, (_unused, index) => ({ runId: `busy-${index}`, flowId: "busy" })), { runId: "old-1", flowId: "quiet" }, { runId: "old-0", flowId: "quiet" }];
+  const h = projectRuns(["busy", "quiet", "never"], runs);
   const reply = await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
   assert.deepEqual((reply as { payload: { runs: unknown } }).payload.runs, [{ runId: "busy-0", flowId: "busy" }, { runId: "old-1", flowId: "quiet" }]);
-  assert.deepEqual(h.offsets, [0, 100, 200, 300, 400]);
+  assert.deepEqual(h.asked.map((payload) => [payload.flowId, payload.limit, payload.offset]), [["busy", 1, undefined], ["quiet", 1, undefined], ["never", 1, undefined]]);
 });
 
-test("the runs are read only until every Flow's newest is seen, or the project has no more", async () => {
-  const runs = Array.from({ length: 250 }, (_unused, index) => ({ runId: `r-${index}`, flowId: "busy" }));
-  const seen = pagedRuns(["busy"], runs);
-  await seen.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
-  assert.deepEqual(seen.offsets, [0]);
-  const neverRan = pagedRuns(["busy", "never"], runs);
-  await neverRan.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
-  assert.deepEqual(neverRan.offsets, [0, 100, 200]);
-  const none = pagedRuns([], runs);
+test("a project with no Flows reads no runs", async () => {
+  const none = projectRuns([], []);
   assert.deepEqual(await none.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations }), { ok: true, payload: { flows: [], runs: [] } });
-  assert.deepEqual(none.offsets, [], "no Flow has a run to look for");
+  assert.deepEqual(none.asked, []);
 });
 
-test("a page of runs that cannot be read fails the list rather than showing Flows as never run", async () => {
-  const runs = Array.from({ length: 250 }, (_unused, index) => ({ runId: `r-${index}`, flowId: "busy" }));
-  const h = pagedRuns(["busy", "other"], runs, 100);
+test("a Flow's runs that cannot be read fail the list rather than showing the Flow as never run", async () => {
+  const h = projectRuns(["busy", "other"], [{ runId: "r-0", flowId: "busy" }], "other");
   assert.deepEqual(await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations }), { ok: false, code: "failed", error: "No." });
 });
 

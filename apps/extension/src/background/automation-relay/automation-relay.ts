@@ -34,9 +34,6 @@ export type AutomationRelayDeps = {
 
 type ControlResult = { readonly handled: false } | { readonly handled: true; readonly response: PanelRelayResponse };
 
-/** Runs asked for in one page of the project's runs; the list reads as many pages as it needs. */
-const RUN_PAGE_SIZE = 100;
-
 /** What a list's Run says: a run is a FluxNode run, which the chat follows to its answer, not a call that answers with a finished summary. */
 const RUNS_FROM_THE_CHAT = "Ask for it in the chat and FluxIQ runs it there, where you can follow it.";
 
@@ -123,27 +120,23 @@ async function respond(type: string, message: AutomationPanelRequest, deps: Auto
   }
 }
 
+/**
+ * Each listed Flow with its newest run, asked of Core Flow by Flow (`list-flow-runs` of that Flow, newest first, one
+ * row). A Flow that never ran is one empty answer, never a read through the project's whole run history (t1131
+ * finding 23); the Flows are asked one after another, so a project of many Flows is not a burst of calls.
+ */
 async function listAutomations(projectId: string, deps: AutomationRelayDeps): Promise<PanelRelayResponse> {
   const flows = await deps.call("list-flow-summaries", { projectId });
   if (!flows.ok) return flows;
   const listed = field(flows.payload, "flows") ?? [];
-  const unseen = new Set((Array.isArray(listed) ? listed : []).flatMap((flow) => text(field(flow, "flowId")) ?? []));
   const runs: unknown[] = [];
-  let offset = 0;
-  // Newest first, page after page, until every listed Flow's newest run was seen
-  // or the project has no more runs (a Flow that never ran).
-  while (unseen.size > 0) {
-    const page = await deps.call("list-flow-runs", { projectId, sort: "updated", direction: "desc", limit: RUN_PAGE_SIZE, offset });
-    if (!page.ok) return page;
-    const found = field(page.payload, "runs");
-    if (!Array.isArray(found) || found.length === 0) break;
-    for (const run of found) {
-      const flowId = text(field(run, "flowId"));
-      if (flowId !== undefined && unseen.delete(flowId)) runs.push(run);
-    }
-    offset += found.length;
-    const total = field(field(page.payload, "page"), "total");
-    if (typeof total === "number" && offset >= total) break;
+  for (const flow of Array.isArray(listed) ? listed : []) {
+    const flowId = text(field(flow, "flowId"));
+    if (flowId === undefined) continue;
+    const newest = await deps.call("list-flow-runs", { projectId, flowId, sort: "updated", direction: "desc", limit: 1 });
+    if (!newest.ok) return newest;
+    const found = field(newest.payload, "runs");
+    if (Array.isArray(found) && found.length > 0) runs.push(found[0]);
   }
   return { ok: true, payload: { flows: listed, runs } };
 }

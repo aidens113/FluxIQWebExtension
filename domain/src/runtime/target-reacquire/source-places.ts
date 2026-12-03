@@ -7,23 +7,18 @@
 // packet publishes whole). The capture before the step acted is where it ran;
 // a later capture of the same attempt fills in only when there was none.
 //
-// The run owns them: an attempt's location is read off the state ref its run
-// holds (`../state-refs/weak-index.ts`), so every step of the run has its place
-// however long the run is, and they go when the run's attempts do. An attempt id
-// names a node and a number, not a run, so an attempt that begins again under
-// an id (`begin`) starts with no place: the last run's is never its own.
+// One memory for each invocation of a run (`../state-refs/run-lives.ts`): every
+// step of it has its place however long the run is, no other run's attempt of the
+// same id is ever read as its own, and all of it goes with the run.
 
 import type { JsonValue } from "fluxiq/core";
-import { createWebWeakIndex, type WebStateRef } from "../state-refs";
 
 /** The before-action capture point, which says where a step ran. */
 const BEFORE_ACTION = "before_action";
 
-type Placed = WebStateRef & { readonly from?: JsonValue | undefined };
+type Placed = { readonly from?: JsonValue | undefined };
 
 export type WebSourcePlaces = {
-  /** `attemptId` begins: whatever an earlier run's attempt of that id left is not its place. */
-  begin(attemptId: string): void;
   /** Remember where `attemptId` found the page, from the `from` token of the state ref Core is given. */
   keep(attemptId: string, point: string, state: Placed): void;
   /** Where `attemptId` ran, when this host recorded it. */
@@ -31,17 +26,14 @@ export type WebSourcePlaces = {
 };
 
 export function createWebSourcePlaces(): WebSourcePlaces {
-  const placed = createWebWeakIndex<Placed>();
+  const placed = new Map<string, string>();
   return {
-    begin: (attemptId) => placed.delete(attemptId),
     keep(attemptId, point, state) {
-      if (locationOf(state) === undefined || (point !== BEFORE_ACTION && placed.of(attemptId) !== undefined)) return;
-      placed.set(attemptId, state);
+      const location = locationOf(state);
+      if (location === undefined || (point !== BEFORE_ACTION && placed.has(attemptId))) return;
+      placed.set(attemptId, location);
     },
-    of(attemptId) {
-      const state = placed.of(attemptId);
-      return state === undefined ? undefined : locationOf(state);
-    }
+    of: (attemptId) => placed.get(attemptId)
   };
 }
 

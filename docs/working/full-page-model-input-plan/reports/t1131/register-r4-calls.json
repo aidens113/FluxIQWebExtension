@@ -1,0 +1,43 @@
+{
+  "entries": {
+    "packages/fluxiq/src/runtime/models/failures/contracts.ts": {
+      "AUTOMATION_STUDIO_LLM_DEFAULT_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "How long a model service may be silent by default (20 s) before the attempt is ended and asked again; each piece of a reply starts it over, so a reply that keeps arriving is read to its end (t1131 finding 5). Whole-call only for a provider that gives no progress, where five in a row wait for a person."
+      },
+      "AUTOMATION_STUDIO_LLM_MAX_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "The longest silence (45 s) a caller may allow a model service within one call; started over at each piece of the reply, and it ends no run."
+      }
+    },
+    "packages/fluxiq/src/runtime/models/retry/limits.ts": {
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.timeoutsInARow": {
+        "class": "threshold",
+        "reason": "Asks of one kind that run out of time this many times in a row with no sign of a reply make the run wait for a person, resumable, instead of paying for the same thing again; an answer or any other failure starts it over, and it ends nothing (t1131 finding 5)."
+      }
+    },
+    "packages/fluxiq/src/runtime/models/providers/deepseek/stream.ts": {
+      "line:slice:from:5": {
+        "class": "numeric",
+        "reason": "The length of the `data:` prefix removed from a server-sent event line; a format constant."
+      }
+    },
+    "packages/fluxiq/src/runtime/result-verification/deadline.ts": {
+      "AUTOMATION_STUDIO_RESULT_VERIFICATION_DEADLINE_MS": {
+        "class": "timing",
+        "reason": "How long a check goes on asking by default; a reply still arriving when it passes is read to its end, nothing is asked after it, and the result is left not judged, never failed."
+      }
+    },
+    "packages/fluxiq/src/runtime/parking/permission-ask.ts": {
+      "AUTOMATION_STUDIO_PERMISSION_ASK_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "How long a permission question holds a caller open where its port has no wait of its own; past it nothing is granted. An attempt's question carries no clock, and one nobody answers as a task starts ends it waiting for the person, resumable (t1131 finding 16)."
+      }
+    }
+  },
+  "removed": {
+    "packages/fluxiq/src/runtime/parking/person-needed-ask.ts": [
+      "AUTOMATION_STUDIO_PERSON_NEEDED_ASK_TIMEOUT_MS"
+    ]
+  }
+}

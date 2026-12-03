@@ -395,7 +395,6 @@ test("reads Core's per-call lines exactly, and refuses a malformed one rather th
     negativeTokens: { providerCalls: [line(1, "runtime_diagnosis", { reported: { ...reported, inputTokens: -1 } })], providerCallsOmitted: 0 },
     unknownBasis: { providerCalls: [line(1, "runtime_diagnosis", { charged: { ...reported, tokens: "guessed", cost: "reported" } })], providerCallsOmitted: 0 },
     unsafeProvider: { providerCalls: [line(1, "runtime_diagnosis", { provider: "deep seek" })], providerCallsOmitted: 0 },
-    tooMany: { providerCalls: Array.from({ length: 251 }, (_, index) => line(index + 1, "evidence_tool_decision")), providerCallsOmitted: 0 },
   })) {
     gate = bad;
     await assert.rejects(() => client.getRunDetail("project.web", "run.one"), /Malformed FluxIQ API response/u, name);
@@ -493,4 +492,13 @@ test("reads a Flow's spend by phase, keeps an unitemised record's unknowns unkno
   assert.equal(await client.getFlowSpend("project.web", "flow.main"), null);
   await assert.rejects(client.getFlowSpend("project.web", "flow.main"), /calls and .*byPhase must be present together/u);
   await assert.rejects(client.getFlowSpend("project.web", "flow.main"), /byPhase\.chat\.usd must not be negative/u);
+});
+
+test("t1131 finding 17: a run detail with more than 250 per-call lines is read whole, never refused for its length", async (t) => {
+  const reported = { inputTokens: 10, outputTokens: 5, totalTokens: 15, estimatedCostUsd: 0.01 };
+  const line = (sequence: number) => ({ sequence, requestId: `llm.runtime_diagnosis.${sequence}`, taskKind: "runtime_diagnosis", stage: "gather", allowance: "run", promptVersion: "automation-studio.runtime_diagnosis.v1+stage.gather", provider: DEFAULT_LLM_PROVIDER, model: DEFAULT_LLM_MODEL, validation: { ok: true, issueCodes: [] }, reported, charged: { ...reported, tokens: "reported", cost: "reported" }, budgetBreach: false });
+  const lines = Array.from({ length: 600 }, (_unused, index) => line(index + 1));
+  const client = await mockedClient(t, () => json({ ok: true, payload: { runDetail: { summary, routeDecisions: [], subflows: [], interventions: [], metadata: { llmGate: { invoked: true, providerCalls: lines, providerCallsOmitted: 0 } } } } }));
+  const detail = await client.getRunDetail("project.web", "run.one");
+  assert.equal(detail.providerCalls?.length, 600);
 });

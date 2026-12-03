@@ -8,6 +8,7 @@ import { automationStudioLlmStepLogSpans } from "fluxiq/automation";
 import type { OutputDispatchResult } from "fluxiq";
 import type { JsonObject } from "fluxiq/core";
 import { captured } from "./host/captured";
+import { IN_RUN } from "./host/in-run";
 import { webAutomationOutputNodeId } from "../../output-nodes";
 import { createWebAutomationHostRuntime, type WebAutomationHostRuntimeGateway } from "../host-runtime";
 import { webLlmShownPageText } from "../llm-evidence";
@@ -32,7 +33,7 @@ const seam: WebAutomationHostRuntimeGateway = {
 
 test("a state capture for a Flow run records its send and the page's share in the current step", async () => {
   const runtime = createWebAutomationHostRuntime(seam);
-  const collected = automationStudioLlmStepLogSpans.collect(async () => await captured(runtime, { node: { id: "node.1", definitionId: CLICK_NODE_ID, parameterValues: {} }, attemptId: "a.1", inputs: {}, point: "after_action" }));
+  const collected = automationStudioLlmStepLogSpans.collect(async () => await captured(runtime, { ...IN_RUN, node: { id: "node.1", definitionId: CLICK_NODE_ID, parameterValues: {} }, attemptId: "a.1", inputs: {}, point: "after_action" }));
   const ref = await collected.done;
   assert.equal(typeof webLlmShownPageText(ref.summary), "string");
   const spans = collected.spans();
