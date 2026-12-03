@@ -273,7 +273,9 @@ ofc". So keys, settings, and creating or managing projects live in the panel for
 FluxNode). A client shows the work: every project and the Flow being worked on. Lead's reading, not the user's
 words: the client keeps its chat, since the extension is chat-first (2026-09-29) and its chat is how a person asks
 for work, and that chat is the same conversation the panel shows. Being built as t1095
-(`docs/working/ui-unification-plan.md`).
+(`docs/working/ui-unification-plan.md`). One exception, approved by the user the same way
+on 2026-12-03: a local engine's own command line may add a model key and approve a client,
+so a developer running only `fluxiq dev` needs no panel. Local only, never a hosted server.
 
 **Any setting can be overridden; self-hosters set global values in a file** (user,
 2026-11-30): "clients/individual fluxnodes should be able to override any config setting"
@@ -281,10 +283,11 @@ and "people who self-host their panel should be able to change all config values
 file", "global values that is". So the panel holds the settings (2026-11-27 above), and
 every setting resolves through one order, lowest first: Core's default, the self-hoster's
 config file (global values), the panel (workspace, then project), the client, the FluxNode,
-the single run. Each run records the value it used and where it came from. Lead's reading,
-not the user's words: overrides change behaviour, never permissions; sign-in, IAM, tenant
-isolation and which keys and servers exist are not settings a client or FluxNode can
-change. Plan: [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md), phase E.
+the single run. Each run records the value it used and where it came from. Overrides
+change behaviour, never permissions: sign-in, IAM, tenant isolation, which keys and servers
+exist and the dangerous-act question are set only by Core's default, the self-hoster's file
+and the panel, never by a client, FluxNode or run (the lead's recommendation, approved by
+the user 2026-12-03: "for points 1 and 2 do your recommended"). Plan: [fluxnode-only-plan.md](docs/working/fluxnode-only-plan.md), phase E.
 
 Workspace packages link to FluxIQ Core in the sibling `!FluxIQ` checkout
 (`C:\Users\osrs_\FluxStuff\!FluxIQ` on this machine; the copies under `F:\` are stale).

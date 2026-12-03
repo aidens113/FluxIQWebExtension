@@ -132,9 +132,9 @@ test("offline: a live run is admitted with recordings and the offline engine on,
 });
 
 test("offline: every place the Lab side could turn a setting off is read, and an unreadable value is not taken as on", () => {
-  const on = describeLaunchSettings(["--recordings", "on", "--offline-engine", "true"], { FLUXIQ_CLIENT_GATEWAY_TRACE: "1" });
+  const on = describeLaunchSettings(["--recordings", "on", "--offline-engine", "true"], {});
   assert.deepEqual([on.recordings.value, on.offlineEngine.value], [true, true]);
-  assert.equal(describeLaunchSettings([], { FLUXIQ_CLIENT_GATEWAY_TRACE: "0" }).recordings.setBy, "server");
+  assert.equal(describeLaunchSettings([], { FLUXIQ_RECORDINGS: "0" }).recordings.setBy, "server");
   assert.equal(describeLaunchSettings(["--recordings"], {}).recordings.value, false);
   assert.equal(describeLaunchSettings(["--offline-engine", "maybe"], {}).offlineEngine.value, false);
   assert.equal(describeLaunchSettings(["--no-recordings"], {}).recordings.value, false);

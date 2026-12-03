@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdtemp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -212,10 +213,13 @@ test("lab run sends a startup failure's process logs through the bundle's own lo
   assert.match(source, /async function copyProcessLogs\(bundle: EvidenceBundle, logsDir: string\)/u, "the same redacting copy a run that started uses");
 });
 
-test("an isolated topology traces its Core's client gateway by default, and passes tracing: false through to turn it off (D11)", async () => {
-  assert.equal((await isolatedCoreEnvironment(undefined)).FLUXIQ_CLIENT_GATEWAY_TRACE, "1");
-  assert.equal((await isolatedCoreEnvironment(true)).FLUXIQ_CLIENT_GATEWAY_TRACE, "1");
-  assert.equal((await isolatedCoreEnvironment(false)).FLUXIQ_CLIENT_GATEWAY_TRACE, "0");
+test("an isolated topology gives its Core a settings file of its own that traces the client gateway by default, and tracing: false turns it off (D11)", async () => {
+  for (const [tracing, expected] of [[undefined, true], [true, true], [false, false]] as const) {
+    const { environment, settingsFile, settings } = await isolatedCoreSettings(tracing);
+    assert.equal(environment.FLUXIQ_SETTINGS_FILE, settingsFile);
+    assert.deepEqual(JSON.parse(settings), { version: 1, settings: { server: { gatewayTrace: expected } } });
+    assert.equal(path.basename(settingsFile), "fluxiq.settings.json");
+  }
 });
 
 test("an owned Core receives its caller's model, lower purse and mode with provider secrets removed", async () => {
@@ -246,6 +250,11 @@ test("owned Core context keeps live Claude defaults and provider-free model isol
 
 /** Starts an isolated topology over fake processes up to Core's readiness wait, and answers the environment Core was spawned with. */
 async function isolatedCoreEnvironment(tracing: boolean | undefined, context: Pick<TopologyOptions, "args" | "environment"> = {}): Promise<NodeJS.ProcessEnv> {
+  return (await isolatedCoreSettings(tracing, context)).environment;
+}
+
+/** The same start, also answering the settings file's path and its text as Core's spawn found it (the run's folder is removed afterwards). */
+async function isolatedCoreSettings(tracing: boolean | undefined, context: Pick<TopologyOptions, "args" | "environment"> = {}): Promise<{ environment: NodeJS.ProcessEnv; settingsFile: string; settings: string }> {
   const root = await mkdtemp(path.join(os.tmpdir(), "fluxiq-isolated-tracing-"));
   const repositoryRoot = path.join(root, "repository");
   const fluxiqRepositoryRoot = path.join(root, "core");
@@ -257,8 +266,11 @@ async function isolatedCoreEnvironment(tracing: boolean | undefined, context: Pi
   }
   const build = { key: "0".repeat(24), directory: root, webDirectory: root, nextExecutable: path.join(fluxiqRepositoryRoot, "next"), buildId: "build-1" };
   const spawned = new Map<string, NodeJS.ProcessEnv>();
+  let settings = "";
   const supervisor = new ProcessSupervisor((command, _args, options) => {
     spawned.set(command, options.env ?? {});
+    const named = options.env?.FLUXIQ_SETTINGS_FILE;
+    if (named) settings = readFileSync(named, "utf8");
     return fakeChild();
   }, async child => exitChild(child as FakeChild, 0));
   const coreHealthReached = new Error("core health reached");
@@ -280,7 +292,7 @@ async function isolatedCoreEnvironment(tracing: boolean | undefined, context: Pi
   }
   const core = spawned.get(build.nextExecutable);
   assert.ok(core, "the Core child was spawned");
-  return core;
+  return { environment: core, settingsFile: String(core.FLUXIQ_SETTINGS_FILE), settings };
 }
 
 type FakeChild = ChildProcess & { stdout: PassThrough; stderr: PassThrough };

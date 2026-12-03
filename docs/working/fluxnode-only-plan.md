@@ -11,6 +11,14 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 
 ## Current State
 
+- **User's decisions (2026-12-03), answering the lead's open questions:** "For your waiting on you points, for points 1 and 2 do your recommended. For 3 idk we'll figure it out later".
+  - Access settings: Core's default, the self-host file and the panel only (settings-plan, Open Questions 1).
+  - A local engine's command line may add a model key and approve a client, local only, never on a hosted server. Own paired task once t1138 (one `fluxiq` command) is merged; it closes t1136's open question 3.
+  - Publishing to npm: not decided, later. Nothing is published until the user says so.
+- **MVP cut (user, 2026-12-03):** "we're nearing the limit of claude credits so we need to get this working. Whats actually critical for this MVP, whats just extra"; then "To be clear i need fluxnodes to work for "any" environment now"; and, on testing, "I thought we already had a functioning lab system?". The credits meant are the ones the agents run on.
+  - **Critical:** t1138, t1131 and t1134 (FluxNodes for any environment) finished, re-reviewed and merged; the Lab opening real sites (t1139, slim, replaces t1109) and reviewed runs from the extension chat with three later attempts each; a made-up non-web client proven live; fixes for what those show; one full sweep and `main`.
+  - **After that (lead's cut, not the user's words):** the web extension moved onto `defineEnvironment` and environment phases 3 and 4, settings E4 to E10, local command-line keys and clients, the data-processing tools for the model, hosted, npm, the chat UI phase beyond what blocks a person.
+
 - **The user's hard rule (2026-11-30), in both AGENTS.md files and the FluxIQ family lessons:** "FLUXNODES ARE THE ONLY WAY TO USE FLUXIQ CORE PERIOD. Clients simply wrap that, there is NO alternative pathway." "All clients share the same unified sdk core system which is fluxnodes. Doestn matter what type of client." "Regarding the chat widget stuff, that should be a WRAPPER for fluxnodes that also has all the UI components for chat in ts so other clients can use that same ui componenets package wrapper thing. Check out where we are with that, you might need to audit it." And on the path map's findings: "yeah ok that needs to get sorted today then."
 - **Starting point (path map, verified by the lead; detail in environment-definition-plan Current State):**
   - The chat (`flow-bootstrap-requests/generate.ts:132`) and the FluxNode runner (`fluxnode/run-fluxnode.ts`) are the only two production callers of `generateFlowBootstrapAdaptation`, the default Answer First entry.
