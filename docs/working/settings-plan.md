@@ -36,7 +36,7 @@ Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, w
   - **One registry, two halves.** Behaviour and access settings live in Core contracts at `C/settings/`, browser-safe, so the SDK, the panel and the server validate against the same declarations. Server-only settings (ports, folders, origins) live at `F/platform/server-settings/`. One resolver serves both halves.
   - **Three kinds of setting:**
     - **behaviour:** settable at all seven layers;
-    - **access:** settable at default, file, panel workspace and panel project only, through one switch, `SETTINGS_ACCESS_LAYERS`. **Pending the user's answer.**
+    - **access:** settable at default, file, panel workspace and panel project only, through one switch, `SETTINGS_ACCESS_LAYERS` (approved by the user 2026-12-03, Open Questions 1);
     - **server:** default and file only, read at start.
   - **Merge rules per entry:** `replace` (highest layer wins, the usual case); `lowest` for ceilings; `entries` for the prompt and tool maps. Plus a `fallback` key, which is how humanness keeps "a starting value never overrides a stored level".
   - **Wire shapes stay.** A FluxNode's `options` and `overrides` keep their field names and nesting. The registry generates their schemas, so the spec's canonical form and hash do not move and saved Flows still replay with zero calls.
@@ -184,7 +184,7 @@ type SettingDefinition<T> = {
 - `C/settings/registry/entries/<key>.ts` holds one exported definition per file, under Core's one-export rule.
 - `C/settings/registry/behaviour-registry.ts` and `access-registry.ts` assemble them.
 - The server half is `F/platform/server-settings/registry/`, since its keys mean nothing to a client.
-- `C/settings/access-layers.ts` exports `SETTINGS_ACCESS_LAYERS = ["default", "server", "workspace", "project"]`. This is the one switch, **pending the user's answer**. A registry test refuses any access entry whose `layers` reach outside it, so widening or narrowing access is one edit.
+- `C/settings/access-layers.ts` exports `SETTINGS_ACCESS_LAYERS = ["default", "server", "workspace", "project"]`. This is the one switch (approved by the user 2026-12-03). A registry test refuses any access entry whose `layers` reach outside it, so widening or narrowing access is one edit.
 
 **The first entries.** Every current setting, with today's names, defaults and bounds:
 
@@ -423,7 +423,7 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
 
 ## Open Questions
 
-1. **(User, via the lead) Who may set access settings?** The lead's reading is only Core's default, the self-host file and the panel, never clients, FluxNodes or runs. It is designed as `SETTINGS_ACCESS_LAYERS`. The user has not confirmed it.
+1. **Decided by the user (2026-12-03): the lead's recommendation.** Only Core's default, the self-host file and the panel set access settings, never clients, FluxNodes or runs, as `SETTINGS_ACCESS_LAYERS` is built. The user's words: "For your waiting on you points, for points 1 and 2 do your recommended". The constant's doc comment in `C/settings/access-layers.ts` still calls it a reading awaiting an answer; the local command-line task corrects it.
 2. **Decided by the lead (2026-12-01): yes.** `permissions.askAtStart` defaults to `"when-asked"`, as today, and the file or panel may require `"always"`. A FluxNode's declared `scope.acts` stays part of its identity: the developer's grant, made when the FluxNode is defined. This keeps the user's rule (one plain question at the start, never mid-Flow, no PIN) and does not change existing SDK programs.
 3. **Decided by the lead: no locks.** The user asked for global values in a file and for clients and FluxNodes to override any setting, not for locks. The budget is already a ceiling (lowest wins), so no client can raise it past the operator's ceiling. Drop `locks` from E1. Revisit only if the user asks for operator-held values.
 4. **Decided by the lead: delete them,** with the panel fields that edit them, in E5. A switch that does nothing misleads people. Saved Flows that still carry these fields read without error and ignore them.

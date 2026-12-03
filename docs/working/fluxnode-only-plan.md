@@ -11,6 +11,11 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 
 ## Current State
 
+- **User's decisions (2026-12-03), answering the lead's open questions:** "For your waiting on you points, for points 1 and 2 do your recommended. For 3 idk we'll figure it out later".
+  - Access settings: Core's default, the self-host file and the panel only (settings-plan, Open Questions 1).
+  - A local engine's command line may add a model key and approve a client, local only, never on a hosted server. Own paired task once t1138 (one `fluxiq` command) is merged; it closes t1136's open question 3.
+  - Publishing to npm: not decided, later. Nothing is published until the user says so.
+
 - **The user's hard rule (2026-11-30), in both AGENTS.md files and the FluxIQ family lessons:** "FLUXNODES ARE THE ONLY WAY TO USE FLUXIQ CORE PERIOD. Clients simply wrap that, there is NO alternative pathway." "All clients share the same unified sdk core system which is fluxnodes. Doestn matter what type of client." "Regarding the chat widget stuff, that should be a WRAPPER for fluxnodes that also has all the UI components for chat in ts so other clients can use that same ui componenets package wrapper thing. Check out where we are with that, you might need to audit it." And on the path map's findings: "yeah ok that needs to get sorted today then."
 - **Starting point (path map, verified by the lead; detail in environment-definition-plan Current State):**
   - The chat (`flow-bootstrap-requests/generate.ts:132`) and the FluxNode runner (`fluxnode/run-fluxnode.ts`) are the only two production callers of `generateFlowBootstrapAdaptation`, the default Answer First entry.
