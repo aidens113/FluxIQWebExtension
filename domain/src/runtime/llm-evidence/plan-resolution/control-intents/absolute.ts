@@ -1,4 +1,4 @@
-import type { AutomationStudioResolvedControlIntent } from "fluxiq/automation";
+import type { WebPlanControlIntent } from "./intent";
 import type { JsonObject } from "fluxiq/core";
 import { outputTargetFromPayload } from "../../../../output-nodes";
 import { isJsonRecord } from "../../untrusted-json";
@@ -12,7 +12,7 @@ type Captured = {
   frameUrlPath: string | undefined;
   element: WebPlanElementIdentity;
   shared: boolean;
-  controlIntent: AutomationStudioResolvedControlIntent | undefined;
+  controlIntent: WebPlanControlIntent | undefined;
   intentConflict: boolean;
   intentSource: { location: string; key: string };
 };
@@ -21,7 +21,7 @@ type Captured = {
 export function webPlanAbsoluteControlIntent(parameters: JsonObject, targets: Iterable<Captured>, location: string | undefined, acted: Iterable<Captured> = []):
   | { status: "absent" }
   | { status: "ambiguous" }
-  | { status: "found"; controlIntent: AutomationStudioResolvedControlIntent } {
+  | { status: "found"; controlIntent: WebPlanControlIntent } {
   let source = parameters;
   if (isJsonRecord(parameters.target) && Object.hasOwn(parameters.target, "$state")) {
     const state = parameters.target.$state;

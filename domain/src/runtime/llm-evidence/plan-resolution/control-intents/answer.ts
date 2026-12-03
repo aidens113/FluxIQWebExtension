@@ -1,18 +1,15 @@
-import type { AutomationStudioResolvedControlIntent } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
 import type { WebPlanHandleView, WebPlanNodeResolution } from "../resolve-plan-node";
 import type { WebLlmTargetReach } from "../target-packets";
 import { present } from "../../present";
 
-/** Construct the narrow host answer; semantic intent never enters executable parameters or saved identity. */
+/** Construct the narrow host answer: parameters, and the handle views and effect Core asks for. */
 export function webPlanResolvedAnswer(outcome: {
   parameters: JsonObject;
   views: readonly WebPlanHandleView[];
   effect?: JsonObject | undefined;
-  controlIntent?: AutomationStudioResolvedControlIntent | undefined;
 }, reach: WebLlmTargetReach | undefined): WebPlanNodeResolution {
   const answer: Extract<WebPlanNodeResolution, { status: "resolved" }> = { status: "resolved", parameters: outcome.parameters };
-  if (outcome.controlIntent !== undefined) answer.controlIntent = { ...outcome.controlIntent };
   if (reach === "view_history" && outcome.effect !== undefined) answer.effect = outcome.effect;
   if (reach !== "view_history" || outcome.views.length === 0) return answer;
   const seen = new Set<string>();

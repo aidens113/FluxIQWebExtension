@@ -3,7 +3,7 @@ import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
 import { controlIntentHost } from "./host";
 
-test("an exact host absolute target gets its captured annotation with byte-for-byte unchanged parameters", async () => {
+test("an exact host absolute target resolves with byte-for-byte unchanged parameters and no control intent sent", async () => {
   const { targets, capture, scope, resolve } = controlIntentHost();
   targets.remember(scope, capture({ consent: true }));
   const handle = await resolve();
@@ -15,7 +15,7 @@ test("an exact host absolute target gets its captured annotation with byte-for-b
   assert.equal(absolute.status, "resolved", JSON.stringify(absolute));
   if (absolute.status !== "resolved") return;
   assert.equal(JSON.stringify(absolute.parameters), original);
-  assert.deepEqual(absolute.controlIntent, { intent: "accept", responseOnly: true });
+  assert.equal(Object.hasOwn(absolute, "controlIntent"), false);
   assert.equal(Object.hasOwn(absolute, "handleViews"), false);
   assert.equal(Object.hasOwn(absolute.parameters.element as object, "controlIntent"), false);
 });
@@ -31,7 +31,7 @@ test("saved words, model intent fields and missing/wrong-scope evidence cannot i
   assert.deepEqual(await resolve(parameters), { status: "unchanged" });
   const forged = await resolve({ target: { handle: "t2" }, ...parameters, selector: { handle: "t2" } });
   assert.equal(forged.status, "resolved", JSON.stringify(forged));
-  if (forged.status === "resolved") assert.deepEqual(forged.controlIntent, { intent: "accept" });
+  if (forged.status === "resolved") assert.equal(Object.hasOwn(forged, "controlIntent"), false);
   const modelAbsolute = await resolve(parameters, { writtenByModel: true });
   assert.equal(modelAbsolute.status, "refused");
   const real = await resolve();
@@ -52,7 +52,7 @@ test("a host absolute target with multiple retained source matches refuses rathe
   if (ambiguous.status === "refused") assert.ok(ambiguous.issueCodes.includes("web.handle.ambiguous"));
   const exact = await resolve(original.parameters, { onPage: a.evidence.location });
   assert.equal(exact.status, "resolved", JSON.stringify(exact));
-  if (exact.status === "resolved") assert.deepEqual(exact.controlIntent, { intent: "accept", responseOnly: true });
+  if (exact.status === "resolved") assert.equal(Object.hasOwn(exact, "controlIntent"), false);
 });
 
 test("identical observed controls stay ambiguous until one exact pre-act source establishes the host target's lineage", async () => {
@@ -71,7 +71,7 @@ test("identical observed controls stay ambiguous until one exact pre-act source 
     assert.equal(recovered.status, "resolved", JSON.stringify(recovered));
     if (recovered.status !== "resolved") continue;
     assert.equal(JSON.stringify(recovered.parameters), saved);
-    assert.deepEqual(recovered.controlIntent, { intent: "neutral" });
+    assert.equal(Object.hasOwn(recovered, "controlIntent"), false);
     assert.equal(Object.hasOwn(recovered, "handleViews"), false);
     assert.equal(JSON.stringify(recovered.parameters).includes("controlIntent"), false);
   }
@@ -92,7 +92,7 @@ test("the same control acted on from two pages with one meaning resolves", async
   assert.equal(recovered.status, "resolved", JSON.stringify(recovered));
   if (recovered.status !== "resolved") return;
   assert.equal(JSON.stringify(recovered.parameters), saved);
-  assert.deepEqual(recovered.controlIntent, { intent: "neutral" });
+  assert.equal(Object.hasOwn(recovered, "controlIntent"), false);
 });
 
 test("two acted sources that disagree stay ambiguous", async () => {
@@ -142,7 +142,7 @@ test("a pre-act witness with another full fingerprint, frame or shadow scope can
   }
 });
 
-test("Run Output and a bound target preserve the companion outside nested executable parameters", async () => {
+test("Run Output and a bound target send no companion beside nested executable parameters", async () => {
   const { targets, capture, scope, resolve } = controlIntentHost();
   targets.remember(scope, capture({ consent: true }));
   const direct = await resolve();
@@ -150,15 +150,15 @@ test("Run Output and a bound target preserve the companion outside nested execut
   const nested = await resolve({ outputId: "web.dom.click", parameters: { target: { handle: "t2" } } }, { nodeDefinitionId: "builtin.policy.action" });
   assert.equal(nested.status, "resolved", JSON.stringify(nested));
   if (nested.status !== "resolved") return;
-  assert.deepEqual(nested.controlIntent, direct.controlIntent);
+  assert.equal(Object.hasOwn(nested, "controlIntent"), false);
   assert.equal(Object.hasOwn(nested.parameters.parameters as object, "controlIntent"), false);
   const absolute = await resolve(nested.parameters, { nodeDefinitionId: "builtin.policy.action" });
   assert.equal(absolute.status, "resolved", JSON.stringify(absolute));
-  if (absolute.status === "resolved") assert.deepEqual(absolute.controlIntent, direct.controlIntent);
+  if (absolute.status === "resolved") assert.equal(Object.hasOwn(absolute, "controlIntent"), false);
   const bound = await resolve({ target: { $state: { path: "input.control", fallback: { handle: "t2" } } } });
   assert.equal(bound.status, "resolved", JSON.stringify(bound));
   if (bound.status === "resolved") {
-    assert.deepEqual(bound.controlIntent, direct.controlIntent);
+    assert.equal(Object.hasOwn(bound, "controlIntent"), false);
     assert.equal(Object.hasOwn((bound.parameters.target as { $state: { fallback: object } }).$state.fallback, "controlIntent"), false);
   }
 });
@@ -184,7 +184,7 @@ test("a saved absolute state fallback keeps its exact parameters and only the re
   assert.equal(saved.status, "resolved", JSON.stringify(saved));
   if (saved.status === "resolved") {
     assert.equal(JSON.stringify(saved.parameters), before);
-    assert.deepEqual(saved.controlIntent, { intent: "accept", responseOnly: true });
+    assert.equal(Object.hasOwn(saved, "controlIntent"), false);
     assert.equal(Object.hasOwn(saved, "handleViews"), false);
   }
   assert.deepEqual(await controlIntentHost().resolve(bound.parameters), { status: "unchanged" });
