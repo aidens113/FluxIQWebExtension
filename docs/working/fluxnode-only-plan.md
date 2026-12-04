@@ -11,9 +11,11 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 
 ## Current State
 
-### Paused: resume here (2026-12-03, 18:00)
+### In progress (resumed 2026-12-03, 19:00)
 
-The user: "stop all agents you can for now, we're almost out of credits ill have to reset ... make sure its all written down. Then we'll remvoe the fable usage completely". Every agent is stopped, the heavy gate is empty, and nothing is uncommitted. **No agent uses Fable any more.** Nothing below is pushed except `dev` (Core 1c6a11082, downstream at this commit). The user's order is unchanged: the four points under "MVP cut" below, then recording in the SDK, then the rest.
+**No Fable (user: "NO FABLE").** MeritPrompts' agent-guard hook now refuses it (a3d1f2d). The user's order is unchanged: the four points under "MVP cut" below, then recording in the SDK, then the rest. Core `dev` (1c6a11082) and downstream `dev` are merged into all five task trees; a stale index lock in t1134's tree (17:55, from the stop) was removed.
+
+**Running now:** t1138-j (Sonnet, its last acceptance), t1131-finish, t1134-acts, t1134-data and t1142b (Opus); briefs in each tree's `briefs/` or in `held-security/`. The table's "what is left" column is what they were given. If a session finds no such agent running, read its report first, then re-dispatch from the brief.
 
 All trees are under `C:/Users/osrs_/FluxStuff/fxwork/<task>/{!FluxIQ,!FluxIQWebExtension}`. Held reports are in `C:/Users/osrs_/FluxStuff/fxwork/held-security/` (never commit or push their contents). Every heavy step goes through `fxwork/.heavy-slots/heavy-slot.mjs`, never around it.
 
