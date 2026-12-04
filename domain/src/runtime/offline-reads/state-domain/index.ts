@@ -7,4 +7,5 @@ export { webTraceStateReadAnswer } from "./answer-reading";
 export { webTraceStateIsOneTimeLayerAct } from "./one-time-layer";
 export { webTraceStateHandleScope } from "./run-handles";
 export { webTraceStateStatedTogglePresses } from "./stated-toggle";
+export { webTraceStatePressAnswerFits } from "./press-answer-fits";
 export { webTraceStateComputeRead, webTraceStateRecordedAnswerFits, webTraceStateUnansweredCall } from "./row-computer";

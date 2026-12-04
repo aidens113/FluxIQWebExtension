@@ -4,11 +4,14 @@
 // repeated id and to Core asking what became of one -- with this domain's
 // facts handed in:
 //
-//  - which acts commit (`webAutomationActionCommits`): a lost committing act
-//    is reported `unknown`, any other an `unacted` failure
+//  - what a command an earlier worker lost is reported as: `unknown`, whether
+//    its act can last or not, for Core to settle by looking
 //    (`webAutomationInterruptedActionResult`);
 //  - what a late copy of a command answered `not_seen` is refused with
 //    (`webAutomationNotSeenActionResult`).
+//
+// Whether an act can last is what the command said (`lasting`), kept with its
+// record; nothing here decides it.
 //
 // The records, the ids received and the sessions held live in a session-long
 // storage area (`./record-area.ts`), under Core's default keys --
@@ -24,7 +27,7 @@
 // vouches that a command never reached it only for a session its own storage
 // recorded: session storage is emptied when the browser closes, so an emptied
 // or new area vouches for nothing, and a command on any other session is
-// answered `unknown`, with whether its act can be lasting. A session on which
+// answered `unknown`, which Core settles by looking. A session on which
 // a command could not be recorded is no longer vouched for either.
 
 import {
@@ -35,7 +38,6 @@ import {
   type ClientGatewayStorageArea
 } from "@fluxiq/client-gateway-websocket";
 import {
-  webAutomationActionCommits,
   webAutomationInterruptedActionResult,
   webAutomationNotSeenActionResult
 } from "@fluxiq-web-extension/domain/client";
@@ -55,7 +57,6 @@ export function webCommandReconciliation(
     queuedResult: deps.queuedResult,
     send: deps.send,
     ...(deps.acknowledge === undefined ? {} : { acknowledge: deps.acknowledge }),
-    commits: (actionType, parameters) => webAutomationActionCommits(actionType, parameters),
     interruptedResult: (record, completedAt) => webAutomationInterruptedActionResult(record, completedAt),
     notSeenResult: (commandId, at) => webAutomationNotSeenActionResult(commandId, at),
     ...(deps.now === undefined ? {} : { now: deps.now })

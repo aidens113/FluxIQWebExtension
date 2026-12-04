@@ -11,12 +11,12 @@ import type { ClientGatewayActionCommand } from "@fluxiq/client-gateway-websocke
 import type { ClientGatewayTraceRecordedPayload } from "fluxiq/client-gateway";
 import type { JsonObject } from "fluxiq/core";
 
-export function webOfflineReadGatewayCommand(value: ClientGatewayTraceRecordedPayload | null): (ClientGatewayActionCommand & { commandId: string }) | undefined {
+export function webOfflineReadGatewayCommand(value: ClientGatewayTraceRecordedPayload | null): (Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string }) | undefined {
   if (value === null || typeof value.commandId !== "string" || typeof value.actionType !== "string") return undefined;
   const { parameters, target, metadata, timeoutMs } = value;
   if (![parameters, target, metadata].every((field) => field === undefined || isRecord(field))) return undefined;
   if (timeoutMs !== undefined && (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs))) return undefined;
-  const command: ClientGatewayActionCommand & { commandId: string } = { commandId: value.commandId, actionType: value.actionType };
+  const command: Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string } = { commandId: value.commandId, actionType: value.actionType };
   if (isRecord(parameters)) command.parameters = parameters as JsonObject;
   if (isRecord(target)) command.target = target as JsonObject;
   if (isRecord(metadata)) command.metadata = metadata as JsonObject;

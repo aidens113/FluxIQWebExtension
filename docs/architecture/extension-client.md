@@ -492,9 +492,17 @@ one key per command, never a value the action carries -- and clears it once the
 result is sent or queued. The bookkeeping is Core's
 `ClientGatewayCommandReconciliation` (`@fluxiq/client-gateway-websocket`), the
 client half of Core's C8; `background/connection/in-flight/web-reconciliation.ts`
-hands it the session area and this domain's facts. `committing` is the
-domain's rule (`webAutomationActionCommits`): a press, a key press, a dialog
-answer, or typing that submits. The record names its tab when the command is
+hands it the session area and this domain's facts. `committing` is whether the
+act can last, as the command said it: every `server.execute_action` carries
+`lasting` (`ClientGatewayActionCommand.lasting`), `GatewaySession` hands it to
+the channel beside the mapped action, and the extension decides nothing about it
+from a rule of its own. A command without a boolean `lasting` is answered
+`failed` with `web.action.invalid_parameter` before it is recorded or reaches a
+page (`webAutomationLastingMissingRejection`). The domain's dispatcher sends it
+on every command from its effect floor (`webAutomationCommandLasting`,
+`domain/src/actions/action-effect/`): a press, a key press, a dialog answer,
+typing that submits, a download, a tab or a Next page can last; anything else
+cannot. The record names its tab when the command is
 accepted and is refined with the tab and Chrome's `documentId` just before
 `executeAction` reaches the page (`noteDispatch`, `runtime/action-runner.ts`).
 
@@ -503,9 +511,14 @@ accepted and is refined with the tab and Chrome's `documentId` just before
   command an earlier worker lost. It is sent as `client.action_result` built by
   `webAutomationInterruptedActionResult`: its payload says
   `status: "interrupted", effect: "unknown"`, and its wire status is `unknown`
-  with an `ambiguous` record for a committing act, or `failed` with an
-  `unacted`, retryable record for any other act. A missing acknowledgement is
-  never "did not happen". The record is then cleared.
+  with a `web.action.unknown`, `ambiguous`, not retryable record, whether the
+  act can last or not. A missing acknowledgement is never "did not happen", and
+  that an act cannot last says what a second one would cost, never what the
+  first one did: Core settles it by looking at the page after it and makes it
+  again only when the look shows it did nothing. The domain's output dispatcher
+  restates an `interrupted` payload the same way
+  (`webAutomationInterruptedDispatchReading`); it settles nothing itself. The
+  record is then cleared.
 - **A repeated command id.** An `execute_action` whose id this worker already
   has an answer for is answered with it and never reaches the page: nothing
   while the command is still running (its own result answers), the result
@@ -536,17 +549,15 @@ How far the browser vouches. Each session the channel holds is recorded in the s
 area as the received marks, one key per session, and the browser answers `not_seen` only for a
 command sent on a session that area recorded. `chrome.storage.session` is emptied when the
 browser closes, so after a restart the area vouches for nothing it did not record itself: a
-question about an earlier session is answered `unknown`, with `lasting` from the domain's
-committing rule. A session on which a command could not be recorded before it was carried out is
+question about an earlier session is answered `unknown`. A session on which a command could not be recorded before it was carried out is
 no longer vouched for, in memory at once and in storage by removing its record. The channel ends
 a session when its socket stops being connected or another session replaces it; the record stays
 until a declaration lets it go. A browser without session storage (Firefox before 115) keeps all
 of this in Core's memory area: a repeated id is still answered, but a worker that stops takes its
 records with it, and the next worker vouches only for the sessions it holds itself
-(`in-flight/record-area.ts`). Core settles `unknown` with `lasting: false` as a retryable failure that did nothing
-(`client_gateway.command_unknown_not_lasting`); the output dispatcher reads that result as an
-interrupted act (`client/interrupted-action/dispatch-reading.ts`), and a typed submit, or any act
-the domain counts as committing, stays `unknown` whatever Core said. The client declares the behaviour as
+(`in-flight/record-area.ts`). Core asks by the command id and the session alone, and an `unknown`
+answer is `unknown` to Core whether the act can last or not: Core never makes it again blindly and
+settles it by looking at the page after it. The client declares the behaviour as
 `web.actions.reconcile` version 1 (`domain/src/runtime/capabilities.ts`).
 
 The record comes first. The channel carries out a command only once `reconciliation.begin` has

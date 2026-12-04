@@ -780,7 +780,10 @@ export type ServerCommandPayload =
   // the wire (automation-project-agents plan); the action mapping drops every
   // field it does not know, so it rides beside the action rather than in it.
   // Absent, no lease is in force and the command runs as it always has.
-  | { command: "execute_action"; action: BrowserActionCommand; lease?: ClientGatewayHostLease | undefined; datasetCapture?: ClientGatewayDatasetCaptureGrant | undefined }
+  // `lasting` is whether the act can last, as the command said it
+  // (`ClientGatewayActionCommand.lasting`): kept with the in-flight record, and
+  // an act that can last is carried out only once that record is kept.
+  | { command: "execute_action"; action: BrowserActionCommand; lasting: boolean; lease?: ClientGatewayHostLease | undefined; datasetCapture?: ClientGatewayDatasetCaptureGrant | undefined }
   // A fact check (plan B1) arrives as an `execute_action` under its own action
   // type and is split off before the action path, which would refuse it.
   | { command: "evaluate_facts"; check: WebAutomationFactCheckCommand; lease?: ClientGatewayHostLease | undefined }

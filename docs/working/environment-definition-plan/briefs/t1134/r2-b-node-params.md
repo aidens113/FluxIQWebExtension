@@ -1,0 +1,11 @@
+# Brief r2-b (worker-heavy): nested node ids and `$row` node parameters (G5)
+Read `_common.md` first.
+
+**Do**
+1. Node ids below the top level of an action's parameters (a list of columns each naming a node, an optional control beside a list): `environmentActionNodeParams` and every reader of it handle paths (`columns.0.node`): ids, refs sent to the client, saving, resolution, permission attributes (`nodes` keyed by path). The model-side input schema allows them.
+2. `$row` node parameters: rows of a data read whose items are environment nodes carry each row's node as a typed identity record (Core-written, never model text); a step's node parameter bound `{ $row: <field> }` is accepted in a written step, saved as Core's `$state` form (`C/runtime/flow-authoring/draft/binding-forms.ts`), and at run time the row's record is found again by identity in the current view before the act. `reports/t1134/map-items.md` item 1 lists every refusal site, including `amendment/edits` for a press (say what you decide and why). Permission consequences fail closed for a bound target: the act class asks before the first act. A gone row node fails as gone, never another node.
+3. Extract `resolveTargets` from `E/evidence/run-node/live-call.ts` into its own file and use it there; make no other change in `live-call.ts` (a later brief rewrites its call path).
+
+**Owned.** `K/environment-nodes/definition/{action,node-id,params}/**` and tests (not `definition/validate/**`), `E/evidence/run-node/{written-step.ts,replay-call.ts,resolve-targets.ts (new),tests/**}`, `live-call.ts` only for the extraction, `E/evidence/plan-parameters.ts`, `E/targets/**`, `E/dispatch/**`, `C/runtime/flow-authoring/draft/{binding-forms.ts,amendment/**}` only where `$row` node parameters need it, and their tests.
+**Must not touch.** `E/{register,host-runtime,offline,data}/**`, `E/evidence/{evidence-runtime.ts,run-views*}`.
+**Acceptance.** Kiosk tests: a For Each over read rows acts on each row's node; nested ids resolve live, saved and replayed; a secret attribute never enters a row record. `src/framework/environments src/runtime/flow-authoring/draft`, contracts `src/environment-nodes`. Report label `r2-b-node-params`.

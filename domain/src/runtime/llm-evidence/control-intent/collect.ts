@@ -1,4 +1,4 @@
-import type { AutomationStudioResolvedControlIntent } from "fluxiq/automation";
+import type { WebPlanControlIntent } from "../plan-resolution/control-intents";
 import type { WebLlmControlIntentCollector } from "./contracts";
 import { controlAncestry } from "./context";
 import { belongsToConsent } from "./membership";
@@ -10,7 +10,7 @@ import { wordingIntent } from "./wording";
 /** One index per retained capture; no browser query or model-authored context. */
 export const collectWebLlmControlIntents: WebLlmControlIntentCollector = (binding) => {
   const byHandle = new Map(binding.evidence.elements.filter((element) => binding.selectors.has(element.target)).map((element) => [element.target, element]));
-  const intents = new Map<string, AutomationStudioResolvedControlIntent>();
+  const intents = new Map<string, WebPlanControlIntent>();
   for (const element of byHandle.values()) {
     const chain = controlAncestry(element, byHandle);
     const acting = (chain ?? [element]).filter(isActingControl);
@@ -21,7 +21,7 @@ export const collectWebLlmControlIntents: WebLlmControlIntentCollector = (bindin
       const own = controlWords(candidate);
       return own !== undefined && wordingIntent(own) === "accept";
     });
-    let intent: AutomationStudioResolvedControlIntent;
+    let intent: WebPlanControlIntent;
     if (accepting) {
       const own = controlWords(accepting)!;
       const responseOnly = accepting === control && acting.length === 1 && isConsentResponse(own) && belongsToConsent(chain, byHandle);

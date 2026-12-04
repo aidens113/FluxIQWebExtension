@@ -74,8 +74,11 @@ async function productionRuntime(t: TestContext, version?: string | number) {
   const capture = captureFixture([{ edition: "Fourth" }]);
   t.mock.method(fluxiq.programs.automationStudio.runDatasets, "datasetCaptureReader", () => capture.reader);
   const sent: string[] = [];
+  /** What each command sent said of whether its act can last. */
+  const lasting: unknown[] = [];
   const execute = async (_sessionId: string, command: ClientGatewayActionCommand): Promise<ClientGatewayActionResult> => {
     sent.push(command.actionType);
+    lasting.push(command.lasting);
     if (command.actionType === "web.dom.capture_snapshot") {
       const payload: JsonObject = { snapshot: {
         url: "https://archive.test/catalogue", title: "Archive catalogue", interactiveElements: [
@@ -99,7 +102,7 @@ async function productionRuntime(t: TestContext, version?: string | number) {
   t.mock.method(fluxiq.programs.automationStudioClientGateway, "executeAction", execute);
   bindWebAutomationLlmEvidenceRuntime(fluxiq);
   assert.ok(bound);
-  return { sent, run: async (kind: ReadKind) => {
+  return { sent, lasting, run: async (kind: ReadKind) => {
     assert.ok(bound);
     const detected = execution(await bound.executeTool({ projectId: "project.archive", flowId: "flow.archive", callId: "call.detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {}, permission }));
     assert.equal(detected.resultCode, "web.structure.detected");
@@ -136,5 +139,7 @@ test("the bound production evidence gateway sends one supported or ordinary read
     const result = await run.run(kind);
     assert.equal(result.failure, undefined);
     assert.equal(run.sent.filter((action) => action === "web.dom.extract_list").length, 1, `result=${result.resultCode}; reason=${result.resultReason}; sent=${run.sent.join(",")}`);
+    // Every command says whether its act can last, from the domain's effect floor: reads cannot.
+    assert.deepEqual(run.lasting, run.sent.map(() => false));
   }
 });
