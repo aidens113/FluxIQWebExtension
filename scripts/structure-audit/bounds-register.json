@@ -19,6 +19,10 @@
       }
     },
     "apps/extension/src/background/automation-relay/automation-relay.ts": {
+      "NEWEST_RUNS_PAGE": {
+        "class": "wire",
+        "reason": "how many Flows' newest runs one answer of Core's run list carries; the next page is asked for until Core's total is read, so every Flow's newest run reaches the panel"
+      },
       "limit": {
         "class": "ui",
         "reason": "the panel's Flow row names at most three of a Flow's primary Subflows; the Flow and all its Subflows are kept in Core and shown whole in the Flow view"
