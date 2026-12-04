@@ -1,15 +1,44 @@
 # FluxNode-Only Plan
 
 Status: Active
-Status detail: Phases A, B and C (provider-free) done and merged 2026-12-01 (t1114); follow-ups next (t1125), then phase D docs, phase E settings and the live check after t1109. The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
+Status detail: Paused 2026-12-03 at the user's word (credits). Phases A to C done and merged (t1114); t1138, t1131, t1134, t1140 and t1142 are in flight, all committed on their local branches. Read "Paused: resume here" first.
 Created: 2026-11-30
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 Owner: Senior supervisor agent
 Scope: Make FluxNode runs the only way any client uses FluxIQ Core: the chat UI package becomes a FluxNode wrapper every client uses, the extension's chat creates FluxNode runs, every other entry into the build and run engine goes, runtime selection picks the environment, and a structure rule keeps it that way.
 Paired document: ../!FluxIQ/docs/working/fluxnode-only-plan.md (t1114)
 Related: [environment-definition-plan.md](./environment-definition-plan.md) (phase 2 carried this before the hard rule; its path map is the starting point), [full-page-model-input-plan.md](./full-page-model-input-plan.md)
 
 ## Current State
+
+### Paused: resume here (2026-12-03, 18:00)
+
+The user: "stop all agents you can for now, we're almost out of credits ill have to reset ... make sure its all written down. Then we'll remvoe the fable usage completely". Every agent is stopped, the heavy gate is empty, and nothing is uncommitted. **No agent uses Fable any more.** Nothing below is pushed except `dev` (Core 1c6a11082, downstream at this commit). The user's order is unchanged: the four points under "MVP cut" below, then recording in the SDK, then the rest.
+
+All trees are under `C:/Users/osrs_/FluxStuff/fxwork/<task>/{!FluxIQ,!FluxIQWebExtension}`. Held reports are in `C:/Users/osrs_/FluxStuff/fxwork/held-security/` (never commit or push their contents). Every heavy step goes through `fxwork/.heavy-slots/heavy-slot.mjs`, never around it.
+
+| Task | State (local commit) | What is left, in order |
+| --- | --- | --- |
+| **t1138** FluxNode follow-ups | All items coded; acceptance part-way (Core a66279986, downstream 02a16e82d; `dev` merged in) | Re-run the two edited tests (`contracts task-attempt.test.ts:158`, websocket `client-id.test.ts` typecheck). Trace `provider-retry/tests/stalled-provider.test.ts` (red once, its code unchanged on the branch: run it alone, then on `dev`). Then the downstream acceptance. Exact commands: its tree's `docs/working/fluxnode-only-plan/reports/t1138-supervisor.md`. Then the lead verifies, bumps, merges, pushes both |
+| **t1131** no fixed limits | Re-reviewed (fix first); R1 to R4 all written (Core 205f33032, downstream 512b1c68d; unpushed) | The remaining checks in `held-security/t1131-fix2-R1.md`, `-R3.md`, `-R4.md` (each lists exact next commands; R4's fix-taken-out runs never ran; R3's audit; R1's and R4's downstream checks). Accept or revert the few files outside their parts each report names. Short check of N1 and B-1 only. Then `docs:reference`, `structure:baseline`, version bumps (contracts, sdk, fluxiq, ui-components, websocket), merge `dev`, finish, push |
+| **t1134** environment support | Second round done and `dev` merged (Core fdf7816f0, downstream at its branch head; unpushed). Lead's checks: builds and five typechecks pass, contracts 1,458 tests, websocket tests pass; fluxiq tests not run. Re-reviewed: fix first | Fix round 3, not started: brief `held-security/t1134-fix3-brief.md` (decisions made). Then the short check it names, `held-security/t1134-verify.sh` steps (Core tests A and B, audits, domain check and tests, proof), ledger, merge, push |
+| **t1142** client reconnect mid-run | Branch holds t1134. Design chosen, half the code written, nothing compiled (Core 1f4fb850b, downstream 4b7707b08) | Its report (`environment-definition-plan/reports/t1142-client-reconnect.md`, in its tree) has the design, file state and five ordered steps. Lead's answers: `trace-tap` and `trace-state/recorded-calls.ts`, `engine.ts` are accepted as owned; "not covered at that point" gets its home in `offline-trial/state/evidence-result.ts` with `recording-result.ts`, as a reason of its own. The held question in `held-security/t1142.md` is answered first |
+| **t1140** any-environment proof | Harness and the home hub proven on three separate processes: explore once, then three replays with 0 model calls; engine restart between runs too. commands: two of three tasks pass 4 of 4, the chain of three fails. records, phone, orders and field are written and have never run. Seven situations and the recording one not written. `--all` never run (Core 89d8008ea, downstream 687b48a91; local, unpushed) | Its tree's `environment-definition-plan/reports/t1140-supervisor.md` has nine exact steps and eight observed product defects (D1 to D5, C1 to C3), none fixed; D1 and D5 are the same cause as t1134's round 3. A held line is in `held-security/t1140.md`. Next: merge t1134 in after round 3, run the four unrun worlds, write the missing situations, `--all --model simulated` on merged code, fix D and C. Only then real-model runs, by the lead, one task at a time, each read before the next (user: "ONLY IF YOU CAREFULLY MONITOR WHATS HAPPENING") |
+
+**Known clash:** t1138 and t1131 both add a migration numbered 0045 (`0045_flow_recordings_way`, `0045_gateway_command_runs_v...`). The one that merges second becomes 0046. Both also edit `answer-first/attempt/*`; t1131 and t1134 both edit `act-record/*` and `identity/match/indexed.ts`.
+
+**Merge order:** t1138, t1131, t1134, t1142, then t1140's proof on the merged code, then one full sweep and `main`. After each Core merge: `pnpm task sync-core`. Also open: the `access-layers.ts` comment in contracts still says "awaiting the user's answer" (decided 2026-12-03); t1139 (real-site Lab) stays parked, backed up at `refs/backup/t1139`.
+
+**Left out on purpose:** one processing declaration on a task that declares no outputs (one extra model call, not a failure).
+
+- **User's decisions (2026-12-03), answering the lead's open questions:** "For your waiting on you points, for points 1 and 2 do your recommended. For 3 idk we'll figure it out later".
+  - Access settings: Core's default, the self-host file and the panel only (settings-plan, Open Questions 1).
+  - A local engine's command line may add a model key and approve a client, local only, never on a hosted server. Own paired task once t1138 (one `fluxiq` command) is merged; it closes t1136's open question 3.
+  - Publishing to npm: not decided, later. Nothing is published until the user says so.
+- **MVP cut (user, 2026-12-03):** "we're nearing the limit of claude credits so we need to get this working. Whats actually critical for this MVP, whats just extra"; then "To be clear i need fluxnodes to work for "any" environment now"; and, on testing, "I thought we already had a functioning lab system?". The credits meant are the ones the agents run on.
+  - **Critical:** t1138, t1131 and t1134 (FluxNodes for any environment) finished, re-reviewed and merged; the Lab opening real sites (t1139, slim, replaces t1109) and reviewed runs from the extension chat with three later attempts each; a made-up non-web client proven live; fixes for what those show; one full sweep and `main`.
+  - **After that (lead's cut, not the user's words):** the web extension moved onto `defineEnvironment` and environment phases 3 and 4, settings E4 to E10, local command-line keys and clients, the data-processing tools for the model, hosted, npm, the chat UI phase beyond what blocks a person.
+- **Recording a task belongs in the SDK, right after the four critical points (user, 2026-12-03):** asked "is recording tasks part of fluxnodes already?", and told it is only partly there: "that needs to get added to sdk right after most critical points are done". Missing, read from the code and not yet run: `createEnvironmentClient` ignores the server's start and stop and sends recorded acts with no recording id; `@fluxiq/sdk` cannot start, stop, describe or pass a recording to a run; and turning a recording into a Flow is an Automation Studio path, not a FluxNode run. Built before E4 to E10; t1140 carries a recording situation that shows which pieces fail.
 
 - **The user's hard rule (2026-11-30), in both AGENTS.md files and the FluxIQ family lessons:** "FLUXNODES ARE THE ONLY WAY TO USE FLUXIQ CORE PERIOD. Clients simply wrap that, there is NO alternative pathway." "All clients share the same unified sdk core system which is fluxnodes. Doestn matter what type of client." "Regarding the chat widget stuff, that should be a WRAPPER for fluxnodes that also has all the UI components for chat in ts so other clients can use that same ui componenets package wrapper thing. Check out where we are with that, you might need to audit it." And on the path map's findings: "yeah ok that needs to get sorted today then."
 - **Starting point (path map, verified by the lead; detail in environment-definition-plan Current State):**
@@ -328,3 +357,14 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - `test-domain.mjs ten-scenario-offline-proof toggle-offline-proof judged-lasting-act` -> "# pass 4": explore 4, offline engine 0, replay 0, imported replay 0, and `alreadySavedReplay` `{"status":"achieved","path":"replayed","modelCalls":0}` (was `stopped`, 1).
 - Not verified: a live extension or browser, any live model run, a panel view of a run waiting for secrets, a Core restart mid-attempt for the before page.
 - Follow-up: round 3 (t1138). Also open: `@fluxiq/ui-components` shows the wrong words for a wait for secrets, and the chat and panel have nowhere to give them.
+
+### 2026-12-03 - The README's example is a very simple website (t1141)
+- Owner: worker t1141-readme (Fable, the user's choice for this session); lead (brief, review of the README and guides, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1141-readme*.md`.
+- Changed: Core `README.md`, `docs/fluxnodes/**` (quick start files are now `shop.mjs`, `shop-client.mjs`, `buy-mug.mjs`, `run.mjs`, `check-shop.mjs`), the lists that named a kiosk, the package READMEs, `readme-quick-start{,-project}` tests; both `AGENTS.md` files carry the user's words.
+- Why: the user (2026-12-03): "There are some weird things like in the first graph it shows "a kiosk, app". Just put like "website, app, etc"", "Nobody knows what a kiosk really means in this context ... rewrite the kiosk example to seomthing more relatable. EG a very simple website. Exact same way you did with the kiosk".
+- Validation: lead, in the task's trees, through the heavy gate.
+  - `vitest-groups.mjs --groups=real-sql src/tests/readme-quick-start.test.ts` -> "1 passed (1)", 4 tests (explored 5 calls, replayed 0).
+  - Core `structure-audit.mjs` -> "passed (459 warning(s), 1325 baselined)"; downstream -> "passed (243 warning(s), 524 baselined)".
+  - Worker: `check-docs.mjs` -> "blocks checked: 77", "typecheck: PASS"; `check-links.mjs` -> "links checked: 451; broken: 1" (`docs/architecture/package-boundaries.md:595`, older).
+- Not verified: the quick start by hand in a real panel; the PowerShell lines; a real model on the shop (t1140 does real models).
+- Follow-up: `docs/architecture/environments.md:358` holds a `ts` fragment that does not parse and stops the docs checker (t1134 edits that file); `CONTRIBUTING.md:9` still says kiosk.
