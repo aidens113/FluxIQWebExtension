@@ -567,8 +567,17 @@ the value, and never silently fall back to DeepSeek. Keep scenarios and
 acceptance criteria unchanged for comparison, and record the exact Claude
 model, verdict, provider calls, billed cost and runtime. Provider-free tests
 remain provider-free. Existing supervision and paid-launch rules still apply.
-Claude live tests default to $5 per build (user, 2026-10-30); this is the
-whole build's allowance, not $5 for each call. Explicit lower limits still hold.
+**$0.25 per task, and no credits spent on runs that teach nothing (user,
+2026-12-04):** "THE NEW LIMIT IS $0.25 per task. I dont want you burning all my
+fucking credits on fluxnode tests that result in nothing valualbe. FIX THE ROOT
+CAUSES AND MAKE THEM WORK". This replaces the 2026-10-30 allowance of $5 per
+build: a live task (exploration, repairs and judging together) gets $0.25, and
+a task that cannot finish within it is a product defect to fix at its cause
+(cost per decision, prompt caching, wasted calls), never a reason to raise the
+limit. Before any live run, every known defect it would hit is fixed and
+proven offline. The same day: "make sure that llm prompt caching is actuallly
+working properly", so every live run's report states each call's cache read and
+written.
 
 The browser testing facility is downstream web-automation infrastructure. Keep
 scenario manifests, fixture websites, Playwright/browser drivers, extension
@@ -721,7 +730,7 @@ on. Every live Lab run keeps it on: the Lab refuses a live run with it off. Plan
 **An agent repeating itself is caught and steered** (user, 2026-11-03): "i want built in agent call loop detection. If an agent keeps doing the same thing over and over that needs to be detected and steered/stopped". Built into Core's evidence loop for every agent role, as
 [Answer First](docs/working/answer-first-plan.md), "Loop Detection", describes.
 
-**No model ladder: a task keeps the model it starts with** (user, 2026-11-20): "We're removing the ... ladder system for going to better models. from now on its just the model we start with." This supersedes the 2026-11-19 ladder (Haiku first, one sticky step up to Sonnet then Opus when stuck; t962, t964, t969). Nothing climbs to a stronger model when a task is stuck, and a loop decision no longer offers `escalate_model`. The judge stays on that same model too (user, 2026-11-20: "YES judge stays on same model so we dont burn credits"), so an unreadable judge reply is asked again on it; the build, its repairs and later attempts likewise. The starting model was Haiku for build and judge (the lead's recommendation, approved by the user 2026-11-20: "yes for everything"), measured on the scoreboard in [the data-first simplification plan](docs/working/data-first-simplification-plan.md); the no-ladder rule is built (t983, t1012). **Since 2026-11-25 Lab and live runs start on Sonnet** (user: "I think for now lets just increase model to a sonnet model"): every launch passes `--llm-model claude-sonnet-5-5`, and the build, judge, repairs and later attempts stay on it. Core's built-in default stays Haiku until the user says otherwise.
+**No model ladder: a task keeps the model it starts with** (user, 2026-11-20): "We're removing the ... ladder system for going to better models. from now on its just the model we start with." This supersedes the 2026-11-19 ladder (Haiku first, one sticky step up to Sonnet then Opus when stuck; t962, t964, t969). Nothing climbs to a stronger model when a task is stuck, and a loop decision no longer offers `escalate_model`. The judge stays on that same model too (user, 2026-11-20: "YES judge stays on same model so we dont burn credits"), so an unreadable judge reply is asked again on it; the build, its repairs and later attempts likewise. The starting model was Haiku for build and judge (the lead's recommendation, approved by the user 2026-11-20: "yes for everything"), measured on the scoreboard in [the data-first simplification plan](docs/working/data-first-simplification-plan.md); the no-ladder rule is built (t983, t1012). **Since 2026-11-25 Lab and live runs start on Sonnet** (user: "I think for now lets just increase model to a sonnet model"): every launch passes `--llm-model claude-sonnet-5-5`, and the build, judge, repairs and later attempts stay on it. Core's built-in default stays Haiku until the user says otherwise. **Since 2026-12-04 live tests use Haiku as well** (user: "i want you to use haiku as well"; the lead's reading, not the user's words: each live test task runs on `claude-haiku-5-5` as well as `claude-sonnet-5-5`, each within $0.25, and each run keeps the model it starts with).
 
 **The model gets the entire page, no exceptions** (user, 2026-11-28): "we need to feed the entire page to the model, no
 exceptions. This is causing 99% of all problems. Lets completely redo the page input. Rather than some weird custom parser,
