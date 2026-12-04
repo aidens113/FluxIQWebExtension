@@ -73,6 +73,18 @@ test("the adapter answers a verified JPEG, skips scripted steps, answers nothing
   assert.deepEqual(logged, ["[lab screenshots] native: native refused"]);
 });
 
+test("every distinct capture-failure reason is logged, however many there are", async () => {
+  const logged: string[] = [];
+  let attempt = 0;
+  const failing: CaptureSource = { name: "native", capture: async () => {
+    attempt += 1;
+    throw new Error(`reason ${attempt}`);
+  } };
+  const adapter = createRunScreenshotAdapter({ session: () => ({ context: {} as BrowserContext, profileDir: "C:\runs\a\browser-profile", scenarioOrigin: "http://127.0.0.1:1" }), log: line => logged.push(line), sources: () => [failing] });
+  for (let index = 0; index < 30; index += 1) await adapter.capture({ trigger: "runtime.settle", summary: `moment ${index}`, correlation });
+  assert.equal(logged.length, 30, "past the old 20-reason cap");
+});
+
 test("once the browser context closes, the adapter attempts no picture at all", async () => {
   const calls: string[] = [];
   let close: () => void = () => undefined;

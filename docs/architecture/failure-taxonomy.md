@@ -441,8 +441,8 @@ check on this page, then press Continue", with the choices Continue and Stop.
   been, and proposes itself, with the same `ranWith` and replay location a
   success records. A look, or an action whose look before acting met the check,
   changed nothing, so it proposes nothing. The model is then shown a fresh look.
-  Stop, a timeout, or nobody to ask ends the build
-  `flow_bootstrap.user_intervention_required`. A replayed step or reset that
+  Stop, a timeout, or nobody to ask stops the round for the person, saying
+  which (Core `runtime/automation-parking/person-needed-tool-calls.ts`). A replayed step or reset that
   lands on a check keeps Core's replay code (`core.replay.failed` or
   `core.replay.reset_failed`) and carries `personNeeded` as well.
 - **Running a Flow.** A node attempt that fails in the
@@ -460,8 +460,7 @@ check on this page, then press Continue", with the choices Continue and Stop.
   goes on from a fresh look, and only that look is kept for the patch. Stop, a
   timeout, no thread, or more than three asks end the exploration
   `user_intervention_required`, with `endedBy` set to the person-needed code
-  (`person_needed.stopped`, `.timed_out`, `.no_thread`, `.cancelled` or
-  `.asks_exhausted`). The recovery then makes no re-plan and no patch call, and
+  (`person_needed.stopped`, `.timed_out`, `.no_thread` or `.cancelled`). The recovery then makes no re-plan and no patch call, and
   records the patch as skipped: `llm.runtime_patch_person_needed` at rung
   `exploration`.
 

@@ -53,3 +53,21 @@ test("the whole trace is bounded in time and says so", async () => {
   const trace = await readDecisionTrace(control({ listFlowRuns: async () => { clock += 100; return []; } }), "p", { now: () => clock, totalMs: 50 });
   assert.equal(trace.truncated, "deadline");
 });
+
+test("every Flow, run and adaptation is read: no count cuts the copy", async () => {
+  const flows = Array.from({ length: 20 }, (_, index) => ({ flowId: `flow-${index}`, name: `F${index}`, sourceMode: "visual" as const, nodeCount: 1, edgeCount: 0, updatedAt: 1 }));
+  const runs = Array.from({ length: 30 }, (_, index) => ({ runId: `run-${index}`, projectId: "p", flowId: "x", status: "succeeded" as const, routeDecisionCount: 0, subflowEntryCount: 0, actionAttemptCount: 1, updatedAt: index, startedAt: index }));
+  const adaptations = Array.from({ length: 25 }, (_, index) => ({ adaptationId: `ad-${index}`, flowId: "x", projectId: "p", status: "proposed" }));
+  const base = control();
+  const trace = await readDecisionTrace(control({
+    listFlowSummaries: async () => flows,
+    listFlowRuns: async () => runs,
+    listFlowAdaptations: async () => adaptations,
+    getFlowAdaptation: async (_project, _flow, adaptationId) => ({ ...(await base.getFlowAdaptation("p", "x", "ad-1")), adaptationId }),
+  }), "p", { now: () => 0 });
+  assert.equal(trace.flows.length, 20, "past the old 8 Flows");
+  assert.equal(trace.flows[0]?.runs.length, 30, "past the old 12 runs");
+  assert.equal(trace.flows[0]?.adaptations.length, 25, "past the old 12 adaptations");
+  assert.equal(trace.truncated, undefined);
+  assert.equal("flowsOmitted" in trace, false);
+});

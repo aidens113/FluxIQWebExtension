@@ -37,26 +37,22 @@ export type RunFollow = {
   observe(input: RunFollowInput): boolean;
 };
 
-/** How many run ids are remembered as already decided. */
-const REMEMBERED = 64;
-
-/** Creates the follower. One per mounted panel. */
+/** Creates the follower. One per mounted panel, which owns what it decided: every run it saw, for as long as it is mounted. */
 export function createRunFollow(): RunFollow {
-  const decided: string[] = [];
+  const decided = new Set<string>();
   let waiting: string | undefined;
   return {
     observe({ current, projectId, recording, typing }) {
       if (current === null || current.subject.kind !== "run") { waiting = undefined; return false; }
       const id = current.activityId;
-      if (decided.includes(id)) {
+      if (decided.has(id)) {
         if (waiting !== id) return false;
         if (current.final === true || recording) { waiting = undefined; return false; }
         if (typing) return false;
         waiting = undefined;
         return true;
       }
-      decided.push(id);
-      if (decided.length > REMEMBERED) decided.shift();
+      decided.add(id);
       waiting = undefined;
       if (projectId !== undefined && current.subject.projectId !== projectId) return false;
       if (current.final === true || recording) return false;

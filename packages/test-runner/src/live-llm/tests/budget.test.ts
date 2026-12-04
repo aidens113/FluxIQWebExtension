@@ -117,7 +117,8 @@ test("each token limit bounds the run on its own", () => {
   // exactly what the 40,000 total-token probe did against a 56,000 ceiling.
   const first = usage().observedCalls[0]!;
   assert.throws(() => assertLiveLlmBudgetHeld(plan, usage({ observedCalls: [{ ...first, inputTokens: DEFAULT_LLM_LAB_BUDGET.maxInputTokens + 1 }] })), /--llm-max-input-tokens/u);
-  assert.throws(() => assertLiveLlmBudgetHeld(plan, usage({ observedCalls: [{ ...first, outputTokens: DEFAULT_LLM_LAB_BUDGET.maxOutputTokens + 1 }] })), /--llm-max-output-tokens/u);
+  // A reply is never held to a Lab number: it may be as long as the model allows, and the purse bounds spending.
+  assert.doesNotThrow(() => assertLiveLlmBudgetHeld(plan, usage({ observedCalls: [{ ...first, outputTokens: DEFAULT_LLM_LAB_BUDGET.maxOutputTokens, totalTokens: first.totalTokens ?? 0 }] })));
   assert.throws(() => assertLiveLlmBudgetHeld(plan, usage({ observedCalls: [{ ...first, totalTokens: PER_REQUEST + 1 }] })), /--llm-max-total-tokens/u);
 });
 
@@ -247,7 +248,7 @@ test("a reservation of 14,643 against 15,093 reported is a finding, never a budg
     observedCalls: [{ ...first, inputTokens: 15_093, totalTokens: 15_093 + 120, budgetBreach: true }],
     accounting: { calls: 1, inputTokens: 15_093, outputTokens: 120, totalTokens: 15_213, estimatedCostUsd: 0.0004, budgetBreaches: 1, pendingCalls: 0 },
   });
-  const roomy = livePlan("diagnose", { maxEstimatedCostUsd: 0.25, maxInputTokens: 30_000, maxTotalTokensPerRequest: 40_000, maxTotalTokensPerRun: 60_000 });
+  const roomy = livePlan("diagnose", { maxEstimatedCostUsd: 0.25, maxInputTokens: 30_000, maxTotalTokensPerRequest: 200_000, maxTotalTokensPerRun: 400_000 });
   assert.deepEqual(liveLlmBudgetBreaches(roomy, under), []);
   assert.deepEqual(liveLlmBudgetFindings(roomy, under).map((finding) => [finding.code, finding.overrunCalls]), [["reservation_undercounted", 1]]);
 });

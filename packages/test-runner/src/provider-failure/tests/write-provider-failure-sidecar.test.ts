@@ -41,7 +41,6 @@ test("a run with a failed provider call gets the file beside logs/, and it says 
   assert.equal(sidecar.published, false);
   assert.equal(sidecar.runId, "run-fixture");
   assert.equal(sidecar.failures, 1);
-  assert.equal(sidecar.dropped, 0);
   const [entry] = sidecar.records as Array<Record<string, Record<string, unknown>>>;
   assert.equal(entry?.core?.httpStatus, 400);
   assert.equal(entry?.provider?.code, "flow_bootstrap.provider_transport_unknown");

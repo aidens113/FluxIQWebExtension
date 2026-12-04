@@ -354,7 +354,7 @@ test("a project focus is never queued while offline, and goes out on the socket 
   await h.outbox.setLineage("lineage-1");
   const focus = new ProjectFocus({ send: h.session.send, connected: () => h.session.state() === "connected", chosenProject: () => "project-2" });
   await focus.chosen("project-2");
-  assert.equal((await h.store.read()).entries.length, 0, "a focus queued offline would reach a later session than the one it was for");
+  assert.equal((await h.store.entries()).length, 0, "a focus queued offline would reach a later session than the one it was for");
   let sent: ReturnType<OpeningSocket["messages"]> = [];
   await withOpenSession(h, async (socket) => {
     await acceptSession(h, socket);
@@ -368,9 +368,9 @@ test("a message sent while offline is queued under the extension's project, reco
   const h = harness({ session: { clientId: "client-1", token: SYNTHETIC_TOKEN }, context: { projectId: "project-1", recordingId: "rec-1" } });
   await h.outbox.setLineage("lineage-1");
   await h.session.send("client.recording_event", { eventId: "event-offline", eventType: "dom.click" });
-  const [entry] = (await h.store.read()).entries;
-  assert.deepEqual(entry!.binding, bound("lineage-1", "project-1", "rec-1"));
-  assert.equal(entry!.message.clientId, "client-1");
+  const [queued] = await h.store.entries();
+  assert.deepEqual(queued!.entry.binding, bound("lineage-1", "project-1", "rec-1"));
+  assert.equal(queued!.entry.message.clientId, "client-1");
   assert.equal(h.session.statusFields().queueSize, 1);
   let sent: ReturnType<OpeningSocket["messages"]> = [];
   await withOpenSession(h, async (socket) => {

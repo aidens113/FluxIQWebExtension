@@ -128,11 +128,8 @@ function cloneExecutionMetadata(state: CloneRunState, panelVerification?: FluxIQ
 async function revision(root: string) {
   const safeDirectory = `safe.directory=${path.resolve(root).replaceAll("\\", "/")}`;
   const { stdout } = await execFileAsync("git", ["-c", safeDirectory, "rev-parse", "HEAD"], { cwd: root });
-  const { changes, changesOmitted } = await repositoryChanges(root);
-  return {
-    path: path.resolve(root), commit: stdout.trim(), dirty: changes.length > 0 || (changesOmitted ?? 0) > 0,
-    changes, ...(changesOmitted ? { changesOmitted } : {}),
-  };
+  const { changes } = await repositoryChanges(root);
+  return { path: path.resolve(root), commit: stdout.trim(), dirty: changes.length > 0, changes };
 }
 
 async function lockfiles(repositoryRoot: string, fluxiqRepositoryRoot: string) {

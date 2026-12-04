@@ -1,0 +1,1852 @@
+{
+ "entries": {
+  "apps/web/src/app/AuthShell.tsx": {
+   "retryAfterMs": {
+    "class": "timing",
+    "reason": "The sign-in form counts down this many seconds before it lets the person try again when the server sent no wait of its own; it only paces the button and gives up nothing."
+   }
+  },
+  "apps/web/src/app/GlobalClientGatewayPairing.tsx": {
+   "dismissPairingPrompt:slice:-20": {
+    "class": "ui",
+    "reason": "The prompt remembers only the last 20 pairing codes the person dismissed or finished so it does not ask about them again; a code forgotten past that may ask once more, and nothing is lost because the pairing itself stays in the list."
+   },
+   "removePairing:slice:-20": {
+    "class": "ui",
+    "reason": "The prompt remembers only the last 20 pairing codes the person dismissed or finished so it does not ask about them again; a code forgotten past that may ask once more, and nothing is lost because the pairing itself stays in the list."
+   }
+  },
+  "apps/web/src/app/api/accounts/server/read-accounts-body.ts": {
+   "MAX_BODY_BYTES": {
+    "class": "wire",
+    "reason": "The largest form or JSON body these sign-in and setup routes read; a bigger body is refused with an error before it is parsed."
+   }
+  },
+  "apps/web/src/app/api/accounts/server/throttle-resend.ts": {
+   "max": {
+    "class": "safety",
+    "reason": "How many times one administrator may resend a message to one person in the window; past it the request is refused, it drops no data."
+   },
+   "windowMs": {
+    "class": "safety",
+    "reason": "The span over which resends to one person are counted for the abuse guard; when it passes the count starts again."
+   }
+  },
+  "apps/web/src/app/api/auth/credential-setup-rules/replacement-password-error.ts": {
+   "MINIMUM_LENGTH": {
+    "class": "safety",
+    "reason": "The shortest password a new or replacement password may be; a shorter one is refused with a message."
+   }
+  },
+  "apps/web/src/app/api/auth/login/route.ts": {
+   "ADDRESS_MAX_ATTEMPTS": {
+    "class": "safety",
+    "reason": "How many failed sign-ins from one name, one address or the whole panel are tolerated in the window before the lockout (or, for the panel figure, the warning); it blocks guessing and drops nothing."
+   },
+   "ATTEMPT_WINDOW_MS": {
+    "class": "safety",
+    "reason": "The span over which failed sign-ins are counted before the count resets."
+   },
+   "MAX_ATTEMPTS": {
+    "class": "safety",
+    "reason": "How many failed sign-ins from one name, one address or the whole panel are tolerated in the window before the lockout (or, for the panel figure, the warning); it blocks guessing and drops nothing."
+   },
+   "PANEL_WARN_ATTEMPTS": {
+    "class": "safety",
+    "reason": "How many failed sign-ins from one name, one address or the whole panel are tolerated in the window before the lockout (or, for the panel figure, the warning); it blocks guessing and drops nothing."
+   },
+   "maxEntries": {
+    "class": "safety",
+    "reason": "How many sign-in attempt records the tracker keeps in memory; past it the oldest are forgotten so a flood of names cannot grow the table without end."
+   }
+  },
+  "apps/web/src/app/api/auth/temporary-credential/credential-setup-cookies.ts": {
+   "maxAge": {
+    "class": "safety",
+    "reason": "A cookie lifetime of zero, which tells the browser to delete the setup cookie now; it is not a limit on anything."
+   }
+  },
+  "apps/web/src/app/api/panel/changes/panel-change-stream.ts": {
+   "PANEL_CHANGE_KEEP_ALIVE_MS": {
+    "class": "timing",
+    "reason": "How often the change stream sends an empty line so proxies keep the connection open; it carries no data and ends nothing."
+   }
+  },
+  "apps/web/src/app/api/security/server/audit-read/assemble.ts": {
+   "PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many activity entries one page of the security activity list returns; the page carries a cursor to the next, so every entry stays reachable."
+   }
+  },
+  "apps/web/src/app/reset/request/route.ts": {
+   "ADDRESS_LIMIT.max": {
+    "class": "safety",
+    "reason": "How many requests one address (or one email) may make to this form in the window; past it the request is refused, which stops guessing and mail floods and drops no data."
+   },
+   "ADDRESS_LIMIT.windowMs": {
+    "class": "safety",
+    "reason": "The span over which requests to this form are counted for the abuse guard; when it passes the count starts again."
+   },
+   "EMAIL_LIMIT.max": {
+    "class": "safety",
+    "reason": "How many requests one address (or one email) may make to this form in the window; past it the request is refused, which stops guessing and mail floods and drops no data."
+   },
+   "EMAIL_LIMIT.windowMs": {
+    "class": "safety",
+    "reason": "The span over which requests to this form are counted for the abuse guard; when it passes the count starts again."
+   }
+  },
+  "apps/web/src/app/reset/submit/route.ts": {
+   "ADDRESS_LIMIT.max": {
+    "class": "safety",
+    "reason": "How many requests one address (or one email) may make to this form in the window; past it the request is refused, which stops guessing and mail floods and drops no data."
+   },
+   "ADDRESS_LIMIT.windowMs": {
+    "class": "safety",
+    "reason": "The span over which requests to this form are counted for the abuse guard; when it passes the count starts again."
+   }
+  },
+  "apps/web/src/app/setup/client/localSetupMessage.ts": {
+   "retryAfterMs": {
+    "class": "timing",
+    "reason": "The minutes a rejected setup code tells the person to wait, taken from the server's answer with a minute as the fallback; it is wording only."
+   }
+  },
+  "apps/web/src/app/setup/client/setupMessage.ts": {
+   "retryAfterMs": {
+    "class": "timing",
+    "reason": "The minutes a rejected setup code tells the person to wait, taken from the server's answer with a minute as the fallback; it is wording only."
+   }
+  },
+  "apps/web/src/app/setup/server/readLocalSetupForm.ts": {
+   "MAX_BODY_BYTES": {
+    "class": "wire",
+    "reason": "The largest form or JSON body these sign-in and setup routes read; a bigger body is refused with an error before it is parsed."
+   },
+   "MAX_FIELD_LENGTH": {
+    "class": "safety",
+    "reason": "The longest single setup form field accepted; a longer one is refused as malformed, no setup value is that long."
+   }
+  },
+  "apps/web/src/app/setup/server/readSetupForm.ts": {
+   "MAX_BODY_BYTES": {
+    "class": "wire",
+    "reason": "The largest form or JSON body these sign-in and setup routes read; a bigger body is refused with an error before it is parsed."
+   },
+   "MAX_FIELD_LENGTH": {
+    "class": "safety",
+    "reason": "The longest single setup form field accepted; a longer one is refused as malformed, no setup value is that long."
+   }
+  },
+  "apps/web/src/app/setup/server/setupAttempts.ts": {
+   "ADDRESS_MAX_ATTEMPTS": {
+    "class": "safety",
+    "reason": "How many wrong setup codes one address, or the whole instance, may enter in the window before setup locks; it blocks guessing the setup code and drops nothing."
+   },
+   "GLOBAL_MAX_ATTEMPTS": {
+    "class": "safety",
+    "reason": "How many wrong setup codes one address, or the whole instance, may enter in the window before setup locks; it blocks guessing the setup code and drops nothing."
+   },
+   "WINDOW_MS": {
+    "class": "safety",
+    "reason": "The span over which wrong setup codes are counted and the lockout lasts."
+   },
+   "maxEntries": {
+    "class": "safety",
+    "reason": "How many setup attempt records are kept on disk and in memory; past it the oldest are forgotten so the file cannot grow without end."
+   }
+  },
+  "apps/web/src/app/signup/server/readSignupForm.ts": {
+   "MAX_BODY_BYTES": {
+    "class": "wire",
+    "reason": "The largest form or JSON body these sign-in and setup routes read; a bigger body is refused with an error before it is parsed."
+   }
+  },
+  "apps/web/src/app/signup/submit/route.ts": {
+   "ADDRESS_LIMIT.max": {
+    "class": "safety",
+    "reason": "How many requests one address (or one email) may make to this form in the window; past it the request is refused, which stops guessing and mail floods and drops no data."
+   },
+   "ADDRESS_LIMIT.windowMs": {
+    "class": "safety",
+    "reason": "The span over which requests to this form are counted for the abuse guard; when it passes the count starts again."
+   },
+   "EMAIL_LIMIT.max": {
+    "class": "safety",
+    "reason": "How many requests one address (or one email) may make to this form in the window; past it the request is refused, which stops guessing and mail floods and drops no data."
+   },
+   "EMAIL_LIMIT.windowMs": {
+    "class": "safety",
+    "reason": "The span over which requests to this form are counted for the abuse guard; when it passes the count starts again."
+   }
+  },
+  "apps/web/src/app/welcome/client/passwordProblem.ts": {
+   "MINIMUM_PASSWORD_LENGTH": {
+    "class": "safety",
+    "reason": "The shortest password a new or replacement password may be; a shorter one is refused with a message."
+   }
+  },
+  "apps/web/src/app/welcome/describe/route.ts": {
+   "ADDRESS_LIMIT.max": {
+    "class": "safety",
+    "reason": "How many requests one address (or one email) may make to this form in the window; past it the request is refused, which stops guessing and mail floods and drops no data."
+   },
+   "ADDRESS_LIMIT.windowMs": {
+    "class": "safety",
+    "reason": "The span over which requests to this form are counted for the abuse guard; when it passes the count starts again."
+   }
+  },
+  "apps/web/src/app/welcome/server/readJsonObject.ts": {
+   "MAX_BODY_BYTES": {
+    "class": "wire",
+    "reason": "The largest form or JSON body these sign-in and setup routes read; a bigger body is refused with an error before it is parsed."
+   }
+  },
+  "apps/web/src/app/welcome/submit/route.ts": {
+   "ADDRESS_LIMIT.max": {
+    "class": "safety",
+    "reason": "How many requests one address (or one email) may make to this form in the window; past it the request is refused, which stops guessing and mail floods and drops no data."
+   },
+   "ADDRESS_LIMIT.windowMs": {
+    "class": "safety",
+    "reason": "The span over which requests to this form are counted for the abuse guard; when it passes the count starts again."
+   }
+  },
+  "apps/web/src/features/automation-studio/adaptations/AdaptationsView.tsx": {
+   "ADAPTATION_DETAIL_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many changes, evidence rows or checks one page of an adaptation's detail shows; a footer with page controls reaches the rest."
+   },
+   "ADAPTATION_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many adaptations one page of the inbox lists; previous and next page buttons and a total reach every one."
+   },
+   "WORKBENCH_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many adaptations one page of the inbox lists; previous and next page buttons and a total reach every one."
+   }
+  },
+  "apps/web/src/features/automation-studio/adaptations/adaptation-model.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "How many changed fields the summary of one adaptation lists; the full patch is shown, paged, in the adaptation's detail."
+   }
+  },
+  "apps/web/src/features/automation-studio/adaptations/adaptation-queries.ts": {
+   "GRAPH_PAGE_LIMIT": {
+    "class": "wire",
+    "reason": "The page size of each graph read; the loop follows the cursor to the last page, so nothing is left out."
+   },
+   "WHOLE_GRAPH_BOUNDS.maxX": {
+    "class": "numeric",
+    "reason": "Coordinates wide enough that the graph read covers the whole canvas; they select everything and cut nothing."
+   },
+   "WHOLE_GRAPH_BOUNDS.maxY": {
+    "class": "numeric",
+    "reason": "Coordinates wide enough that the graph read covers the whole canvas; they select everything and cut nothing."
+   },
+   "WHOLE_GRAPH_BOUNDS.minX": {
+    "class": "numeric",
+    "reason": "Coordinates wide enough that the graph read covers the whole canvas; they select everything and cut nothing."
+   },
+   "WHOLE_GRAPH_BOUNDS.minY": {
+    "class": "numeric",
+    "reason": "Coordinates wide enough that the graph read covers the whole canvas; they select everything and cut nothing."
+   }
+  },
+  "apps/web/src/features/automation-studio/adaptations/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/authoring/BlankFlowAuthoringPanel.tsx": {
+   "WEBSITE_EXPLORATION_INSTRUCTION_MAX_LENGTH": {
+    "class": "wire",
+    "reason": "The longest instruction Core accepts for generating or improving a Flow (4000 characters, the same bound Core checks); the text box stops there instead of Core refusing the request."
+   }
+  },
+  "apps/web/src/features/automation-studio/authoring/TaskInstructionsPanel.tsx": {
+   "limit": {
+    "class": "ui",
+    "reason": "How many recordings the task panel lists per read; a More recordings button reads the next page until the total is reached."
+   }
+  },
+  "apps/web/src/features/automation-studio/authoring/existing-flow-improvement.ts": {
+   "IMPROVEMENT_INSTRUCTION_MAX_LENGTH": {
+    "class": "wire",
+    "reason": "The longest instruction Core accepts for generating or improving a Flow (4000 characters, the same bound Core checks); the text box stops there instead of Core refusing the request."
+   }
+  },
+  "apps/web/src/features/automation-studio/cache/data-cache.ts": {
+   "estimateAutomationStudioCacheValueBytes:slice:25": {
+    "class": "numeric",
+    "reason": "The cache estimates an item's size from a sample of its first 25 elements or 50 keys, scaled up to the whole; it only sets the size the cache books for the item and drops no data."
+   },
+   "estimateAutomationStudioCacheValueBytes:slice:50": {
+    "class": "numeric",
+    "reason": "The cache estimates an item's size from a sample of its first 25 elements or 50 keys, scaled up to the whole; it only sets the size the cache books for the item and drops no data."
+   },
+   "maxAgeMs": {
+    "class": "timing",
+    "reason": "How old a cached read may be (30 seconds by default) before a caller reads again from the server; a stale entry is refetched, not lost."
+   }
+  },
+  "apps/web/src/features/automation-studio/clients/client-model.ts": {
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "How long one test action sent to a client waits for its answer (10 seconds); the action reports a timeout to the person and nothing else ends."
+   }
+  },
+  "apps/web/src/features/automation-studio/clients/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/clients/useClientGatewayController.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "How many sessions or pairings one page of the clients screen lists; each list carries a cursor and a search, so every one is reachable."
+   }
+  },
+  "apps/web/src/features/automation-studio/conversation/activity/contracts.ts": {
+   "ID_MAX": {
+    "class": "wire",
+    "reason": "Core's own bound on an activity event's ids, labels and text; an event over it is refused rather than shown shortened, and Core does not produce one."
+   },
+   "LABEL_MAX": {
+    "class": "wire",
+    "reason": "Core's own bound on an activity event's ids, labels and text; an event over it is refused rather than shown shortened, and Core does not produce one."
+   },
+   "TEXT_MAX": {
+    "class": "wire",
+    "reason": "Core's own bound on an activity event's ids, labels and text; an event over it is refused rather than shown shortened, and Core does not produce one."
+   }
+  },
+  "apps/web/src/features/automation-studio/conversation/capabilities/dispatch.ts": {
+   "READ_ATTEMPTS": {
+    "class": "rule",
+    "reason": "How many times a read capability is tried when the transport says it can succeed if sent again (a first try and two repeats); a write is never repeated, and the last failure is reported to the person."
+   },
+   "RETRY_PAUSE_MS": {
+    "class": "timing",
+    "reason": "The pause before a read capability is tried again; it only spaces the tries."
+   }
+  },
+  "apps/web/src/features/automation-studio/conversation/capabilities/resolver.ts": {
+   "resolvePanelCapability:slice:4": {
+    "class": "ui",
+    "reason": "The panel offers the three next-best matching actions beside the best one for a vague request; the person can say it more exactly or open the action list to find any other."
+   }
+  },
+  "apps/web/src/features/automation-studio/conversation/thread/contracts.ts": {
+   "CONVERSATION_TEXT_MAX": {
+    "class": "wire",
+    "reason": "The longest turn or answer text Core accepts (16000 characters); the reader now matches it, so no turn Core stored is hidden (t1131 finding 16)."
+   },
+   "MAX_LABEL": {
+    "class": "wire",
+    "reason": "Core's bound on a conversation title (200 characters), also used for the thread name; a longer one is refused."
+   },
+   "MAX_OPTIONS": {
+    "class": "wire",
+    "reason": "The most options Core lets one choice offer (20); the reader now matches it so an ask Core accepted is not refused (t1131 finding 16)."
+   }
+  },
+  "apps/web/src/features/automation-studio/conversation/turn-queries.ts": {
+   "CONVERSATION_LIST_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many conversations or turns one read of the thread list returns; each read gives a way to the next page so none is out of reach."
+   },
+   "CONVERSATION_TURN_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many conversations or turns one read of the thread list returns; each read gives a way to the next page so none is out of reach."
+   }
+  },
+  "apps/web/src/features/automation-studio/data-request-policy.ts": {
+   "idleTimeoutMs": {
+    "class": "timing",
+    "reason": "How long the background warm-up waits for the browser to be idle before it runs a slice anyway; it only schedules prefetching and drops nothing."
+   },
+   "limit": {
+    "class": "ui",
+    "reason": "Warm-up reads fetch the first 25 subflows or instructions in advance so the view opens fast; the view itself pages the rest."
+   },
+   "maxConcurrency": {
+    "class": "timing",
+    "reason": "How many warm-up reads run at once (one) and how long each slice may keep the main thread (8 ms); this paces optional prefetching and ends nothing."
+   },
+   "maxTier": {
+    "class": "ui",
+    "reason": "How many tiers of warm-up reads run (the first three of four); later tiers fetch only optional prefetches."
+   },
+   "sliceBudgetMs": {
+    "class": "timing",
+    "reason": "How many warm-up reads run at once (one) and how long each slice may keep the main thread (8 ms); this paces optional prefetching and ends nothing."
+   }
+  },
+  "apps/web/src/features/automation-studio/datasets/dataset-queries.ts": {
+   "RUN_DATASET_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many dataset rows one page of a run's data shows; the table has paging controls and a total."
+   }
+  },
+  "apps/web/src/features/automation-studio/development/telemetry.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "How many recent developer telemetry events the in-memory debug panel keeps (200); it is a diagnostic view and nothing a run reads."
+   }
+  },
+  "apps/web/src/features/automation-studio/flow-editor/commands/loaders.ts": {
+   "FULL_GRAPH_BOUNDS.maxX": {
+    "class": "numeric",
+    "reason": "Coordinates wide enough that the Flow load covers the whole canvas; they select everything and cut nothing."
+   },
+   "FULL_GRAPH_BOUNDS.maxY": {
+    "class": "numeric",
+    "reason": "Coordinates wide enough that the Flow load covers the whole canvas; they select everything and cut nothing."
+   },
+   "FULL_GRAPH_BOUNDS.minX": {
+    "class": "numeric",
+    "reason": "Coordinates wide enough that the Flow load covers the whole canvas; they select everything and cut nothing."
+   },
+   "FULL_GRAPH_BOUNDS.minY": {
+    "class": "numeric",
+    "reason": "Coordinates wide enough that the Flow load covers the whole canvas; they select everything and cut nothing."
+   },
+   "limit": {
+    "class": "wire",
+    "reason": "The page size of each Flow graph read; the loop follows the cursor to the last page and fails on a repeated cursor, so the whole Flow loads."
+   }
+  },
+  "apps/web/src/features/automation-studio/flow-editor/components/FlowNodePalette.tsx": {
+   "addNode:slice:12": {
+    "class": "ui",
+    "reason": "The palette lists the 12 most recently added node types as shortcuts; every node type stays in the full palette list and search."
+   }
+  },
+  "apps/web/src/features/automation-studio/flow-editor/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/flow-editor/hooks/useFlowEditorGraphDocument.ts": {
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "The longest the editor waits for an idle moment before it checks the draft graph; the check then runs anyway and nothing is skipped."
+   }
+  },
+  "apps/web/src/features/automation-studio/flow-editor/model/flow-graph.ts": {
+   "confirmationTimeoutMs": {
+    "class": "timing",
+    "reason": "The default time a node waits for the page to confirm an act (5 seconds) when the Flow does not set one; an unconfirmed act follows the node's own retry rules."
+   }
+  },
+  "apps/web/src/features/automation-studio/flow-editor/palette-preferences-repository.ts": {
+   "NODE_PALETTE_FAVORITES_MAX_LOCAL_STORAGE_CHARS": {
+    "class": "safety",
+    "reason": "The most text the browser's local storage holds for this saved draft or favourite list; a draft over it is not backed up locally (the editor still holds it) so one entry cannot fill the browser's storage."
+   }
+  },
+  "apps/web/src/features/automation-studio/graph/derivation-job.ts": {
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "The longest the graph derivation waits for an idle moment before it runs anyway; it only schedules the work."
+   }
+  },
+  "apps/web/src/features/automation-studio/graph/draft-store.ts": {
+   "AUTOMATION_GRAPH_DRAFT_MAX_LOCAL_STORAGE_CHARS": {
+    "class": "safety",
+    "reason": "The most text the browser's local storage holds for this saved draft or favourite list; a draft over it is not backed up locally (the editor still holds it) so one entry cannot fill the browser's storage."
+   }
+  },
+  "apps/web/src/features/automation-studio/graph/edge-routing.ts": {
+   "automationLaneEdgeControls:min:160": {
+    "class": "numeric",
+    "reason": "A curve-shaping figure for drawing an edge (control point distance); it shapes the drawn line and bounds nothing else."
+   },
+   "automationLaneEdgeControls:min:210": {
+    "class": "numeric",
+    "reason": "A curve-shaping figure for drawing an edge (control point distance); it shapes the drawn line and bounds nothing else."
+   },
+   "automationLoopEdgePath:min:190": {
+    "class": "numeric",
+    "reason": "A curve-shaping figure for drawing an edge (control point distance); it shapes the drawn line and bounds nothing else."
+   },
+   "automationLoopEdgePath:min:96": {
+    "class": "numeric",
+    "reason": "A curve-shaping figure for drawing an edge (control point distance); it shapes the drawn line and bounds nothing else."
+   }
+  },
+  "apps/web/src/features/automation-studio/graph/handlers/registrations.ts": {
+   "MAX_GUARDED_STEPS": {
+    "class": "ui",
+    "reason": "How many steps one handler may list as the steps it guards in the editor; a handler for more is shown as covering the rest by its scope, not cut."
+   },
+   "maxRuns": {
+    "class": "ui",
+    "reason": "How many times one registered handler may run per trigger (once); it is a default shown in the editor, set by the author."
+   }
+  },
+  "apps/web/src/features/automation-studio/graph/operation-history.ts": {
+   "maxBytes": {
+    "class": "ui",
+    "reason": "How much memory the undo history may hold (1.5 MB); past it the oldest undo steps are forgotten, so the person can undo less far back but the Flow is unaffected."
+   }
+  },
+  "apps/web/src/features/automation-studio/graph/useAutomationGraphController.ts": {
+   "maxBytes": {
+    "class": "ui",
+    "reason": "How much memory the undo history may hold (1.5 MB); past it the oldest undo steps are forgotten, so the person can undo less far back but the Flow is unaffected."
+   },
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "The longest the editor waits for an idle moment before it records an undo checkpoint; it then records it anyway."
+   }
+  },
+  "apps/web/src/features/automation-studio/graph/viewport-store.ts": {
+   "maxPartitions": {
+    "class": "ui",
+    "reason": "How many canvas regions the viewport keeps loaded; the least recently seen is dropped and loaded again when the person pans back to it."
+   },
+   "maxRenderedEdges": {
+    "class": "ui",
+    "reason": "How many nodes or edges the canvas draws at once in a dense view; the view reports that it is capped and zooming or panning shows the rest, nothing is removed from the Flow."
+   },
+   "maxRenderedNodes": {
+    "class": "ui",
+    "reason": "How many nodes or edges the canvas draws at once in a dense view; the view reports that it is capped and zooming or panning shows the rest, nothing is removed from the Flow."
+   }
+  },
+  "apps/web/src/features/automation-studio/graph/worker-tasks.ts": {
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "The longest a background task waits for an idle moment before it runs anyway; it only schedules work."
+   }
+  },
+  "apps/web/src/features/automation-studio/hierarchy/bounded-rows.ts": {
+   "AUTOMATION_HIERARCHY_ROW_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many tree rows one step of Show more adds; the list says how many remain and a button adds the next batch."
+   }
+  },
+  "apps/web/src/features/automation-studio/hierarchy/dialog-transaction.ts": {
+   "digits:slice:12": {
+    "class": "numeric",
+    "reason": "A confirmation code typed in a dialog keeps only its first 12 digits, the length of the code the dialog asks for."
+   }
+  },
+  "apps/web/src/features/automation-studio/hierarchy/ui-coordinator.ts": {
+   "normalizeAutomationHierarchySidebarUiState:slice:240": {
+    "class": "ui",
+    "reason": "The hierarchy sidebar remembers at most 240 characters of the search text between visits; it only restores the search box."
+   }
+  },
+  "apps/web/src/features/automation-studio/inspector/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/instructions/InstructionsView.tsx": {
+   "WORKBENCH_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many instructions one page of the instruction list shows; paging controls reach the rest."
+   }
+  },
+  "apps/web/src/features/automation-studio/instructions/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/instructions/instruction-directory-model.ts": {
+   "WORKBENCH_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many instructions one page of the instruction list shows; paging controls reach the rest."
+   }
+  },
+  "apps/web/src/features/automation-studio/instructions/instruction-draft-repository.ts": {
+   "INSTRUCTION_DRAFT_MAX_LOCAL_STORAGE_CHARS": {
+    "class": "safety",
+    "reason": "The most text the browser's local storage holds for this saved draft or favourite list; a draft over it is not backed up locally (the editor still holds it) so one entry cannot fill the browser's storage."
+   }
+  },
+  "apps/web/src/features/automation-studio/instructions/instruction-model.ts": {
+   "tokenBudget": {
+    "class": "numeric",
+    "reason": "The token total at which the diagnostics list warns that active instructions are getting long (a warning only); it removes no instruction."
+   }
+  },
+  "apps/web/src/features/automation-studio/model/live-helpers.ts": {
+   "scheduleProgress:min:100": {
+    "class": "numeric",
+    "reason": "A percentage kept between 0 and 100 for a progress bar or slider; it is a clamp on a display value, not a limit on data."
+   }
+  },
+  "apps/web/src/features/automation-studio/model/project-artifacts.ts": {
+   "maxAttempts": {
+    "class": "rule",
+    "reason": "The retry count a new node gets by default (one try, no repeats) when the author sets none; the author can raise it, and it is a default rather than a cut."
+   },
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "The default time a new node waits for its act (5 seconds) when the author sets none; the node's retry rules apply when it passes."
+   }
+  },
+  "apps/web/src/features/automation-studio/parameters/record-output/record-output-draft.ts": {
+   "FIELD_ID_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "The longest id a field of a record output may have; a longer id is refused with a message when the author names it."
+   }
+  },
+  "apps/web/src/features/automation-studio/problems/diagnostic-report.ts": {
+   "PROBLEM_REPORT_LIMIT": {
+    "class": "wire",
+    "reason": "How many problems one copied diagnostic report carries, with the full count stated in it; it is a bound on a report a person pastes, and the Problems list still shows each one."
+   }
+  },
+  "apps/web/src/features/automation-studio/problems/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/problems/problem-model.ts": {
+   "MAX_NORMALIZED_PROBLEMS": {
+    "class": "ui",
+    "reason": "How many raw problems are read, and how many distinct problems per severity are kept, to build the Problems list; past it the list says how many it shows of how many and keeps the highest priority first."
+   },
+   "MAX_PROBLEM_INPUTS_SCANNED": {
+    "class": "ui",
+    "reason": "How many raw problems are read, and how many distinct problems per severity are kept, to build the Problems list; past it the list says how many it shows of how many and keeps the highest priority first."
+   },
+   "PROBLEMS_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many problems one page of the Problems list shows; page controls reach the rest."
+   }
+  },
+  "apps/web/src/features/automation-studio/project/project-hydration.ts": {
+   "maxAgeMs": {
+    "class": "timing",
+    "reason": "How old the cached project may be (10 seconds) before it is read again from the server; a stale copy is refetched, nothing is lost."
+   }
+  },
+  "apps/web/src/features/automation-studio/recordings/RecordingProcessingOverlay.tsx": {
+   "RecordingProcessingOverlay:min:100": {
+    "class": "numeric",
+    "reason": "A percentage kept between 0 and 100 for a progress bar or slider; it is a clamp on a display value, not a limit on data."
+   }
+  },
+  "apps/web/src/features/automation-studio/recordings/action-preview-model.ts": {
+   "recordingActionPreviewWindowSize": {
+    "class": "ui",
+    "reason": "How many recording rows or timeline entries the view draws at once as it scrolls and pages; the full recording stays loaded and reachable by scrolling or paging."
+   }
+  },
+  "apps/web/src/features/automation-studio/recordings/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/recordings/recording-directory-model.ts": {
+   "recordingDirectoryWindowSize": {
+    "class": "ui",
+    "reason": "How many recording rows or timeline entries the view draws at once as it scrolls and pages; the full recording stays loaded and reachable by scrolling or paging."
+   },
+   "recordingTrackWindowSize": {
+    "class": "ui",
+    "reason": "How many recording rows or timeline entries the view draws at once as it scrolls and pages; the full recording stays loaded and reachable by scrolling or paging."
+   }
+  },
+  "apps/web/src/features/automation-studio/recordings/recording-event-format.ts": {
+   "readableRecordingObject:slice:6": {
+    "class": "ui",
+    "reason": "A recorded object is summarised in one line by its first six fields; the whole event is shown in the event detail."
+   },
+   "recordingEventDetailRows:slice:8": {
+    "class": "ui",
+    "reason": "The event detail lists the first eight changed paths and states the total number of changes beside them."
+   }
+  },
+  "apps/web/src/features/automation-studio/recordings/recording-model.ts": {
+   "recordingPageSize": {
+    "class": "ui",
+    "reason": "How many recording rows or timeline entries the view draws at once as it scrolls and pages; the full recording stays loaded and reachable by scrolling or paging."
+   },
+   "recordingTimelineWindowSize": {
+    "class": "ui",
+    "reason": "How many recording rows or timeline entries the view draws at once as it scrolls and pages; the full recording stays loaded and reachable by scrolling or paging."
+   }
+  },
+  "apps/web/src/features/automation-studio/router/RouterContentView.tsx": {
+   "ROUTER_ROUTE_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many Router rules one page of the Router view shows; a cursor reaches the next page."
+   }
+  },
+  "apps/web/src/features/automation-studio/router/RouterView.tsx": {
+   "limit": {
+    "class": "ui",
+    "reason": "How many Subflows the Router's target picker lists per search; the total is counted and the search box finds any other one."
+   }
+  },
+  "apps/web/src/features/automation-studio/router/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/runtime/FlowRunView.tsx": {
+   "budgetUsd": {
+    "class": "numeric",
+    "reason": "Zero dollars for a run in which the person has turned off model help; it is a setting value that the run honours, not a limit applied afterwards."
+   }
+  },
+  "apps/web/src/features/automation-studio/runtime/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/runtime/run-queries.ts": {
+   "RUNTIME_ACTION_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many run actions, events or runs one page of the runtime view lists; page controls reach all of them."
+   },
+   "RUNTIME_EVENT_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many run actions, events or runs one page of the runtime view lists; page controls reach all of them."
+   },
+   "RUNTIME_RUN_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many run actions, events or runs one page of the runtime view lists; page controls reach all of them."
+   },
+   "limit": {
+    "class": "ui",
+    "reason": "A limit of one is a count probe: the read asks for the total and the first row only to size a summary badge."
+   }
+  },
+  "apps/web/src/features/automation-studio/settings/flow-settings-model.ts": {
+   "FLOW_LLM_MAX_TIMEOUT_SECONDS": {
+    "class": "safety",
+    "reason": "The longest a single model call may be allowed to take (25 seconds) when the person sets the Flow's model timeout; a larger entry is refused with a message."
+   },
+   "maxConcurrency": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxCostUsdPerTrainingWindow": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxEstimatedCostUsd": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxEstimatedCostUsdPerRun": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxInputTokens": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxInterventionsPerRun": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxOutputTokens": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxRecoveryAttemptsPerSubflow": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxReroutesPerRun": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxRetriesPerAction": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "maxTotalTokens": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "minimumStabilityScore": {
+    "class": "threshold",
+    "reason": "The starting value this settings form shows for a Flow setting the person has not changed; the person may change it, and the run applies whatever is saved."
+   },
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "The starting time (30 seconds) shown for a Flow's run timeout when none is saved; the person can change it."
+   }
+  },
+  "apps/web/src/features/automation-studio/settings/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/settings/humanness/humanness-model.ts": {
+   "HUMANNESS_MAX": {
+    "class": "safety",
+    "reason": "The top of the humanness scale (100); a saved value above it is refused so the pacing stays in the range the engine understands."
+   },
+   "HUMANNESS_MIN": {
+    "class": "numeric",
+    "reason": "The bottom of the humanness scale (0); a form value below it is raised to it."
+   }
+  },
+  "apps/web/src/features/automation-studio/settings/max-nodes-setting.ts": {
+   "maximum": {
+    "class": "safety",
+    "reason": "The smallest and largest number of nodes one Subflow may be set to hold (1 to 1000); a value outside it is refused so a Subflow stays editable."
+   },
+   "minimum": {
+    "class": "safety",
+    "reason": "The smallest and largest number of nodes one Subflow may be set to hold (1 to 1000); a value outside it is refused so a Subflow stays editable."
+   }
+  },
+  "apps/web/src/features/automation-studio/settings/settings-queries.ts": {
+   "perTargetLimit": {
+    "class": "ui",
+    "reason": "How many Router rules the Subflow settings list per target; the target's own Router view pages through all of them."
+   }
+  },
+  "apps/web/src/features/automation-studio/state/StateStructuredPanel.tsx": {
+   "stateStructuredPageSize": {
+    "class": "ui",
+    "reason": "How many structured state rows one page of the state panel shows; page controls reach the rest."
+   }
+  },
+  "apps/web/src/features/automation-studio/state/StateVisualCanvas.tsx": {
+   "bounds.x": {
+    "class": "numeric",
+    "reason": "The area a screenshot layer covers when it names none: the whole image from the top-left corner; it selects, it does not cut."
+   },
+   "bounds.y": {
+    "class": "numeric",
+    "reason": "The area a screenshot layer covers when it names none: the whole image from the top-left corner; it selects, it does not cut."
+   },
+   "stateVisualItemLimit": {
+    "class": "ui",
+    "reason": "How many boxes the screenshot overlay draws at once; the full state list beside it names every item."
+   }
+  },
+  "apps/web/src/features/automation-studio/state/commands/open-state-view.ts": {
+   "shortId:slice:-8": {
+    "class": "ui",
+    "reason": "A long id is shown as its last eight characters in the title; the whole id is in the record."
+   }
+  },
+  "apps/web/src/features/automation-studio/state/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/state/model/value-utils.ts": {
+   "shortId:slice:8": {
+    "class": "ui",
+    "reason": "A long id is shown as its first eight characters; the whole id is in the record's detail."
+   },
+   "valueSummary:slice:3": {
+    "class": "ui",
+    "reason": "A summary line of an object names its first three fields; the whole object is shown in the detail view."
+   }
+  },
+  "apps/web/src/features/automation-studio/subflows/SubflowsView.tsx": {
+   "perTargetLimit": {
+    "class": "ui",
+    "reason": "How many Router rules the Subflows list shows per Subflow; the Router view pages through all of them."
+   }
+  },
+  "apps/web/src/features/automation-studio/subflows/functionality-contract.ts": {
+   "modelBudgetMs": {
+    "class": "threshold",
+    "reason": "The time the view model is allowed for the documented fixture, checked by a performance test; the app never reads it to stop or cut anything."
+   },
+   "mountedItemBudget": {
+    "class": "ui",
+    "reason": "How many rows the view keeps in the page at once while it scrolls through a long list; the rest stay reachable by scrolling or paging."
+   },
+   "pageSize": {
+    "class": "ui",
+    "reason": "The documented page size of this view's list; the view pages through the whole list."
+   }
+  },
+  "apps/web/src/features/automation-studio/subflows/subflow-directory-model.ts": {
+   "SUBFLOW_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many Subflows one page of the list shows; page controls reach the rest."
+   }
+  },
+  "apps/web/src/features/automation-studio/sync/project-sync.ts": {
+   "pageSize": {
+    "class": "wire",
+    "reason": "How many change records one sync read asks for; the sync keeps reading from its cursor until it is caught up, so no change is skipped."
+   }
+  },
+  "apps/web/src/features/automation-studio/testing/large-project-fixture.ts": {
+   "MAX_COLLECTION_SIZE": {
+    "class": "numeric",
+    "reason": "The largest number of generated items the test fixture will build; it is test data only and the app never uses it."
+   }
+  },
+  "apps/web/src/features/automation-studio/workspace/layout/defaults.ts": {
+   "automationBottomDockMaxHeight": {
+    "class": "ui",
+    "reason": "The smallest and largest height the person can drag the bottom dock to; a drag past it stops at the edge and no content is cut."
+   },
+   "automationBottomDockMinHeight": {
+    "class": "ui",
+    "reason": "The smallest and largest height the person can drag the bottom dock to; a drag past it stops at the edge and no content is cut."
+   }
+  },
+  "apps/web/src/features/automation-studio/workspace/layout/sizing.ts": {
+   "clampAutomationWindowPixelGeometry:min:1040": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "clampAutomationWindowPixelGeometry:min:640": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "layoutAutomationWindowsInPreset:min:320": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "layoutAutomationWindowsInPreset:min:360": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "maxDelta": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "minHeight": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "minWidth": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "placeAutomationWindow:min:1040": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "placeAutomationWindow:min:640": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "restoreAutomationWindowFromFullscreen:min:560": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   },
+   "restoreAutomationWindowFromFullscreen:min:860": {
+    "class": "numeric",
+    "reason": "A pixel size or distance used to place and clamp floating windows inside the canvas; it affects layout only."
+   }
+  },
+  "apps/web/src/features/chat-widget/attachments/flow-graph-diff/parse.ts": {
+   "MAX_ENTRIES": {
+    "class": "wire",
+    "reason": "The most added, removed or changed entries per kind Core puts in a Flow diff (it counts the rest in its last entry); the reader accepts what Core builds and refuses a longer list as not Core's."
+   }
+  },
+  "apps/web/src/features/chat-widget/options/panel-chat-options.ts": {
+   "window": {
+    "class": "ui",
+    "reason": "How many of the newest turns the chat keeps on screen; earlier turns load when the person scrolls up, so none is out of reach."
+   }
+  },
+  "apps/web/src/features/chat-widget/transport/with-on-screen.ts": {
+   "REFERENCE_MAX": {
+    "class": "wire",
+    "reason": "The longest on-screen reference Core keeps on a turn; a longer one first drops the selected step numbers and, if still too long, is not sent, and the turn itself is still sent whole."
+   }
+  },
+  "apps/web/src/features/chats/load-chats.ts": {
+   "CHATS_PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many chats the list reads at a time; a Show older chats button asks for this many more."
+   }
+  },
+  "apps/web/src/features/connect/server/read-body.ts": {
+   "MAX_CONNECT_BODY_BYTES": {
+    "class": "wire",
+    "reason": "The largest form or JSON body these sign-in and setup routes read; a bigger body is refused with an error before it is parsed."
+   }
+  },
+  "apps/web/src/features/data/data/load-dataset-rows.ts": {
+   "TABLES_PER_PAGE": {
+    "class": "wire",
+    "reason": "The page size of each read of a project's dataset tables; the read follows the cursor until it ends, so every table is read."
+   }
+  },
+  "apps/web/src/features/flows/data/facts.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   },
+   "maxX": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   },
+   "maxY": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   },
+   "minX": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   },
+   "minY": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   }
+  },
+  "apps/web/src/features/flows/data/step-node.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   },
+   "maxX": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   },
+   "maxY": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   },
+   "minX": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   },
+   "minY": {
+    "class": "ui",
+    "reason": "A read that asks for one item (a limit of one at a zero-size window) only to learn counts or one node's details for a summary line; it is a probe, not a list."
+   }
+  },
+  "apps/web/src/features/home/model/recent-runs.ts": {
+   "RECENT_RUN_ROWS": {
+    "class": "ui",
+    "reason": "How many of the newest runs the home page shows as a short recent view; every run stays in the runs screen."
+   }
+  },
+  "apps/web/src/features/model-keys/access/read-core-model-access.ts": {
+   "MAX_MESSAGE": {
+    "class": "ui",
+    "reason": "How many characters of a model-access error message the key card shows; the message is for a person and the cause is in the server log."
+   }
+  },
+  "apps/web/src/features/programs/components/feedback/GlobalAlertViewport.tsx": {
+   "onAlert:slice:4": {
+    "class": "ui",
+    "reason": "At most four notifications show at once, newest first, each leaving by itself after its time; a fifth pushes the oldest off while it is still on screen."
+   }
+  },
+  "apps/web/src/features/programs/components/feedback/Progress.tsx": {
+   "Progress:min:100": {
+    "class": "numeric",
+    "reason": "A percentage kept between 0 and 100 for a progress bar or slider; it is a clamp on a display value, not a limit on data."
+   }
+  },
+  "apps/web/src/features/programs/components/feedback/Skeleton.tsx": {
+   "Skeleton:min:12": {
+    "class": "numeric",
+    "reason": "How many placeholder lines a loading skeleton draws (at most 12); it is a drawing and holds no data."
+   }
+  },
+  "apps/web/src/features/programs/format/shortJson.ts": {
+   "LIMIT": {
+    "class": "ui",
+    "reason": "A one-line JSON summary is cut at 90 characters; the full value is shown in the viewer beside it."
+   }
+  },
+  "apps/web/src/features/programs/program-api.ts": {
+   "estimateProgramApiPayloadShapeBytes:slice:25": {
+    "class": "numeric",
+    "reason": "The payload size is estimated from a sample of the first 25 items or 50 keys, scaled to the whole; it only feeds the performance counters and drops no data."
+   },
+   "estimateProgramApiPayloadShapeBytes:slice:50": {
+    "class": "numeric",
+    "reason": "The payload size is estimated from a sample of the first 25 items or 50 keys, scaled to the whole; it only feeds the performance counters and drops no data."
+   }
+  },
+  "apps/web/src/features/programs/program-request-coordinator.ts": {
+   "retries": {
+    "class": "rule",
+    "reason": "How many times a docs or deployment-sync read is tried again after a failure (two repeats after the first try); the final failure is shown."
+   },
+   "retryDelayMs": {
+    "class": "timing",
+    "reason": "The pause before a docs or deployment-sync read is tried again; it only spaces the tries."
+   },
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "How long one docs or deployment-sync read may take (20 seconds) before it counts as a failed try and is retried; the read's final failure is shown to the person."
+   }
+  },
+  "apps/web/src/features/programs/ui-performance-budgets.ts": {
+   "UI_PERFORMANCE_BUDGETS.createFlowMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.createFolderMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.deleteFlowMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.deleteFolderMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.detailRequestMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.flowSwitchMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.graphDomEntityCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.graphDragMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.graphSaveMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.graphSelectMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.interactionLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.interactionRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.interactionTimeoutCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.longTaskMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.projectOpenMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.runDetailBytes": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.runListOpenMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.runLogOpenMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.scenarioRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.studioRenderCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.studioSwitchRetainedHeapBytes": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.summaryRequestMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_BUDGETS.viewSwitchMs": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.createFlow.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.createFlow.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.createFolder.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.createFolder.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.deleteFlow.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.deleteFlow.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.deleteFolder.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.deleteFolder.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.graphDrag.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.graphDrag.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.graphSave.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.graphSave.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.graphSelect.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.graphSelect.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.projectOpen.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.projectOpen.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.runLogOpen.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.runLogOpen.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.runtimeDebugOpen.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.runtimeDebugOpen.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.viewSwitch.maxLongTaskCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   },
+   "UI_PERFORMANCE_INTERACTION_BUDGETS.viewSwitch.maxRequestCount": {
+    "class": "threshold",
+    "reason": "A performance budget (a duration or a count) that the performance tests and measurement panel compare real interactions against; the app never uses it to cut or stop anything."
+   }
+  },
+  "apps/web/src/features/programs/ui-performance.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "How many performance counter events the in-memory diagnostics keep (500); it is a diagnostic ring and nothing a run reads."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/background-tasks/BackgroundTasksLive.tsx": {
+   "limit": {
+    "class": "ui",
+    "reason": "How many runs one page of a background task's history lists; page controls and a total reach every run."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/background-tasks/schedule.ts": {
+   "scheduleProgress:min:100": {
+    "class": "numeric",
+    "reason": "A percentage kept between 0 and 100 for a progress bar or slider; it is a clamp on a display value, not a limit on data."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/database-manager/DatabaseManagerLive.tsx": {
+   "DatabaseWorkspace:slice:30": {
+    "class": "ui",
+    "reason": "The table draws the first 30 matching columns and says how many more exist; a column filter and the record detail reach the others."
+   },
+   "limit": {
+    "class": "ui",
+    "reason": "How many records one page of the database browser lists; page controls and a total reach every record."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/database-manager/records/useDatabaseRecords.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "How many records one page of the database browser lists; page controls and a total reach every record."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/operational/refresh/useOperationalSnapshot.ts": {
+   "queue:min:60000": {
+    "class": "timing",
+    "reason": "The longest wait (a minute) between refresh tries after repeated failures; the refresh keeps trying and the screen says it is stale."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/production-runner/parameters/prepareProductionParameters.ts": {
+   "maximum": {
+    "class": "numeric",
+    "reason": "The largest value a numeric launch field accepts when its schema names none; a value outside the declared range is refused with a message."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/runtime/RuntimeLive.tsx": {
+   "PAGE_SIZE": {
+    "class": "ui",
+    "reason": "How many runtime rows one page lists; page controls reach the rest."
+   }
+  },
+  "apps/web/src/lib/form-throttle/throttle-form.ts": {
+   "maxEntries": {
+    "class": "safety",
+    "reason": "How many form attempt records one throttle keeps; past it the oldest are forgotten so the table cannot grow without end."
+   }
+  },
+  "apps/web/src/lib/login-attempts.ts": {
+   "acquireFileLock:min:100": {
+    "class": "timing",
+    "reason": "The pause between tries to take the attempts file lock, growing a little each try and never over 100 ms; the loop is ended by its own deadline, not by this."
+   },
+   "maxEntries": {
+    "class": "safety",
+    "reason": "How many attempt records the tracker keeps; past it the oldest are forgotten so a flood of names cannot grow it without end."
+   }
+  },
+  "apps/web/src/lib/workspaces/deferred-audit-sink.ts": {
+   "DEFAULT_MAX_PENDING": {
+    "class": "safety",
+    "reason": "How many audit records wait in memory while the real audit store is not open yet; past it the oldest is dropped and counted in droppedRecords, so memory cannot grow while the store is down."
+   }
+  },
+  "apps/web/src/lib/workspaces/workspace-manager.ts": {
+   "DEFAULT_CACHE_MAX": {
+    "class": "safety",
+    "reason": "How many opened workspaces stay in memory at once; past it the least recently used idle one is closed and opened again when needed."
+   },
+   "MAX_OPEN_ATTEMPTS": {
+    "class": "rule",
+    "reason": "How many times opening one workspace is tried again when it is evicted while being opened; reached only under constant cache pressure, then the open fails with a named error."
+   },
+   "MAX_SWEEP_INTERVAL_MS": {
+    "class": "timing",
+    "reason": "The longest gap between sweeps that close idle workspaces; a sweep only frees memory and ends no work."
+   }
+  },
+  "apps/web/src/server/commerce/config.ts": {
+   "maximum": {
+    "class": "safety",
+    "reason": "The shortest and longest time a checkout link stays valid; a configured lifetime outside them is refused at startup."
+   },
+   "minimum": {
+    "class": "safety",
+    "reason": "The shortest and longest time a checkout link stays valid; a configured lifetime outside them is refused at startup."
+   }
+  },
+  "apps/web/src/server/log/redact-fields.ts": {
+   "MAX_DEPTH": {
+    "class": "safety",
+    "reason": "How deep the log redactor walks into an object looking for secrets; anything deeper is replaced by a placeholder rather than logged."
+   }
+  },
+  "apps/web/src/server/owner-claim/setup-code-minimum-length.ts": {
+   "SETUP_CODE_MINIMUM_LENGTH": {
+    "class": "safety",
+    "reason": "The shortest setup code the server accepts, so the code carries enough randomness to resist guessing."
+   }
+  },
+  "apps/web/src/server/provisioning-listener/request/failure-kind.ts": {
+   "failureKind:slice:3": {
+    "class": "ui",
+    "reason": "A logged failure kind names at most three inner errors and then a plus sign; it is text for the server log only."
+   }
+  },
+  "apps/web/src/server/provisioning-listener/request/read-json-body.ts": {
+   "DISCARD_LIMIT_BYTES": {
+    "class": "wire",
+    "reason": "How much of an oversized provisioning body the server reads and throws away before it closes the connection with an error."
+   },
+   "MAX_PROVISIONING_BODY_BYTES": {
+    "class": "wire",
+    "reason": "The largest provisioning request body accepted; a bigger one is refused."
+   }
+  },
+  "apps/web/src/server/provisioning-listener/start-provisioning-listener.ts": {
+   "DEFAULT_RATE_LIMIT.limit": {
+    "class": "safety",
+    "reason": "How many provisioning requests one caller may make in the window; past it the request is refused."
+   },
+   "DEFAULT_RATE_LIMIT.windowMs": {
+    "class": "safety",
+    "reason": "The span over which provisioning requests are counted for the rate limit."
+   },
+   "HEADERS_TIMEOUT_MS": {
+    "class": "safety",
+    "reason": "How long the provisioning listener waits for a client to send headers, finish a request, or reuse an idle connection before it closes it; it stops slow clients holding sockets and drops no stored data."
+   },
+   "KEEP_ALIVE_TIMEOUT_MS": {
+    "class": "safety",
+    "reason": "How long the provisioning listener waits for a client to send headers, finish a request, or reuse an idle connection before it closes it; it stops slow clients holding sockets and drops no stored data."
+   },
+   "MAX_HEADER_BYTES": {
+    "class": "wire",
+    "reason": "The largest set of request headers the provisioning listener accepts; more is refused."
+   },
+   "REQUEST_TIMEOUT_MS": {
+    "class": "safety",
+    "reason": "How long the provisioning listener waits for a client to send headers, finish a request, or reuse an idle connection before it closes it; it stops slow clients holding sockets and drops no stored data."
+   }
+  },
+  "apps/web/src/server/provisioning-listener/token/read-token-digests.ts": {
+   "MAX_TOKENS": {
+    "class": "safety",
+    "reason": "How many provisioning token digests the server accepts at once (a current and a rotating one); more than that is refused at startup."
+   },
+   "MIN_PROVISIONING_TOKEN_BYTES": {
+    "class": "wire",
+    "reason": "The shortest provisioning token accepted, so a token cannot be guessed; a shorter one is refused."
+   }
+  },
+  "apps/web/src/server/security-audit/append-audit-line.ts": {
+   "DEFAULT_AUDIT_MAX_BYTES": {
+    "class": "safety",
+    "reason": "How large the server's audit log file grows before it is moved to a single older copy and a new file begins; it keeps the disk bounded and the older copy is replaced at the next rotation."
+   }
+  },
+  "packages/client-gateway-websocket/src/connection/connection.ts": {
+   "DEFAULT_RECONNECT_MAX_DELAY_MS": {
+    "class": "timing",
+    "reason": "The longest wait (30 seconds) between reconnection tries; the connection keeps retrying and no task ends because of it."
+   }
+  },
+  "packages/client-gateway-websocket/src/outbox/outbox.ts": {
+   "DEFAULT_BYTE_BUDGET": {
+    "class": "wire",
+    "reason": "How many bytes of unsent messages the outbox holds while disconnected; past it a new message is refused with an error the sender sees, not dropped silently."
+   }
+  },
+  "packages/client-gateway-websocket/src/transport.ts": {
+   "CLIENT_GATEWAY_OPEN_TIMEOUT_MS": {
+    "class": "timing",
+    "reason": "How long one connection attempt waits to open (10 seconds) before it counts as failed and the reconnect loop tries again; no data is involved."
+   }
+  },
+  "packages/cloud/src/cli/bin.ts": {
+   "<module>:slice:from:2": {
+    "class": "numeric",
+    "reason": "Drops the program and script names from the process arguments so the command line parser sees only the user's arguments."
+   }
+  },
+  "packages/cloud/src/config/check/against-schema.ts": {
+   "suggestion:slice:4": {
+    "class": "ui",
+    "reason": "The did-you-mean suggestion matches a misspelled config key by its first four letters; it is only a hint in the message."
+   }
+  },
+  "packages/cloud/src/config/check/profile-rules.ts": {
+   "size": {
+    "class": "numeric",
+    "reason": "The number of addresses in a network range worked out from its prefix length, used to check two addresses share a range."
+   }
+  },
+  "packages/cloud/src/config/cloud-config-schema.ts": {
+   "maxLength": {
+    "class": "safety",
+    "reason": "A bound in the cloud config schema (a name's length, a port's range, a required entry); a config outside it is refused with a message before anything is deployed."
+   },
+   "maximum": {
+    "class": "safety",
+    "reason": "A bound in the cloud config schema (a name's length, a port's range, a required entry); a config outside it is refused with a message before anything is deployed."
+   },
+   "minItems": {
+    "class": "safety",
+    "reason": "A bound in the cloud config schema (a name's length, a port's range, a required entry); a config outside it is refused with a message before anything is deployed."
+   },
+   "minLength": {
+    "class": "safety",
+    "reason": "A bound in the cloud config schema (a name's length, a port's range, a required entry); a config outside it is refused with a message before anything is deployed."
+   },
+   "minimum": {
+    "class": "safety",
+    "reason": "A bound in the cloud config schema (a name's length, a port's range, a required entry); a config outside it is refused with a message before anything is deployed."
+   }
+  },
+  "packages/cloud/src/drivers/local-docker/docker-cli.ts": {
+   "tail:slice:-6": {
+    "class": "ui",
+    "reason": "A failed Docker command shows the last six lines of its error output in the message; the full output went to the command's own log."
+   }
+  },
+  "packages/cloud/src/smoke/mailpit-inbox.ts": {
+   "deadlineMs": {
+    "class": "timing",
+    "reason": "How long the smoke check waits for a test email to arrive (90 seconds) before it reports the mail did not come; it is a check on a test run and loses no data."
+   }
+  },
+  "packages/contracts/src/record-sets/asked-columns/words.ts": {
+   "singular:length:4": {
+    "class": "numeric",
+    "reason": "A word length used to decide whether to strip a plural ending when matching a column name; it is wording logic and bounds no data."
+   }
+  },
+  "packages/contracts/src/record-sets/process/read-date.ts": {
+   "monthOf:slice:3": {
+    "class": "numeric",
+    "reason": "Month names are matched by their first three letters; it is parsing, not a limit."
+   }
+  },
+  "packages/sdk/src/cli/bin.ts": {
+   "<module>:slice:from:2": {
+    "class": "numeric",
+    "reason": "Drops the program and script names from the process arguments so the command line parser sees only the user's arguments."
+   }
+  },
+  "packages/sdk/src/client/follow-run.ts": {
+   "RECONNECT_STEP_MS": {
+    "class": "timing",
+    "reason": "How much longer the run follower waits after each failed reconnect; it keeps following until the run ends, so no run ends because of it."
+   }
+  },
+  "packages/ui-components/src/chat/answer/words/left-out-words.ts": {
+   "SHOWN": {
+    "class": "ui",
+    "reason": "How many left-out steps the line names (three) before it says how many more were left out."
+   }
+  },
+  "packages/ui-components/src/chat/attachment/recording-attachment.ts": {
+   "LIST_SIZE": {
+    "class": "wire",
+    "reason": "The page size of each read of Core's recording list; the menu now reads page after page to the end (t1131 finding 16)."
+   },
+   "FIRST_SHOWN": {
+    "class": "ui",
+    "reason": "How many of the newest recordings the attach menu lists before the person presses Show older recordings (t1131 finding 16)."
+   }
+  },
+  "packages/ui-components/src/chat/controls/humanness/humanness-control.ts": {
+   "PAGE": {
+    "class": "ui",
+    "reason": "How many points the slider moves on a Page Up or Page Down key press; it is keyboard handling."
+   },
+   "STEP": {
+    "class": "numeric",
+    "reason": "How many points the slider moves on one arrow key press; it is keyboard handling."
+   },
+   "keyed:min:100": {
+    "class": "numeric",
+    "reason": "A percentage kept between 0 and 100 for a progress bar or slider; it is a clamp on a display value, not a limit on data."
+   },
+   "whole:min:100": {
+    "class": "numeric",
+    "reason": "A percentage kept between 0 and 100 for a progress bar or slider; it is a clamp on a display value, not a limit on data."
+   }
+  },
+  "packages/ui-components/src/chat/conversation/composer.ts": {
+   "MAX_LINES": {
+    "class": "ui",
+    "reason": "How many lines the message box grows to before it scrolls inside; the whole text stays in the box."
+   }
+  },
+  "packages/ui-components/src/chat/conversation/read/failure.ts": {
+   "DETAIL_MAX": {
+    "class": "ui",
+    "reason": "The failure detail in the notice is cut at 160 characters; the notice already names the step and the cause."
+   }
+  },
+  "packages/ui-components/src/chat/conversation/thread-list/catalog.ts": {
+   "THREAD_LIST_PAGE": {
+    "class": "wire",
+    "reason": "The page size of each read of the thread list; the list reads on from its cursor until the end."
+   }
+  },
+  "packages/ui-components/src/chat/conversation/thread-requests.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "A limit of one is a probe asking whether a project has an open thread; it is not a list."
+   }
+  },
+  "packages/ui-components/src/chat/conversation/thread-tail.ts": {
+   "MAX_PAGES": {
+    "class": "threshold",
+    "reason": "How many pages one read of a thread takes before it hands back an incomplete result; the result says it is incomplete and the next read carries on from where it stopped."
+   },
+   "PAGE_LIMIT": {
+    "class": "wire",
+    "reason": "The page size of each read of a thread; the read continues page by page."
+   },
+   "TURN_WINDOW": {
+    "class": "ui",
+    "reason": "How many of the newest turns a thread read keeps by default; earlier turns are read when the person asks for them."
+   }
+  },
+  "packages/ui-components/src/chat/fluxnode/follower.ts": {
+   "retryMs": {
+    "class": "timing",
+    "reason": "The pause (one second by default) before the follower asks again for a run's activity; it only spaces the polling."
+   }
+  },
+  "packages/ui-components/src/chat/project-navigation/contracts.ts": {
+   "maxProjectIdLength": {
+    "class": "safety",
+    "reason": "The longest project id the chat navigation accepts; a longer id is refused as not a project id."
+   }
+  },
+  "packages/ui-components/src/chat/read-beat.ts": {
+   "CONVERSATION_POLL_CEILING_MS": {
+    "class": "timing",
+    "reason": "The longest gap (10 seconds) between reads of an open conversation while it is quiet; it only paces polling."
+   }
+  },
+  "packages/ui-components/src/chat/stream/step/card-words.ts": {
+   "MIN_TARGET_ROOM": {
+    "class": "ui",
+    "reason": "The least room a step line keeps for the name of its target or typed text when it fits the line; the full words are in the card's detail."
+   },
+   "MIN_TYPED_ROOM": {
+    "class": "ui",
+    "reason": "The least room a step line keeps for the name of its target or typed text when it fits the line; the full words are in the card's detail."
+   }
+  },
+  "packages/ui-components/src/chat/stream/step/done-again.ts": {
+   "MAX_NAMED": {
+    "class": "ui",
+    "reason": "How many repeated steps the quiet line names (three) before it says how many more."
+   },
+   "MIN_RUN": {
+    "class": "numeric",
+    "reason": "How many steps in a row must repeat before they fold into one line (two); it is a grouping rule that hides nothing."
+   }
+  },
+  "packages/ui-components/src/chat/stream/stream-items.ts": {
+   "CHAT_STEP_MESSAGE_LIMIT": {
+    "class": "ui",
+    "reason": "The newest 1000 step messages the chat builds from the run's activity events (which Core keeps as a bounded recent window); older ones are not shown."
+   }
+  },
+  "packages/ui-components/src/chat/work-header/cost-words.ts": {
+   "NEAR_LIMIT": {
+    "class": "threshold",
+    "reason": "The share of a run's cost purse (80 percent) at which the header says the run is nearly out; it is a wording threshold and stops nothing."
+   }
+  },
+  "packages/ui-components/src/screens/library/read-library.ts": {
+   "PAGE": {
+    "class": "wire",
+    "reason": "The page size of each read of the library; the read continues until Core has no more."
+   }
+  },
+  "packages/ui-components/src/screens/library/tree/build-tree.ts": {
+   "MAX_DEPTH": {
+    "class": "ui",
+    "reason": "How deep the library tree nests calls before a call is drawn as a row that is not opened again; every Subflow still appears at least once, as its own top-level row."
+   }
+  },
+  "packages/ui-components/src/screens/tasks/create-tasks-screen.ts": {
+   "pageSize": {
+    "class": "ui",
+    "reason": "How many tasks one read of the tasks list returns (20 by default); a Load more control reads the next page by cursor."
+   }
+  },
+  "packages/ui-components/src/testing/library/fake/port.ts": {
+   "pageSize": {
+    "class": "numeric",
+    "reason": "The page size of the library test double; it only mimics paging for tests."
+   }
+  },
+  "packages/ui-components/src/testing/results/outcomes.ts": {
+   "liveSteps": {
+    "class": "numeric",
+    "reason": "A sample step count in a test fixture; no code reads it as a limit."
+   }
+  },
+  "apps/web/src/features/programs/components/data/JsonViewer.tsx": {
+   "PREVIEW_LIMITS.items": {
+    "class": "ui",
+    "reason": "How much of a JSON value the first look draws (values in all); a Show everything button opens the whole value (t1131 finding 16)."
+   },
+   "PREVIEW_LIMITS.depth": {
+    "class": "ui",
+    "reason": "How much of a JSON value the first look draws (nesting depth); a Show everything button opens the whole value (t1131 finding 16)."
+   },
+   "PREVIEW_LIMITS.text": {
+    "class": "ui",
+    "reason": "How much of a JSON value the first look draws (characters of one string); a Show everything button opens the whole value (t1131 finding 16)."
+   },
+   "PREVIEW_LIMITS.children": {
+    "class": "ui",
+    "reason": "How much of a JSON value the first look draws (children per object or list); a Show everything button opens the whole value (t1131 finding 16)."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/compute-control/ComputeControlLive.tsx": {
+   "RECENT_COMMANDS": {
+    "class": "ui",
+    "reason": "How many of a node's newest commands the Activity list draws before the person presses Show older commands (t1131 finding 16)."
+   }
+  },
+  "apps/web/src/features/settings-page/tools/production-runner/ProductionRunnerLive.tsx": {
+   "LOG_ROWS_SHOWN": {
+    "class": "ui",
+    "reason": "How many newest log entries the console draws, and how many more each press of Show older entries adds (t1131 finding 16)."
+   }
+  }
+ },
+ "removed": {
+  "apps/web/src/features/automation-studio/adaptations/adaptation-queries.ts": [
+   "limit"
+  ],
+  "apps/web/src/features/automation-studio/conversation/capabilities/catalog/adaptations.ts": [
+   "limit"
+  ],
+  "apps/web/src/features/automation-studio/conversation/capabilities/catalog/versions.ts": [
+   "limit"
+  ],
+  "apps/web/src/features/automation-studio/conversation/thread/contracts.ts": [
+   "MAX_DESCRIPTION"
+  ],
+  "apps/web/src/features/automation-studio/hierarchy/browser-hierarchy-transport.ts": [
+   "decodeAutomationHierarchyChildrenPage:min:250"
+  ],
+  "apps/web/src/features/automation-studio/instructions/InstructionsView.tsx": [
+   "limit"
+  ],
+  "apps/web/src/features/automation-studio/settings/settings-queries.ts": [
+   "limit"
+  ],
+  "apps/web/src/features/programs/components/data/JsonViewer.tsx": [
+   "maxDepth",
+   "maxItems",
+   "visit:length:2000",
+   "visit:min:150"
+  ],
+  "apps/web/src/features/settings-page/tools/compute-control/ComputeControlLive.tsx": [
+   "ComputeControlLive:slice:50"
+  ],
+  "apps/web/src/features/settings-page/tools/production-runner/ProductionRunnerLive.tsx": [
+   "ProductionRunnerWorkspace:slice:500"
+  ],
+  "packages/ui-components/src/chat/attachment/attachable-recordings.ts": [
+   "MAX_ATTACHABLE"
+  ]
+ }
+}

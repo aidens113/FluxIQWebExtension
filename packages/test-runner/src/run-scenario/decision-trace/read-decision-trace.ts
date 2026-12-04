@@ -20,18 +20,15 @@
 // identifiers only, and the bundle's redaction attestation scans it like any
 // other artifact.
 //
-// It is bounded three ways -- how many Flows, runs and adaptations, how long
-// each read may take, and how long the whole copy may take -- because it runs
-// in the run's cleanup, where a slow Core must not hold the run open. What was
-// not read says so, by code, rather than reading as "nothing happened".
+// It reads every Flow, every run and every adaptation Core lists: no count
+// cuts the copy. It is bounded in time only -- how long each read may take, and
+// how long the whole copy may take -- because it runs in the run's cleanup,
+// where a slow Core must not hold the run open. What was not read says so, by
+// code, rather than reading as "nothing happened".
 
 import type { ExistingFluxIQControlClient } from "../../existing-fluxiq-control.js";
 import { publishableTree, type PublishableTree } from "./publishable-tree.js";
 
-/** The most Flows, runs per Flow and adaptations per Flow one trace reads. */
-export const DECISION_TRACE_MAX_FLOWS = 8;
-export const DECISION_TRACE_MAX_RUNS_PER_FLOW = 12;
-export const DECISION_TRACE_MAX_ADAPTATIONS_PER_FLOW = 12;
 /** How long one read may take, and the whole trace. It runs in cleanup, before the topology closes. */
 export const DECISION_TRACE_READ_TIMEOUT_MS = 10_000;
 export const DECISION_TRACE_TOTAL_MS = 45_000;
@@ -65,8 +62,6 @@ export type DecisionTraceFlow = {
   flowId: string;
   runs: DecisionTraceRun[];
   adaptations: DecisionTraceAdaptation[];
-  runsOmitted?: number;
-  adaptationsOmitted?: number;
 };
 
 export type DecisionTrace = {
@@ -74,7 +69,6 @@ export type DecisionTrace = {
   projectId: string;
   capturedAt: string;
   flows: DecisionTraceFlow[];
-  flowsOmitted?: number;
   /** Reads that failed or were cut off, by what they were and a code. Empty when every read answered. */
   unread: DecisionTraceUnread[];
   /** Present when the whole-trace bound ended the copy early. */
@@ -83,7 +77,7 @@ export type DecisionTrace = {
 
 export type DecisionTraceOptions = { now?: () => number; readTimeoutMs?: number; totalMs?: number };
 
-/** Reads Core's decision records for every Flow in the project, bounded; never throws for a read Core refused. */
+/** Reads Core's decision records for every Flow in the project, bounded in time only; never throws for a read Core refused. */
 export async function readDecisionTrace(control: DecisionTraceControl, projectId: string, options: DecisionTraceOptions = {}): Promise<DecisionTrace> {
   const now = options.now ?? Date.now;
   const readTimeoutMs = options.readTimeoutMs ?? DECISION_TRACE_READ_TIMEOUT_MS;
@@ -94,16 +88,14 @@ export async function readDecisionTrace(control: DecisionTraceControl, projectId
   const listedFlows = await settle(control.listFlowSummaries(projectId));
   if (!listedFlows.ok) unread.push({ what: "flows", code: listedFlows.code });
   const summaries = listedFlows.ok ? listedFlows.value : [];
-  if (summaries.length > DECISION_TRACE_MAX_FLOWS) trace.flowsOmitted = summaries.length - DECISION_TRACE_MAX_FLOWS;
-  for (const summary of summaries.slice(0, DECISION_TRACE_MAX_FLOWS)) {
+  for (const summary of summaries) {
     if (expired()) { trace.truncated = "deadline"; break; }
     const flow: DecisionTraceFlow = { flowId: summary.flowId, runs: [], adaptations: [] };
     trace.flows.push(flow);
     const listedRuns = await settle(control.listFlowRuns(projectId, summary.flowId));
     if (!listedRuns.ok) unread.push({ what: "runs", id: summary.flowId, code: listedRuns.code });
     const newest = [...(listedRuns.ok ? listedRuns.value : [])].sort((left, right) => (right.startedAt ?? right.updatedAt) - (left.startedAt ?? left.updatedAt));
-    if (newest.length > DECISION_TRACE_MAX_RUNS_PER_FLOW) flow.runsOmitted = newest.length - DECISION_TRACE_MAX_RUNS_PER_FLOW;
-    for (const run of newest.slice(0, DECISION_TRACE_MAX_RUNS_PER_FLOW)) {
+    for (const run of newest) {
       if (expired()) { trace.truncated = "deadline"; break; }
       const read = await settle(runRecovery(control, projectId, run.runId, readTimeoutMs));
       if (!read.ok) unread.push({ what: "run", id: run.runId, code: read.code });
@@ -113,8 +105,7 @@ export async function readDecisionTrace(control: DecisionTraceControl, projectId
     const listedAdaptations = await settle(control.listFlowAdaptations(projectId, summary.flowId));
     if (!listedAdaptations.ok) unread.push({ what: "adaptations", id: summary.flowId, code: listedAdaptations.code });
     const adaptations = listedAdaptations.ok ? listedAdaptations.value : [];
-    if (adaptations.length > DECISION_TRACE_MAX_ADAPTATIONS_PER_FLOW) flow.adaptationsOmitted = adaptations.length - DECISION_TRACE_MAX_ADAPTATIONS_PER_FLOW;
-    for (const listed of adaptations.slice(0, DECISION_TRACE_MAX_ADAPTATIONS_PER_FLOW)) {
+    for (const listed of adaptations) {
       if (expired()) { trace.truncated = "deadline"; break; }
       const read = await settle(control.getFlowAdaptation(projectId, summary.flowId, listed.adaptationId));
       if (!read.ok) { unread.push({ what: "adaptation", id: listed.adaptationId, code: read.code }); continue; }

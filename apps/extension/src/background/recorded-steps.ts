@@ -6,7 +6,9 @@
 // the recording it belongs to and its `eventId`, which Core keeps on the
 // recorded entries as `metadata.eventId` (`runtime/io-bridge.ts` in FluxIQ Core).
 //
-// Bounded like the log it indexes, and held in the worker only: a step shown
+// It belongs to one recording, as the log it indexes does: every step of the
+// recording is held however many there are, and the first step of the next
+// recording lets the last one's go. It is held in the worker only: a step shown
 // before the worker restarted cannot be removed from here afterwards, and the
 // relay says so rather than guessing.
 
@@ -15,19 +17,16 @@ export type RecordedStepRef = {
   readonly eventId: string;
 };
 
-export const RECORDED_STEP_INDEX_LIMIT = 500;
-
 export class RecordedStepIndex {
   private readonly steps = new Map<string, RecordedStepRef>();
+  private recordingId: string | undefined;
 
   note(activityId: string, step: RecordedStepRef): void {
-    this.steps.set(activityId, step);
-    // A Map iterates in insertion order, so the first key is the oldest.
-    while (this.steps.size > RECORDED_STEP_INDEX_LIMIT) {
-      const oldest = this.steps.keys().next().value;
-      if (oldest === undefined) break;
-      this.steps.delete(oldest);
+    if (step.recordingId !== this.recordingId) {
+      this.steps.clear();
+      this.recordingId = step.recordingId;
     }
+    this.steps.set(activityId, step);
   }
 
   lookup(activityId: string): RecordedStepRef | undefined {

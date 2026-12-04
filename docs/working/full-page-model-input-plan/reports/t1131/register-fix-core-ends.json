@@ -1,0 +1,103 @@
+{
+  "removed": {
+    "packages/fluxiq/src/components/automation/control-flow/repeat.ts": [
+      "DEFAULT_MOST",
+      "MOST_CEILING"
+    ],
+    "packages/fluxiq/src/engine/automation/iteration-allowance.ts": [
+      "ORDINARY_CEILING"
+    ],
+    "packages/fluxiq/src/engine/automation/pacing/pace-keeper.ts": [
+      "MAX_STARTS_KEPT"
+    ],
+    "packages/fluxiq/src/engine/automation/retry-policy.ts": [
+      "MAX_DECLARED_ATTEMPTS"
+    ],
+    "packages/fluxiq/src/engine/automation/step-skip/guarded-group.ts": [
+      "MAX_GUARDED_STEPS"
+    ],
+    "packages/fluxiq/src/engine/automation/step-skip/recovery-chain.ts": [
+      "MAX_RECOVERY_STEPS"
+    ],
+    "packages/fluxiq/src/flows/authoring/model/flows.ts": [
+      "maxInterventionsPerRun",
+      "maxRetriesPerAction"
+    ],
+    "packages/fluxiq/src/flows/executable/recovery/defaults.ts": [
+      "AUTOMATION_STUDIO_DEFAULT_MAX_HANDLER_RUNS_PER_INCIDENT",
+      "AUTOMATION_STUDIO_DEFAULT_MAX_HANDLER_RUNS_PER_RUN",
+      "AUTOMATION_STUDIO_DEFAULT_MAX_RECOVERY_ATTEMPTS_PER_SUBFLOW",
+      "AUTOMATION_STUDIO_DEFAULT_MAX_REROUTES_PER_RUN"
+    ],
+    "packages/fluxiq/src/framework/automation-service/run-control/run-controller.ts": [
+      "AUTOMATION_STUDIO_RUN_CONTROL_MAX_PAUSED_MS",
+      "MAX_HISTORY"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/flow-settings-requests/llm-execution-settings.ts": [
+      "FLOW_LLM_EXECUTION_MAX_CALLS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/project-parts/run/run-part.ts": [
+      "maxAdaptationOrLlmAttemptsPerRun"
+    ],
+    "packages/fluxiq/src/runtime/automation-parking/person-needed-tool-calls.ts": [
+      "AUTOMATION_STUDIO_PERSON_NEEDED_MAX_ASKS"
+    ],
+    "packages/fluxiq/src/runtime/conversations/instructions/interpret.ts": [
+      "AUTOMATION_STUDIO_CONVERSATION_INTERPRET_LIMITS.attempts"
+    ],
+    "packages/fluxiq/src/runtime/llm/node-tools/replay/span.ts": [
+      "REPEAT_DEFAULT_MOST"
+    ],
+    "packages/fluxiq/src/runtime/loop-limits/flow-bootstrap-evidence-loop.ts": [
+      "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_MAX_DURATION_MS"
+    ],
+    "packages/fluxiq/src/runtime/models/failures/unanswered.ts": [
+      "AUTOMATION_STUDIO_LLM_EVIDENCE_LOOP_MAX_PROVIDER_UNANSWERED_IN_A_ROW"
+    ],
+    "packages/fluxiq/src/runtime/models/failures/unreadable-reply.ts": [
+      "AUTOMATION_STUDIO_LLM_EVIDENCE_LOOP_DEFAULT_MAX_UNREADABLE_REPLIES_IN_A_ROW"
+    ],
+    "packages/fluxiq/src/runtime/models/retry/limits.ts": [
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.ledgerRuns",
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.maxAttempts",
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.maxCallMs",
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.maxRunAddedMs"
+    ],
+    "packages/sdk/src/client/follow-run.ts": [
+      "MAX_RECONNECTS"
+    ],
+    "packages/fluxiq/src/engine/automation/defensive/retry-wait.ts": [
+      "AUTOMATION_STUDIO_MAX_RUN_RETRY_WAIT_MS"
+    ]
+  },
+  "entries": {
+    "packages/fluxiq/src/components/automation/control-flow/repeat.ts": {
+      "minimum": {
+        "class": "numeric",
+        "reason": "minimum: 1 on a Repeat's author-written most and its steps per pass: validation that a written count is a whole number from one; with most unset the loop takes no count at all (t1131), so this ends nothing"
+      }
+    },
+    "packages/sdk/src/client/follow-run.ts": {
+      "RECONNECT_STEP_MS": {
+        "class": "timing",
+        "reason": "the wait before a dropped event stream's first reconnect, growing by this much each time; a wait between reconnects, never a reason to stop following (t1131)"
+      },
+      "RECONNECT_WAIT_CEILING_MS": {
+        "class": "timing",
+        "reason": "the longest wait between two reconnects of a dropped event stream; a wait, the follow keeps reconnecting until the run ends or the caller stops (t1131)"
+      }
+    },
+    "packages/fluxiq/src/engine/automation/repeat-progress/no-progress.ts": {
+      "AUTOMATION_STUDIO_REPEAT_NO_PROGRESS_LIMIT": {
+        "class": "rule",
+        "reason": "user, 2026-10-02: \"if it keeps looping back to the same step and not progressing ENOUGH TIMES, it should count as failed\". Passes in a row of one do-while that stored no new row and left the page as it was before its step fails repeat.no_progress; progress resets it, no count of passes that get somewhere ends a loop, and the failure hands the Flow to repair and does not end the task (framework/automation-service/tests/no-progress-repair.test.ts). The dry run of a do-while shares it (runtime/llm/node-tools/replay/span.ts)"
+      }
+    },
+    "packages/fluxiq/src/engine/automation/state-routing/progress-guard.ts": {
+      "AUTOMATION_STUDIO_STATE_ROUTE_RETURN_LIMIT": {
+        "class": "rule",
+        "reason": "user, 2026-10-02: \"if it keeps looping back to the same step and not progressing ENOUGH TIMES, it should count as failed\". Returns in a row to one node, or by a handler to one checkpoint (step-loop/lifecycle/route-guard.ts), with nothing done in between before the step fails; progress resets it, and the failure hands the Flow to repair and does not end the task (framework/automation-service/tests/no-progress-repair.test.ts)"
+      }
+    }
+  }
+}

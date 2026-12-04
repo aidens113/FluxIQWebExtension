@@ -22,6 +22,8 @@ import { awaitExtensionWorker } from "../run-lifecycle/index.js";
 const RENDERER_CRASH = /\b(?:Page|Target) crashed\b/u;
 const NAVIGATION_ABORTED = /net::ERR_ABORTED|frame was detached/iu;
 const RETRY_DELAY_MS = 1_000;
+/** The first attempt plus three retries, as every other act is tried. */
+const MAX_OPEN_ATTEMPTS = 4;
 
 /** Why a control-page attempt was closed. `navigation_failed` is never retried. */
 export type ExtensionControlPageReason = "renderer_crash" | "navigation_aborted" | "navigation_failed";
@@ -31,7 +33,7 @@ export type ExtensionControlPageOptions = { maxAttempts?: number; retryDelayMs?:
 type ExtensionControlContext = Pick<BrowserContext, "newPage"> & Parameters<typeof awaitExtensionWorker>[0];
 
 export async function openExtensionControlPage(context: Pick<BrowserContext, "newPage">, url: string, options: ExtensionControlPageOptions = {}): Promise<ExtensionControlPageOpen> {
-  const maxAttempts = options.maxAttempts ?? 2;
+  const maxAttempts = options.maxAttempts ?? MAX_OPEN_ATTEMPTS;
   const retryDelayMs = options.retryDelayMs ?? RETRY_DELAY_MS;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); }));
   const now = options.now ?? Date.now;

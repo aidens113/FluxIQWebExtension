@@ -497,8 +497,8 @@ exact after spacing and case are set aside, never fuzzy and never by position.
   a tie. Present contradictory ID/class signals keep their existing refusal;
   optional absent signals can still match through the remaining stable identity.
 - **Going back first** (`return-to-source-place.ts`). The host remembers the
-  `from` location of each attempt's before-action capture (`source-places.ts`,
-  last 64 attempts). If the source's attempt recorded a location that differs
+  `from` location of each attempt's before-action capture (`source-places.ts`),
+  in the life object of the run that made it, until Core says that run has ended. If the source's attempt recorded a location that differs
   from the current page, the host navigates there with `web.browser.navigate`
   and answers `returned`. It answers `unavailable` when the move fails or the
   page cannot be read, and `same_place` otherwise. Only a location the run
@@ -541,7 +541,7 @@ carries no stable identity. Source-bound row/output targets keep their original
 source path, without a fallback search after that path fails.
 
 Observation is pinned to the original gateway session and explicit frame. A
-bounded private memo correlates attempt ID and before-action state reference
+private memo of the run correlates attempt ID and before-action state reference
 with actual session/tab/frame, safe location and document time origin. Child
 targets obtain a separate scoped prior observation; a reused top-frame summary
 is never relabelled as proof of the child's document. Unknown or changed
@@ -563,9 +563,10 @@ context plus the original `readsWords` instruction.
 ### Private runtime repeat observations (Core 0.21)
 
 `observeRuntimeRepeat` reads only captures already accepted by the native host.
-Its 32-entry private memo correlates the exact snapshot ID, state reference and
-capture timestamp; previous-reference reuse preserves that entry. Missing,
-foreign or evicted references provide no equality evidence. Observation sends
+Its private memo, one for each run, correlates the exact snapshot ID, state reference and
+capture timestamp, for as long as the capture's attempt lasts; previous-reference reuse
+preserves that entry. Missing references, foreign ones and those whose attempt is over
+provide no equality evidence. Observation sends
 no gateway command. Public snapshot references and summaries are unchanged.
 
 Complete means positive coverage of the relevant shown state: valid consistent
@@ -590,12 +591,14 @@ Row-input bindings and visual targets abstain because dispatch transforms or
 selects their subject outside this observer's accepted binding.
 Other operations need an observable-state contract before becoming eligible.
 
-The view token reuses `webLlmStateDigest` on the exact sanitized binding. Its v7
+The view token is made of `webLlmStateDigest` on the exact sanitized binding. Its v7
 checksum intentionally ignores handles, capture times, scroll and pure element
 reordering; it is an equality heuristic, never authority or effect certainty.
-Resource and subject tokens are collision-free private interned identifiers,
-with bounded memory; eviction can only discard comparability. No private token
-is written to a Flow, trace, model packet or public snapshot summary.
+View, resource and subject tokens are private: each is derived from what it
+stands for with a secret of the host's own, so one identity is one token for the
+host's whole life and nothing is kept to make it so. No private token is written
+to a Flow, trace, model packet or public snapshot, whose own `stateDigest` is
+never one of them.
 
 ## Limits
 

@@ -1,37 +1,15 @@
 // The evidence-loop accounting a build publishes on its proposal's created
-// audit event, and the bounds a record must satisfy to be one Core wrote.
+// audit event, and the consistency a record must have to be one Core wrote.
 //
-// The bounds are the point. A build that claims more tool calls than decisions,
-// or a call count that does not add up, is not a record to measure a product
-// by, and a reader that takes it anyway reports arithmetic nobody can defend.
-// They are also where a ceiling of our own would do damage: evidence-guided
-// creation iterates for as many calls as it needs, so the only call ceiling a
-// record can honestly be held to is the one Core enforces on its own loop.
+// The consistency is the point. A build that claims more tool calls than
+// decisions, or a call count that does not add up, is not a record to measure a
+// product by, and a reader that takes it anyway reports arithmetic nobody can
+// defend. No ceiling is held on a count, a row or a byte total: no count ends a
+// build (Core removed its round and call ceilings in t1056), so a longer build's
+// record is as valid as a short one's, and only its arithmetic is checked.
 
 import { array, integer, invalid, record, stringArray, text, type JsonRecord } from "./api-readings.js";
 import { publishableStepFields, type PublishableStepValue } from "./publishable-step-value.js";
-
-/**
- * Core's live rounds in one build (`AUTOMATION_STUDIO_FLOW_BOOTSTRAP_MAX_ROUNDS`):
- * the exploration, then each repair or exploring-again. A Flow accepted after a
- * repair publishes every round's decisions, numbered across the build (Core
- * t214), so each ceiling below is one round's times this.
- */
-const CORE_MAX_BUILD_ROUNDS = 6;
-/** Core's own ceiling on a build's decisions: 64 evidence-loop iterations a round, plus the deterministic iteration 0. */
-const MAX_EVIDENCE_LOOP_STEPS = 64 * CORE_MAX_BUILD_ROUNDS + 1;
-/**
- * Core's ceiling on the *rows* of a published trace, which is a different
- * number from the decisions above. One decision writes one row, except the kind
- * that edits the draft and re-runs a step: that writes its own row and then the
- * row for the call the rerun makes, both under the single iteration that paid
- * for them. A build may therefore publish up to two rows per decision, and
- * `traceStepCount` and `steps` are held to that rather than to the decision
- * count.
- */
-const MAX_EVIDENCE_LOOP_TRACE_ROWS = (64 * 2 + 1) * CORE_MAX_BUILD_ROUNDS;
-/** Core's ceiling on the evidence one build may accumulate, in bytes. */
-const MAX_EVIDENCE_BYTES = 7_340_032;
 
 export type ExistingAdaptationEvidenceLoop = {
   providerCallCount?: number;
@@ -132,27 +110,17 @@ function outsideItsContract(loop: ExistingAdaptationEvidenceLoop): boolean {
       || loop.totalProviderCallCount < loop.providerCallCount
       || loop.totalProviderCallCount !== loop.providerCallCount + (loop.additionalProviderCallCount ?? 0)))
     || (loop.additionalProviderCallCount !== undefined && loop.totalProviderCallCount === undefined)
-    // The rows are at least the decisions they record and at most two per
-    // decision. This read `traceStepCount === iterationCount`, which was true
+    // The rows are at least the decisions they record. This read `traceStepCount === iterationCount`, which was true
     // only while Core counted rows as decisions: a build that corrected a step
     // and re-ran it published more rows than iterations and was rejected here
     // as malformed, although it was the first record of the two that was right.
-    || (loop.traceStepCount !== undefined && (loop.traceStepCount < loop.iterationCount || loop.traceStepCount > MAX_EVIDENCE_LOOP_TRACE_ROWS))
-    // The decisions plus each live round's opening observation: one for a
-    // build of one round, one more for each repair that opened with its own
-    // look (Core t214).
-    || (loop.providerCallCount !== undefined && (loop.iterationCount < loop.providerCallCount || loop.iterationCount > loop.providerCallCount + CORE_MAX_BUILD_ROUNDS))
-    // Core's own ceiling, not a number of our own. A build now explores by
-    // running the node library's nodes, so it makes one tool call per step it
-    // tries rather than a handful before writing a script: 16 was measured
-    // cutting off a live build that had already produced a Flow, and
-    // `toolCallCount > iterationCount` already refuses a record that claims
-    // more calls than decisions.
-    || loop.toolCallCount > MAX_EVIDENCE_LOOP_STEPS || loop.toolCallCount > loop.iterationCount
-    || loop.evidenceBytes > MAX_EVIDENCE_BYTES || loop.toolIds.length > MAX_EVIDENCE_LOOP_STEPS
-    // One published step per trace row, so bounded by the rows and not by the
-    // decisions.
-    || (loop.steps !== undefined && loop.steps.length > MAX_EVIDENCE_LOOP_TRACE_ROWS);
+    || (loop.traceStepCount !== undefined && loop.traceStepCount < loop.iterationCount)
+    // The decisions plus each live round's opening observation: never fewer
+    // iterations than the loop's own provider calls (Core t214).
+    || (loop.providerCallCount !== undefined && loop.iterationCount < loop.providerCallCount)
+    // `toolCallCount > iterationCount` refuses a record that claims more calls
+    // than decisions; no ceiling of our own is held on how many a build makes.
+    || loop.toolCallCount > loop.iterationCount;
 }
 
 /**

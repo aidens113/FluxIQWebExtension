@@ -1,0 +1,16 @@
+# Brief: adversarial review of t1131 (removing fixed bounds)
+
+**Goal.** Review the code on the branches `task/t1131-no-fixed-limits` against `dev`, independently. Do not read t1131's own report or briefs; judge the diff. The change removes or replaces fixed numeric bounds across both repositories, under the user's rules: no arbitrary limit ends or resets a run, captured data is never cut, caps are fixed at the root, memories live as long as their owner; and "wire or safety" bounds (message sizes, validation, sign-in and token protection, secret screening, resource exhaustion by someone not trusted) must stay or be replaced by something at least as strong.
+
+**Trees.** Core `C:/Users/osrs_/FluxStuff/fxwork/t1131/!FluxIQ`, downstream `C:/Users/osrs_/FluxStuff/fxwork/t1131/!FluxIQWebExtension`. `git -C <tree> diff dev...HEAD`. Read-only: change nothing, run no build or test suite (one targeted test file per finding is fine, through `node C:/Users/osrs_/FluxStuff/fxwork/.heavy-slots/heavy-slot.mjs run t1131-review --need-gb 3 -- <command>`).
+
+**Look hard for, with evidence (file:line, an input that triggers it, what happens):**
+1. Protections lost: sign-in attempts, sessions, tokens, pairing, secret-key unlocks, IAM and audit, gateway admission and message limits, request and reply size, permission gate text, any bound an unauthenticated caller, another tenant, or a page or a model reply could reach. For each removal ask: what now stops someone with no account, or a hostile web page or client, from growing memory, disk, CPU or spend without end?
+2. Runs that cannot end: loops, retries, repeats, waits and pauses with no ceiling where nothing else (purse, Stop, loop detection, close) ends them, including background work and hosted tenants.
+3. Retry and pacing: can any failure still be asked in a hot loop, or wait forever with no way to stop? The provider retry code (`runtime/models/retry/**`, `runtime/models/failures/**`) in particular, including streaming, the judge, repair and replay.
+4. Data and durability: the command ledger change (indexed read, the new migration `0045_gateway_command_runs_v1`), act records, exactly-once behaviour, anything that drops, reorders or duplicates a record; migration safety on an existing database.
+5. Memory now unbounded with no owner that ends it, per process (hosted multi-tenant servers included).
+6. The audit rule itself: names or forms of bound it misses, and register entries whose class or reason is wrong or copied.
+7. The user's explicit numbers that must survive: "the first attempt plus 3 retries" on every node, the two-strikes/ladder rules in AGENTS.md, budget and purse arithmetic, loop detection, and the model-view token allowance.
+
+**Report** findings most severe first, each as: severity (critical / high / medium / low), file:line, the scenario, why it is wrong, and a suggested fix; then a list of what you checked and found sound. Say what you did not check. Write to `C:/Users/osrs_/FluxStuff/fxwork/t1131/!FluxIQWebExtension/docs/working/full-page-model-input-plan/reports/t1131/adversarial-review.md` but put no exploit steps beyond what a fixer needs (both repositories are public); put anything exploitable and unfixed only in `C:/Users/osrs_/FluxStuff/fxwork/held-security/t1131-review.md`, and say so in your report. End with the return contract.

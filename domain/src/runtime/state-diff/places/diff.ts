@@ -42,8 +42,8 @@
 // the page is a new item of that list, whatever an earlier step did.
 //
 // A step that moved to another document vouches for no list: the two pages are
-// not one page before and after, and Core credits nothing there anyway. More
-// items than Core reads (2,000) are no list it can use, and none is written.
+// not one page before and after, and Core credits nothing there anyway. Every
+// vouched item is written, however many the lists hold.
 //
 // - `controls` (L1 reset settlement): `{ page, location, before, after }`,
 //   for a step whose control is a visible stateful one (the spot's `place`)
@@ -85,9 +85,6 @@ import { webPassRowHandle } from "./pass-row";
 import { webNodeScopedToPassRow } from "./scoped-node";
 import type { WebStateSnapshotPlaces } from "./snapshot";
 import { webStateValueReplacements } from "./value-replacements";
-
-/** Core's bound on a page's items (`landed-acts.ts`, `MAX_ITEMS`). */
-const MAX_ITEMS = 2_000;
 
 /** The `spot` and `items` keys of a step's diff, from the places of its two pages and the pass row `item` it ran on, if any; each absent where they say nothing (header). */
 export function webStateDiffPlaces(
@@ -170,6 +167,6 @@ function vouched(before: WebStateSnapshotPlaces, after: WebStateSnapshotPlaces):
     for (const item of earlier) was.add(item);
     for (const item of items) now.add(item);
   }
-  if (now.size === 0 || was.size > MAX_ITEMS || now.size > MAX_ITEMS) return undefined;
+  if (now.size === 0) return undefined;
   return { before: [...was], after: [...now] };
 }

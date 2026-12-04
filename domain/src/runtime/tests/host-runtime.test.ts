@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { captured } from "./host/captured";
+import { IN_RUN } from "./host/in-run";
 import type { OutputDispatchResult } from "fluxiq";
 import type { JsonObject } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../output-nodes";
@@ -53,7 +54,7 @@ function gateway(answers: Array<Partial<OutputDispatchResult<JsonObject>>>): { g
 }
 
 function captureInput(definitionId: string, point: "before_action" | "after_action" = "before_action", parameterValues: JsonObject = {}) {
-  return { node: { id: "node.1", definitionId, parameterValues }, attemptId: "node.1.attempt.1", inputs: {}, point } as const;
+  return { ...IN_RUN, node: { id: "node.1", definitionId, parameterValues }, attemptId: "node.1.attempt.1", inputs: {}, point } as const;
 }
 
 test("a web attempt gets a sanitized state ref sourced from web.dom.capture_snapshot", async () => {
@@ -168,7 +169,7 @@ test("a diff with a side missing is declined, so no diff claims every element ap
   const summary = { schemaVersion: "web-llm-evidence.v2", location: "https://shop.test/cart", elements: [{ selector: "#pay" }] };
   const before = { stateSnapshotId: "web.state.1", stateRef: "web.state.1@a:before_action", capturedAt: 1, summary };
   const after = { stateSnapshotId: "web.state.2", stateRef: "web.state.2@a:after_action", capturedAt: 2, summary };
-  const diff = async (sides: DiffSides) => boundary.inspectStateDiff!({ ...sides, node: { id: "node.1", definitionId: POLICY_ACTION_ID }, attemptId: "a" });
+  const diff = async (sides: DiffSides) => boundary.inspectStateDiff!({ ...IN_RUN, ...sides, node: { id: "node.1", definitionId: POLICY_ACTION_ID }, attemptId: "a" });
   const oneSided: DiffSides[] = [
     { before },
     { after },
@@ -190,7 +191,7 @@ test("two summaries the boundary captured diff into the lines that came and went
   const boundary = createWebAutomationHostRuntime(seam);
   const was = await captured(boundary, captureInput(CLICK_NODE_ID));
   const now = await captured(boundary, captureInput(CLICK_NODE_ID, "after_action"));
-  const diff = await boundary.inspectStateDiff!({ before: was, after: now, node: { id: "node.1", definitionId: CLICK_NODE_ID }, attemptId: "a" });
+  const diff = await boundary.inspectStateDiff!({ ...IN_RUN, before: was, after: now, node: { id: "node.1", definitionId: CLICK_NODE_ID }, attemptId: "a" });
   assert.equal(diff.locationChanged, true);
   assert.equal(diff.added, "button \"receipt\"");
   assert.equal(diff.removed, "button \"pay\"");
@@ -217,7 +218,7 @@ test("a summary carries the document's identity beside the view, never in it, an
   assert.doesNotMatch(String(webLlmShownPageText(was.summary)), /1759000000123/u);
   // Only a finite number is an identity.
   assert.equal(odd.summary?.documentTimeOrigin, undefined);
-  const diff = await boundary.inspectStateDiff!({ before: was, after: now, node: { id: "node.1", definitionId: CLICK_NODE_ID }, attemptId: "a" });
+  const diff = await boundary.inspectStateDiff!({ ...IN_RUN, before: was, after: now, node: { id: "node.1", definitionId: CLICK_NODE_ID }, attemptId: "a" });
   assert.equal(diff.locationChanged, true);
   assert.equal(diff.documentChanged, false);
   assert.equal(diff.added, "button \"twelve\"");
@@ -347,23 +348,25 @@ function capturedPage(): Partial<OutputDispatchResult<JsonObject>> {
 }
 
 test("the page the last step ended on, offered back at the next step's start, is answered without a second read", async () => {
-  const { gateway: seam, calls } = gateway([capturedPage()]);
+  const { gateway: seam, calls } = gateway([capturedPage(), capturedPage()]);
   const boundary = createWebAutomationHostRuntime(seam);
+  await captured(boundary, captureInput(CLICK_NODE_ID));
   const ended = await captured(boundary, captureInput(CLICK_NODE_ID, "after_action"));
   const next = { ...captureInput(POLICY_ACTION_ID, "before_action", { outputId: "web.dom.extract_list" }), attemptId: "node.2.attempt.1", previousStateRef: ended };
   const started = await captured(boundary, next);
 
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   // The same snapshot, every key a later reader uses with it: the view, `from`, the capture time.
   assert.equal(started, ended);
   assert.deepEqual(started.from, { location: "https://shop.test/s?k=earbuds&page=2" });
 });
 
 test("an offered page is read again when it is not a step's start or not this host's snapshot, and a non-page node is still declined", async () => {
-  const { gateway: seam, calls } = gateway(Array.from({ length: 4 }, capturedPage));
+  const { gateway: seam, calls } = gateway(Array.from({ length: 5 }, capturedPage));
   const boundary = createWebAutomationHostRuntime(seam);
+  await captured(boundary, captureInput(CLICK_NODE_ID));
   const ended = await captured(boundary, captureInput(CLICK_NODE_ID, "after_action"));
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
 
   const after = await captured(boundary, { ...captureInput(CLICK_NODE_ID, "after_action"), previousStateRef: ended });
   assert.notEqual(after, ended);
@@ -372,9 +375,9 @@ test("an offered page is read again when it is not a step's start or not this ho
   const { summary: _view, ...viewlessRef } = ended;
   const viewless = await captured(boundary, { ...captureInput(CLICK_NODE_ID), previousStateRef: viewlessRef });
   assert.notEqual(viewless, ended);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
   assert.deepEqual(await boundary.captureStateSnapshot!({ ...captureInput("builtin.code.run"), previousStateRef: ended }), { kind: "unavailable", reason: "unsupported_node" });
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
 });
 
 // Before and after, timed: one web step's two state captures, with the page a
@@ -392,14 +395,14 @@ test("one web step's state captures take one page read where they took two", asy
     }
   };
   const boundary = createWebAutomationHostRuntime(seam);
-  const lastEnded = await captured(boundary, captureInput(CLICK_NODE_ID, "after_action"));
-  const step = (offered: boolean) => ({ ...captureInput(CLICK_NODE_ID), attemptId: "node.2.attempt.1", ...(offered ? { previousStateRef: lastEnded } : {}) });
+  let lastEnded: Awaited<ReturnType<typeof captured>> | undefined;
+  const step = (offered: boolean) => ({ ...captureInput(CLICK_NODE_ID), attemptId: "node.2.attempt.1", ...(offered && lastEnded ? { previousStateRef: lastEnded } : {}) });
 
   async function timed(offered: boolean): Promise<{ ms: number; reads: number }> {
     const readsBefore = reads.count;
     const startedAt = performance.now();
     await captured(boundary, step(offered));
-    await captured(boundary, { ...step(false), point: "after_action" });
+    lastEnded = await captured(boundary, { ...step(false), point: "after_action" });
     return { ms: performance.now() - startedAt, reads: reads.count - readsBefore };
   }
   const before = await timed(false);

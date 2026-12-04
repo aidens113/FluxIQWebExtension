@@ -1,0 +1,27 @@
+{
+  "entries": {
+    "packages/fluxiq/src/runtime/models/retry/limits.ts": {
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.identicalThrows": {
+        "class": "threshold",
+        "reason": "how many times in a row a model call may throw the identical thing (class, message, line) with nothing to show it was sent before the run waits for the person with its cause; it ends no task, and a resume asks again (t1131 finding 12)"
+      },
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.longestWaitMs": {
+        "class": "timing",
+        "reason": "longest single wait (60 s) of the one schedule every wait for a failing model is taken from; asking goes on after it and a Stop ends any wait; a provider's own longer Retry-After is not slept on but waits for the person (t1131 finding 14)"
+      }
+    },
+    "packages/fluxiq/src/runtime/conversations/instructions/interpret.ts": {
+      "AUTOMATION_STUDIO_CONVERSATION_INTERPRET_LIMITS.deadlineMs": {
+        "class": "wire",
+        "reason": "ends the asking of one chat message: the panel's write request is answered within its own 30 s, so past 24 s the words are read by Core's own matcher instead of the model; it ends no run, and the message is answered either way (t1131 finding 17)"
+      }
+    },
+    "packages/fluxiq/src/runtime/llm/build-purse/call-admission.ts": {
+      "REQUEST_ID_LENGTH": {
+        "class": "wire",
+        "reason": "the length of a ledger's request id (agents/ledger/ledger.ts refuses a longer one); a later ask's id is the call's with its ordinal, cut to fit"
+      }
+    }
+  },
+  "removed": {}
+}

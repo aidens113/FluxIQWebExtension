@@ -8,7 +8,7 @@ import { webCapturedTargetObservation, webRefreshTargetIdentity, type createWebT
 /** Refresh only the two trusted target slots, in the prior attempt's actual browser document. */
 export async function webAutomationReacquireUnboundTarget(
   request: AutomationStudioUnboundTargetReacquireRequest,
-  places: ReturnType<typeof createWebTargetPlaces>,
+  places: ReturnType<typeof createWebTargetPlaces> | undefined,
   dispatch: WebAutomationHostRuntimeGateway["dispatch"]
 ): Promise<AutomationStudioUnboundTargetReacquireAnswer> {
   if (request.signal?.aborted) return unavailable("observation_unavailable");
@@ -16,7 +16,7 @@ export async function webAutomationReacquireUnboundTarget(
   if (parameters === undefined) return unavailable("unsupported_target");
   const requested = targetScope(parameters);
   if (requested === undefined) return unavailable("unsupported_target");
-  const previous = places.of(request.previousAttempt, requested);
+  const previous = places?.of(request.previousAttempt, requested);
   if (previous?.scope.sessionId === undefined || previous.scope.browserTabId === undefined || previous.scope.browserFrameId === undefined || previous.scope.location === undefined || previous.scope.timeOrigin === undefined || previous.scope.resetResource === undefined) return unavailable("place_unproved");
   // A merged top capture has no knowledge of a child's document. Only an actual
   // whole scoped capture made for this attempt can establish that prior place.

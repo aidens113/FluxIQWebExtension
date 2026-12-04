@@ -98,7 +98,7 @@ export async function waitForSubmittedDemoPage(seedPage: Page): Promise<void> {
 }
 
 /**
- * How long a panel run may take to end. The panel's start (`POST
+ * How long a panel run may stand still, its state and cost unchanged, before its ending is given up on. The panel's start (`POST
  * /api/fluxnode/v1/runs`) answers at once with the run `running`; its ending is
  * read from `GET runs/{id}`. A run whose recovery ladder retries a missing
  * target ends late. Measured on 2026-09-29 (ui:e2e run r20260929t232702-0470,
@@ -111,17 +111,21 @@ const PANEL_RUN_RESPONSE_TIMEOUT_MS = 180_000;
 /** Reads the run's state through the panel page's own session (`GET runs/{id}`) until it has ended. */
 export async function waitForPanelRunEnding(page: Page, runId: string, timeoutMs = PANEL_RUN_RESPONSE_TIMEOUT_MS, pollMs = 500): Promise<PanelRunState> {
   const origin = new URL(page.url()).origin;
-  const deadline = Date.now() + timeoutMs;
+  // The bound is how long the run may go with its state and cost unchanged, not how long it may take (t1131 finding 16).
+  let deadline = Date.now() + timeoutMs;
   let last: PanelRunState | undefined;
+  let standing: string | undefined;
   while (Date.now() < deadline) {
     const answer = await page.request.get(origin + panelRunPath(runId));
     if (answer.ok()) {
       last = panelRunStateOf(await answer.json()) ?? last;
+      if (last?.progress !== standing) deadline = Date.now() + timeoutMs;
+      standing = last?.progress;
       if (last?.ended) return last;
     }
     await page.waitForTimeout(pollMs);
   }
-  throw new RunnerFailure("runtime.behavior", "Timed out waiting for the panel Flow run to end", { details: { reasonCode: "panel_run.ending_timeout", timeoutMs, lastState: last?.state ?? "unknown" } });
+  throw new RunnerFailure("runtime.behavior", "Timed out waiting for the panel Flow run to end: its state and cost stood still", { details: { reasonCode: "panel_run.ending_timeout", timeoutMs, lastState: last?.state ?? "unknown" } });
 }
 
 /** Waits for the panel's start of a run after `dispatch`; the answer is the run's state, usually `running`. */

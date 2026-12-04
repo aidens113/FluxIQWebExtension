@@ -296,6 +296,11 @@ test("an expected action some step records is accepted, and a playback goal with
   const paged = { ...readStep, pagination: { next: "testid:next", maxPages: 3 } };
   const extracts = validateWebScenario(readsPages(paged, "web.dom.extract_list"));
   assert.equal(extracts.valid, true, extracts.valid ? "" : JSON.stringify(extracts.issues));
+  // No global ceiling refuses a scenario that must read more: 500 pages, past the old 50, is a valid fixture size.
+  for (const pagination of [{ next: "testid:next", maxPages: 500 }, { mode: "scroll", maxScrolls: 5000 }]) {
+    const large = validateWebScenario(readsPages({ ...readStep, pagination }, "web.dom.extract_list"));
+    assert.equal(large.valid, true, large.valid ? "" : JSON.stringify(large.issues));
+  }
   // Neither form records a click, so a `web.dom.click` pin is refused on both.
   for (const step of [paged, readStep]) assert.deepEqual(validateWebScenario(readsPages(step, "web.dom.click")).issues?.map(({ path }) => path) ?? [], ["$.workflows[0].expected.actions[0].action"], JSON.stringify(step));
 });

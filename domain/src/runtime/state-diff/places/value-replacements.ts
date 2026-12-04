@@ -22,13 +22,10 @@
 //
 // A value shown at two places and replaced at both is two replacements.
 
-/** Core's bound on a step's replaced values (`service/candidate-trial/landed-acts.ts`): a step with more names none. */
-const MAX_REPLACED = 256;
-
 /** One shown value a step replaced, in opaque tokens: its place, its value before and after, and whether the new value was new to the page (header). */
 export type WebStateValueReplacement = { place: string; from: string; to: string; newValue?: true };
 
-/** Each place in both `before` and `after` whose value the step replaced (header), in `before`'s order; none past the bound. */
+/** Each place in both `before` and `after` whose value the step replaced (header), in `before`'s order, every one of them. */
 export function webStateValueReplacements(before: Readonly<Record<string, string>>, after: Readonly<Record<string, string>>): WebStateValueReplacement[] {
   const was = tally(before), now = tally(after);
   const replaced: WebStateValueReplacement[] = [];
@@ -37,7 +34,7 @@ export function webStateValueReplacements(before: Readonly<Record<string, string
     if (to === undefined || to === from || (now.get(from) ?? 0) >= (was.get(from) ?? 0)) continue;
     replaced.push({ place, from, to, ...((now.get(to) ?? 0) > (was.get(to) ?? 0) ? { newValue: true as const } : {}) });
   }
-  return replaced.length > MAX_REPLACED ? [] : replaced;
+  return replaced;
 }
 
 /** How many places show each value. */

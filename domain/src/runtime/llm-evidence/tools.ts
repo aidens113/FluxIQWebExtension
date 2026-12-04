@@ -68,7 +68,7 @@ import { projectWebRepairCandidates } from "./target";
 import { createWebLlmRepeatedRefusals } from "./repeated-refusal";
 import { recoverable, RecoverableToolRejection, rejectionDetail, toolRejection } from "./tool-rejection";
 import { boundedIdentifier, jsonRecord } from "./untrusted-json";
-import { createWebNodeFrozenExecution, webNodeFinalGateway } from "./node-run/frozen-execution";
+import { webNodeFinalGateway } from "./node-run/final-gateway";
 import { webPressSelfChangeWatch } from "./node-run/press-effect";
 import {
   webLlmToolRejectionResultCode,
@@ -100,7 +100,6 @@ export function createWebAutomationLlmEvidenceRuntime(
   // engine, so they go out as they always did, without the check allowance
   // (`actions/check-wait.ts`).
   const passiveGateway = sessions;
-  const frozenExecution = createWebNodeFrozenExecution();
   // Which node one free look runs, read from this domain's own definitions
   // rather than named here (`./node-run/catalog.ts`).
   const observationNode = webObservationNodeId();
@@ -331,7 +330,6 @@ export function createWebAutomationLlmEvidenceRuntime(
             layers,
             held,
             choices,
-            frozenExecution,
             viewAllowance
           }));
         }

@@ -19,8 +19,6 @@ export type RunScreenshotAdapterInput = {
 /** The whole budget of one capture, every fallback included. */
 const CAPTURE_DEADLINE_MS = 4_000;
 const JPEG_QUALITY = 70;
-/** A run whose capture keeps failing in new words logs only this many of them. */
-const MAX_LOGGED_REASONS = 20;
 /**
  * Pictures are taken at the run's moments, not at every scripted step: a step
  * pair photographed twice per step would add seconds to a recording whose
@@ -71,7 +69,7 @@ export function createRunScreenshotAdapter(input: RunScreenshotAdapterInput): Sc
       const attempt = await captureFirstAvailable(nativeSource.list, CAPTURE_DEADLINE_MS);
       for (const failure of attempt.failures) {
         const line = `[lab screenshots] ${failure.source}: ${failure.reason}`;
-        if (!logged.has(line) && logged.size < MAX_LOGGED_REASONS) { logged.add(line); input.log?.(line); }
+        if (!logged.has(line)) { logged.add(line); input.log?.(line); }
       }
       return attempt.bytes ? { bytes: attempt.bytes, mediaType: "image/jpeg", redactionVerified: true } : undefined;
     },

@@ -425,7 +425,7 @@ type TraceReply = {
   sendGatewayResult(result: ClientGatewayActionResult): Promise<void>;
 };
 
-function traceHarness(capture: TraceCapture["capture"] | undefined = async () => TRACE) {
+function traceHarness(capture: TraceCapture["capture"] | undefined = async () => TRACE, extra: Partial<ServerCommandChannelDeps> = {}) {
   const sent: Array<{ type: string; payload: unknown }> = [];
   const recorded: RecordingEventPayload[] = [];
   const captures: Array<number | undefined> = [];
@@ -466,7 +466,8 @@ function traceHarness(capture: TraceCapture["capture"] | undefined = async () =>
           return await capture(tabId, scope);
         }
       }
-    })
+    }),
+    ...extra
   };
   const channel = new ServerCommandChannel(deps);
   return { channel, reply: channel as unknown as TraceReply, sent, recorded, captures, scopes, activities, runtimeStatus };
@@ -549,6 +550,17 @@ test("a trace mark is used once: a second result for the same id is untraced", a
   const [first, second] = actionResults(h.sent);
   assert.ok(first?.metadata?.trace !== undefined);
   assert.equal(second?.metadata, undefined);
+});
+
+test("a command that ends with no traced result leaves nothing behind it", async () => {
+  const refusal: ClientGatewayActionResult = { commandId: "c-7", status: "failed", startedAt: 1, completedAt: 1 };
+  const h = traceHarness(async () => TRACE, { hostLeases: { verdict: async () => ({ refusal }) } as unknown as NonNullable<ServerCommandChannelDeps["hostLeases"]> });
+  const check = executeAction("c-7", { trace: { artifacts: true } });
+  await h.channel.handleMessage(check);
+  await h.channel.handleCommand({ command: "evaluate_facts", check: { commandId: "c-7" } } as unknown as ServerCommandPayload, check.id);
+  assert.deepEqual(actionResults(h.sent), [refusal]);
+  await h.reply.sendActionResult(browserResult("c-7"), 4, 0);
+  assert.deepEqual(h.captures, [], "the refused command's mark went with it");
 });
 
 test("the request's scope reaches the capture, and a request without one captures with none", async () => {
