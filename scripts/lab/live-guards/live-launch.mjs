@@ -23,6 +23,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { parseRealSiteTask } from "@fluxiq-web-extension/test-runner/real-site-task";
 import { LIVE_LLM_DEFAULT_PROVIDER, LIVE_LLM_PROVIDER_DEFAULT_MODELS } from "../provider/index.mjs";
 
 /** The mode a launch that names none runs its Core in (the product's only one). */
@@ -71,16 +72,12 @@ function option(args, name) {
 
 /**
  * `lab real-attempt --task-file FILE` is ledgered as `real-site/<taskId>`, the name the run's own record gives it
- * (`ledgerTask` in the runner), so a rerun of a failed task on unchanged source is recognised. The scenario guard has
- * already refused a file that does not parse, so a read that fails here only leaves the task unnamed.
+ * (`ledgerTask` in the runner), so a rerun of a failed task on unchanged source is recognised. The file is read by
+ * the one parser the scenario guard and the runner use; a file that cannot be read or does not parse throws its own
+ * reason here, so a launch is never ledgered under a made-up name.
  */
 function realTaskOf(args) {
   const file = option(args, "--task-file");
   if (file === undefined) return null;
-  try {
-    const { taskId } = JSON.parse(readFileSync(path.resolve(file), "utf8"));
-    return typeof taskId === "string" ? taskId : null;
-  } catch {
-    return null;
-  }
+  return parseRealSiteTask(readFileSync(path.resolve(file), "utf8")).taskId;
 }

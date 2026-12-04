@@ -62,7 +62,7 @@ test("a live real-attempt is ledgered as real-site/<task id>, the name its run r
   const directory = await mkdtemp(path.join(os.tmpdir(), "real-launch-"));
   try {
     const file = path.join(directory, "task.json");
-    await writeFile(file, JSON.stringify({ taskId: "some-task" }));
+    await writeFile(file, JSON.stringify({ taskId: "some-task", instruction: "Read the list.", startUrl: "https://example.com/", expect: ["The list is shown."], readOnly: true }));
     const args = ["real-attempt", "--task-file", file, ...identity];
     assert.deepEqual(describeLiveLaunch(args, {}), { instance: "default", scenarioId: "real-site", task: "real-site/some-task", authoringMode: "answer-first", provider: "deepseek", model: "deepseek-flash" });
     assert.equal(describeLiveLaunch([...args, "--dry-run"], {}), null);

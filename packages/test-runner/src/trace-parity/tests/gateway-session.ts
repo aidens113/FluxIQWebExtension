@@ -33,7 +33,7 @@ export async function recordGatewaySession(store: ClientGatewayTraceStoreWriter,
     context: { schema: { name: "parity-test", version: "1" }, value: null }, streams: [CLIENT_GATEWAY_TRACE_TAP_STREAMS.gateway, CLIENT_GATEWAY_TRACE_TAP_STREAMS.artifact],
   }, { store, now: () => Date.now(), maxBufferedEvents: 10_000, maxBufferedArtifactBytes: 10_000_000 });
 
-  const press = frame.run(recorder, () => gateway.executeAction(session.sessionId, { actionType: "example.press", parameters: { value: 1 }, timeoutMs: 60_000 }));
+  const press = frame.run(recorder, () => gateway.executeAction(session.sessionId, { actionType: "example.press", parameters: { value: 1 }, lasting: true, timeoutMs: 60_000 }));
   await gateway.receiveRaw(session.sessionId, JSON.stringify(message("client.state_update", { state: { step: "one" } })));
   const bytes = new TextEncoder().encode("<doc>observed</doc>");
   const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -41,7 +41,7 @@ export async function recordGatewaySession(store: ClientGatewayTraceStoreWriter,
   const trace = { artifacts: [{ sha256, mediaType: "text/html", byteLength: bytes.byteLength, role: "primary" }], unavailable: 0 };
   await gateway.receiveRaw(session.sessionId, JSON.stringify(message("client.action_result", { commandId: press.commandId, status: "succeeded", payload: { note: SESSION_PAYLOAD_MARKER }, metadata: { trace } })));
   await press.result;
-  const waited = frame.run(recorder, () => gateway.executeAction(session.sessionId, { actionType: "example.wait" }));
+  const waited = frame.run(recorder, () => gateway.executeAction(session.sessionId, { actionType: "example.wait", lasting: false }));
   await waited.result;
   const manifest = await recorder.close({ terminationReason: "completed", terminationDetail: null });
   await gateway.close();

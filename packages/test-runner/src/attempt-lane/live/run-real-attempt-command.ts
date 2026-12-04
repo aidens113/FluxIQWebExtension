@@ -101,7 +101,10 @@ export async function runRealAttemptCommand(input: RealAttemptCommandInput): Pro
         const { conversationId } = await opened.send(task.instruction);
         const followed = await followAttempt({
           control: opened.control, projectId: opened.projectId, conversationId, known,
-          progress: async () => { await costs.poll(); return { marker: `${await countSteps(stepsDirectory)} steps` }; },
+          progress: async () => {
+            await costs.poll();
+            return { marker: `${await countSteps(stepsDirectory)} steps` };
+          },
           describeChat: () => opened.browser.panel?.text() ?? Promise.resolve(""),
           onChange: (line) => log(`[real-attempt] ${line}`),
         });
