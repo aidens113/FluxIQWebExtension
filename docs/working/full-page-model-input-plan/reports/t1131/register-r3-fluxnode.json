@@ -1,0 +1,500 @@
+{
+  "entries": {
+    "packages/contracts/src/fluxnode/data/expression.ts": {
+      "DATA_EXPRESSION_LIMITS.maxDepth": {
+        "class": "safety",
+        "reason": "refuses, at parse and with a code (too_deep, too_large, bad_object, bad_list), a declared data expression that nests deeper, holds more parts or lists more members than this; nothing is cut, the declaration is not accepted"
+      },
+      "DATA_EXPRESSION_LIMITS.maxMembers": {
+        "class": "safety",
+        "reason": "refuses, at parse and with a code (too_deep, too_large, bad_object, bad_list), a declared data expression that nests deeper, holds more parts or lists more members than this; nothing is cut, the declaration is not accepted"
+      },
+      "DATA_EXPRESSION_LIMITS.maxNodes": {
+        "class": "safety",
+        "reason": "refuses, at parse and with a code (too_deep, too_large, bad_object, bad_list), a declared data expression that nests deeper, holds more parts or lists more members than this; nothing is cut, the declaration is not accepted"
+      }
+    },
+    "packages/contracts/src/fluxnode/data/pipeline.ts": {
+      "DATA_PIPELINE_MAX_STEPS": {
+        "class": "safety",
+        "reason": "the most steps a declared data pipeline may hold; a longer one is refused at parse, and it is also how many dataset references one result may list"
+      }
+    },
+    "packages/contracts/src/fluxnode/flow/fluxnode-name.ts": {
+      "FLUXNODE_NAME_MAX_LENGTH": {
+        "class": "wire",
+        "reason": "the longest a FluxNode name may be; a longer text is not a name and is refused, never shortened"
+      }
+    },
+    "packages/contracts/src/fluxnode/flow/path.ts": {
+      "FLOW_PATH_LIMITS.maxLength": {
+        "class": "wire",
+        "reason": "the shape of a Flow path (segments, segment length, whole length); a text outside it is refused with a plain code, never shortened"
+      },
+      "FLOW_PATH_LIMITS.maxSegmentLength": {
+        "class": "wire",
+        "reason": "the shape of a Flow path (segments, segment length, whole length); a text outside it is refused with a plain code, never shortened"
+      },
+      "FLOW_PATH_LIMITS.maxSegments": {
+        "class": "wire",
+        "reason": "the shape of a Flow path (segments, segment length, whole length); a text outside it is refused with a plain code, never shortened"
+      }
+    },
+    "packages/contracts/src/fluxnode/overrides/limits.ts": {
+      "FLUXNODE_OVERRIDE_LIMITS.criteriaMax": {
+        "class": "safety",
+        "reason": "the longest an override text may be, per entry and in all; a longer declaration is refused with overrides.too_large, so no override is cut and none grows a model request without a bound"
+      },
+      "FLUXNODE_OVERRIDE_LIMITS.criterionMax": {
+        "class": "safety",
+        "reason": "the longest an override text may be, per entry and in all; a longer declaration is refused with overrides.too_large, so no override is cut and none grows a model request without a bound"
+      },
+      "FLUXNODE_OVERRIDE_LIMITS.promptAppendMax": {
+        "class": "safety",
+        "reason": "the longest an override text may be, per entry and in all; a longer declaration is refused with overrides.too_large, so no override is cut and none grows a model request without a bound"
+      },
+      "FLUXNODE_OVERRIDE_LIMITS.promptReplaceMax": {
+        "class": "safety",
+        "reason": "the longest an override text may be, per entry and in all; a longer declaration is refused with overrides.too_large, so no override is cut and none grows a model request without a bound"
+      },
+      "FLUXNODE_OVERRIDE_LIMITS.toolAppendMax": {
+        "class": "safety",
+        "reason": "the longest an override text may be, per entry and in all; a longer declaration is refused with overrides.too_large, so no override is cut and none grows a model request without a bound"
+      },
+      "FLUXNODE_OVERRIDE_LIMITS.toolReplaceMax": {
+        "class": "safety",
+        "reason": "the longest an override text may be, per entry and in all; a longer declaration is refused with overrides.too_large, so no override is cut and none grows a model request without a bound"
+      },
+      "FLUXNODE_OVERRIDE_LIMITS.totalTextMax": {
+        "class": "safety",
+        "reason": "the longest an override text may be, per entry and in all; a longer declaration is refused with overrides.too_large, so no override is cut and none grows a model request without a bound"
+      }
+    },
+    "packages/contracts/src/fluxnode/spec/definition.ts": {
+      "FLUXNODE_SPEC_LIMITS.goalMaxLength": {
+        "class": "wire",
+        "reason": "the longest a FluxNode's goal and start may be, and how many other FluxNodes it may use; the spec schema refuses more, it never shortens"
+      },
+      "FLUXNODE_SPEC_LIMITS.startMaxLength": {
+        "class": "wire",
+        "reason": "the longest a FluxNode's goal and start may be, and how many other FluxNodes it may use; the spec schema refuses more, it never shortens"
+      },
+      "FLUXNODE_SPEC_LIMITS.usesMax": {
+        "class": "wire",
+        "reason": "the longest a FluxNode's goal and start may be, and how many other FluxNodes it may use; the spec schema refuses more, it never shortens"
+      }
+    },
+    "packages/contracts/src/fluxnode/type-schema/secret-min-length.ts": {
+      "JSON_TYPE_SECRET_MIN_LENGTH": {
+        "class": "rule",
+        "reason": "a secret input is at least this many characters, because Core withholds every occurrence of its text and a shorter one would blank ordinary words; a shorter value is refused"
+      }
+    },
+    "packages/contracts/src/fluxnode/type-schema/type-schema.ts": {
+      "JSON_TYPE_SCHEMA_LIMITS.maxAlternatives": {
+        "class": "safety",
+        "reason": "bounds on a declared type schema (depth, schemas, properties, enum values, alternatives, text length) so a hostile one cannot exhaust a server; a schema past one is refused at parse with a code, never cut"
+      },
+      "JSON_TYPE_SCHEMA_LIMITS.maxDepth": {
+        "class": "safety",
+        "reason": "bounds on a declared type schema (depth, schemas, properties, enum values, alternatives, text length) so a hostile one cannot exhaust a server; a schema past one is refused at parse with a code, never cut"
+      },
+      "JSON_TYPE_SCHEMA_LIMITS.maxEnumValues": {
+        "class": "safety",
+        "reason": "bounds on a declared type schema (depth, schemas, properties, enum values, alternatives, text length) so a hostile one cannot exhaust a server; a schema past one is refused at parse with a code, never cut"
+      },
+      "JSON_TYPE_SCHEMA_LIMITS.maxProperties": {
+        "class": "safety",
+        "reason": "bounds on a declared type schema (depth, schemas, properties, enum values, alternatives, text length) so a hostile one cannot exhaust a server; a schema past one is refused at parse with a code, never cut"
+      },
+      "JSON_TYPE_SCHEMA_LIMITS.maxSchemas": {
+        "class": "safety",
+        "reason": "bounds on a declared type schema (depth, schemas, properties, enum values, alternatives, text length) so a hostile one cannot exhaust a server; a schema past one is refused at parse with a code, never cut"
+      },
+      "JSON_TYPE_SCHEMA_LIMITS.maxTextLength": {
+        "class": "safety",
+        "reason": "bounds on a declared type schema (depth, schemas, properties, enum values, alternatives, text length) so a hostile one cannot exhaust a server; a schema past one is refused at parse with a code, never cut"
+      }
+    },
+    "packages/contracts/src/settings/registry/entries/assistant-allowance-usd.ts": {
+      "assistantAllowanceUsdSetting.default": {
+        "class": "rule",
+        "reason": "the default dollars one panel assistant message may spend; a setting a self-hoster or workspace may change, and the purse ending the message is the allowed way a call ends"
+      }
+    },
+    "packages/contracts/src/settings/registry/entries/deadlines/model-silence-cap-ms.ts": {
+      "deadlinesModelSilenceCapMsSetting.default": {
+        "class": "timing",
+        "reason": "the default longest wait after a silent model (a setting); it caps one wait between calls, and the calls after it go on, so it gives no data up and ends no task"
+      }
+    },
+    "packages/contracts/src/settings/registry/option-values/default-budget-usd.ts": {
+      "FLUXNODE_DEFAULT_BUDGET_USD": {
+        "class": "rule",
+        "reason": "the dollars a run may spend when nothing says otherwise; a caller may set more, and the purse ending a run is the allowed ending"
+      }
+    },
+    "packages/contracts/src/settings/registry/option-values/min-retries.ts": {
+      "FLUXNODE_MIN_RETRIES": {
+        "class": "rule",
+        "reason": "the floor of retries per step, the first attempt plus 3 (user rule); a caller may raise it, never lower it"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/apply-proven/apply-proven.ts": {
+      "limit": {
+        "class": "numeric",
+        "reason": "a one-row read whose only purpose is to make the graph store index the Flow before its digest is kept; no data is wanted from it"
+      },
+      "maxX": {
+        "class": "numeric",
+        "reason": "the corners of the rectangle (-1 to 1) the graph is asked for in that same indexing read; coordinates, not a limit on anything kept"
+      },
+      "maxY": {
+        "class": "numeric",
+        "reason": "the corners of the rectangle (-1 to 1) the graph is asked for in that same indexing read; coordinates, not a limit on anything kept"
+      },
+      "minX": {
+        "class": "numeric",
+        "reason": "the corners of the rectangle (-1 to 1) the graph is asked for in that same indexing read; coordinates, not a limit on anything kept"
+      },
+      "minY": {
+        "class": "numeric",
+        "reason": "the corners of the rectangle (-1 to 1) the graph is asked for in that same indexing read; coordinates, not a limit on anything kept"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/attempt-store/locator.ts": {
+      "KEPT": {
+        "class": "safety",
+        "reason": "retention of the attempt-to-Flow locator: only the newest 5,000 attempts and threads per project stay listed, so an attempt older than that is no longer found by its id (it stays readable by Flow while the Flow keeps it); written down as a known loss at that age"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/attempt-store/store.ts": {
+      "KEPT_ATTEMPTS": {
+        "class": "safety",
+        "reason": "retention of attempt records per Flow: the newest 100 stay in the one file, so a Flow run for years does not grow it without end; an older record is dropped and nothing else reads it, but a person asking for one that old finds it gone"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/attempt/rounds.ts": {
+      "REFUSED_ROUNDS_BEFORE_SETUP": {
+        "class": "rule",
+        "reason": "after 3 rounds in a row that spent nothing, the last of them refused before any model call, with no saved Flow having acted, the attempt ends by waiting for the person with the setup step said (resumable), as the pre-model table says a fresh round that cannot get past a refusal becomes; it is not a failure and takes nothing back (the 3 rounds are rounds that spent nothing, whatever each refusal was)"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/caller/options.ts": {
+      "MOST_BUDGET_USD": {
+        "class": "wire",
+        "reason": "the most dollars a caller may declare as a run budget; a larger one is refused out loud, never lowered"
+      },
+      "MOST_KEY_CHARS": {
+        "class": "wire",
+        "reason": "the longest a caller's task key or act scope may be; a longer one is refused out loud, never cut"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/chat-permission/store.ts": {
+      "KEPT_NEEDS": {
+        "class": "safety",
+        "reason": "retention of the permission classes one chat has needed: the newest 20 instructions stay, an older one is classified again if asked again; the grants and refusals are kept apart and are not cut"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/flow-run/input-bound-steps.ts": {
+      "MOST_DEPTH": {
+        "class": "rule",
+        "reason": "how deep a step's parameters are searched for a value to bind to an input; it is the executor's own depth for resolving a binding (parameter-bindings.ts, 16), past which the engine would not resolve one either, so the two agree"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/flow-run/input-valued-steps.ts": {
+      "MOST_DEPTH": {
+        "class": "rule",
+        "reason": "how deep a step's parameters are searched for a value to bind to an input; it is the executor's own depth for resolving a binding (parameter-bindings.ts, 16), past which the engine would not resolve one either, so the two agree"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/flow-run/stopped-note.ts": {
+      "MOST_DEPTH": {
+        "class": "ui",
+        "reason": "how many child Flows deep a stopped run's failed step is named in the step-log note; the whole trace is in the run's record"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/offline-engine/zero-calls.ts": {
+      "ceilingUsd": {
+        "class": "numeric",
+        "reason": "the amount of a purse that pays for nothing (two epsilons of a cent): the offline engine's zero-call proof throws if any model call lands in it, so it is the measure of none, not a limit"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/result-feed/feed.ts": {
+      "kept": {
+        "class": "numeric",
+        "reason": "a literal 0: the rows kept for a working read that has read no page, the counter's start, not a limit"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/result-feed/list-move.ts": {
+      "MAX_LIST_KEY_LENGTH": {
+        "class": "wire",
+        "reason": "the longest a domain's list key may be to be a key at all (the same bound a read's key has); a longer one is not read as a move"
+      },
+      "MAX_PLACE_LENGTH": {
+        "class": "wire",
+        "reason": "the longest a domain's place marker may be; a longer one is not taken, and the move's verdict stands without a place"
+      },
+      "MAX_SAID_LENGTH": {
+        "class": "wire",
+        "reason": "the longest a domain's words for an end may be; a longer text is not taken (never shortened) and the end is said in Core's own words"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/result-feed/list-pager.ts": {
+      "MAX_LIST_KEY_LENGTH": {
+        "class": "wire",
+        "reason": "the longest a list key from a read's evidence may be to be a key at all, as the move's"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/rows/copied-rows.ts": {
+      "PAGE": {
+        "class": "wire",
+        "reason": "the page size the rows are read back with; every page is read, to the last cursor, so no row is left out"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/rows/row-sink.ts": {
+      "READ_BACK_PAGE": {
+        "class": "wire",
+        "reason": "the page size the rows are read back with; every page is read, to the last cursor, so no row is left out"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/left-out-steps.ts": {
+      "automationStudioAnswerFirstLeftOutSteps:slice:200": {
+        "class": "ui",
+        "reason": "a step's name as the card shows it, at most 200 characters; the step itself is whole in the draft"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/store.ts": {
+      "KEPT_ATTEMPTS": {
+        "class": "safety",
+        "reason": "retention of attempt entries one task's memory keeps: the newest 100 stay, as the attempt store's own 100 per Flow does"
+      },
+      "KEPT_FLOW_BASES": {
+        "class": "safety",
+        "reason": "retention of Flow bases one task's memory keeps (the newest 20 Flows it has acted on); a task moves among a few Flows, and a dropped base is recorded afresh the next time that Flow is met"
+      },
+      "KEPT_INDEX": {
+        "class": "safety",
+        "reason": "retention of the project's attempt-to-task index: the newest 2,000 stay, so an attempt older than that is not found by id for its task; the task's own memory still lists it while it keeps it"
+      },
+      "KEPT_NOTES": {
+        "class": "safety",
+        "reason": "retention of an attempt's notes one task keeps: the newest 10 stay; each note is kept whole and what a round shows of them goes through the model-view allowance (t1131 finding 16), so only the oldest ones past this are dropped"
+      },
+      "readableExecutionState:length:512": {
+        "class": "wire",
+        "reason": "the longest a stored act-scope key may be; a state with a longer one does not read and is refused as unreadable, not silently changed"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/trail/held.ts": {
+      "MOST_HELD": {
+        "class": "safety",
+        "reason": "memory held for judges and carried acts keyed by attempt, per service: the newest 32 attempts stay and an older one is gone, as a restart would leave it, and the judge is then told honestly that the evidence is not held; the structure needs an owner whose end releases it (Need in the r3-fluxnode report)"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/witnesses/before-readings.ts": {
+      "MOST_HELD": {
+        "class": "safety",
+        "reason": "memory held for judges and carried acts keyed by attempt, per service: the newest 32 attempts stay and an older one is gone, as a restart would leave it, and the judge is then told honestly that the evidence is not held; the structure needs an owner whose end releases it (Need in the r3-fluxnode report)"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/witnesses/carried-evidence.ts": {
+      "MOST_HELD": {
+        "class": "safety",
+        "reason": "memory held for judges and carried acts keyed by attempt, per service: the newest 32 attempts stay and an older one is gone, as a restart would leave it, and the judge is then told honestly that the evidence is not held; the structure needs an owner whose end releases it (Need in the r3-fluxnode report)"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/act-scope/pipeline-source-of.ts": {
+      "limit": {
+        "class": "numeric",
+        "reason": "a one-row read that asks only whether a stored snapshot exists; no data is wanted from it"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/create-fluxnode-service.ts": {
+      "limit": {
+        "class": "numeric",
+        "reason": "a one-row read that asks only whether a stored snapshot exists; no data is wanted from it"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/events/sanitise.ts": {
+      "FLUXNODE_MOST_LABEL": {
+        "class": "wire",
+        "reason": "the contract's shortText (200) and personText (4000) lengths: the event schema refuses longer text, so events are fitted to them"
+      },
+      "FLUXNODE_MOST_PERSON_TEXT": {
+        "class": "wire",
+        "reason": "the contract's shortText (200) and personText (4000) lengths: the event schema refuses longer text, so events are fitted to them"
+      },
+      "fluxNodeEventId:slice:128": {
+        "class": "wire",
+        "reason": "the contract's id length (128) an event carries; an id is made to fit the id shape"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/evidence/dataset-evidence.ts": {
+      "PAGE": {
+        "class": "wire",
+        "reason": "the page size dataset evidence is read back with; every page is read to the last cursor"
+      },
+      "limit": {
+        "class": "numeric",
+        "reason": "a one-row read that asks for the stored schema (with the retained choice), the rows are read after it page by page"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/evidence/session-evidence.ts": {
+      "PAGE": {
+        "class": "wire",
+        "reason": "the page size the session's action records and events are read back with; every page is read"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/fluxnode-run.ts": {
+      "FluxNodeRun.state:slice:64": {
+        "class": "wire",
+        "reason": "the contract's cap on the waiting event ids in a run state body (max 64); the events themselves still all reach the stream, and any waiting one is answerable by its id"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/outputs/shaped-outputs.ts": {
+      "safeId:slice:128": {
+        "class": "wire",
+        "reason": "the contract's id length (128) for an id made from a name"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/outputs/stored-rows.ts": {
+      "PAGE": {
+        "class": "wire",
+        "reason": "the page size stored rows are read back with; every page is read until the total"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/overrides-frame.ts": {
+      "nodeAttempts": {
+        "class": "numeric",
+        "reason": "a counter, not a limit: the attempts a node gets are its retries plus the first attempt"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/pin/pins.ts": {
+      "KEPT_PROPOSALS": {
+        "class": "safety",
+        "reason": "retention of the proposals a pinned FluxNode keeps for review: the newest 20 stay (the same steps are kept once), so the pin's metadata does not grow with every run that changes the Flow; an older unreviewed proposal is dropped"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/datasets.ts": {
+      "MOST_HELD": {
+        "class": "safety",
+        "reason": "memory of the datasets pipeline sinks store, in this engine only: the newest 64 stay and a read of an older one fails with unknown_dataset; needs an owner whose end releases it (Need in the r3-fluxnode report)"
+      },
+      "writerFor:slice:128": {
+        "class": "wire",
+        "reason": "the contract's id length (128) for a dataset id made from a run and a name"
+      },
+      "writerFor:slice:200": {
+        "class": "wire",
+        "reason": "the contract's shortText length (200) for a dataset's name"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/fluxnode-flow-caller.ts": {
+      "fluxNodeFlowCaller:slice:128": {
+        "class": "wire",
+        "reason": "the contract's id length (128) for a step id"
+      },
+      "fluxNodeFlowCaller:slice:200": {
+        "class": "wire",
+        "reason": "the contract's shortText length (200) for a step label"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/run-fluxnode-pipeline.ts": {
+      "MOST_WORDS": {
+        "class": "wire",
+        "reason": "the contract's personText length (4000) for a pipeline failure's words, the same bound a result's own cause is held to; it was 400 and cut a cause shorter than the wire needs (t1131 finding 16)"
+      },
+      "runFluxNodePipeline:slice:128": {
+        "class": "wire",
+        "reason": "the contract's id length (128) for a step id"
+      },
+      "runFluxNodePipeline:slice:200": {
+        "class": "wire",
+        "reason": "the contract's shortText length (200) for a step label"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/sdk-port.ts": {
+      "MOST_RECORDS": {
+        "class": "wire",
+        "reason": "how many records one transform_needed event carries (the contract's 1000); a larger set goes in several events, every record is sent"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/result-of.ts": {
+      "MOST_WORDS": {
+        "class": "wire",
+        "reason": "the contract's personText length (4000) for a failure's cause or a setup step's words"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/run-fluxnode.ts": {
+      "STOP_RETRY_MS": {
+        "class": "timing",
+        "reason": "how often a Stop that found no attempt registered yet is tried again; it repeats until the cancel lands or the attempt is over, so it gives no data up and ends nothing"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/run-store/restore.ts": {
+      "MOST_WORDS": {
+        "class": "wire",
+        "reason": "the contract's personText length (4000) for a wait's words; the secret-needed sentence is kept whole"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/target-of.ts": {
+      "MOST_BUDGET_USD": {
+        "class": "wire",
+        "reason": "the most dollars a run request may declare as its budget; a larger one is refused out loud, never lowered"
+      }
+    },
+    "packages/fluxiq/src/server/cli/main.ts": {
+      "<module>:slice:from:2": {
+        "class": "numeric",
+        "reason": "argv offset: skips node and the script name, not a limit"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/outputs/result-lineage.ts": {
+      "MOST_LINEAGE": {
+        "class": "wire",
+        "reason": "the contract's cap on the lineage entries a result lists (1000); past it entries are joined into coarser ones, never dropped, until the distinct sources themselves outnumber it (t1131 finding 16)"
+      },
+      "fluxNodeResultLineage:slice:2": {
+        "class": "numeric",
+        "reason": "the first two segments of a pointer (the output array or value at the top), the place entries are joined at; a place, not a limit"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/run-store/kept-runs.ts": {
+      "KEPT": {
+        "class": "safety",
+        "reason": "the newest 5,000 runs a project's index lists apart from the ones that can still be gone on with, which stay listed however old; an older ended run is no longer read back (t1131 finding 16)"
+      }
+    }
+  },
+  "removed": {
+    "packages/contracts/src/fluxnode/json/value.ts": [
+      "JSON_VALUE_MAX_DEPTH"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/caller/scope-rule.ts": [
+      "MOST_DEPTH",
+      "MOST_STRINGS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/loop-signal/told-fresh-round.ts": [
+      "MOST_TOLD"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/screened-note.ts": [
+      "MAX_CHARS",
+      "automationStudioAnswerFirstScreenedNote:slice:4000"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/outputs/shaped-outputs.ts": [
+      "MOST_LINEAGE",
+      "coarse:slice:2"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/result.ts": [
+      "MOST_DATASETS",
+      "MOST_LINEAGE"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/run-store/project-store.ts": [
+      "KEPT"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/secrets/secret-defaults.ts": [
+      "MOST_DEPTH"
+    ]
+  }
+}

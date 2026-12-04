@@ -42,7 +42,7 @@ export {
 } from "./gateway-session";
 export { NavigationRecorder } from "./navigation-recorder";
 export { PanelProjectAccess, type PanelProjectAccessDeps, type PanelProjectChoice } from "./project/index";
-export { extensionOutboxByteBudget, extensionOutboxStore } from "./outbox/index";
+export { extensionOutbox } from "./outbox/index";
 export { ScriptedNavigationIntent } from "./scripted-navigation/index";
 export { PointerClickFilter } from "./pointer-click-filter";
 export { ProjectContext, type ProjectContextDeps } from "./project-context";

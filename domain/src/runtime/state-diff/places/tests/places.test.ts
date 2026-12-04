@@ -140,15 +140,19 @@ test("a list that lost or changed an item at the same time, or whose one line th
   assert.equal(created(step(libraryPage([line(1, DUNE), line(2, EMMA)]), libraryPage([line(1, DUNE), line(2, EMMA), line(3, IVANHOE, "line is-new")]), press("#catalogue > li:nth-of-type(3) > button"))).length, 1);
 });
 
-test("the memory keeps the latest snapshots' places only", () => {
-  const memo = createWebStatePlacesMemo(2);
+test("the memory keeps every snapshot's places for the ref it was given, however many follow", () => {
+  const memo = createWebStatePlacesMemo();
   const places = webStateSnapshotPlaces(libraryPage([line(1, DUNE), line(2, EMMA)]));
-  memo.keep("web.state.1@a:before_action", places);
-  memo.keep("web.state.2@a:after_action", places);
-  memo.keep("web.state.3@b:after_action", places);
-  assert.equal(memo.of("web.state.1@a:before_action"), undefined);
-  assert.equal(memo.of("web.state.3@b:after_action"), places);
+  const refs = Array.from({ length: 40 }, (_unused, index) => ({ stateRef: `web.state.${index}@a:before_action` }));
+  for (const ref of refs) memo.keep(ref, places);
+  assert.equal(memo.of(refs[0]), places);
   assert.equal(memo.of(undefined), undefined);
+});
+
+test("a list of thousands of items still says which one the step made", () => {
+  const places = (count: number) => ({ ...webStateSnapshotPlaces(libraryPage([line(1, DUNE), line(2, EMMA)])), lists: new Map([["feed", Array.from({ length: count }, (_unused, index) => `i:${index}`)]]) });
+  const diff = webStateDiffPlaces(places(3_000), places(3_001), press("#add"), false);
+  assert.deepEqual(created(diff), ["i:3000"]);
 });
 
 // Core t719: a trial's add pressed on a title's own page sits in no item, and

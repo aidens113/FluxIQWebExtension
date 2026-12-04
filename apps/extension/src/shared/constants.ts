@@ -4,7 +4,6 @@ export const LEGACY_GATEWAY_CORE_API_URL = "http://127.0.0.1:4777";
 export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const RECONNECT_BASE_DELAY_MS = 1_000;
 export const RECONNECT_MAX_DELAY_MS = 30_000;
-export const MAX_EVENT_QUEUE_SIZE = 1_000;
 
 export const STORAGE_KEYS = {
   settings: "fluxiq.settings",

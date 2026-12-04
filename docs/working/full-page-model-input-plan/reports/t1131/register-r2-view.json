@@ -1,0 +1,14 @@
+{
+  "entries": {
+    "packages/fluxiq/src/runtime/model-presentation/view-allowance.ts": {
+      "MODEL_VIEW_LEFT_OUT_SAID_TOKENS": { "class": "model-view", "reason": "the room a request section holds back from the one model-view allowance (estimated tokens, 100) for the plain sentence that says what its view left out, so a view and its sentence together stay within the allowance; it decides only what the model is shown, never stored data, checks or replay" },
+      "LEFT_OUT_NOTE_TOKENS": { "class": "model-view", "reason": "the room kept back (estimated tokens, 40), when one text is shortened to the allowance, for the plain sentence that says how many tokens of it were left out; it decides only what the model is shown" }
+    },
+    "packages/fluxiq/src/engine/automation/node-execution/layers-report/limit.ts": {
+      "AUTOMATION_STUDIO_LAYERS_REPORT": { "class": "wire", "reason": "the most bytes of layer reports (1 MiB of JSON) one attempt keeps from what a client says it closed or met over the page; a report past it is refused whole with a code and plain words the run records, never cut; below it every layer and name is kept whole" }
+    }
+  },
+  "removed": {
+    "packages/fluxiq/src/engine/automation/node-execution/obstruction/read.ts": ["RETRY_AFTER_MAX_MS"]
+  }
+}

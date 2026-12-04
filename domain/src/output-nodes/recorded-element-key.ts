@@ -59,5 +59,26 @@ export function webAutomationRecordedElementKey(payload: JsonObject): string | u
  * different lookups depending on whether the supplier keyed the input flat.
  */
 function sanitizeRecordedElementKey(value: string): string {
-  return value.trim().toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/^-+|-+$/gu, "").slice(0, 120);
+  const folded = value.trim().toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/^-+|-+$/gu, "");
+  // A long identity (a selector) keeps its start and ends in a digest of the whole, so two long identities sharing a start are still two keys (t1131 finding 16).
+  return folded.length <= RECORDED_KEY_LENGTH ? folded : `${folded.slice(0, RECORDED_KEY_LENGTH - DIGEST_LENGTH - 1)}-${digestOf(folded)}`;
+}
+
+/** The longest key a recorded control is named by. */
+const RECORDED_KEY_LENGTH = 120;
+/** The characters of the digest a long key ends in. */
+const DIGEST_LENGTH = 14;
+
+/** A 53-bit digest of `text` in hex: two long identities that differ anywhere get different ends. */
+function digestOf(text: string): string {
+  let first = 0xdeadbeef;
+  let second = 0x41c6ce57;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    first = Math.imul(first ^ code, 2654435761);
+    second = Math.imul(second ^ code, 1597334677);
+  }
+  first = Math.imul(first ^ (first >>> 16), 2246822507) ^ Math.imul(second ^ (second >>> 13), 3266489909);
+  second = Math.imul(second ^ (second >>> 16), 2246822507) ^ Math.imul(first ^ (first >>> 13), 3266489909);
+  return (4294967296 * (2097151 & second) + (first >>> 0)).toString(16).padStart(14, "0").slice(0, DIGEST_LENGTH);
 }

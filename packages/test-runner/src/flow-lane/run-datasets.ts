@@ -79,8 +79,6 @@ export type FlowRunDataset = RunDatasetSummary & {
 
 /** Core clamps a dataset page to 200 rows (CD20), so asking for more reads no faster and asking for fewer costs a round trip. */
 const DATASET_PAGE_LIMIT = 200;
-/** A cursor that never ends is Core misbehaving, not a large dataset: 200 pages is 40,000 rows, far past the 1,000-item extraction cap. */
-const MAX_DATASET_PAGES = 200;
 
 /**
  * The dataset summaries a run detail carries, or `[]` when it carries none.
@@ -154,8 +152,9 @@ async function readDataset(
   const records: ExtractionRecord[] = [];
   let nonStringValues = 0;
   let cursor: string | null = null;
+  const given = new Set<string>();
   let pages = 0;
-  while (pages < MAX_DATASET_PAGES) {
+  for (;;) {
     const payload = asRecord(
       await control.automationStudioCall("get-run-dataset-page", { projectId, runId, datasetId: summary.datasetId, limit: DATASET_PAGE_LIMIT, cursor }, bounds, domainId),
       "run dataset page payload",
@@ -169,7 +168,9 @@ async function readDataset(
       nonStringValues += read.nonStringValues;
     }
     const next = typeof page.nextCursor === "string" && page.nextCursor ? page.nextCursor : null;
-    if (next === null || next === cursor) break;
+    if (next === null) break;
+    if (given.has(next)) throw new RunnerFailure("runtime.behavior", "Core's dataset does not end: it gave a cursor it had already given in this read, so the list loops.", { details: { pages } });
+    given.add(next);
     cursor = next;
   }
   if (records.length !== summary.recordCount) {

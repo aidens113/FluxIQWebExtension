@@ -23,9 +23,10 @@ import {
   CLIENT_GATEWAY_OUTBOX_LOSS_REASONS,
   clientGatewayOutboxLossMerge,
   type ClientGatewayOutboxEntry,
+  type ClientGatewayOutboxHead,
+  type ClientGatewayOutboxHeld,
   type ClientGatewayOutboxLoss,
-  type ClientGatewayOutboxLossReason,
-  type ClientGatewayOutboxState
+  type ClientGatewayOutboxLossReason
 } from "@fluxiq/client-gateway-websocket";
 import type { ClientGatewayClientMessage, FluxIQSession, FluxIQSettings } from "../shared/protocol";
 
@@ -78,31 +79,42 @@ export function readSavedSession(stored: unknown, clientId: string): SavedReadin
 }
 
 /**
- * The offline queue (`connection/outbox/`): its lineage when that is a
- * non-blank string, each entry whose binding is whole (a lineage string, a
- * project and a recording that are each a string or `null`) and whose message
- * still names its type, and the record of entries already lost. An entry
- * missing either cannot be judged by a flush, so it is dropped rather than sent
- * under a guessed owner; a recorded size that is not a byte count is dropped
- * and measured again. The loss record keeps each count under a reason Core
- * names, so the next flush still reports it.
+ * The offline queue's head (`connection/outbox/`): its lineage when that is a
+ * non-blank string, the record of entries already lost, and the count of what
+ * the queue holds. The loss record keeps each count under a reason Core names,
+ * so the next flush still reports it. A count that is not four whole numbers
+ * in order is dropped, and Core's outbox then counts the stored entries again.
  */
-export function readSavedOutbox(stored: unknown): SavedReading<ClientGatewayOutboxState> {
-  if (stored === undefined) return { value: { entries: [] }, repaired: [] };
-  if (!isRecord(stored)) return { value: { entries: [] }, repaired: ["outbox"] };
+export function readSavedOutboxHead(stored: unknown): SavedReading<ClientGatewayOutboxHead> {
+  if (stored === undefined) return { value: {}, repaired: [] };
+  if (!isRecord(stored)) return { value: {}, repaired: ["outbox"] };
   const repaired: string[] = [];
-  const value: ClientGatewayOutboxState = { entries: [] };
+  const value: ClientGatewayOutboxHead = {};
   if (typeof stored.lineage === "string" && stored.lineage.trim()) value.lineage = stored.lineage;
   else if (stored.lineage !== undefined) repaired.push("outbox.lineage");
-  const entries = Array.isArray(stored.entries) ? stored.entries : [];
-  value.entries = entries.filter(isOutboxEntry).map(withReadableBytes);
-  if (!Array.isArray(stored.entries) || value.entries.length !== entries.length) repaired.push("outbox.entries");
   if (stored.lost !== undefined) {
     const lost = readableLoss(stored.lost);
     if (lost) value.lost = lost;
     if (!lost || !isSameLoss(lost, stored.lost)) repaired.push("outbox.lost");
   }
+  if (stored.held !== undefined) {
+    const held = readableHeld(stored.held);
+    if (held) value.held = held;
+    else repaired.push("outbox.held");
+  }
   return { value, repaired };
+}
+
+/**
+ * One entry of the offline queue: kept when its binding is whole (a lineage
+ * string, a project and a recording that are each a string or `null`) and its
+ * message still names its type. An entry missing either cannot be judged by a
+ * flush, so it reads as `undefined` and is removed rather than sent under a
+ * guessed owner; a recorded size that is not a byte count is dropped and
+ * measured again.
+ */
+export function readSavedOutboxEntry(stored: unknown): SavedReading<ClientGatewayOutboxEntry | undefined> {
+  return isOutboxEntry(stored) ? { value: withReadableBytes(stored), repaired: [] } : { value: undefined, repaired: ["outbox.entries"] };
 }
 
 export function readSavedClientId(stored: unknown): string | undefined {
@@ -150,6 +162,14 @@ function readableLoss(stored: unknown): ClientGatewayOutboxLoss | undefined {
     if (typeof count === "number" && Number.isSafeInteger(count) && count > 0) byReason[reason] = count;
   }
   return clientGatewayOutboxLossMerge({ count: 0, byReason });
+}
+
+/** The head's count when it is four whole, non-negative numbers with `first` no later than `next`. */
+function readableHeld(stored: unknown): ClientGatewayOutboxHeld | undefined {
+  if (!isRecord(stored)) return undefined;
+  const { first, next, count, bytes } = stored;
+  const whole = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+  return whole(first) && whole(next) && whole(count) && whole(bytes) && first <= next ? { first, next, count, bytes } : undefined;
 }
 
 function isSameLoss(lost: ClientGatewayOutboxLoss, stored: unknown): boolean {

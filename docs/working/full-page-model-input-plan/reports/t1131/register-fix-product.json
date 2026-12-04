@@ -1,0 +1,40 @@
+{
+  "removed": {
+    "apps/extension/src/background/automation-relay/automation-relay.ts": ["AUTOMATION_RUN_LIST_LIMIT"],
+    "apps/extension/src/background/connection/activity-log.ts": ["RECORDING_LOG_LIMIT"],
+    "apps/extension/src/background/connection/navigation-recorder.ts": ["MAX_EXPLANATORY_ACTIONS"],
+    "apps/extension/src/background/panel/fluxnode-run/run-control.ts": ["ACTIVE_RUN_LIMIT"],
+    "apps/extension/src/background/recorded-steps.ts": ["RECORDED_STEP_INDEX_LIMIT"],
+    "apps/extension/src/background/trace-capture/traced-commands.ts": ["TRACED_COMMAND_LIMIT"],
+    "apps/extension/src/panel/automations/rows.ts": ["ROW_LIMIT"],
+    "apps/extension/src/panel/shell/run-follow.ts": ["REMEMBERED"],
+    "apps/extension/src/shared/constants.ts": ["MAX_EVENT_QUEUE_SIZE"],
+    "domain/src/runtime/state-diff/places/diff.ts": ["MAX_ITEMS"],
+    "domain/src/runtime/state-diff/places/memo.ts": ["REMEMBERED_SNAPSHOTS"],
+    "domain/src/runtime/state-diff/places/value-replacements.ts": ["MAX_REPLACED"],
+    "domain/src/runtime/target-reacquire/identity/places.ts": ["limit"],
+    "domain/src/runtime/target-reacquire/source-places.ts": ["REMEMBERED_ATTEMPTS"]
+  },
+  "entries": {
+    "domain/src/actions/extraction/request.ts": {
+      "WEB_AUTOMATION_EXTRACT_MAX_PAGES": {
+        "class": "owned",
+        "reason": "t1134 (apps/extension/src/content, domain/src/runtime/llm-evidence): the domain no longer clamps or declares it (read-request.ts, schema.ts); the export is kept only for its remaining readers, content/extraction/pagination.ts:67 (the clamp that still cuts a page follow at 50), content/actions/extract/list.ts:315 and llm-evidence/structure/packet.ts:624. Delete it, and its re-export in actions/types.ts, with them."
+      },
+      "WEB_AUTOMATION_EXTRACT_MAX_ITEMS": {
+        "class": "owned",
+        "reason": "t1134: dead constant, read by no product code and by no domain test; kept only because content/extraction/tests/list-reader/tests/reader.test.ts (lines 11, 766-785) imports it. Delete it, with its re-export in actions/types.ts, when that test stops."
+      },
+      "MAX_TIMER_DELAY_MS": {
+        "class": "numeric",
+        "reason": "2^31-1 ms, the longest delay Node's and the browsers' timers take: a longer one fires at once, so an authored page count whose timeout is past it would have no wait at all. It shortens no read (24.8 days) and caps no page count."
+      }
+    },
+    "domain/src/actions/extraction/kept-values.ts": {
+      "WEB_AUTOMATION_EXTRACT_CONDITION_KEPT_VALUES_MOST": {
+        "class": "owned",
+        "reason": "t1134 (apps/extension/src/content): the domain accepts and carries every value that arrives, and Core shows them through the model-view token allowance (repeat-guard/narrowed-nothing.ts modelViewFirst); the only reader left is content/extraction/item-filter.ts:167, which still collects the first 3. Delete it with that condition."
+      }
+    }
+  }
+}

@@ -19,7 +19,6 @@ import { scenarioLabOriginProof } from "./lab-control/index.js";
 import { openLivePanel } from "./run-scenario/browser-session/index.js";
 import { extensionViewPanelDriver } from "./extension-chat-check/index.js";
 
-const MAX_ACTIONS = 500;
 const MAX_LINE_BYTES = 16_384;
 const MAX_SELECTOR_LENGTH = 500;
 const MAX_WAIT_MS = 10_000;
@@ -260,13 +259,14 @@ export async function runInteractiveSession(options: InteractiveSessionOptions):
     await scenarioPage.bringToFront();
     // The extension panel beside the scenario page; it never fails the session, and the mode that ran is in the ready line.
     const livePanel = await openLivePanel(extensionPage, { enabled: options.livePanel !== false, headless, scenarioOrigin: topology.scenarioOrigin });
-    writeLine(output, { status: "ready", runId, scenarioId: scenario.id, surfaces: { scenario: scenarioPage.url(), panel: panelPage.url(), extension: extensionPage.url() }, livePanel, actionLimit: MAX_ACTIONS });
+    writeLine(output, { status: "ready", runId, scenarioId: scenario.id, surfaces: { scenario: scenarioPage.url(), panel: panelPage.url(), extension: extensionPage.url() }, livePanel });
     const lines = createInterface({ input, crlfDelay: Infinity });
+    // The person ends the session (a `stop` action, or closing the input): no count of actions does.
+    // `sequence` only numbers the artifacts an action writes.
     let sequence = 0;
     for await (const line of lines) {
       if (!line.trim()) continue;
       sequence += 1;
-      if (sequence > MAX_ACTIONS) throw new Error(`interactive session is limited to ${MAX_ACTIONS} actions`);
       let requestId: string | undefined;
       try {
         if (Buffer.byteLength(line, "utf8") > MAX_LINE_BYTES) throw new Error(`interactive request exceeds ${MAX_LINE_BYTES} bytes`);

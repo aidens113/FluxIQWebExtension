@@ -1,0 +1,1366 @@
+{
+ "entries": {
+  "packages/browser-host/src/profile/remove-profile.ts": {
+   "maxRetries": {
+    "class": "timing",
+    "reason": "retries a file removal while Windows holds a lock; ends nothing"
+   }
+  },
+  "packages/browser-host/src/reaper/list-processes.ts": {
+   "maxBuffer": {
+    "class": "wire",
+    "reason": "child-process output buffer for the process table; an overflow errors, nothing is shortened"
+   }
+  },
+  "packages/real-site-policy/src/policy.ts": {
+   "limits.requestsPerMinute": {
+    "class": "safety",
+    "reason": "abuse guard: the most a real-site policy may declare for request, action, concurrency and run-minute rates (politeness toward real sites)"
+   },
+   "limits.actionsPerMinute": {
+    "class": "safety",
+    "reason": "abuse guard: the most a real-site policy may declare for request, action, concurrency and run-minute rates (politeness toward real sites)"
+   },
+   "limits.concurrentRequests": {
+    "class": "safety",
+    "reason": "abuse guard: the most a real-site policy may declare for request, action, concurrency and run-minute rates (politeness toward real sites)"
+   },
+   "limits.maxRunMinutes": {
+    "class": "safety",
+    "reason": "abuse guard: the most a real-site policy may declare for request, action, concurrency and run-minute rates (politeness toward real sites)"
+   }
+  },
+  "packages/test-contracts/src/authored-flow/graph.ts": {
+   "AUTHORED_FLOW_GRAPH_BOUNDS.controlNodes": {
+    "class": "safety",
+    "reason": "validation refuses an implausibly large recorded graph (a runaway); a live Flow is tens of nodes, nothing is truncated",
+    "unsure": true
+   },
+   "AUTHORED_FLOW_GRAPH_BOUNDS.edges": {
+    "class": "safety",
+    "reason": "validation refuses an implausibly large recorded graph (a runaway); a live Flow is tens of nodes, nothing is truncated",
+    "unsure": true
+   }
+  },
+  "packages/test-contracts/src/authored-flow/node-validation.ts": {
+   "OUTPUT_ID_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted shape of an output id, origin or withheld path"
+   },
+   "ORIGIN_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted shape of an output id, origin or withheld path"
+   },
+   "WITHHELD_PATH_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted shape of an output id, origin or withheld path"
+   }
+  },
+  "packages/test-contracts/src/authored-flow/node.ts": {
+   "AUTHORED_FLOW_NODE_BOUNDS.depth": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded",
+    "unsure": true
+   },
+   "AUTHORED_FLOW_NODE_BOUNDS.keysPerObject": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded",
+    "unsure": true
+   },
+   "AUTHORED_FLOW_NODE_BOUNDS.itemsPerArray": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded",
+    "unsure": true
+   },
+   "AUTHORED_FLOW_NODE_BOUNDS.textLength": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded",
+    "unsure": true
+   },
+   "AUTHORED_FLOW_NODE_BOUNDS.withheldPaths": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: what a published node may carry so no answer text or secret reaches the bundle; withheld paths are recorded",
+    "unsure": true
+   }
+  },
+  "packages/test-contracts/src/bench-report-validation.ts": {
+   "MAX_REPEAT": {
+    "class": "safety",
+    "reason": "input validation: the runner's --repeat upper bound"
+   }
+  },
+  "packages/test-contracts/src/clone-package.ts": {
+   "maximum": {
+    "class": "safety",
+    "reason": "input validation: longest accepted text field of a clone package"
+   }
+  },
+  "packages/test-contracts/src/demonstration/validate.ts": {
+   "SCENARIO_DEMONSTRATION_DESCRIPTION_MAX": {
+    "class": "safety",
+    "reason": "input validation: longest accepted scenario demonstration description"
+   }
+  },
+  "packages/test-contracts/src/evaluation.ts": {
+   "FACILITY_FAILURE_REFUSAL_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest refusal sentence a facility failure carries"
+   }
+  },
+  "packages/test-contracts/src/extraction-read/read.ts": {
+   "RUN_EXTRACTION_READ_BOUNDS.maxFields": {
+    "class": "wire",
+    "reason": "mirrors the stored record schema's limits on declared fields and where conditions; refuses a malformed read, truncates nothing",
+    "unsure": true
+   },
+   "RUN_EXTRACTION_READ_BOUNDS.maxConditions": {
+    "class": "wire",
+    "reason": "mirrors the stored record schema's limits on declared fields and where conditions; refuses a malformed read, truncates nothing",
+    "unsure": true
+   }
+  },
+  "packages/test-contracts/src/harness-recovery-validation.ts": {
+   "KIND_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted kind or identifier"
+   },
+   "IDENTIFIER_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted kind or identifier"
+   }
+  },
+  "packages/test-contracts/src/llm.ts": {
+   "LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST": {
+    "class": "wire",
+    "reason": "the configured model's own context window, not a budget"
+   },
+   "LLM_LAB_MAX_ESTIMATED_COST_USD": {
+    "class": "safety",
+    "reason": "purse guard: the most --llm-max-cost-usd may declare (Core's largest configurable ceiling)"
+   },
+   "DEFAULT_LLM_LAB_BUDGET.maxInputTokens": {
+    "class": "wire",
+    "reason": "the model's context window less the output allowance; not below what the model can read"
+   },
+   "DEFAULT_LLM_LAB_BUDGET.maxOutputTokens": {
+    "class": "wire",
+    "reason": "requested output size per call (provider request field), not a capture or model-view bound; user: never cap model output, so this may need review",
+    "unsure": true
+   },
+   "DEFAULT_LLM_LAB_BUDGET.timeoutMs": {
+    "class": "timing",
+    "reason": "per-request provider timeout"
+   },
+   "DEFAULT_LLM_LAB_BUDGET.maxRetries": {
+    "class": "numeric",
+    "reason": "0 means no extra provider retries; the node retries (3) are a separate rule",
+    "unsure": true
+   },
+   "maxConcurrentRuns": {
+    "class": "safety",
+    "reason": "one live run at a time inside one Lab process so paid work stays supervised"
+   },
+   "maxEstimatedCostUsd": {
+    "class": "numeric",
+    "reason": "0 spend for the provider-free profile (no paid calls)"
+   }
+  },
+  "packages/test-contracts/src/runtime-validation.ts": {
+   "minimum": {
+    "class": "numeric",
+    "reason": "default numeric range of a validated number (0 to MAX_SAFE_INTEGER); each caller passes its own"
+   }
+  },
+  "packages/test-contracts/src/scenario.ts": {
+   "SCENARIO_EXTRACT_MAX_PAGES": {
+    "class": "cuts",
+    "reason": "caps the pages an extract step may read or the scrolls it may make (maxPages/maxScrolls up to 50); a scenario that must read more cannot be declared"
+   },
+   "minLength": {
+    "class": "numeric",
+    "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+   },
+   "pageBound.minimum": {
+    "class": "numeric",
+    "reason": "lower end (1) of a page/scroll count, an integer range"
+   },
+   "maxItems": {
+    "class": "numeric",
+    "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+   },
+   "minimum": {
+    "class": "numeric",
+    "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+   },
+   "maximum": {
+    "class": "numeric",
+    "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+   },
+   "minProperties": {
+    "class": "numeric",
+    "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+   },
+   "maxLength": {
+    "class": "safety",
+    "reason": "input validation: the one-sentence reason for a zero-provider-call claim"
+   },
+   "minItems": {
+    "class": "numeric",
+    "reason": "JSON Schema range of a value (non-empty, uint32 seed, at least one field, none for an empty script); not a data bound"
+   }
+  },
+  "packages/test-contracts/src/validation.ts": {
+   "MAX_BECAUSE_CHARS": {
+    "class": "safety",
+    "reason": "input validation of a scenario's expected block (sentence length; attempts-per-node far above Core's three)"
+   },
+   "MAX_ATTEMPTS_PER_NODE": {
+    "class": "safety",
+    "reason": "input validation of a scenario's expected block (sentence length; attempts-per-node far above Core's three)"
+   }
+  },
+  "packages/test-evidence/src/contracts.ts": {
+   "maxScreenshots": {
+    "class": "numeric",
+    "reason": "0 means evidence capture is off in the disabled policy"
+   },
+   "maxBytes": {
+    "class": "numeric",
+    "reason": "0 means evidence capture is off in the disabled policy"
+   }
+  },
+  "packages/test-evidence/src/publication/publish-bundle-directory.ts": {
+   "maxRetries": {
+    "class": "timing",
+    "reason": "retries a directory removal on a transient lock; ends nothing"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/live/attempt-person.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 200 turns of a conversation in one request without paging; a longer thread is shortened",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/attempt-lane/preflight/permission-probe.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 200 runs (one page) to build the before-set; later runs are never read",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/attempt-lane/preflight/site-challenge/prove-site-challenge.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 200 runs (one page) to build the before-set; later runs are never read",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scoreboard/source.ts": {
+   "maxBuffer": {
+    "class": "wire",
+    "reason": "child-process output buffer; an overflow errors, nothing is shortened"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scripted-model/scripts/bigbox-retail-rated-delivery-towels.ts": {
+   "minItems": {
+    "class": "threshold",
+    "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scripted-model/scripts/company-website-apprentices.ts": {
+   "minItems": {
+    "class": "threshold",
+    "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+   },
+   "MOST_DECISIONS": {
+    "class": "cuts",
+    "reason": "ends the scripted attempt by a count of model decisions (\"few enough that a loop fails it\"); the scripted model stops answering at the count"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scripted-model/scripts/company-website-saturday-certificate.ts": {
+   "minItems": {
+    "class": "threshold",
+    "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+   },
+   "MOST_DECISIONS": {
+    "class": "cuts",
+    "reason": "ends the scripted attempt by a count of model decisions (\"few enough that a loop fails it\"); the scripted model stops answering at the count"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scripted-model/scripts/crossborder-marketplace-free-hubs-under-ten.ts": {
+   "CEILING": {
+    "class": "numeric",
+    "reason": "the price in euros the task asks for; task data, not a bound"
+   },
+   "minItems": {
+    "class": "threshold",
+    "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+   },
+   "MOST_DECISIONS": {
+    "class": "cuts",
+    "reason": "ends the scripted attempt by a count of model decisions (\"few enough that a loop fails it\"); the scripted model stops answering at the count"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scripted-model/scripts/everything-store-batteries-and-descaler.ts": {
+   "minItems": {
+    "class": "threshold",
+    "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scripted-model/scripts/local-classifieds-save-dining-tables.ts": {
+   "minItems": {
+    "class": "threshold",
+    "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+   },
+   "most": {
+    "class": "numeric",
+    "reason": "the three rows the task asks to repeat the step over; task data"
+   },
+   "MOST_DECISIONS": {
+    "class": "cuts",
+    "reason": "ends the scripted attempt by a count of model decisions (\"few enough that a loop fails it\"); the scripted model stops answering at the count"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scripted-model/scripts/processing-declarations.ts": {
+   "atMost": {
+    "class": "numeric",
+    "reason": "the task's own price filter (10); data, not a bound"
+   }
+  },
+  "packages/test-runner/src/attempt-lane/scripted-model/scripts/professional-network-accept-messaged-invitations.ts": {
+   "minItems": {
+    "class": "threshold",
+    "reason": "the least rows a read must return, compared with the measured count; a read below it fails"
+   },
+   "MOST_DECISIONS": {
+    "class": "cuts",
+    "reason": "ends the scripted attempt by a count of model decisions (\"few enough that a loop fails it\"); the scripted model stops answering at the count"
+   }
+  },
+  "packages/test-runner/src/bench/answer-score/answer-score.ts": {
+   "budgetOut": {
+    "class": "numeric",
+    "reason": "initial value of a result counter"
+   }
+  },
+  "packages/test-runner/src/bench/bench-receipt.ts": {
+   "MAX_RECEIPT_BYTES": {
+    "class": "wire",
+    "reason": "byte size of a bench receipt file"
+   },
+   "MAX_ATTEMPT": {
+    "class": "safety",
+    "reason": "input validation: largest accepted attempt number"
+   }
+  },
+  "packages/test-runner/src/bench/campaign/machine-slots/acquire-machine-cell-slot.ts": {
+   "maxRetries": {
+    "class": "timing",
+    "reason": "retries a slot directory removal on a transient lock"
+   }
+  },
+  "packages/test-runner/src/bench/campaign/shard-plan.ts": {
+   "MIN_CAMPAIGN_SHARDS": {
+    "class": "safety",
+    "reason": "how many shards a campaign may be split into; a scheduling bound, no data is cut"
+   },
+   "MAX_CAMPAIGN_SHARDS": {
+    "class": "safety",
+    "reason": "how many shards a campaign may be split into; a scheduling bound, no data is cut"
+   }
+  },
+  "packages/test-runner/src/bench/compare-reports.ts": {
+   "P95_MINIMUM_SAMPLES": {
+    "class": "threshold",
+    "reason": "samples needed before a p95 is meaningful"
+   }
+  },
+  "packages/test-runner/src/bench/describe-error.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "one-line cut of an error message in a run record's problems"
+   }
+  },
+  "packages/test-runner/src/bench/persistence-discard-diagnostics.ts": {
+   "maxDiscardedActions": {
+    "class": "numeric",
+    "reason": "initial zero of a measured counter"
+   },
+   "maxDiscardedEvents": {
+    "class": "numeric",
+    "reason": "initial zero of a measured counter"
+   }
+  },
+  "packages/test-runner/src/bench/run-bench.ts": {
+   "MAX_REPEAT": {
+    "class": "safety",
+    "reason": "input validation: the runner's --repeat upper bound"
+   }
+  },
+  "packages/test-runner/src/browser-evidence.ts": {
+   "maxScreenshots": {
+    "class": "cuts",
+    "reason": "caps the screenshots (10,000) and bytes (512 MB) of evidence a run captures; capture stops at the cap",
+    "unsure": true
+   },
+   "maxBytes": {
+    "class": "cuts",
+    "reason": "caps the screenshots (10,000) and bytes (512 MB) of evidence a run captures; capture stops at the cap",
+    "unsure": true
+   },
+   "minimumScreenshotIntervalMs": {
+    "class": "timing",
+    "reason": "0 means no minimum gap between screenshots"
+   }
+  },
+  "packages/test-runner/src/clone-cache.ts": {
+   "DEFAULT_MAX_AGE_MS": {
+    "class": "timing",
+    "reason": "pure memo: a cached clone package expires after 7 days and is rebuilt identically",
+    "unsure": true
+   },
+   "DEFAULT_MAX_ENTRY_BYTES": {
+    "class": "wire",
+    "reason": "pure memo: largest cache entry file accepted",
+    "unsure": true
+   },
+   "DEFAULT_MAX_ENTRIES": {
+    "class": "safety",
+    "reason": "pure memo: keeps the 32 newest clone packages; an evicted one is rebuilt identically, so no result changes",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/commands.ts": {
+   "maxConcurrentRuns": {
+    "class": "safety",
+    "reason": "one live run at a time inside one Lab process so paid work stays supervised"
+   },
+   "MAX_REPLAYS": {
+    "class": "safety",
+    "reason": "input validation: the most --replays a person may ask for"
+   }
+  },
+  "packages/test-runner/src/core-web-build/prepare.ts": {
+   "BUILD_BOUND.quietMs": {
+    "class": "timing",
+    "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+   },
+   "BUILD_BOUND.ceilingMs": {
+    "class": "timing",
+    "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+   },
+   "GATEWAY_BOUND.quietMs": {
+    "class": "timing",
+    "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+   },
+   "GATEWAY_BOUND.ceilingMs": {
+    "class": "timing",
+    "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+   }
+  },
+  "packages/test-runner/src/demo-llm-create-ui/generation-failure.ts": {
+   "ISSUE_CODE_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted issue code"
+   }
+  },
+  "packages/test-runner/src/demo-llm-create-ui/limits.ts": {
+   "FIRST_LIVE_CREATION_LIMITS.maxInputTokens": {
+    "class": "safety",
+    "reason": "token purse of the demo creation call, sized to the request; a spending guard, not a model-view cut",
+    "unsure": true
+   },
+   "FIRST_LIVE_CREATION_LIMITS.maxOutputTokens": {
+    "class": "safety",
+    "reason": "token purse of the demo creation call, sized to the request; a spending guard, not a model-view cut",
+    "unsure": true
+   },
+   "FIRST_LIVE_CREATION_LIMITS.maxTotalTokens": {
+    "class": "safety",
+    "reason": "token purse of the demo creation call, sized to the request; a spending guard, not a model-view cut",
+    "unsure": true
+   },
+   "FIRST_LIVE_CREATION_LIMITS.maxCalls": {
+    "class": "cuts",
+    "reason": "ends the demo creation run after one provider call (a count of calls)"
+   },
+   "FIRST_LIVE_CREATION_LIMITS.timeoutSeconds": {
+    "class": "timing",
+    "reason": "per-call provider timeout"
+   },
+   "FIRST_LIVE_CREATION_LIMITS.providerRetries": {
+    "class": "numeric",
+    "reason": "0 means no extra provider retries; node retries are a separate rule",
+    "unsure": true
+   },
+   "EVIDENCE_GUIDED_CREATION_LIMITS.maxTotalTokensPerRun": {
+    "class": "safety",
+    "reason": "token purse of the demo creation call, sized to the request; a spending guard, not a model-view cut",
+    "unsure": true
+   },
+   "EVIDENCE_GUIDED_CREATION_LIMITS.timeoutSeconds": {
+    "class": "timing",
+    "reason": "per-call provider timeout"
+   },
+   "EVIDENCE_GUIDED_CREATION_LIMITS.runDeadlineSeconds": {
+    "class": "cuts",
+    "reason": "ends the demo build run at a 600 s deadline, a limit that is not the result or the purse",
+    "unsure": true
+   },
+   "EVIDENCE_GUIDED_CREATION_LIMITS.providerRetries": {
+    "class": "numeric",
+    "reason": "0 means no extra provider retries; node retries are a separate rule",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/demo-llm-create-ui/settings-save-failure.ts": {
+   "MAX_REPORTED_REVISION_DELTA": {
+    "class": "numeric",
+    "reason": "largest revision delta accepted as a plain integer"
+   }
+  },
+  "packages/test-runner/src/demo-llm-live.ts": {
+   "maxConcurrentRuns": {
+    "class": "safety",
+    "reason": "one live run at a time so paid work stays supervised"
+   },
+   "maxInputTokens": {
+    "class": "safety",
+    "reason": "token purse of the small demo probe call; a spending guard",
+    "unsure": true
+   },
+   "maxOutputTokens": {
+    "class": "safety",
+    "reason": "token purse of the small demo probe call; a spending guard",
+    "unsure": true
+   },
+   "maxTotalTokensPerRequest": {
+    "class": "safety",
+    "reason": "token purse of the small demo probe call; a spending guard",
+    "unsure": true
+   },
+   "maxRetries": {
+    "class": "numeric",
+    "reason": "0 means no extra provider retries; node retries are a separate rule",
+    "unsure": true
+   },
+   "maxEstimatedCostUsd": {
+    "class": "rule",
+    "reason": "user: Lab tests at $0.25 per Flow purse (2026-10-12)"
+   }
+  },
+  "packages/test-runner/src/demo-operation-status.ts": {
+   "MAX_STATUS_BYTES": {
+    "class": "wire",
+    "reason": "byte size of the status file"
+   }
+  },
+  "packages/test-runner/src/demo-workspace/diagnosis-lanes.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 100 run events of the diagnosis run; later events are never read",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/demo-workspace/launcher/failure-detail.ts": {
+   "MAX_CAUSES": {
+    "class": "ui",
+    "reason": "how many causes and characters a failure message shows; the full failure is recorded elsewhere",
+    "unsure": true
+   },
+   "MAX_MESSAGE_CHARACTERS": {
+    "class": "ui",
+    "reason": "how many causes and characters a failure message shows; the full failure is recorded elsewhere",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/demo-workspace/live-profile.ts": {
+   "maxConcurrentRuns": {
+    "class": "safety",
+    "reason": "one live run at a time so paid work stays supervised"
+   },
+   "maxRetries": {
+    "class": "numeric",
+    "reason": "0 means no extra provider retries; node retries are a separate rule",
+    "unsure": true
+   },
+   "maxEstimatedCostUsd": {
+    "class": "rule",
+    "reason": "user: Lab tests at $0.25 per Flow purse (2026-10-12)"
+   }
+  },
+  "packages/test-runner/src/evidence-policy/effective-evidence-policy.ts": {
+   "MAX_SCREENSHOTS": {
+    "class": "cuts",
+    "reason": "caps the screenshots (100) and bytes (25 MB) a run captures as evidence; capture stops at the cap",
+    "unsure": true
+   },
+   "MAX_BYTES": {
+    "class": "cuts",
+    "reason": "caps the screenshots (100) and bytes (25 MB) a run captures as evidence; capture stops at the cap",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/existing-fluxiq-control.ts": {
+   "bounds.minX": {
+    "class": "numeric",
+    "reason": "a whole-plane viewport rectangle asking for every node"
+   },
+   "bounds.minY": {
+    "class": "numeric",
+    "reason": "a whole-plane viewport rectangle asking for every node"
+   },
+   "bounds.maxX": {
+    "class": "numeric",
+    "reason": "a whole-plane viewport rectangle asking for every node"
+   },
+   "bounds.maxY": {
+    "class": "numeric",
+    "reason": "a whole-plane viewport rectangle asking for every node"
+   },
+   "limit": {
+    "class": "cuts",
+    "reason": "reads at most 500 graph nodes/edges in one viewport page; a larger Flow is shortened",
+    "unsure": true
+   },
+   "MAX_RUN_PROVIDER_CALLS": {
+    "class": "wire",
+    "reason": "mirrors Core's per-call record limit so a run detail validates; Core's own call backstop is for the Core lane to classify",
+    "unsure": true
+   },
+   "DECLINED_REASON_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted declined-repair code"
+   }
+  },
+  "packages/test-runner/src/existing-fluxiq-control/adaptation-consequences.ts": {
+   "MAX_DECLARED_ACTIONS": {
+    "class": "wire",
+    "reason": "mirrors Core's bounds on declarations and instruction quotes so records validate"
+   },
+   "MAX_INSTRUCTION_QUOTE": {
+    "class": "wire",
+    "reason": "mirrors Core's bounds on declarations and instruction quotes so records validate"
+   }
+  },
+  "packages/test-runner/src/existing-fluxiq-control/adaptation-evidence-loop.ts": {
+   "CORE_MAX_BUILD_ROUNDS": {
+    "class": "wire",
+    "reason": "mirrors Core's ceilings on a build (rounds, decisions, trace rows, evidence bytes) so published records validate; Core's caps themselves belong to the Core lane",
+    "unsure": true
+   },
+   "MAX_EVIDENCE_LOOP_STEPS": {
+    "class": "wire",
+    "reason": "mirrors Core's ceilings on a build (rounds, decisions, trace rows, evidence bytes) so published records validate; Core's caps themselves belong to the Core lane",
+    "unsure": true
+   },
+   "MAX_EVIDENCE_LOOP_TRACE_ROWS": {
+    "class": "wire",
+    "reason": "mirrors Core's ceilings on a build (rounds, decisions, trace rows, evidence bytes) so published records validate; Core's caps themselves belong to the Core lane",
+    "unsure": true
+   },
+   "MAX_EVIDENCE_BYTES": {
+    "class": "wire",
+    "reason": "mirrors Core's ceilings on a build (rounds, decisions, trace rows, evidence bytes) so published records validate; Core's caps themselves belong to the Core lane",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/existing-fluxiq-control/publishable-step-value.ts": {
+   "MAX_STEP_FIELDS": {
+    "class": "safety",
+    "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry",
+    "unsure": true
+   },
+   "MAX_STEP_RECORD_FIELDS": {
+    "class": "safety",
+    "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry",
+    "unsure": true
+   },
+   "MAX_STEP_LIST_ENTRIES": {
+    "class": "safety",
+    "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry",
+    "unsure": true
+   },
+   "MAX_DRAFT_CHANGE_TARGETS": {
+    "class": "safety",
+    "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry",
+    "unsure": true
+   },
+   "MAX_AMENDMENT_REFUSALS": {
+    "class": "safety",
+    "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry",
+    "unsure": true
+   },
+   "MAX_AMENDED_POSITION": {
+    "class": "safety",
+    "reason": "publication screen of Core-written step records: member counts and Core's own amendment bounds; keeps what a bundle may carry",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/extension-chat-check/prove/approved-client/model-probe.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 200 turns of a conversation in one request without paging; a longer thread is shortened",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/extension-chat-check/prove/approved-client/panel-stream-reconnect.ts": {
+   "SETTLE_BOUND_MS": {
+    "class": "timing",
+    "reason": "waits for a proof step; ends nothing"
+   },
+   "REOPEN_BOUND_MS": {
+    "class": "timing",
+    "reason": "waits for a proof step; ends nothing"
+   },
+   "CHANGE_BOUND_MS": {
+    "class": "timing",
+    "reason": "waits for a proof step; ends nothing"
+   }
+  },
+  "packages/test-runner/src/extension-chat-check/prove/approved-client/panel-turn-push.ts": {
+   "QUIET_BOUND_MS": {
+    "class": "timing",
+    "reason": "waits for a proof step; ends nothing"
+   },
+   "ARRIVAL_BOUND_MS": {
+    "class": "timing",
+    "reason": "waits for a proof step; ends nothing"
+   }
+  },
+  "packages/test-runner/src/extension-chat-check/thread-reader.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 200 turns of a conversation in one request without paging; a longer thread is shortened",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/facility-failure/bounded-runner-message.ts": {
+   "maxChars": {
+    "class": "ui",
+    "reason": "one-line cut of a redacted runner message"
+   }
+  },
+  "packages/test-runner/src/facility-failure/core-refusal-failure.ts": {
+   "MAX_CAUSE_DEPTH": {
+    "class": "safety",
+    "reason": "cycle guard when following a failure's causes"
+   }
+  },
+  "packages/test-runner/src/failure.ts": {
+   "MAX_CAUSE_DEPTH": {
+    "class": "safety",
+    "reason": "cycle guard when following a failure's causes"
+   }
+  },
+  "packages/test-runner/src/flow-chart/read/chart-flow.ts": {
+   "MAX_VALUE": {
+    "class": "ui",
+    "reason": "chart label dimension; the Flow data is unchanged"
+   }
+  },
+  "packages/test-runner/src/flow-chart/wrap-chart-text.ts": {
+   "maxLines": {
+    "class": "ui",
+    "reason": "chart label dimension; the Flow data is unchanged"
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/artifact-screen.ts": {
+   "MAX_DEPTH": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded",
+    "unsure": true
+   },
+   "MAX_KEYS_PER_OBJECT": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded",
+    "unsure": true
+   },
+   "MAX_ITEMS_PER_LIST": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded",
+    "unsure": true
+   },
+   "MAX_TEXT_LENGTH": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded",
+    "unsure": true
+   },
+   "MAX_WITHHELD_PATHS": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded",
+    "unsure": true
+   },
+   "MAX_NAMED_KEY_DEPTH": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded",
+    "unsure": true
+   },
+   "kept": {
+    "class": "safety",
+    "reason": "publication screen of a created Flow's parameters: the most a published node may carry; withheld paths are recorded",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/chat/chat-fluxnode-run.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 200 runs (one page) to build the before-set; later runs are never read",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/chat/chat-thread.ts": {
+   "READ_BOUNDS.timeoutMs": {
+    "class": "timing",
+    "reason": "per-request read timeout"
+   },
+   "MAX_PAGES": {
+    "class": "cuts",
+    "reason": "stops reading a thread after 20 pages (4,000 turns), silently shortening a longer one (\"a reader past it is reading a loop\")"
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/document-identifier.ts": {
+   "MAX_IDENTIFIER_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/flow-shape.ts": {
+   "MAX_OUTPUT_ID_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/instruction-task.ts": {
+   "MAX_INSTRUCTION_CHARACTERS": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   },
+   "MAX_ID_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   },
+   "MAX_CONTROL_NAME": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   },
+   "MAX_BECAUSE": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/lane/fluxnode-name.ts": {
+   "PART_MAX": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/permission-point.ts": {
+   "MAX_PAGES": {
+    "class": "cuts",
+    "reason": "stops reading a thread after 20 pages (4,000 turns), silently shortening a longer one (\"a reader past it is reading a loop\")"
+   }
+  },
+  "packages/test-runner/src/flow-lane/creation/recorded-evidence/judge-demonstration-extract.ts": {
+   "MIN_STARS": {
+    "class": "threshold",
+    "reason": "the task's star threshold compared with a measured rating"
+   }
+  },
+  "packages/test-runner/src/flow-lane/flow-action-types.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 100 subflows in one request; a Flow with more is shortened",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/flow-lane/flow-state/read-flow-state.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 100 subflows in one request; a Flow with more is shortened",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/flow-lane/harness-recovery.ts": {
+   "IDENTIFIER_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   },
+   "REFUSAL_CASE_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   }
+  },
+  "packages/test-runner/src/flow-lane/repair/lane-failure.ts": {
+   "CODE_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   }
+  },
+  "packages/test-runner/src/flow-lane/run-datasets.ts": {
+   "DATASET_PAGE_LIMIT": {
+    "class": "wire",
+    "reason": "Core clamps a dataset page to 200 rows; the request matches it"
+   },
+   "MAX_DATASET_PAGES": {
+    "class": "cuts",
+    "reason": "stops reading a run dataset after 200 pages (40,000 rows); a count mismatch then fails the run, but the read is capped"
+   }
+  },
+  "packages/test-runner/src/flow-lane/state-routing-attempt.ts": {
+   "CLOSED_WORD_MAX": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   }
+  },
+  "packages/test-runner/src/flow-lane/taken-route.ts": {
+   "MAX_EVALUATIONS": {
+    "class": "ui",
+    "reason": "how many route evaluations and characters of reason are reported",
+    "unsure": true
+   },
+   "MAX_REASON_LENGTH": {
+    "class": "ui",
+    "reason": "how many route evaluations and characters of reason are reported",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/fluxnode-host-proof/run-fluxnode-host-proof.ts": {
+   "budgetUsd": {
+    "class": "rule",
+    "reason": "user: \"Claude live tests default to $5 per build\" (2026-10-30)"
+   }
+  },
+  "packages/test-runner/src/http-control/index.ts": {
+   "FLUXIQ_HTTP_MAX_TIMEOUT_MS": {
+    "class": "timing",
+    "reason": "longest a request may be held open; a request timeout, not a run limit"
+   },
+   "LONG_REQUEST_MAX_TIMEOUT_MS": {
+    "class": "timing",
+    "reason": "longest a request may be held open; a request timeout, not a run limit"
+   },
+   "CONTROL_REFUSAL_REASON_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "bounds a refusal reason before it is recorded"
+   }
+  },
+  "packages/test-runner/src/http-control/long-request.ts": {
+   "LONG_REQUEST_MAX_BODY_BYTES": {
+    "class": "wire",
+    "reason": "the most a long request reads back; an overflow errors"
+   }
+  },
+  "packages/test-runner/src/interactive-session.ts": {
+   "MAX_ACTIONS": {
+    "class": "cuts",
+    "reason": "ends an interactive session after 500 actions (a count that ends a run)",
+    "unsure": true
+   },
+   "MAX_LINE_BYTES": {
+    "class": "wire",
+    "reason": "size of one control line"
+   },
+   "MAX_SELECTOR_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted selector"
+   },
+   "MAX_WAIT_MS": {
+    "class": "timing",
+    "reason": "longest one requested wait"
+   }
+  },
+  "packages/test-runner/src/lab-runs/playback-step/cleared-layers.ts": {
+   "LAYERS_MAX": {
+    "class": "wire",
+    "reason": "mirrors Core's bounds on cleared layers and a control word so records validate"
+   },
+   "CONTROL_MAX": {
+    "class": "wire",
+    "reason": "mirrors Core's bounds on cleared layers and a control word so records validate"
+   }
+  },
+  "packages/test-runner/src/lab-runs/step-screenshot-watcher.ts": {
+   "STOP_BUDGET_MS": {
+    "class": "timing",
+    "reason": "time allowed for the watcher to stop; ends nothing"
+   }
+  },
+  "packages/test-runner/src/live-llm/exploration-record.ts": {
+   "MAX_LISTED": {
+    "class": "cuts",
+    "reason": "keeps at most 64 listed codes/tools in the exploration record; the rest are dropped",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/live-llm/flow-spend.ts": {
+   "overCeiling": {
+    "class": "numeric",
+    "reason": "a measured counter or boolean initial value (over-ceiling, budget breaches)"
+   }
+  },
+  "packages/test-runner/src/live-llm/fluxnode-usage.ts": {
+   "budgetBreaches": {
+    "class": "numeric",
+    "reason": "a measured counter or boolean initial value (over-ceiling, budget breaches)"
+   }
+  },
+  "packages/test-runner/src/live-llm/live-llm-plan.ts": {
+   "CORE_MAX_TIMEOUT_MS": {
+    "class": "timing",
+    "reason": "per-request timeout"
+   }
+  },
+  "packages/test-runner/src/offline-trial-experiment/reads/answer-comparison.ts": {
+   "MAX_FIELDS": {
+    "class": "ui",
+    "reason": "how many differing fields a comparison lists",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/persistent-identity.ts": {
+   "MAX_CREDENTIAL_FILE_BYTES": {
+    "class": "wire",
+    "reason": "byte size of the credential file"
+   }
+  },
+  "packages/test-runner/src/person-simulation/asks.ts": {
+   "READ_BOUNDS.timeoutMs": {
+    "class": "timing",
+    "reason": "per-request read timeout"
+   },
+   "MAX_PAGES": {
+    "class": "cuts",
+    "reason": "stops reading a thread after 20 pages (4,000 turns), silently shortening a longer one (\"a reader past it is reading a loop\")"
+   }
+  },
+  "packages/test-runner/src/person-simulation/check-module.ts": {
+   "MAX_CLEAR_MS": {
+    "class": "timing",
+    "reason": "how long the Lab waits for a check or a held press"
+   },
+   "MAX_HOLD_MS": {
+    "class": "timing",
+    "reason": "how long the Lab waits for a check or a held press"
+   },
+   "MAX_TEXT": {
+    "class": "safety",
+    "reason": "input validation: longest accepted check text"
+   }
+  },
+  "packages/test-runner/src/person-simulation/panel-run-control.ts": {
+   "MAX_NOTE": {
+    "class": "safety",
+    "reason": "input validation: longest accepted note"
+   }
+  },
+  "packages/test-runner/src/person-simulation/play-person-check.ts": {
+   "MAX_NOTE": {
+    "class": "safety",
+    "reason": "input validation: longest accepted note"
+   }
+  },
+  "packages/test-runner/src/provider-failure/provider-failure-log.ts": {
+   "PROVIDER_FAILURE_LOG_MAX_RECORDS": {
+    "class": "cuts",
+    "reason": "keeps at most 20 provider failures a run and drops the rest (counted as dropped)"
+   }
+  },
+  "packages/test-runner/src/provider-failure/provider-failure-record.ts": {
+   "PROVIDER_FAILURE_BODY_MAX_CHARS": {
+    "class": "safety",
+    "reason": "refuses to keep a runaway proxy body larger than 64 KiB"
+   }
+  },
+  "packages/test-runner/src/redaction-attestation/leveldb-store/search-leveldb-file.ts": {
+   "DECODE_MAX_BYTES": {
+    "class": "safety",
+    "reason": "resource guard for decoding a store; a larger file is still searched raw"
+   }
+  },
+  "packages/test-runner/src/redaction-attestation/scenario-redaction-literals.ts": {
+   "MINIMUM_LITERAL_LENGTH": {
+    "class": "threshold",
+    "reason": "shortest literal worth scanning for; shorter ones report noise"
+   }
+  },
+  "packages/test-runner/src/run-expectations/extension-recording-log.ts": {
+   "MAX_PAGES": {
+    "class": "cuts",
+    "reason": "reads at most 5 pages (500 items) of the recording log, shortening a longer log"
+   }
+  },
+  "packages/test-runner/src/run-expectations/extraction/mismatches.ts": {
+   "MAX_RECORDS_PER_STEP": {
+    "class": "ui",
+    "reason": "how many mismatches are detailed in a report; every one is counted, the data is unchanged"
+   },
+   "MAX_FIELDS_PER_RECORD": {
+    "class": "ui",
+    "reason": "how many mismatches are detailed in a report; every one is counted, the data is unchanged"
+   },
+   "MAX_VALUE_CHARACTERS": {
+    "class": "ui",
+    "reason": "how many mismatches are detailed in a report; every one is counted, the data is unchanged"
+   }
+  },
+  "packages/test-runner/src/run-lifecycle/pair-extension.ts": {
+   "COLD_RECONNECT_LIMIT": {
+    "class": "cuts",
+    "reason": "ends pairing recovery after 2 cold reconnects (a capped retry)",
+    "unsure": true
+   },
+   "CAUSE_MESSAGE_MAX": {
+    "class": "safety",
+    "reason": "bounds an error cause message and token before it is recorded"
+   },
+   "CAUSE_TOKEN_MAX": {
+    "class": "safety",
+    "reason": "bounds an error cause message and token before it is recorded"
+   }
+  },
+  "packages/test-runner/src/run-manifest/repository-changes.ts": {
+   "REPOSITORY_CHANGES_MAX": {
+    "class": "cuts",
+    "reason": "lists at most 200 changed paths in the run manifest and drops the rest",
+    "unsure": true
+   },
+   "maxBuffer": {
+    "class": "wire",
+    "reason": "child-process output buffer; an overflow errors"
+   }
+  },
+  "packages/test-runner/src/run-scenario/chat-build/chat-entry.ts": {
+   "limit": {
+    "class": "cuts",
+    "reason": "reads only the first 200 turns of a conversation in one request without paging; a longer thread is shortened",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/run-scenario/decision-trace/publishable-tree.ts": {
+   "MAX_DEPTH": {
+    "class": "safety",
+    "reason": "publication screen of a copied decision trace; Core's own trace bounds are mirrored in MAX_STEP_ROWS",
+    "unsure": true
+   },
+   "MAX_RECORD_FIELDS": {
+    "class": "safety",
+    "reason": "publication screen of a copied decision trace; Core's own trace bounds are mirrored in MAX_STEP_ROWS",
+    "unsure": true
+   },
+   "MAX_LIST_ENTRIES": {
+    "class": "safety",
+    "reason": "publication screen of a copied decision trace; Core's own trace bounds are mirrored in MAX_STEP_ROWS",
+    "unsure": true
+   },
+   "MAX_STEP_ROWS": {
+    "class": "safety",
+    "reason": "publication screen of a copied decision trace; Core's own trace bounds are mirrored in MAX_STEP_ROWS",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/run-scenario/decision-trace/read-decision-trace.ts": {
+   "DECISION_TRACE_MAX_FLOWS": {
+    "class": "cuts",
+    "reason": "reads only the first 8 Flows, 12 runs and 12 adaptations of a trace; the rest of the run's data is never read",
+    "unsure": true
+   },
+   "DECISION_TRACE_MAX_RUNS_PER_FLOW": {
+    "class": "cuts",
+    "reason": "reads only the first 8 Flows, 12 runs and 12 adaptations of a trace; the rest of the run's data is never read",
+    "unsure": true
+   },
+   "DECISION_TRACE_MAX_ADAPTATIONS_PER_FLOW": {
+    "class": "cuts",
+    "reason": "reads only the first 8 Flows, 12 runs and 12 adaptations of a trace; the rest of the run's data is never read",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/run-scenario/extension-start-trace/extension-start-trace.ts": {
+   "MAX_ENTRIES": {
+    "class": "cuts",
+    "reason": "keeps 500 start-trace entries and drops the rest (counted)"
+   },
+   "MAX_TEXT": {
+    "class": "safety",
+    "reason": "bounds the text of one trace entry"
+   }
+  },
+  "packages/test-runner/src/run-scenario/product-failure.ts": {
+   "MAX_CODE_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted identifier, code, name or text"
+   }
+  },
+  "packages/test-runner/src/run-scenario/ui-review/schedule.ts": {
+   "DEFAULT_MAX_MOMENTS": {
+    "class": "cuts",
+    "reason": "caps the UI-review moments (screenshots) captured in a run at 60",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/run-scenario/ui-review/screen-overlay-text.ts": {
+   "MAX_TEXT": {
+    "class": "safety",
+    "reason": "bounds the text of an overlay record"
+   }
+  },
+  "packages/test-runner/src/run-scenario/window-capture/run-screenshot-adapter.ts": {
+   "MAX_LOGGED_REASONS": {
+    "class": "cuts",
+    "reason": "logs at most 20 distinct capture-failure reasons and drops the rest",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/run-scenario/window-capture/run-window-capture-helper.ts": {
+   "MAX_OUTPUT_BYTES": {
+    "class": "wire",
+    "reason": "size of the capture helper's output"
+   }
+  },
+  "packages/test-runner/src/scenario-steps/scripted-navigation.ts": {
+   "MAX_URL_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted URL or path"
+   },
+   "MAX_PATH_LENGTH": {
+    "class": "safety",
+    "reason": "input validation: longest accepted URL or path"
+   }
+  },
+  "packages/test-runner/src/secret-keys-ui.ts": {
+   "MAX_RESPONSE_BYTES": {
+    "class": "wire",
+    "reason": "size of a response body read"
+   }
+  },
+  "packages/test-runner/src/secret-leak-attestation.ts": {
+   "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxFiles": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxFileBytes": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxTotalBytes": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxDepth": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "SECRET_LEAK_ATTESTATION_DEFAULT_LIMITS.maxApprovedPaths": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "SECRET_LEAK_ATTESTATION_RUN_LIMITS.maxFiles": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "SECRET_LEAK_ATTESTATION_RUN_LIMITS.maxFileBytes": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "SECRET_LEAK_ATTESTATION_RUN_LIMITS.maxTotalBytes": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "SECRET_LEAK_ATTESTATION_RUN_LIMITS.maxDepth": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "ABSOLUTE_LIMITS.maxApprovedPaths": {
+    "class": "safety",
+    "reason": "secret-leak scan limits; exceeding one adds a finding, so the attestation fails instead of silently skipping"
+   },
+   "maxRetries": {
+    "class": "timing",
+    "reason": "retries removal of the staging directory on a transient lock"
+   }
+  },
+  "packages/test-runner/src/sqlite-store-reader/read-sqlite-stores.ts": {
+   "READER_OUTPUT_LIMIT_BYTES": {
+    "class": "wire",
+    "reason": "size of the reader's one-line outcome"
+   }
+  },
+  "packages/test-runner/src/startup-build/domain-setup.ts": {
+   "DOMAIN_SETUP_BOUND.quietMs": {
+    "class": "timing",
+    "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+   },
+   "DOMAIN_SETUP_BOUND.ceilingMs": {
+    "class": "timing",
+    "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+   }
+  },
+  "packages/test-runner/src/startup-build/host-build.ts": {
+   "HOST_BUILD_BOUND.quietMs": {
+    "class": "timing",
+    "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+   },
+   "HOST_BUILD_BOUND.ceilingMs": {
+    "class": "timing",
+    "reason": "build step quiet-time and ceiling timeouts that kill a hung build process, not a run"
+   }
+  },
+  "packages/test-runner/src/trace-inspection/command-timings.ts": {
+   "maxMs": {
+    "class": "numeric",
+    "reason": "initial zero of a measured maximum"
+   }
+  },
+  "packages/test-runner/src/trace-parity/summarize-parity.ts": {
+   "TRACE_PARITY_ROW_CAP": {
+    "class": "ui",
+    "reason": "divergence rows shown in full; every divergence is still counted in the groups"
+   }
+  },
+  "packages/test-runner/src/ui-e2e/assertions/changed-fields.ts": {
+   "limit": {
+    "class": "ui",
+    "reason": "how many changed-field rows a test assertion lists"
+   }
+  },
+  "packages/test-runner/src/ui-e2e/journeys/dataset-judgement.ts": {
+   "limit": {
+    "class": "numeric",
+    "reason": "reads one row to learn the dataset schema; no row data is wanted"
+   }
+  },
+  "packages/test-runner/src/ui-e2e/journeys/status-shots.ts": {
+   "STATUS_SHOT_LIMIT": {
+    "class": "cuts",
+    "reason": "caps the status screenshot pairs a UI journey captures at 20",
+    "unsure": true
+   }
+  },
+  "packages/test-runner/src/web-flow-exploration.ts": {
+   "DEFAULT_MAX_PAGES": {
+    "class": "cuts",
+    "reason": "caps how many pages exploration captures (default 4, at most 10); selection beyond it is dropped and marked truncated"
+   },
+   "MAX_INSTRUCTION_LENGTH": {
+    "class": "wire",
+    "reason": "Core's bound on an instruction and URL length"
+   },
+   "MAX_URL_LENGTH": {
+    "class": "wire",
+    "reason": "Core's bound on an instruction and URL length"
+   },
+   "maxAdditionalPages": {
+    "class": "cuts",
+    "reason": "caps how many pages exploration captures (default 4, at most 10); selection beyond it is dropped and marked truncated"
+   }
+  },
+  "packages/test-runner/src/workspace-lock.ts": {
+   "MAX_LOCK_BYTES": {
+    "class": "wire",
+    "reason": "byte size of the lock file"
+   }
+  }
+ }
+}

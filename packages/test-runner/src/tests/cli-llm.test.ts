@@ -175,7 +175,7 @@ test("a create-flow dry run resolves the task, plans the build and starts nothin
   // The whole per-request triple is typed, never two thirds of it: an input
   // limit left at the default while the total is lowered is refused, because
   // input plus output may not exceed the total.
-  const result = await captureCli(["run", "everything-store", "--variant", "text-variant", ...CREATE_FLOW, "--instruction-task", "catalog-reworded", "--llm-max-input-tokens", "40000", "--llm-max-output-tokens", "6000", "--llm-max-total-tokens", "46000", "--dry-run"], env);
+  const result = await captureCli(["run", "everything-store", "--variant", "text-variant", ...CREATE_FLOW, "--instruction-task", "catalog-reworded", "--llm-max-input-tokens", "40000", "--llm-max-total-tokens", "170000", "--dry-run"], env);
   assert.equal(result.code, 0, result.stderr);
   const printed = JSON.parse(result.stdout) as Record<string, any>;
   assert.equal(printed.status, "ready");
@@ -189,7 +189,7 @@ test("a create-flow dry run resolves the task, plans the build and starts nothin
   assert.equal(printed.live.model, DEEPSEEK_MODEL);
   assert.equal(printed.live.coreDefaultModel, DEEPSEEK_MODEL);
   assert.equal("maxCalls" in printed.live.authorized, false);
-  assert.deepEqual(printed.live.authorized.tokenLimits, { maxInputTokens: 40_000, maxOutputTokens: 6_000, maxTotalTokens: 46_000 });
+  assert.deepEqual(printed.live.authorized.tokenLimits, { maxInputTokens: 40_000, maxOutputTokens: 128_000, maxTotalTokens: 170_000 });
   assert.deepEqual(printed.live.credentialSource, { name: "DEEPSEEK_API_KEY", from: "the process environment" });
   assert.equal(result.stdout.includes(DUMMY_KEY), false, "the dry run printed the credential");
   assert.equal(result.stdout.includes("Scrape"), false, "the dry run printed the instruction");

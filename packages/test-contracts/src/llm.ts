@@ -101,23 +101,27 @@ export type LlmExecutionProfile = {
   permittedConsequences?: LlmActionConsequence[];
 };
 
+/**
+ * The most a reply may be: the model's own maximum output, which FluxIQ Core holds as `maxOutputTokens` in
+ * `AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS` (`runtime/models/catalog/anthropic.ts`), 128,000 for every Claude model
+ * Core is configured for. Mirrored because this package depends only on Core's public contracts; the test runner's
+ * plan tests pin it to Core's own table, so a model that changes it fails the build here.
+ *
+ * It is the model's limit, not a budget: no Lab number caps what the model may say (user: never cap model output),
+ * and the run's dollar purse is what bounds spending.
+ */
+export const LLM_MODEL_MAX_OUTPUT_TOKENS = 128_000 as const;
+
 export const DEFAULT_LLM_LAB_BUDGET: Readonly<LlmTokenBudget> = Object.freeze({
-  // The model's whole context window less room for the reply: a request may
-  // carry as much of the page as the model can read, and nothing in the Lab
-  // trims it first -- see LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST.
+  // The model's own limits and nothing smaller: a reply may be as long as the
+  // model allows (`LLM_MODEL_MAX_OUTPUT_TOKENS`), and a request may carry as much
+  // of the page as the model can read in what is left of its context window --
+  // see LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST.
   //
-  // They were 8k in, 2k out, 10k per request, then 48k/8k/56k under Core's
-  // 64k ceiling, and each was a blocker in turn. Describing a real page costs
-  // tokens: on 2026-09-17, across thirty-six live creation tasks, the input
-  // guard fired before the request was sent on every page holding an infinite
-  // feed, a multi-tab order lookup, an auth gate or a virtualised admin list,
-  // so those runs produced no Flow at all.
-  //
-  // What bounds a run is cost, the per-run token budget (absent, it is this
-  // request size times the call count) and the deadline -- never a
-  // per-request ceiling below what the model can read.
-  maxInputTokens: LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST - 8_000,
-  maxOutputTokens: 8_000,
+  // What bounds a run is the dollar purse (`maxEstimatedCostUsd`), never a
+  // per-request or per-reply ceiling below what the model can read or write.
+  maxInputTokens: LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST - LLM_MODEL_MAX_OUTPUT_TOKENS,
+  maxOutputTokens: LLM_MODEL_MAX_OUTPUT_TOKENS,
   maxTotalTokensPerRequest: LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST,
   timeoutMs: 30_000,
   maxRetries: 0,

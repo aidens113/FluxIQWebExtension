@@ -18,7 +18,6 @@ type Timer = ReturnType<typeof setTimeout>;
 type PairExtensionOptions = {
   timeoutMs?: number;
   intervalMs?: number;
-  coldReconnectLimit?: number;
   coldReconnectBackoffMs?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -28,7 +27,6 @@ type PairExtensionOptions = {
 
 const PAIRING_TIMEOUT_MS = 15_000;
 const PAIRING_INTERVAL_MS = 100;
-const COLD_RECONNECT_LIMIT = 2;
 const COLD_RECONNECT_BACKOFF_MS = 100;
 const PAIRING_REFERENCE_CODE = /^\d{6}$/u;
 const CONNECTION_STATES = new Set(["disconnected", "connecting", "pairing", "connected", "reconnecting", "error"]);
@@ -36,7 +34,7 @@ const CONNECTION_STATES = new Set(["disconnected", "connecting", "pairing", "con
 // `FluxIQClientGatewayOpenError`). Only the code is read out of it; the sentence itself is never published.
 const NAMED_CONNECT_FAILURE = /((open_timeout|open_failed|closed_before_open))/u;
 
-/** Pairs one extension, recovering only when a status proves its in-memory gateway epoch is cold. */
+/** Pairs one extension, recovering (until the pairing deadline) only when a status proves its in-memory gateway epoch is cold. */
 export async function pairExtensionWithColdEpochRecovery(
   dependencies: PairExtensionDependencies,
   options: PairExtensionOptions = {},
@@ -47,7 +45,6 @@ export async function pairExtensionWithColdEpochRecovery(
   const clearTimer = options.clearTimer ?? clearTimeout;
   const timeoutMs = options.timeoutMs ?? PAIRING_TIMEOUT_MS;
   const intervalMs = options.intervalMs ?? PAIRING_INTERVAL_MS;
-  const reconnectLimit = options.coldReconnectLimit ?? COLD_RECONNECT_LIMIT;
   const reconnectBackoffMs = options.coldReconnectBackoffMs ?? COLD_RECONNECT_BACKOFF_MS;
   const startedAt = now();
   const deadline = startedAt + timeoutMs;
@@ -64,7 +61,8 @@ export async function pairExtensionWithColdEpochRecovery(
     const firstConnect = safeTransport(dependencies.connect, "pre-approval").then(value => { firstConnectMs = Math.max(0, now() - startedAt); return value; });
     lastStatus = record(await beforeDeadline(firstConnect, deadline, now, setTimer, clearTimer));
     while (!readyForApproval(lastStatus)) {
-      if (exactColdStatus(lastStatus) && reconnectAttempts < reconnectLimit) {
+      // A cold epoch is reconnected for as long as it stays cold: only the pairing deadline ends the recovery, never a count.
+      if (exactColdStatus(lastStatus)) {
         const backoff = reconnectBackoffMs * 2 ** reconnectAttempts;
         reconnectAttempts += 1;
         await beforeDeadline(sleep(backoff), deadline, now, setTimer, clearTimer);

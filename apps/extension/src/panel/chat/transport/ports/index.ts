@@ -8,4 +8,5 @@ export { modelsPort } from "./models";
 export { recordingsPort } from "./recordings";
 export { runsPort } from "./runs";
 export { resultsPort } from "./results";
+export { createStoryHold, type StoryHold } from "./story-hold";
 export { taskSettingsPort } from "./task-settings";

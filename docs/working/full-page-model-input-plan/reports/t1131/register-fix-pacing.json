@@ -1,0 +1,26 @@
+{
+  "removed": {
+    "packages/fluxiq/src/runtime/answer-first/keep-going/backoff-schedule.ts": [
+      "capMs"
+    ],
+    "packages/fluxiq/src/runtime/models/retry/limits.ts": [
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.maxWaitMs"
+    ]
+  },
+  "entries": {
+    "packages/fluxiq/src/runtime/models/retry/limits.ts": {
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.baseWaitMs": {
+        "class": "timing",
+        "reason": "first wait (1 s) of the one schedule every wait for a failing model is taken from; it doubles with each failure in a row and ends nothing (t1131)"
+      },
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.longestWaitMs": {
+        "class": "timing",
+        "reason": "longest single wait (60 s) of that schedule; asking goes on for ever after it, a provider's own longer Retry-After is waited in full, and a Stop ends any wait (t1131)"
+      },
+      "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.jitterRatio": {
+        "class": "numeric",
+        "reason": "fraction of a wait it is spread by when other calls share the endpoint; a math ratio"
+      }
+    }
+  }
+}

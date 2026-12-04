@@ -1,0 +1,7 @@
+{
+  "entries": {},
+  "removed": {
+    "packages/fluxiq/src/framework/automation-service/service/command-run/controller.ts": ["AutomationStudioCommandRunController.issueEffect:size:4096"],
+    "domain/src/runtime/state-refs/attempt-life.ts": ["WEB_DIFFED_PAGE_HELD_MS", "WEB_ABANDONED_PAGE_HELD_MS"]
+  }
+}

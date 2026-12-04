@@ -38,12 +38,25 @@ test("top provenance cannot stand in for a child, and a reused top ref does not 
   assert.equal(places.of({ attemptId: "attempt.first", beforeAction: STATE }, CHILD_SCOPE)?.scope.timeOrigin, 20);
 });
 
-test("all actual captures share the 64-entry bound and evicted state cannot be rebound", () => {
+test("the first attempt's place is proved however many captures and attempts follow, by the copy of its ref Core sends", () => {
   const places = createWebTargetPlaces();
   places.keep(STATE, TOP);
   places.bind("attempt.first", STATE);
-  for (let index = 2; index <= 65; index += 1) places.keep({ stateRef: `web.state.${index}`, stateSnapshotId: `web.state.${index}` }, TOP);
-  assert.equal(places.of({ attemptId: "attempt.first", beforeAction: STATE }, TOP_SCOPE), undefined);
+  const later = Array.from({ length: 200 }, (_unused, index) => ({ stateRef: `web.state.${index + 2}`, stateSnapshotId: `web.state.${index + 2}` }));
+  for (const state of later) {
+    places.keep(state, TOP);
+    places.bind(`attempt.${state.stateSnapshotId}`, state);
+  }
+  assert.deepEqual(places.of({ attemptId: "attempt.first", beforeAction: { ...STATE } }, TOP_SCOPE), TOP);
+});
+
+test("t1131 finding 21: a capture whose attempt is over begins no other, and the attempt that began on it keeps its place", () => {
+  const places = createWebTargetPlaces();
+  places.keep(STATE, TOP);
+  places.bind("attempt.first", STATE);
+  places.drop({ stateRef: STATE.stateRef });
+  assert.deepEqual(places.of({ attemptId: "attempt.first", beforeAction: { ...STATE } }, TOP_SCOPE), TOP);
+  assert.equal(places.captured(STATE), undefined);
   places.bind("attempt.reused", STATE);
   assert.equal(places.of({ attemptId: "attempt.reused", beforeAction: STATE }, TOP_SCOPE), undefined);
 });

@@ -54,7 +54,7 @@ test("the automation tab is the one set last, and forgetting it returns to the t
   assert.equal(currentAutomationTabId(), undefined);
 });
 
-test("only the eight most recently driven tabs are remembered", () => {
+test("t1131 finding 16: every driven tab is remembered until it is forgotten, with no count", () => {
   forgetAutomationTab();
   for (let tabId = 1; tabId <= 10; tabId += 1) setAutomationTab(tabId);
   const remembered: number[] = [];
@@ -62,7 +62,7 @@ test("only the eight most recently driven tabs are remembered", () => {
     remembered.push(tabId);
     forgetAutomationTab(tabId);
   }
-  assert.deepEqual(remembered, [10, 9, 8, 7, 6, 5, 4, 3]);
+  assert.deepEqual(remembered, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
 });
 
 test("the latest open automation tab skips, and forgets, tabs that have closed", async (t) => {

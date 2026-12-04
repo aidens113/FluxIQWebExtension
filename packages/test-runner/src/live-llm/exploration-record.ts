@@ -81,7 +81,6 @@ export type LiveLlmExplorationControl = {
 
 /** The shape a code or a tool id must have to be recorded: no space, so no sentence. */
 const CODE = /^[a-z][a-z0-9_.:-]{1,127}$/u;
-const MAX_LISTED = 64;
 
 const EMPTY: LiveLlmExplorationRecord = {
   source: "absent",
@@ -168,14 +167,13 @@ function code(value: unknown): string | null {
   return typeof value === "string" && CODE.test(value) ? value : null;
 }
 
-/** Codes from a list, deduplicated, sorted and bounded, so a malformed entry drops rather than failing the read. */
+/** Every code from a list, deduplicated and sorted; a malformed entry drops rather than failing the read. */
 function codeList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const kept = new Set<string>();
   for (const item of value) {
     const named = code(item);
     if (named !== null) kept.add(named);
-    if (kept.size >= MAX_LISTED) break;
   }
   return [...kept].sort();
 }

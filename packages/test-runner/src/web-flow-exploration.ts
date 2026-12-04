@@ -1,12 +1,7 @@
 import type { Page } from "@playwright/test";
 
-const DEFAULT_MAX_PAGES = 4;
 const MAX_INSTRUCTION_LENGTH = 4_000;
 const MAX_URL_LENGTH = 2_000;
-
-export type WebFlowExplorationLimits = {
-  maxPages?: number;
-};
 
 export type WebFlowExplorationRequest = {
   projectId: string;
@@ -14,7 +9,6 @@ export type WebFlowExplorationRequest = {
   instruction: string;
   startUrl: string;
   allowedOrigins: string[];
-  limits?: WebFlowExplorationLimits;
 };
 
 export type WebFlowExplorationElement = {
@@ -42,7 +36,6 @@ export type WebFlowBootstrapExplorationEvidence = {
   trust: "untrusted-page-evidence";
   startLocation: string;
   pages: WebFlowExplorationPage[];
-  truncated: boolean;
 };
 
 export type WebFlowExplorationBrowser = {
@@ -61,7 +54,6 @@ export type CoreFlowBootstrapExplorationGateway = {
     flowId: string;
     instruction: string;
     initialEvidence: WebFlowBootstrapExplorationEvidence;
-    maxAdditionalPages: number;
   }): Promise<unknown>;
   proposeFlowBootstrap(input: {
     projectId: string;
@@ -76,7 +68,6 @@ export type WebFlowExplorationResult = {
   status: "proposed";
   pagesCaptured: number;
   elementsCaptured: number;
-  evidenceTruncated: boolean;
 };
 
 export async function exploreWebsiteAndProposeFlow(
@@ -88,7 +79,6 @@ export async function exploreWebsiteAndProposeFlow(
   const flowId = identifier(request.flowId, "flowId");
   const allowedOrigins = normalizeAllowedOrigins(request.allowedOrigins);
   const startUrl = allowedUrl(request.startUrl, allowedOrigins);
-  const maxPages = boundedLimit(request.limits?.maxPages, DEFAULT_MAX_PAGES, 1, 10, "maxPages");
   // Nothing trims the evidence on its way to Core: on 2026-09-30 the user
   // ordered that no limit hide page information from the model. Every element
   // of every captured page is sent, with its text, name, title, selector and
@@ -99,13 +89,13 @@ export async function exploreWebsiteAndProposeFlow(
   // values and URL query data are never copied).
 
   const pages: WebFlowExplorationPage[] = [];
-  let truncated = false;
 
   await dependencies.browser.navigate(startUrl.href);
   const initialPage = sanitizeSnapshot(await dependencies.browser.captureSnapshot(), allowedOrigins);
   pages.push(initialPage);
   const selectableLocations = new Set(initialPage.elements.flatMap(element => element.href ? [element.href] : []));
-  const selection = maxPages === 1 ? [] : parsePageSelection(await dependencies.core.selectExplorationPages({
+  // Every page the model selects is captured: no count of pages cuts the selection.
+  const selection = parsePageSelection(await dependencies.core.selectExplorationPages({
     projectId,
     flowId,
     instruction,
@@ -114,23 +104,19 @@ export async function exploreWebsiteAndProposeFlow(
       trust: "untrusted-page-evidence",
       startLocation: evidenceLocation(startUrl),
       pages: [initialPage],
-      truncated: false,
     },
-    maxAdditionalPages: maxPages - 1,
-  }), selectableLocations, maxPages - 1);
+  }), selectableLocations);
 
   for (const selectedLocation of selection) {
     const destination = allowedUrl(selectedLocation, allowedOrigins);
     await dependencies.browser.navigate(destination.href);
     pages.push(sanitizeSnapshot(await dependencies.browser.captureSnapshot(), allowedOrigins));
   }
-  if (selection.length === maxPages - 1 && selectableLocations.size > selection.length) truncated = true;
   const explorationEvidence: WebFlowBootstrapExplorationEvidence = {
     schemaVersion: "web-flow-exploration.v1",
     trust: "untrusted-page-evidence",
     startLocation: evidenceLocation(startUrl),
     pages,
-    truncated,
   };
   const proposal = proposalRecord(await dependencies.core.proposeFlowBootstrap({ projectId, flowId, instruction, explorationEvidence }));
   return {
@@ -138,7 +124,6 @@ export async function exploreWebsiteAndProposeFlow(
     status: "proposed",
     pagesCaptured: pages.length,
     elementsCaptured: pages.reduce((total, page) => total + page.elements.length, 0),
-    evidenceTruncated: truncated,
   };
 }
 
@@ -241,10 +226,10 @@ function allowedUrl(value: unknown, allowedOrigins: readonly string[]): URL {
 }
 
 function evidenceLocation(url: URL): string { return `${url.origin}${url.pathname}`; }
-function parsePageSelection(input: unknown, selectableLocations: ReadonlySet<string>, maximum: number): string[] {
+function parsePageSelection(input: unknown, selectableLocations: ReadonlySet<string>): string[] {
   const value = object(input, "Core exploration selection");
   if (Object.keys(value).some(key => key !== "locations")) throw new Error("Core exploration selection contains unsupported fields");
-  if (!Array.isArray(value.locations) || value.locations.length > maximum) throw new Error("Core exploration selection exceeds the page limit");
+  if (!Array.isArray(value.locations)) throw new Error("Core exploration selection must list locations");
   const result: string[] = [];
   for (const location of value.locations) {
     const selected = boundedText(location, "selected location", MAX_URL_LENGTH);

@@ -97,11 +97,11 @@ test("reconnects an exact cold epoch and inspects the reconnect response immedia
   ]);
 });
 
-test("cold reconnects are capped and exponentially backed off", async () => {
-  const h = harness({ connect: [cold, cold, cold], statuses: [pairing, connected] });
+test("cold reconnects are exponentially backed off and continue until the epoch warms, not for a count", async () => {
+  const h = harness({ connect: [cold, cold, cold, cold, cold, pairing], statuses: [connected] });
   await h.operation;
-  assert.deepEqual(h.calls.filter(call => call.kind === "connect").length, 3);
-  assert.deepEqual(h.calls.filter(call => call.kind === "sleep").map(call => call.value), [100, 200, 100]);
+  assert.deepEqual(h.calls.filter(call => call.kind === "connect").length, 6, "five reconnects, past the old limit of two");
+  assert.deepEqual(h.calls.filter(call => call.kind === "sleep").map(call => call.value), [100, 200, 400, 800, 1600]);
   assert.deepEqual(h.calls.filter(call => call.kind === "approve").length, 1);
 });
 

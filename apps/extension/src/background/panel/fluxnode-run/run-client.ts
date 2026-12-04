@@ -13,6 +13,7 @@ export type FluxNodeRunClient = {
   stop(runId: string, reason?: string): Promise<unknown>;
   control(runId: string, action: "take_over" | "hand_back"): Promise<unknown>;
   getRun(runId: string): Promise<unknown>;
+  /** One page of the runs, newest first; `nextCursor` names the next page while there is one. */
   listRuns(query: { state?: string; limit?: number; cursor?: string }): Promise<{ readonly runs: ReadonlyArray<{ readonly runId: string; readonly state?: string; readonly startedAt?: number; readonly endedAt?: number | undefined }>; readonly nextCursor?: string | undefined }>;
 };
 

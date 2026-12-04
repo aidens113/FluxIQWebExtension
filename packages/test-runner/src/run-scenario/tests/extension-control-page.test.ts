@@ -68,10 +68,20 @@ test("an aborted or detached navigation is retried once in a fresh tab after the
   assert.deepEqual(slept, [25]);
 });
 
-test("a second failure ends the start as a RunnerFailure with closed details only", async () => {
+test("the fourth failure ends the start, after the first attempt and three retries", async () => {
+  const { sleep } = sleeper();
+  await assert.rejects(openExtensionControlPage(context(["abort", "crash", "abort", "crash"]), "u", { sleep }), (error: unknown) => {
+    assert.ok(error instanceof RunnerFailure);
+    assert.equal((error.details as { attempts?: number }).attempts, 4);
+    return true;
+  });
+  assert.equal((await openExtensionControlPage(context(["abort", "crash", "abort", "ok"]), "u", { sleep })).attempts, 4);
+});
+
+test("the last failure ends the start as a RunnerFailure with closed details only", async () => {
   const clock = { value: 1_000, stepMs: 300 };
   const { sleep } = sleeper();
-  await assert.rejects(openExtensionControlPage(context(["abort", "crash"], clock), "u", { sleep, now: () => clock.value }), (error: unknown) => {
+  await assert.rejects(openExtensionControlPage(context(["abort", "crash"], clock), "u", { sleep, now: () => clock.value, maxAttempts: 2 }), (error: unknown) => {
     assert.ok(error instanceof RunnerFailure);
     assert.equal(error.category, "extension.worker");
     assert.deepEqual(error.details, { extensionStage: "control-page", attempts: 2, retried: ["navigation_aborted"], reason: "renderer_crash", waitedMs: 600 });
@@ -109,12 +119,12 @@ test("the extension start times the worker and the page, and a failed page carri
   const clock = { value: 0, stepMs: 200 };
   const { sleep } = sleeper();
   const awaitWorker = async () => { clock.value += 700; return { url: () => "chrome-extension://abcdefghijkl/background.js" }; };
-  const fake = startContext(["abort", "abort"], clock);
+  const fake = startContext(["abort", "abort", "abort", "abort"], clock);
   let failure: unknown;
   await extensionControlPage(fake, { awaitWorker, sleep, now: () => clock.value }).catch(error => { failure = error; });
   assert.ok(failure instanceof RunnerFailure);
   assert.equal(fake.pages[0]!.url, "chrome-extension://abcdefghijkl/sidepanel/index.html");
-  assert.deepEqual(failure.details, { extensionStage: "control-page", attempts: 2, retried: ["navigation_aborted"], reason: "navigation_aborted", waitedMs: 400, workerMs: 700, openMs: 400 });
+  assert.deepEqual(failure.details, { extensionStage: "control-page", attempts: 4, retried: ["navigation_aborted", "navigation_aborted", "navigation_aborted"], reason: "navigation_aborted", waitedMs: 800, workerMs: 700, openMs: 800 });
   assert.deepEqual(extensionStartFailureDetails(failure), failure.details);
 
   const ok = startContext(["ok"], clock);

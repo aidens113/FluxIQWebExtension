@@ -20,6 +20,7 @@ export async function runsOfAttempts(client: FluxNodeRunClient, attempts: readon
   const wanted = new Set(attempts.map(({ attemptId }) => attemptId));
   const earliest = Math.min(...attempts.map(({ startedAtMs }) => startedAtMs));
   for (const state of CARRIED_ON_FROM) {
+    const followed = new Set<string>();
     let cursor: string | undefined;
     do {
       const page = await client.listRuns({ state, limit: PAGE, ...(cursor === undefined ? {} : { cursor }) });
@@ -33,6 +34,9 @@ export async function runsOfAttempts(client: FluxNodeRunClient, attempts: readon
         if (held === undefined || held.startedAt < startedAt) found.set(attemptId, { startedAt, state: read });
       }
       cursor = page.nextCursor;
+      // A cursor the server already gave is its defect: said, never read round again.
+      if (cursor !== undefined && followed.has(cursor)) throw new Error(`Core gave the runs page cursor ${cursor} twice.`);
+      if (cursor !== undefined) followed.add(cursor);
     } while (cursor !== undefined);
   }
   return Object.fromEntries([...found].map(([attemptId, { state }]) => [attemptId, state]));

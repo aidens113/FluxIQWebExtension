@@ -1,0 +1,17 @@
+{
+  "entries": {
+    "packages/sdk/src/client/execute-run.ts": {
+      "STOP_GRACE_MS": { "class": "timing", "reason": "how long a stop request is given to bring the run's ended event before the follow ends; it only bounds how long an unreachable server can hold the caller after abort, and the run itself is untouched (t1131 finding 6). Core repository path." }
+    },
+    "domain/src/runtime/state-refs/attempt-life.ts": {
+      "WEB_DIFFED_PAGE_HELD_MS": { "class": "timing", "reason": "how long a diffed page stays held: many times Core's own 250 ms offer window, after which nothing can ask for it; releases memory only, a late release is harmless (t1131 finding 21)" },
+      "WEB_ABANDONED_PAGE_HELD_MS": { "class": "timing", "reason": "how long a page no diff reached stays held before its attempt counts as abandoned (the run was stopped inside it); memory release only (t1131 finding 21)" }
+    },
+    "apps/extension/src/background/automation-relay/automation-relay.ts": {
+      "limit": { "class": "ui", "reason": "the panel's Flow row names at most three of a Flow's primary Subflows, and each listed Flow asks for its newest run as one row; the Flow and all its Subflows are kept in Core and shown whole in the Flow view" }
+    }
+  },
+  "removed": {
+    "packages/test-runner/src/existing-fluxiq-control.ts": ["MAX_RUN_PROVIDER_CALLS"]
+  }
+}

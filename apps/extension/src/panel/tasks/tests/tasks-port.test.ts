@@ -44,6 +44,21 @@ test("a search reads the list and filters it here, by the task's name", async ()
   assert.deepEqual(found.value.tasks.map((item) => item.title), ["Kettle"]);
 });
 
+test("t1131 finding 16: a search reads every page of the list, however many there are", async () => {
+  const pages = 25;
+  const sent: PanelMessage[] = [];
+  const request = (async (message: PanelMessage) => {
+    sent.push(message);
+    const index = typeof message.cursor === "string" ? Number(message.cursor) : 0;
+    return ok({ tasks: [task(`task.${index}`, index === pages - 1 ? "Last kettle" : "Other", 1000 + index)], nextCursor: index + 1 < pages ? String(index + 1) : null });
+  }) as PanelStore["request"];
+  const port = extensionTasksPort(request, () => () => undefined, () => undefined).port;
+  const found = await port.list({ projectId: "p1", limit: 5, text: "last kettle" });
+  assert.ok(found.ok);
+  assert.deepEqual(found.value.tasks.map((item) => item.title), ["Last kettle"]);
+  assert.equal(sent.length, pages);
+});
+
 test("a task that does not read, or is another project's, fails the list rather than showing part of it", async () => {
   const wrong = setup({ [AUTOMATION_PANEL_MESSAGES.listTasks]: ok({ tasks: [{ ...task("task.1", "x", 1), latest: { attempt: attempt({ projectId: "other" }) } }], nextCursor: null }) });
   assert.equal((await wrong.tasks.port.list({ projectId: "p1", limit: 5 })).ok, false);

@@ -14,9 +14,11 @@
 // when the display or the overlay preference did.
 //
 // The chat tells every unit of work as step messages, so the relay also keeps
-// each recent unit's whole story (`UnitHistory`, `fluxiq/ui`), beside `recent`, which
+// the whole story of the work each thread shows (`WorkStory`), beside `recent`, which
 // stays the last 60 events of every kind. Neither feeds the pacer: it sees
-// every event as it arrives.
+// every event as it arrives. A broadcast carries only the part of the story not
+// told yet; a panel that opens reads the start of it and hears the rest, and puts
+// the parts together (`panel/chat/transport/ports/story-hold.ts`).
 //
 // Activity is ephemeral (plan D2): nothing here is a durable record, and a
 // worker restart forgets it. The overlay preference is the one thing kept, in
@@ -67,10 +69,11 @@ import {
   type ExtensionActivityState,
   ACTIVITY_DONE_VISIBLE_MS
 } from "../../shared/activity/index";
-import { ActivityPacer, FanOutGate, systemActivityClock, UnitHistory, type ActivityClock } from "fluxiq/ui";
+import { ActivityPacer, FanOutGate, systemActivityClock, type ActivityClock } from "fluxiq/ui";
 import { EXTENSION_ACTIVITY_HOST_WORDS } from "./host-words";
 import { sendStartedWork } from "./send-answer";
 import { SendStart, STARTING_HOLD_MS } from "./send-start";
+import { WorkStory } from "./work-story";
 
 /** The top frame's id in every tab; the overlay lives only there. */
 const TOP_FRAME_ID = 0;
@@ -123,7 +126,7 @@ function startNotShown(reason: string): void {
 export class ActivityRelay {
   private current: ClientGatewayActivity | null = null;
   private recent: ClientGatewayActivity[] = [];
-  private readonly history = new UnitHistory();
+  private readonly story = new WorkStory();
   private overlay: ActivityOverlayPreference = "expanded";
   private lastSequence = Number.NEGATIVE_INFINITY;
   private loaded: Promise<void> | undefined;
@@ -168,14 +171,17 @@ export class ActivityRelay {
     this.pageGate = new FanOutGate(clock, () => void this.deliver());
   }
 
+  /** The state, without the story, which is told in parts (`read`, `broadcast`). */
   state(): ExtensionActivityState {
-    return { current: this.current, display: this.display(), recent: [...this.recent], history: this.history.events(), overlay: this.overlay, live: this.deps.live() };
+    return { current: this.current, display: this.display(), recent: [...this.recent], overlay: this.overlay, live: this.deps.live() };
   }
 
-  /** The state with the stored overlay preference read, for a panel asking now. */
+  /** The state with the stored overlay preference read and the start of the story, for a panel asking now; what did not fit is broadcast. */
   async read(): Promise<ExtensionActivityState> {
     await this.load();
-    return this.state();
+    const state = { ...this.state(), story: this.story.start() };
+    this.tellRest();
+    return state;
   }
 
   /**
@@ -187,7 +193,7 @@ export class ActivityRelay {
     this.lastSequence = activity.sequence;
     this.current = activity;
     this.recent = [...this.recent, activity].slice(-ACTIVITY_RECENT_LIMIT);
-    this.history.accept(activity);
+    this.story.accept(activity);
     await this.load();
     // Marked before the pacer runs, so a display change it makes goes out in
     // the same send as the event list rather than one interval later.
@@ -334,12 +340,22 @@ export class ActivityRelay {
     void this.broadcast();
   }
 
+  /** Sends the panels what changed: the state, and the part of the story not told yet. */
   private async broadcast(): Promise<void> {
+    const state = { ...this.state(), story: this.story.next() };
+    this.tellRest();
     try {
-      await this.deps.broadcast({ type: ACTIVITY_MESSAGES.changed, state: this.state() });
+      await this.deps.broadcast({ type: ACTIVITY_MESSAGES.changed, state });
     } catch {
       /* best-effort: no panel page is open to receive it */
     }
+  }
+
+  /** More of the story than one part carries goes out with the next sends. */
+  private tellRest(): void {
+    if (!this.story.untold()) return;
+    this.panelStale = true;
+    this.panelGate.request();
   }
 
   /** Sends the display to the automation tab. */

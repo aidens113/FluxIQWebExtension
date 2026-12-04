@@ -51,6 +51,12 @@ test("the scope travels with every page of a paged dataset, not only the first",
   assert.deepEqual(calls.map(call => call.payload.cursor), [null, "cursor.two"]);
 });
 
+test("t1131 finding 22: a dataset whose cursors go round is thrown as a list that loops", async () => {
+  const { client } = control([page([{ name: "Widget", price: "1" }], "cursor.two"), page([{ name: "Gadget", price: "2" }], "cursor.three"), page([{ name: "Gizmo", price: "3" }], "cursor.two")]);
+
+  await assert.rejects(readRunDatasets(client, { projectId: "project.web", runId: "run.one", domainId: "web-automation", summaries: [summary] }), /the list loops/u);
+});
+
 test("a run that stored no dataset makes no dataset call at all", async () => {
   const { client, calls } = control([]);
 

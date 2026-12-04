@@ -460,8 +460,7 @@ check on this page, then press Continue", with the choices Continue and Stop.
   goes on from a fresh look, and only that look is kept for the patch. Stop, a
   timeout, no thread, or more than three asks end the exploration
   `user_intervention_required`, with `endedBy` set to the person-needed code
-  (`person_needed.stopped`, `.timed_out`, `.no_thread`, `.cancelled` or
-  `.asks_exhausted`). The recovery then makes no re-plan and no patch call, and
+  (`person_needed.stopped`, `.timed_out`, `.no_thread` or `.cancelled`). The recovery then makes no re-plan and no patch call, and
   records the patch as skipped: `llm.runtime_patch_person_needed` at rung
   `exploration`.
 

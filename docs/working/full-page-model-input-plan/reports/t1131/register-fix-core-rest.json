@@ -1,0 +1,75 @@
+{
+  "removed": {
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/landed-acts.ts": [
+      "MAX_ITEMS"
+    ],
+    "packages/fluxiq/src/framework/persistence/automation/project/command-ledger/contracts.ts": [
+      "AUTOMATION_STUDIO_COMMAND_SCAN_LIMIT",
+      "AUTOMATION_STUDIO_COMMAND_SCAN_PAGE"
+    ],
+    "packages/fluxiq/src/runtime/action-permission-requests/gate.ts": [
+      "MAX_SHOWN_CHARACTERS"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/bootstrap/answerability/instruction-ask.ts": [
+      "MAX_QUOTE"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/bootstrap/answerability/instruction-columns.ts": [
+      "MAX_COLUMNS",
+      "MAX_COLUMN_LIST"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/bootstrap/explored-interruptions.ts": [
+      "MAX_JSON_CHARS"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/bootstrap/explored-toggles.ts": [
+      "MAX_PARAMETERS_CHARS"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/choice-evidence.ts": [
+      "MAX_DEPTH",
+      "MAX_VALUES"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/object-binding.ts": [
+      "MAX_DEPTH",
+      "MAX_VALUES"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/bootstrap/parameter-schema/fit.ts": [
+      "MAX_MISFITS"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/draft/control-words.ts": [
+      "MAX_WORDS"
+    ],
+    "packages/fluxiq/src/runtime/llm/decision-handlers/searching.ts": [
+      "MAX_LISTED_INPUT"
+    ],
+    "packages/fluxiq/src/runtime/llm/harness-options/plan/parameter-resolution.ts": [
+      "MAX_DETAIL_NAMES",
+      "MAX_PRECEDING_STEPS"
+    ],
+    "packages/fluxiq/src/runtime/llm/unusable-decision.ts": [
+      "UNKNOWN_TOOL_MAX_IDS"
+    ],
+    "packages/fluxiq/src/runtime/models/failures/reply-account.ts": [
+      "MOST_MISSES"
+    ],
+    "packages/fluxiq/src/runtime/result-verification/cited-yes/citation-refuted.ts": [
+      "SAID_MAX"
+    ],
+    "packages/fluxiq/src/runtime/router-runtime/router-runtime.ts": [
+      "MAX_RECORDED_EVALUATIONS"
+    ],
+    "packages/fluxiq/src/runtime/loop-limits/flow-bootstrap-stops-bytes.ts": [
+      "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_STOPS_BYTES_MAX"
+    ]
+  },
+  "entries": {
+    "packages/fluxiq/src/client-gateway/service/sessions.ts": {
+      "MAX_UNOWNED_ENDED_SESSIONS": {
+        "class": "safety",
+        "reason": "resource bound against a peer that connects again and again: how many ended sessions nobody owns (never paired, scoped, superseded by the client's newer session, or whose trust is over) are kept to be read; none can be sent to or heard from, and a dropped id is still refused as disconnected. An ended session its client still owns is never dropped by a count"
+      },
+      "PRUNED_ID_MEMORY": {
+        "class": "safety",
+        "reason": "resource bound on how many dropped session ids are told apart as disconnected; a forgotten id is refused all the same, as unknown"
+      }
+    }
+  }
+}
