@@ -1,15 +1,35 @@
 # FluxNode-Only Plan
 
 Status: Active
-Status detail: Phases A, B and C (provider-free) done and merged 2026-12-01 (t1114); follow-ups next (t1125), then phase D docs, phase E settings and the live check after t1109. The user, 2026-11-30: "just dont cut corners. Get it done even if it takes a bit longer. Use subagents", so completeness and proof come before the clock.
+Status detail: Paused 2026-12-03 at the user's word (credits). Phases A to C done and merged (t1114); t1138, t1131, t1134, t1140 and t1142 are in flight, all committed on their local branches. Read "Paused: resume here" first.
 Created: 2026-11-30
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 Owner: Senior supervisor agent
 Scope: Make FluxNode runs the only way any client uses FluxIQ Core: the chat UI package becomes a FluxNode wrapper every client uses, the extension's chat creates FluxNode runs, every other entry into the build and run engine goes, runtime selection picks the environment, and a structure rule keeps it that way.
 Paired document: ../!FluxIQ/docs/working/fluxnode-only-plan.md (t1114)
 Related: [environment-definition-plan.md](./environment-definition-plan.md) (phase 2 carried this before the hard rule; its path map is the starting point), [full-page-model-input-plan.md](./full-page-model-input-plan.md)
 
 ## Current State
+
+### Paused: resume here (2026-12-03, 18:00)
+
+The user: "stop all agents you can for now, we're almost out of credits ill have to reset ... make sure its all written down. Then we'll remvoe the fable usage completely". Every agent is stopped, the heavy gate is empty, and nothing is uncommitted. **No agent uses Fable any more.** Nothing below is pushed except `dev` (Core 1c6a11082, downstream at this commit). The user's order is unchanged: the four points under "MVP cut" below, then recording in the SDK, then the rest.
+
+All trees are under `C:/Users/osrs_/FluxStuff/fxwork/<task>/{!FluxIQ,!FluxIQWebExtension}`. Held reports are in `C:/Users/osrs_/FluxStuff/fxwork/held-security/` (never commit or push their contents). Every heavy step goes through `fxwork/.heavy-slots/heavy-slot.mjs`, never around it.
+
+| Task | State (local commit) | What is left, in order |
+| --- | --- | --- |
+| **t1138** FluxNode follow-ups | All items coded; acceptance part-way (Core a66279986, downstream 02a16e82d; `dev` merged in) | Re-run the two edited tests (`contracts task-attempt.test.ts:158`, websocket `client-id.test.ts` typecheck). Trace `provider-retry/tests/stalled-provider.test.ts` (red once, its code unchanged on the branch: run it alone, then on `dev`). Then the downstream acceptance. Exact commands: its tree's `docs/working/fluxnode-only-plan/reports/t1138-supervisor.md`. Then the lead verifies, bumps, merges, pushes both |
+| **t1131** no fixed limits | Re-reviewed (fix first); R1 to R4 all written (Core 205f33032, downstream 512b1c68d; unpushed) | The remaining checks in `held-security/t1131-fix2-R1.md`, `-R3.md`, `-R4.md` (each lists exact next commands; R4's fix-taken-out runs never ran; R3's audit; R1's and R4's downstream checks). Accept or revert the few files outside their parts each report names. Short check of N1 and B-1 only. Then `docs:reference`, `structure:baseline`, version bumps (contracts, sdk, fluxiq, ui-components, websocket), merge `dev`, finish, push |
+| **t1134** environment support | Second round done and `dev` merged (Core fdf7816f0, downstream at its branch head; unpushed). Lead's checks: builds and five typechecks pass, contracts 1,458 tests, websocket tests pass; fluxiq tests not run. Re-reviewed: fix first | Fix round 3, not started: brief `held-security/t1134-fix3-brief.md` (decisions made). Then the short check it names, `held-security/t1134-verify.sh` steps (Core tests A and B, audits, domain check and tests, proof), ledger, merge, push |
+| **t1142** client reconnect mid-run | Branch holds t1134. Design chosen, half the code written, nothing compiled (Core 1f4fb850b, downstream 4b7707b08) | Its report (`environment-definition-plan/reports/t1142-client-reconnect.md`, in its tree) has the design, file state and five ordered steps. Lead's answers: `trace-tap` and `trace-state/recorded-calls.ts`, `engine.ts` are accepted as owned; "not covered at that point" gets its home in `offline-trial/state/evidence-result.ts` with `recording-result.ts`, as a reason of its own. The held question in `held-security/t1142.md` is answered first |
+| **t1140** any-environment proof | Harness works (`scripts/any-environment/run.mjs`); six made-up programs written (home hub run; records, phone, orders, field, commands written, see reports for what ran) | Reports `environment-definition-plan/reports/t1140-supervisor.md` and `reports/t1140/*.md` in its tree. Next: merge t1134, finish the situations and the recording situation, then `--all --model simulated` on merged code; product defects found go to fixes; only then real-model runs, by the lead, one task at a time, each read before the next (user: "ONLY IF YOU CAREFULLY MONITOR WHATS HAPPENING") |
+
+**Known clash:** t1138 and t1131 both add a migration numbered 0045 (`0045_flow_recordings_way`, `0045_gateway_command_runs_v...`). The one that merges second becomes 0046. Both also edit `answer-first/attempt/*`; t1131 and t1134 both edit `act-record/*` and `identity/match/indexed.ts`.
+
+**Merge order:** t1138, t1131, t1134, t1142, then t1140's proof on the merged code, then one full sweep and `main`. After each Core merge: `pnpm task sync-core`. Also open: the `access-layers.ts` comment in contracts still says "awaiting the user's answer" (decided 2026-12-03); t1139 (real-site Lab) stays parked, backed up at `refs/backup/t1139`.
+
+**Left out on purpose:** one processing declaration on a task that declares no outputs (one extra model call, not a failure).
 
 - **User's decisions (2026-12-03), answering the lead's open questions:** "For your waiting on you points, for points 1 and 2 do your recommended. For 3 idk we'll figure it out later".
   - Access settings: Core's default, the self-host file and the panel only (settings-plan, Open Questions 1).
