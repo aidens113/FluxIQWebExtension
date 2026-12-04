@@ -24,7 +24,7 @@
 // vouches that a command never reached it only for a session its own storage
 // recorded: session storage is emptied when the browser closes, so an emptied
 // or new area vouches for nothing, and a command on any other session is
-// answered `unknown`, with whether its act can be lasting. A session on which
+// answered `unknown`, which Core settles by looking. A session on which
 // a command could not be recorded is no longer vouched for either.
 
 import {

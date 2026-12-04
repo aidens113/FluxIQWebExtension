@@ -133,7 +133,7 @@ test("unknown: a record an earlier worker left without a result", async () => {
   const area = sessionArea();
   await harness(area).reconciliation.begin(begun, { tabId: 3 });
   const after = harness(area);
-  assert.deepEqual(await ask(after, "cmd-press"), { commandId: "cmd-press", state: "unknown", lasting: true });
+  assert.deepEqual(await ask(after, "cmd-press"), { commandId: "cmd-press", state: "unknown" });
 });
 
 test("unknown, never not_seen: a command an earlier worker received and answered, whose result this worker no longer holds", async () => {
@@ -142,7 +142,7 @@ test("unknown, never not_seen: a command an earlier worker received and answered
   await before.reconciliation.begin(begun, { tabId: 3 });
   await sendResult(before);
   const after = harness(area);
-  assert.deepEqual(await ask(after, "cmd-press"), { commandId: "cmd-press", state: "unknown", lasting: true });
+  assert.deepEqual(await ask(after, "cmd-press"), { commandId: "cmd-press", state: "unknown" });
 });
 
 test("retired: once Core says a command is settled for good, the browser forgets exactly that one", async () => {
@@ -161,8 +161,7 @@ test("retired: once Core says a command is settled for good, the browser forgets
 test("a browser without session storage never answers not_seen for a command sent before its worker started", async () => {
   const h = harness(clientGatewayMemoryArea());
   await h.channel.handleMessage({ id: "m-ping", type: "server.ping", protocolVersion: "0.1", timestamp: 1, sessionId: "session-now", payload: { nonce: "n" } } as ClientGatewayServerMessage);
-  assert.deepEqual(await ask(h, "cmd-old", { sessionId: "session-before", actionType: "web.dom.type", parameters: { text: "x" } }), { commandId: "cmd-old", state: "unknown", lasting: false });
-  assert.deepEqual(await ask(h, "cmd-old-submit", { sessionId: "session-before", actionType: "web.dom.type", parameters: { text: "x", submit: true } }), { commandId: "cmd-old-submit", state: "unknown", lasting: true });
+  assert.deepEqual(await ask(h, "cmd-old", { sessionId: "session-before" }), { commandId: "cmd-old", state: "unknown" });
   assert.deepEqual(await ask(h, "cmd-bare"), { commandId: "cmd-bare", state: "unknown" });
   assert.deepEqual(await ask(h, "cmd-new", { sessionId: "session-now" }), { commandId: "cmd-new", state: "not_seen" });
 });
@@ -170,10 +169,10 @@ test("a browser without session storage never answers not_seen for a command sen
 test("a browser restart empties the area, and a lasting act on the earlier session is then answered unknown, never not_seen", async () => {
   const before = harness(sessionArea());
   await holdSession(before, "session-before");
-  assert.deepEqual(await ask(before, "cmd-send", { sessionId: "session-before", actionType: "web.dom.click" }), { commandId: "cmd-send", state: "not_seen" }, "while its area holds the session, it vouches");
+  assert.deepEqual(await ask(before, "cmd-send", { sessionId: "session-before" }), { commandId: "cmd-send", state: "not_seen" }, "while its area holds the session, it vouches");
   const after = harness(sessionArea());
   await holdSession(after, "session-after");
-  assert.deepEqual(await ask(after, "cmd-send", { sessionId: "session-before", actionType: "web.dom.click" }), { commandId: "cmd-send", state: "unknown", lasting: true });
+  assert.deepEqual(await ask(after, "cmd-send", { sessionId: "session-before" }), { commandId: "cmd-send", state: "unknown" });
   assert.deepEqual(await ask(after, "cmd-new", { sessionId: "session-after" }), { commandId: "cmd-new", state: "not_seen" }, "and still vouches for the session it recorded itself");
 });
 

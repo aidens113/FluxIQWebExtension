@@ -531,17 +531,15 @@ How far the browser vouches. Each session the channel holds is recorded in the s
 area as the received marks, one key per session, and the browser answers `not_seen` only for a
 command sent on a session that area recorded. `chrome.storage.session` is emptied when the
 browser closes, so after a restart the area vouches for nothing it did not record itself: a
-question about an earlier session is answered `unknown`, with `lasting` from the domain's
-committing rule. A session on which a command could not be recorded before it was carried out is
+question about an earlier session is answered `unknown`. A session on which a command could not be recorded before it was carried out is
 no longer vouched for, in memory at once and in storage by removing its record. The channel ends
 a session when its socket stops being connected or another session replaces it; the record stays
 until a declaration lets it go. A browser without session storage (Firefox before 115) keeps all
 of this in Core's memory area: a repeated id is still answered, but a worker that stops takes its
 records with it, and the next worker vouches only for the sessions it holds itself
-(`in-flight/record-area.ts`). Core settles `unknown` with `lasting: false` as a retryable failure that did nothing
-(`client_gateway.command_unknown_not_lasting`); the output dispatcher reads that result as an
-interrupted act (`client/interrupted-action/dispatch-reading.ts`), and a typed submit, or any act
-the domain counts as committing, stays `unknown` whatever Core said. The client declares the behaviour as
+(`in-flight/record-area.ts`). Core asks by the command id and the session alone, and an `unknown`
+answer is `unknown` to Core whether the act can last or not: Core never makes it again blindly and
+settles it by looking at the page after it. The client declares the behaviour as
 `web.actions.reconcile` version 1 (`domain/src/runtime/capabilities.ts`).
 
 The record comes first. The channel carries out a command only once `reconciliation.begin` has

@@ -37,7 +37,7 @@ test("a press is recorded as committing, under the key earlier builds used, with
   await w.reconciliation.placed("cmd-press", { tabId: 9, documentId: "doc-9-0" });
   const items = await area.get(null);
   assert.deepEqual(items["fluxiq.inFlight.cmd-press"], { commandId: "cmd-press", actionType: "web.dom.click", committing: true, startedAt: 500, place: { tabId: 9, documentId: "doc-9-0" } });
-  assert.deepEqual(items["fluxiq.commandSeen.cmd-press"], { at: 500, committing: true }, "and the id is remembered as received, with whether its act can last");
+  assert.deepEqual(items["fluxiq.commandSeen.cmd-press"], { at: 500 }, "and the id is remembered as received");
 });
 
 test("a typing that submits commits, one that does not sets a state, and the typed value is never kept", async () => {
