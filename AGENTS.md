@@ -577,7 +577,13 @@ a task that cannot finish within it is a product defect to fix at its cause
 limit. Before any live run, every known defect it would hit is fixed and
 proven offline. The same day: "make sure that llm prompt caching is actuallly
 working properly", so every live run's report states each call's cache read and
-written.
+written. And: "caching and all this other stuff needs to work as part of fluxiq
+CORE. The user shouldnt have to worry about any of this." Prompt caching, the
+purse and its accounting, and keeping a request's cached part stable are Core's
+job on every path that calls a model, for every client and provider, with
+nothing for a person, a developer or a client to set. A test harness or client
+passes a key and a model name and uses Core's own model setup, so it tests what
+a developer gets.
 
 The browser testing facility is downstream web-automation infrastructure. Keep
 scenario manifests, fixture websites, Playwright/browser drivers, extension
