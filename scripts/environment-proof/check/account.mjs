@@ -27,11 +27,13 @@ export function accountFor(page) {
   const read = { first: linesById(page.text), later: linesById(page.more.join("\n")) };
   const nodeFor = (element) => nodes.get((page.carrier.get(element) ?? element).handle);
   const place = (expected, says) => placeOf(expected, nodeFor(expected.element), page, read, says);
-  const unread = { first: spokenBy(read.first), later: spokenBy(read.later) };
+  const addresses = new Map([...page.ids].map(([node, id]) => [id, node.attributes.link]));
+  const saidOn = (line, id) => wordsOnLine(line, addresses.get(id));
+  const unread = { first: spokenBy(read.first, saidOn), later: spokenBy(read.later, saidOn) };
   const longestFirst = [...expectedTexts(page.tree)].sort((a, b) => b.words.length - a.words.length);
   return {
     texts: longestFirst.map((expected) => place(expected, (where, id) => takeWords(unread[where].get(id), expected.words))),
-    authored: expectedAuthoredWords(page.tree).map((expected) => place(expected, (where, id) => (read[where].get(id) ?? []).some((line) => wordsOnLine(line).some((words) => normalizedWords(words) === expected.words)))),
+    authored: expectedAuthoredWords(page.tree).map((expected) => place(expected, (where, id) => (read[where].get(id) ?? []).some((line) => saidOn(line, id).some((words) => normalizedWords(words) === expected.words)))),
     controls: expectedControls(page.tree).map((element) => placeOfControl(element, nodeFor(element), page.ids, read))
   };
 }
@@ -62,8 +64,8 @@ function placeOfControl(element, node, ids, read) {
 }
 
 /** Each id's words, once per line. */
-function spokenBy(lines) {
-  return new Map([...lines].map(([id, all]) => [id, all.flatMap(wordsOnLine)]));
+function spokenBy(lines, saidOn) {
+  return new Map([...lines].map(([id, all]) => [id, all.flatMap((line) => saidOn(line, id))]));
 }
 
 /** Takes one saying of the words out of what is left of a line's, and whether there was one. */

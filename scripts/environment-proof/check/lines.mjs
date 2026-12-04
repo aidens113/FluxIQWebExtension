@@ -17,7 +17,16 @@ export function linesById(text) {
   return lines;
 }
 
-/** The words a line says of its own node, each value apart, as they read once unescaped. */
-export function wordsOnLine(line) {
-  return [...line.matchAll(QUOTED)].filter(([, name]) => !ELSEWHERE.has(name)).map(([, , quoted]) => JSON.parse(quoted));
+/**
+ * The words a line says of its own node, each value apart, as they read once
+ * unescaped. An address the line leads to is no words: it is quoted too when it
+ * is more than one plain word, after the words.
+ *
+ * @param {string} line
+ * @param {unknown} [address] what the line's node leads to
+ */
+export function wordsOnLine(line, address) {
+  const words = [...line.matchAll(QUOTED)].filter(([, name]) => !ELSEWHERE.has(name)).map(([, name, quoted]) => ({ name, said: JSON.parse(quoted) }));
+  const led = words.findLastIndex(({ name, said }) => name === undefined && said === address);
+  return words.filter((_, index) => index !== led).map(({ said }) => said);
 }

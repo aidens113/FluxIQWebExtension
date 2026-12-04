@@ -19,6 +19,11 @@ export function proofReport(pages) {
     table(["page", "lines", "indents", "ids", "actions", "words, kinds, links and states"], pages.map(({ page, proof: { spent } }) => [page, spent.lines, spent.indents, spent.ids, spent.actions, spent.rest])),
     "Identity (one page's ids: shared by two nodes, changed when the page is reported again, changed in another run under the same key)",
     table(["page", "nodes", "shared", "changed again", "changed in another run", "ms to name it again"], pages.map(({ page, proof: { identity } }) => [page, identity.nodes, identity.shared, identity.changedAgain, identity.changedInAnotherRun, identity.again])),
+    "Request (the view in a packed and projected decision and judgement, with instructions and a person's words made of every value the page hides)",
+    table(
+      ["page", "hidden values written into the instructions", "view lines missing", "view as first rendered", "requests the projection changed", "withheld marks added", "instructions whole", "person's words whole"],
+      pages.map(({ page, proof: { request } }) => [page, request.hiddenWords, request.missingLines.length, yes(request.sameAsFirstView), request.changed, request.withheld, yes(request.instructions), yes(request.person)])
+    ),
     "Left out by the capture itself, so proven nowhere here: elements not drawn, and frames it could not read",
     table(["page", "elements not drawn", "frames not read"], pages.map(({ page, capture }) => [page, capture.coverage.hiddenElements, capture.coverage.inaccessibleFrames])),
     ...pages.flatMap(({ page, proof }) => notShown(page, proof)),
@@ -46,4 +51,5 @@ function overAllowance(page, { sizes, allowance, runs }) {
 }
 
 const sized = ({ characters, coreEstimate }) => `${characters} / ${coreEstimate}`;
+const yes = (held) => (held ? "yes" : "no");
 const percent = (value, of) => `${Math.round((value / of) * 100)}%`;

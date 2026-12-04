@@ -4,8 +4,11 @@
 //
 // Each page's recorded DOM tree becomes the environment view its client would
 // send, Core names and renders it, and everything the recording holds is found in
-// what the model would read, or listed. Exits 1 when a text, an authored word or
-// a control is missing, or an id is shared or changes. Reads only; `--out` also
+// what the model would read, or listed. The view is then put into a whole request
+// as Core packs and projects it, beside instructions and a person's words made of
+// the page's own hidden values. Exits 1 when a text, an authored word or a control
+// is missing, an id is shared or changes, or a request says anything less or
+// other than what went into it. Reads only; `--out` also
 // writes each page's rendered text there, to be read.
 
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
@@ -13,6 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { readCapture } from "./capture-tree.mjs";
+import { requestWhole } from "./check/request.mjs";
 import { loadCore } from "./load-core.mjs";
 import { provePage } from "./prove-page.mjs";
 import { missingFrom, proofReport } from "./report.mjs";
@@ -29,13 +33,13 @@ for (const page of await recordedPages(values.pages)) {
   const directory = path.join(values.pages, page);
   const capture = await readCapture(directory);
   const recorded = Object.fromEntries(await Promise.all(RENDERINGS.map(async (name) => [name, await readFile(path.join(directory, `${name}.txt`), "utf8")])));
-  pages.push({ page, capture, proof: provePage(core, capture, recorded) });
+  pages.push({ page, capture, proof: await provePage(core, capture, recorded) });
 }
 if (pages.length === 0) throw new Error(`No recorded page (a directory with a capture.json) in ${values.pages}`);
 if (values.out !== undefined) await writeTexts(values.out);
 
 console.log(`Core: ${values.core}\n\n${proofReport(pages)}`);
-const broken = pages.filter(({ proof }) => missingFrom(proof).length > 0 || proof.identity.shared > 0 || proof.identity.changedAgain > 0 || proof.identity.changedInAnotherRun > 0);
+const broken = pages.filter(({ proof }) => missingFrom(proof).length > 0 || proof.identity.shared > 0 || proof.identity.changedAgain > 0 || proof.identity.changedInAnotherRun > 0 || !requestWhole(proof.request));
 if (broken.length > 0) {
   console.error(`\nNot proven: ${broken.map(({ page }) => page).join(", ")}`);
   process.exitCode = 1;
