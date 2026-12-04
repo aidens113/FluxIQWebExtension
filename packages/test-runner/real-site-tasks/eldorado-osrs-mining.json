@@ -1,0 +1,15 @@
+{
+  "taskId": "eldorado-osrs-mining",
+  "instruction": "Go to eldorado.gg. Go to OSRS accounts. Search for mining accounts. Make a flow that returns all mining accounts where mining lvl is > 30 and return a list of up to 10 pages of results. Just use regex text search if you can in the processing layer.",
+  "startUrl": "https://www.eldorado.gg/",
+  "expect": [
+    "The answer lists accounts from eldorado.gg's OSRS accounts section found by searching for mining accounts, and nothing from another game or section.",
+    "Every listed account shows a mining level strictly greater than 30 on the site; an account at exactly 30 or below, or with no mining level shown, is wrong.",
+    "Results come from the first page of the search and the pages after it, up to ten pages. A reviewer opens the same search and checks that no page in that range was skipped and no listing from a later page was added.",
+    "The instruction does not say which columns to show or in what order. A reasonable answer shows at least the listing title (or account name), the mining level and the price; a reviewer accepts any such choice but the answer must say what it shows.",
+    "The instruction does not say whether a search may return fewer than ten pages. If the site runs out of pages first, the answer must say so rather than invent rows.",
+    "The listings change by the hour, so the reviewer judges the answer against the site as it stood during the run, not a fixed list. No total for the whole site may be claimed.",
+    "The site is only read: no purchase, sign-in, chat with a seller or any other lasting act."
+  ],
+  "readOnly": true
+}

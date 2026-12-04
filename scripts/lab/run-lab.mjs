@@ -77,7 +77,7 @@ if (args[0] === "flow-chart") {
 
 const interactive = args[0] === "interactive";
 /** The commands that open a run; each gets the run watcher. */
-const WATCHED_COMMANDS = new Set(["attempt", "run"]);
+const WATCHED_COMMANDS = new Set(["attempt", "real-attempt", "run"]);
 const paths = resolveLabInstancePaths(process.env);
 const instanced = paths.instance !== null;
 

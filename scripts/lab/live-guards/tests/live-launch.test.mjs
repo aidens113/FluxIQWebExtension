@@ -1,6 +1,9 @@
 // Which invocations are guarded, and the instance and task they are ledgered under.
 
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { describeLiveLaunch } from "../index.mjs";
 
@@ -53,4 +56,17 @@ test("a launch names the provider and exact model it resolves to: the flags, els
   assert.deepEqual(of(["--llm-provider", "anthropic", "--llm-model", "claude-sonnet-5-5"]), ["anthropic", "claude-sonnet-5-5"]);
   // The Lab's own environment never picks a model.
   assert.deepEqual(of([], { FLUXIQ_LLM_DEFAULT_MODEL: "deepseek-flash" }), ["anthropic", "claude-haiku-5-5"]);
+});
+
+test("a live real-attempt is ledgered as real-site/<task id>, the name its run record gives it, and a dry run is not guarded", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "real-launch-"));
+  try {
+    const file = path.join(directory, "task.json");
+    await writeFile(file, JSON.stringify({ taskId: "some-task" }));
+    const args = ["real-attempt", "--task-file", file, ...identity];
+    assert.deepEqual(describeLiveLaunch(args, {}), { instance: "default", scenarioId: "real-site", task: "real-site/some-task", authoringMode: "answer-first", provider: "deepseek", model: "deepseek-flash" });
+    assert.equal(describeLiveLaunch([...args, "--dry-run"], {}), null);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
