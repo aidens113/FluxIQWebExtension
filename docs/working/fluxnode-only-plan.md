@@ -11,6 +11,15 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 
 ## Current State
 
+- **User's decisions (2026-12-03), answering the lead's open questions:** "For your waiting on you points, for points 1 and 2 do your recommended. For 3 idk we'll figure it out later".
+  - Access settings: Core's default, the self-host file and the panel only (settings-plan, Open Questions 1).
+  - A local engine's command line may add a model key and approve a client, local only, never on a hosted server. Own paired task once t1138 (one `fluxiq` command) is merged; it closes t1136's open question 3.
+  - Publishing to npm: not decided, later. Nothing is published until the user says so.
+- **MVP cut (user, 2026-12-03):** "we're nearing the limit of claude credits so we need to get this working. Whats actually critical for this MVP, whats just extra"; then "To be clear i need fluxnodes to work for "any" environment now"; and, on testing, "I thought we already had a functioning lab system?". The credits meant are the ones the agents run on.
+  - **Critical:** t1138, t1131 and t1134 (FluxNodes for any environment) finished, re-reviewed and merged; the Lab opening real sites (t1139, slim, replaces t1109) and reviewed runs from the extension chat with three later attempts each; a made-up non-web client proven live; fixes for what those show; one full sweep and `main`.
+  - **After that (lead's cut, not the user's words):** the web extension moved onto `defineEnvironment` and environment phases 3 and 4, settings E4 to E10, local command-line keys and clients, the data-processing tools for the model, hosted, npm, the chat UI phase beyond what blocks a person.
+- **Recording a task belongs in the SDK, right after the four critical points (user, 2026-12-03):** asked "is recording tasks part of fluxnodes already?", and told it is only partly there: "that needs to get added to sdk right after most critical points are done". Missing, read from the code and not yet run: `createEnvironmentClient` ignores the server's start and stop and sends recorded acts with no recording id; `@fluxiq/sdk` cannot start, stop, describe or pass a recording to a run; and turning a recording into a Flow is an Automation Studio path, not a FluxNode run. Built before E4 to E10; t1140 carries a recording situation that shows which pieces fail.
+
 - **The user's hard rule (2026-11-30), in both AGENTS.md files and the FluxIQ family lessons:** "FLUXNODES ARE THE ONLY WAY TO USE FLUXIQ CORE PERIOD. Clients simply wrap that, there is NO alternative pathway." "All clients share the same unified sdk core system which is fluxnodes. Doestn matter what type of client." "Regarding the chat widget stuff, that should be a WRAPPER for fluxnodes that also has all the UI components for chat in ts so other clients can use that same ui componenets package wrapper thing. Check out where we are with that, you might need to audit it." And on the path map's findings: "yeah ok that needs to get sorted today then."
 - **Starting point (path map, verified by the lead; detail in environment-definition-plan Current State):**
   - The chat (`flow-bootstrap-requests/generate.ts:132`) and the FluxNode runner (`fluxnode/run-fluxnode.ts`) are the only two production callers of `generateFlowBootstrapAdaptation`, the default Answer First entry.
@@ -328,3 +337,14 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
   - `test-domain.mjs ten-scenario-offline-proof toggle-offline-proof judged-lasting-act` -> "# pass 4": explore 4, offline engine 0, replay 0, imported replay 0, and `alreadySavedReplay` `{"status":"achieved","path":"replayed","modelCalls":0}` (was `stopped`, 1).
 - Not verified: a live extension or browser, any live model run, a panel view of a run waiting for secrets, a Core restart mid-attempt for the before page.
 - Follow-up: round 3 (t1138). Also open: `@fluxiq/ui-components` shows the wrong words for a wait for secrets, and the chat and panel have nowhere to give them.
+
+### 2026-12-03 - The README's example is a very simple website (t1141)
+- Owner: worker t1141-readme (Fable, the user's choice for this session); lead (brief, review of the README and guides, verification). Brief and report: `fluxnode-only-plan/{briefs,reports}/t1141-readme*.md`.
+- Changed: Core `README.md`, `docs/fluxnodes/**` (quick start files are now `shop.mjs`, `shop-client.mjs`, `buy-mug.mjs`, `run.mjs`, `check-shop.mjs`), the lists that named a kiosk, the package READMEs, `readme-quick-start{,-project}` tests; both `AGENTS.md` files carry the user's words.
+- Why: the user (2026-12-03): "There are some weird things like in the first graph it shows "a kiosk, app". Just put like "website, app, etc"", "Nobody knows what a kiosk really means in this context ... rewrite the kiosk example to seomthing more relatable. EG a very simple website. Exact same way you did with the kiosk".
+- Validation: lead, in the task's trees, through the heavy gate.
+  - `vitest-groups.mjs --groups=real-sql src/tests/readme-quick-start.test.ts` -> "1 passed (1)", 4 tests (explored 5 calls, replayed 0).
+  - Core `structure-audit.mjs` -> "passed (459 warning(s), 1325 baselined)"; downstream -> "passed (243 warning(s), 524 baselined)".
+  - Worker: `check-docs.mjs` -> "blocks checked: 77", "typecheck: PASS"; `check-links.mjs` -> "links checked: 451; broken: 1" (`docs/architecture/package-boundaries.md:595`, older).
+- Not verified: the quick start by hand in a real panel; the PowerShell lines; a real model on the shop (t1140 does real models).
+- Follow-up: `docs/architecture/environments.md:358` holds a `ts` fragment that does not parse and stops the docs checker (t1134 edits that file); `CONTRIBUTING.md:9` still says kiosk.
