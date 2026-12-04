@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { captured } from "./host/captured";
+import { IN_RUN } from "./host/in-run";
 import type { OutputDispatchResult } from "fluxiq";
 import type { JsonObject } from "fluxiq/core";
 import type { AutomationStudioHostStateSnapshotRef, AutomationStudioUnboundTargetReacquireRequest } from "fluxiq/runtime/automation-host";
@@ -26,6 +27,7 @@ function snapshotAt(url: string): JsonObject {
 /** A browser on `start`; a navigation moves it unless `refuse` is set, and every command is recorded. */
 function browser(start: string, refuse = false) {
   let at = start;
+  let unreadable = false;
   const sent: Array<{ outputId: string; payload: JsonObject }> = [];
   const gateway: WebAutomationHostRuntimeGateway = {
     dispatch: async (request) => {
@@ -35,10 +37,11 @@ function browser(start: string, refuse = false) {
         at = String(request.payload.url);
         return { ok: true, outputId: request.outputId, payload: {} };
       }
+      if (unreadable) return { ok: false, outputId: request.outputId, error: "unreadable" };
       return { outputId: request.outputId, ...snapshotAt(at) } as OutputDispatchResult<JsonObject>;
     }
   };
-  return { gateway, sent, moveTo: (url: string) => { at = url; } };
+  return { gateway, sent, moveTo: (url: string) => { at = url; }, refuseReads: (refused: boolean) => { unreadable = refused; } };
 }
 
 const read = { id: "read", definitionId: READ_NODE_ID, parameterValues: { extractList: { dedupe: { by: ["link"] } } } };
@@ -92,7 +95,7 @@ function identityNode(parameters: JsonObject = {}) {
 
 function identityRequest(beforeAction: AutomationStudioHostStateSnapshotRef | undefined, node = identityNode(), parameters: JsonObject = node.parameterValues): AutomationStudioUnboundTargetReacquireRequest {
   return {
-    node, parameters,
+    ...IN_RUN, node, parameters,
     refresh: { container: "node", definitionId: CLICK_NODE_ID, definitionVersion: "1", parameterIds: ["selector", "element"], removableParameterIds: ["selector", "element"] },
     previousAttempt: { attemptId: "apply.attempt.1", ...(beforeAction === undefined ? {} : { beforeAction }) },
     failure: { category: "target_not_found", code: "web.target.not_found", retryable: true, effect: "unacted" }
@@ -100,7 +103,7 @@ function identityRequest(beforeAction: AutomationStudioHostStateSnapshotRef | un
 }
 
 async function identityBefore(boundary: ReturnType<typeof createWebAutomationHostRuntime>, node = identityNode()) {
-  return captured(boundary, { node, attemptId: "apply.attempt.1", inputs: {}, point: "before_action" });
+  return captured(boundary, { ...IN_RUN, node, attemptId: "apply.attempt.1", inputs: {}, point: "before_action" });
 }
 
 test("native identity recovery uses the actual prior session/tab/frame and returns only selector and element sets", async () => {
@@ -216,11 +219,12 @@ test("unknown, failed and partial child provenance cannot be inferred from an un
 test("a reused top ref preserves top provenance and obtains a fresh child prior for the current attempt", async () => {
   const page = identityBrowser();
   const boundary = createWebAutomationHostRuntime(page.gateway);
-  const ended = await captured(boundary, { node: identityNode(), attemptId: "previous.attempt", inputs: {}, point: "after_action" });
+  await captured(boundary, { ...IN_RUN, node: identityNode(), attemptId: "previous.attempt", inputs: {}, point: "before_action" });
+  const ended = await captured(boundary, { ...IN_RUN, node: identityNode(), attemptId: "previous.attempt", inputs: {}, point: "after_action" });
   const node = identityNode({ browserFrameId: 4, browserFrameUrlPath: "/editor" });
-  const before = await captured(boundary, { node, attemptId: "apply.attempt.1", inputs: {}, point: "before_action", previousStateRef: ended });
+  const before = await captured(boundary, { ...IN_RUN, node, attemptId: "apply.attempt.1", inputs: {}, point: "before_action", previousStateRef: ended });
   assert.equal(before, ended);
-  assert.equal(page.sent.length, 2, "reuse saves the top read while retaining the actual child read");
+  assert.equal(page.sent.length, 3, "reuse saves the top read while retaining the actual child read");
   assert.equal(before.summary?.documentTimeOrigin, 10);
   assert.equal((await boundary.reacquireUnboundTarget!(identityRequest(before, node))).outcome, "found");
 });
@@ -326,28 +330,49 @@ test("reacquireTarget finds a pass's row by the read's declared identity", async
 test("returnToSourcePlace stays when the page is where the source ran, and says so without moving", async () => {
   const page = browser(FEED);
   const boundary = createWebAutomationHostRuntime(page.gateway);
-  await captured(boundary, { node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "before_action" });
-  assert.equal(await boundary.returnToSourcePlace!({ node: like, source: read, sourceAttempt }), "same_place");
+  await captured(boundary, { ...IN_RUN, node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "before_action" });
+  assert.equal(await boundary.returnToSourcePlace!({ ...IN_RUN, node: like, source: read, sourceAttempt }), "same_place");
   assert.equal(page.sent.filter((command) => command.outputId === "web.browser.navigate").length, 0);
 });
 
 test("returnToSourcePlace navigates back to the recorded location when the page moved", async () => {
   const page = browser(FEED);
   const boundary = createWebAutomationHostRuntime(page.gateway);
-  await captured(boundary, { node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "before_action" });
+  await captured(boundary, { ...IN_RUN, node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "before_action" });
   // A later capture of the same attempt on another page does not move where it ran.
   page.moveTo(PROFILE);
-  await captured(boundary, { node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "after_action" });
-  assert.equal(await boundary.returnToSourcePlace!({ node: like, source: read, sourceAttempt }), "returned");
+  await captured(boundary, { ...IN_RUN, node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "after_action" });
+  // Nor do the many steps after it, however many.
+  for (let index = 1; index <= 100; index += 1) await captured(boundary, { ...IN_RUN, node: like, attemptId: `like.attempt.${index}`, inputs: {}, point: "before_action" });
+  assert.equal(await boundary.returnToSourcePlace!({ ...IN_RUN, node: like, source: read, sourceAttempt }), "returned");
   assert.deepEqual(page.sent.at(-1), { outputId: "web.browser.navigate", payload: { url: FEED } });
+});
+
+test("t1131 finding 21: a run's attempt has its own place, never that of another run's attempt of the same id", async () => {
+  const page = browser(PROFILE);
+  const boundary = createWebAutomationHostRuntime(page.gateway);
+  const first = await captured(boundary, { ...IN_RUN, node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "before_action" });
+  page.moveTo(FEED);
+  // The second run's read found the page it began on unreadable, so only its later capture says where it is.
+  const secondRun = { ...IN_RUN, runId: "run.2" };
+  const step = { ...secondRun, attemptId: sourceAttempt.attemptId, inputs: {}, point: "before_action" } as const;
+  const navigate = { id: "read", definitionId: webAutomationOutputNodeId("web.browser.navigate"), parameterValues: {} };
+  page.refuseReads(true);
+  assert.deepEqual(await boundary.captureStateSnapshot!({ ...step, node: navigate }), { kind: "unavailable", reason: "page_left_by_navigation" });
+  page.refuseReads(false);
+  const second = await captured(boundary, { ...secondRun, node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "after_action" });
+  assert.equal(await boundary.returnToSourcePlace!({ ...secondRun, node: like, source: read, sourceAttempt }), "same_place");
+  assert.equal(await boundary.returnToSourcePlace!({ ...IN_RUN, node: like, source: read, sourceAttempt }), "returned");
+  assert.equal(page.sent.at(-1)?.payload.url, PROFILE, "the first run's read ran there");
+  assert.notEqual(first.from?.location, second.from?.location);
 });
 
 test("returnToSourcePlace is unavailable when the move fails, and same_place with nothing recorded", async () => {
   const page = browser(FEED, true);
   const boundary = createWebAutomationHostRuntime(page.gateway);
-  await captured(boundary, { node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "before_action" });
+  await captured(boundary, { ...IN_RUN, node: read, attemptId: sourceAttempt.attemptId, inputs: {}, point: "before_action" });
   page.moveTo(PROFILE);
-  assert.equal(await boundary.returnToSourcePlace!({ node: like, source: read, sourceAttempt }), "unavailable");
-  assert.equal(await boundary.returnToSourcePlace!({ node: like, source: read, sourceAttempt: { ...sourceAttempt, attemptId: "other.attempt.1" } }), "same_place");
-  assert.equal(await boundary.returnToSourcePlace!({ node: like, source: read }), "same_place");
+  assert.equal(await boundary.returnToSourcePlace!({ ...IN_RUN, node: like, source: read, sourceAttempt }), "unavailable");
+  assert.equal(await boundary.returnToSourcePlace!({ ...IN_RUN, node: like, source: read, sourceAttempt: { ...sourceAttempt, attemptId: "other.attempt.1" } }), "same_place");
+  assert.equal(await boundary.returnToSourcePlace!({ ...IN_RUN, node: like, source: read }), "same_place");
 });

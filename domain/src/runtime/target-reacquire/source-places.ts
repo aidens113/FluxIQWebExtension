@@ -5,34 +5,38 @@
 // token of a state snapshot this host took for the attempt
 // (`../host-runtime.ts`, `{ location }`, written only for an address the
 // packet publishes whole). The capture before the step acted is where it ran;
-// a later capture of the same attempt fills in only when there was none. The
-// memory is bounded to the last attempts, as the state places memo is, so a
-// long run never grows it.
+// a later capture of the same attempt fills in only when there was none.
+//
+// One memory for each invocation of a run (`../state-refs/run-lives.ts`): every
+// step of it has its place however long the run is, no other run's attempt of the
+// same id is ever read as its own, and all of it goes with the run.
 
 import type { JsonValue } from "fluxiq/core";
 
 /** The before-action capture point, which says where a step ran. */
 const BEFORE_ACTION = "before_action";
-/** How many attempts' places are remembered. */
-const REMEMBERED_ATTEMPTS = 64;
+
+type Placed = { readonly from?: JsonValue | undefined };
 
 export type WebSourcePlaces = {
-  /** Remember where `attemptId` found the page, from a snapshot's `from` token. */
-  keep(attemptId: string, point: string, from: JsonValue | undefined): void;
+  /** Remember where `attemptId` found the page, from the `from` token of the state ref Core is given. */
+  keep(attemptId: string, point: string, state: Placed): void;
   /** Where `attemptId` ran, when this host recorded it. */
   of(attemptId: string): string | undefined;
 };
 
-export function createWebSourcePlaces(limit = REMEMBERED_ATTEMPTS): WebSourcePlaces {
-  const places = new Map<string, string>();
+export function createWebSourcePlaces(): WebSourcePlaces {
+  const placed = new Map<string, string>();
   return {
-    keep(attemptId, point, from) {
-      const location = typeof from === "object" && from !== null && !Array.isArray(from) && typeof from.location === "string" && from.location !== "" ? from.location : undefined;
-      if (location === undefined || (point !== BEFORE_ACTION && places.has(attemptId))) return;
-      places.delete(attemptId);
-      places.set(attemptId, location);
-      while (places.size > limit) places.delete(places.keys().next().value!);
+    keep(attemptId, point, state) {
+      const location = locationOf(state);
+      if (location === undefined || (point !== BEFORE_ACTION && placed.has(attemptId))) return;
+      placed.set(attemptId, location);
     },
-    of: (attemptId) => places.get(attemptId)
+    of: (attemptId) => placed.get(attemptId)
   };
+}
+
+function locationOf({ from }: Placed): string | undefined {
+  return typeof from === "object" && from !== null && !Array.isArray(from) && typeof from.location === "string" && from.location !== "" ? from.location : undefined;
 }

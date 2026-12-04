@@ -46,16 +46,20 @@ export function panelRunPath(runId: string, suffix?: "events" | "stop" | "contro
   return `${FLUXNODE_RUNS_PATH}/${encodeURIComponent(runId)}${suffix ? `/${suffix}` : ""}`;
 }
 
-export type PanelRunState = { runId: string; name: string; state: string; ended: boolean; succeeded: boolean; message: string };
+export type PanelRunState = {
+  runId: string; name: string; state: string; ended: boolean; succeeded: boolean; message: string;
+  /** What the body says of the run's work so far (its cost and what waits), so a wait can tell a run still working from one standing still. */
+  progress?: string;
+};
 
 /** Reads a run's state body (the start answer or `GET runs/{id}`); `undefined` when it is not one. */
 export function panelRunStateOf(body: unknown): PanelRunState | undefined {
   if (typeof body !== "object" || body === null) return undefined;
-  const run = body as { runId?: unknown; name?: unknown; state?: unknown; result?: { status?: unknown; message?: unknown; summary?: unknown } };
+  const run = body as { runId?: unknown; name?: unknown; state?: unknown; cost?: unknown; waitingCount?: unknown; result?: { status?: unknown; message?: unknown; summary?: unknown } };
   if (typeof run.runId !== "string" || run.runId === "" || typeof run.state !== "string") return undefined;
   const result = typeof run.result === "object" && run.result !== null ? run.result : undefined;
   const text = typeof result?.message === "string" ? result.message : typeof result?.summary === "string" ? result.summary : "";
-  return { runId: run.runId, name: typeof run.name === "string" ? run.name : "", state: run.state, ended: FLUXNODE_ENDINGS.has(run.state), succeeded: run.state === "achieved", message: text };
+  return { runId: run.runId, name: typeof run.name === "string" ? run.name : "", state: run.state, ended: FLUXNODE_ENDINGS.has(run.state), succeeded: run.state === "achieved", message: text, progress: JSON.stringify([run.state, run.cost ?? null, run.waitingCount ?? null]) };
 }
 
 /**

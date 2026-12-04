@@ -105,3 +105,9 @@ test("tool ids and result codes are recorded when Core publishes them, and said 
   assert.deepEqual(published.resultCodes, ["llm_evidence_tool.refused", "ok"]);
   assert.equal(published.toolDetail, "recorded");
 });
+
+test("every listed tool is kept: no count drops one", () => {
+  const toolIds = Array.from({ length: 200 }, (_, index) => `web.tool.t${String(index).padStart(3, "0")}`);
+  const published = liveLlmExplorationRecord({ recoveryTrace: { stages: [{ ...EXPLORED, detail: { ...EXPLORED.detail, toolIds } }] } });
+  assert.deepEqual(published.toolIds, toolIds, "past the old 64");
+});

@@ -1,0 +1,401 @@
+{
+  "entries": {
+    "packages/cloud/src/smoke/check/checkout-journey.ts": {
+      "checkCheckoutJourney:slice:300": {
+        "class": "ui",
+        "reason": "Quotes the first characters of the server's answer in the smoke check's failure message, for the operator; the check has already failed on the status or shape it just tested, and the whole answer is what the server logged."
+      }
+    },
+    "packages/cloud/src/smoke/check/environment/call.ts": {
+      "environmentCall:slice:200": {
+        "class": "ui",
+        "reason": "Quotes the first characters of the server's answer in the smoke check's failure message, for the operator; the check has already failed on the status or shape it just tested, and the whole answer is what the server logged."
+      }
+    },
+    "packages/cloud/src/smoke/check/environment/journey.ts": {
+      "checkEnvironmentJourney:slice:300": {
+        "class": "ui",
+        "reason": "Quotes the first characters of the server's answer in the smoke check's failure message, for the operator; the check has already failed on the status or shape it just tested, and the whole answer is what the server logged."
+      },
+      "checkEnvironmentJourney:slice:12": {
+        "class": "numeric",
+        "reason": "Shortens a container id to its first characters for a line of the check's report; it names the container and decides nothing."
+      }
+    },
+    "packages/cloud/src/smoke/check/webhook.ts": {
+      "checkWebhook:slice:300": {
+        "class": "ui",
+        "reason": "Quotes the first characters of the server's answer in the smoke check's failure message, for the operator; the check has already failed on the status or shape it just tested, and the whole answer is what the server logged."
+      }
+    },
+    "packages/cloud/src/smoke/expect-status.ts": {
+      "expectStatus:slice:300": {
+        "class": "ui",
+        "reason": "Quotes the first characters of the server's answer in the smoke check's failure message, for the operator; the check has already failed on the status or shape it just tested, and the whole answer is what the server logged."
+      }
+    },
+    "packages/cloud/src/smoke/one-shot-container.ts": {
+      "runOneShot:slice:-3": {
+        "class": "ui",
+        "reason": "The failure text of a one-shot container shows the last three lines of its error output, for the operator reading the smoke check; the check has already failed at its exit code, and the container's full output stays in its own log."
+      }
+    },
+    "packages/contracts/src/platform/connect/reference-code.ts": {
+      "formatConnectReferenceCode:slice:4": {
+        "class": "numeric",
+        "reason": "Splits a connect reference code into two groups with a dash for display; no data is dropped, so this is a format and not a bound."
+      },
+      "formatConnectReferenceCode:slice:from:4": {
+        "class": "numeric",
+        "reason": "Splits a connect reference code into two groups with a dash for display; no data is dropped, so this is a format and not a bound."
+      }
+    },
+    "packages/contracts/src/record-sets/merge-schema.ts": {
+      "mergeAutomationStudioRecordSchemas:slice:90": {
+        "class": "rule",
+        "reason": "When two record schemas give a field the same label, the later one is told apart by its label and id with a suffix; each part is cut to 90 characters so the made-up label stays a label, and the field itself, its id and its values are untouched."
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/offline-engine/engine.ts": {
+      "said:slice:297": {
+        "class": "ui",
+        "reason": "A fault's name and message in the offline engine's `not_run` explanation are kept to 300 characters with an ellipsis; the explanation is a sentence for the person, and the fault itself is in Core's log. Held for the lane that owns service/answer-first."
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/offline-engine/recording-result.ts": {
+      "gapWords:slice:8": {
+        "class": "ui",
+        "reason": "Names the first eight fields a recording's gap differed at in the offline engine's verdict sentence; the gap record itself keeps every field. Held for the lane that owns service/answer-first."
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/evidence/facts.ts": {
+      "factTitle:slice:3": {
+        "class": "ui",
+        "reason": "A state-change entry's title names its first three changed paths; the entry itself keeps every delta, so the whole stays reachable."
+      }
+    },
+    "packages/fluxiq/src/framework/environments/evidence/system-instructions.ts": {
+      "environmentSystemInstructions:slice:50": {
+        "class": "numeric",
+        "reason": "The environment id in a version string is cut to 50 characters so the version stays a short identifier; the digest after it is what tells versions apart."
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/adaptation-store.ts": {
+      "adaptationGraphMutationId:slice:180": {
+        "class": "numeric",
+        "reason": "Shortens the base of a graph-mutation id to 180 characters before the target digest is added, so the id fits its column; the digest keeps ids of different targets apart."
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/object-index-migration.ts": {
+      "migrateAutomationStudioLegacyObjectIndex:slice:24": {
+        "class": "numeric",
+        "reason": "Takes the first 24 characters of an object's sha256 as part of a made-up reference id, followed by its index position; an identifier, not data."
+      }
+    },
+    "packages/fluxiq/src/platform/profile/client-address-prefix.ts": {
+      "clientAddressPrefix:slice:3": {
+        "class": "numeric",
+        "reason": "Keeps the first three groups of an IPv4 address to name its /24 prefix; a format."
+      }
+    },
+    "packages/fluxiq/src/runtime/automation-activity/wording/time-limit-told.ts": {
+      "wholeSaid:slice:from:3": {
+        "class": "numeric",
+        "reason": "Drops the first three words of a fixed sentence template when it follows another clause; wording, not a bound."
+      }
+    },
+    "packages/fluxiq/src/runtime/models/providers/deepseek/stream.ts": {
+      "line:slice:from:5": {
+        "class": "numeric",
+        "reason": "Strips the five-character `data:` prefix from a server-sent line; parsing, not a bound."
+      }
+    },
+    "packages/sdk/src/client/finish-pipeline-run.ts": {
+      "finishPipelineRun:slice:10": {
+        "class": "ui",
+        "reason": "Names the first ten records that miss the declared type in the error a developer reads, and now says how many more there are; the records themselves are in the run's result."
+      }
+    },
+    "packages/ui-components/src/chat/conversation/thread-list/when.ts": {
+      "threadWhen:slice:3": {
+        "class": "numeric",
+        "reason": "Shortens a month name to three letters for a thread's date label; a format."
+      }
+    },
+    "apps/web/src/features/automation-studio/authoring/existing-flow-improvement.ts": {
+      "improvementInstruction:slice:67": {
+        "class": "ui",
+        "reason": "Shortens the opening sentence of a request to 70 characters with an ellipsis for the title of the improvement; the whole instruction is the message that follows."
+      }
+    },
+    "apps/web/src/features/automation-studio/conversation/capabilities/catalog/flows.ts": {
+      "instructionTitle:slice:77": {
+        "class": "ui",
+        "reason": "Shortens an instruction to 80 characters with an ellipsis for a list title; the whole instruction is on the Flow itself."
+      }
+    },
+    "apps/web/src/features/automation-studio/flow-editor/model/run-log-formatting.ts": {
+      "shortJson:slice:90": {
+        "class": "ui",
+        "reason": "Shows the first 90 characters of a value's JSON with an ellipsis in a table cell; the whole value is in the record the row stands for."
+      }
+    },
+    "apps/web/src/features/automation-studio/parameters/ParameterEditor.tsx": {
+      "shortJson:slice:90": {
+        "class": "ui",
+        "reason": "Shows the first 90 characters of a value's JSON with an ellipsis in a table cell; the whole value is in the record the row stands for."
+      }
+    },
+    "apps/web/src/features/automation-studio/recordings/recording-event-format.ts": {
+      "shortRecordingJson:slice:90": {
+        "class": "ui",
+        "reason": "Shows the first 90 characters of a value's JSON with an ellipsis in a table cell; the whole value is in the record the row stands for."
+      }
+    },
+    "apps/web/src/features/automation-studio/settings/flow-result-check-model.ts": {
+      "flowResultCheckSummary:slice:6": {
+        "class": "ui",
+        "reason": "A summary sentence names the first six checked outputs and then says 'and so on'; the whole list is the check's own setting."
+      }
+    },
+    "domain/src/runtime/llm-evidence/page-view/lean/short-address.ts": {
+      "webLlmShortAddress:slice:100": {
+        "class": "owned",
+        "reason": "Words in the model's view of a page or its extraction columns, cut where t1134 owns the code; held for that lane to class or remove."
+      }
+    },
+    "domain/src/runtime/llm-evidence/plan-resolution/extraction/columns.ts": {
+      "keptWebExtractionColumns:slice:90": {
+        "class": "owned",
+        "reason": "Words in the model's view of a page or its extraction columns, cut where t1134 owns the code; held for that lane to class or remove."
+      }
+    },
+    "domain/src/runtime/llm-evidence/structure/stored-labels.ts": {
+      "webLlmUniqueStoredLabels:slice:80": {
+        "class": "owned",
+        "reason": "Words in the model's view of a page or its extraction columns, cut where t1134 owns the code; held for that lane to class or remove."
+      },
+      "webLlmUniqueStoredLabels:slice:100": {
+        "class": "owned",
+        "reason": "Words in the model's view of a page or its extraction columns, cut where t1134 owns the code; held for that lane to class or remove."
+      }
+    },
+    "apps/extension/src/background/connection/state-assets.ts": {
+      "StateAssetStore.captureFreshVisualSample:slice:12": {
+        "class": "numeric",
+        "reason": "Shows the first 12 characters of a screenshot's sha256 in an activity line; a short name for it, not data."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/company-directory/companies.ts": {
+      "telephoneOf:slice:3": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      },
+      "telephoneOf:slice:from:3": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/company-website/data/format.ts": {
+      "shortDay:slice:3": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/company-website/state.ts": {
+      "normalisePhone:slice:from:2": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      },
+      "normalisePhone:slice:5": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      },
+      "normalisePhone:slice:from:5": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      },
+      "normalisePostcode:slice:-3": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/everything-store/pages/results/filter-rail.ts": {
+      "filterRail:slice:6": {
+        "class": "ui",
+        "reason": "The fixture shop's brand filter shows the first six brands and puts the rest under a See more disclosure on the same page, so every brand stays reachable."
+      },
+      "filterRail:slice:from:6": {
+        "class": "ui",
+        "reason": "The fixture shop's brand filter shows the first six brands and puts the rest under a See more disclosure on the same page, so every brand stays reachable."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/infinite-feed/feed-markup.ts": {
+      "renderFeedItem:slice:10": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/job-board/ats/application.ts": {
+      "applicationReference:slice:4": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/photo-social/data/clock.ts": {
+      "tooltipDate:slice:3": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/photo-social/look/classes.ts": {
+      "mountId:slice:4": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/photo-social/pages/article.ts": {
+      "postPage:slice:60": {
+        "class": "ui",
+        "reason": "The fixture post page's tab title quotes the first 60 characters of the caption; the page holds the whole caption."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/photo-social/pages/feed.ts": {
+      "storiesMarkup:slice:9": {
+        "class": "ui",
+        "reason": "The fixture feed's story rail shows the first nine handles, as the site's own design does; nothing else reads the cut."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/professional-network/network/my-network-page.ts": {
+      "renderMyNetworkPage:slice:3": {
+        "class": "ui",
+        "reason": "The fixture network page lists the first three received invitations as a preview of its invitations list; the full list has its own page."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/social-network-feed/markup/pages.ts": {
+      "renderPostPage:slice:40": {
+        "class": "ui",
+        "reason": "The fixture post page's tab title quotes the first 40 characters of the post text; the page holds the whole post."
+      }
+    },
+    "apps/scenario-lab/src/scenarios/social-network-feed/markup/unit.ts": {
+      "attachmentMarkup:slice:from:2": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      },
+      "sponsoredBody:slice:from:2": {
+        "class": "numeric",
+        "reason": "Formats a fixture site's text (phone, postcode, date, abbreviation, reference or id) by splitting or trimming a string; no list or data is cut."
+      }
+    },
+    "packages/test-runner/src/attempt-lane/live/attempt/guard-violation-lines.ts": {
+      "guardViolationLines:slice:20": {
+        "class": "ui",
+        "reason": "The line about the network guard's blocked destinations names the first 20 and says how many more there were."
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/auction-marketplace-kestrel-auctions.ts": {
+      "decide:slice:400": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/bigbox-retail-new-store-cheapest-towels.ts": {
+      "pick:slice:600": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/bigbox-retail-rated-delivery-towels.ts": {
+      "columnsOf:slice:400": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      },
+      "extractionOf:slice:400": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/company-website-saturday-certificate.ts": {
+      "readWeek:slice:400": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/local-classifieds-save-dining-tables.ts": {
+      "decideOpenSaveBackOf:slice:300": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      },
+      "readBack:slice:1500": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      },
+      "currentSavedPage:slice:300": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      },
+      "savedShownAtTheEnd:slice:300": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      },
+      "pressedAgainInRounds:slice:300": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/professional-network-accept-messaged-invitations.ts": {
+      "readBack:slice:1500": {
+        "class": "ui",
+        "reason": "Quotes the first characters of a value a scripted double found missing in the failure it throws; the double has already failed and the whole value is in the run's step files."
+      }
+    },
+    "packages/test-runner/src/bench/campaign/shard-group-store.ts": {
+      "shardChildCampaignId:slice:8": {
+        "class": "numeric",
+        "reason": "Takes the first 8 characters of a sha256 as part of a shard's campaign id; an identifier."
+      }
+    },
+    "packages/test-runner/src/clone-policy.ts": {
+      "deterministicId:slice:20": {
+        "class": "numeric",
+        "reason": "Takes the first 20 characters of a hash as part of a cloned node's id; an identifier."
+      }
+    },
+    "packages/test-runner/src/extension-chat-check/panel-controls.ts": {
+      "pressInGroup:slice:80": {
+        "class": "ui",
+        "reason": "Cuts a button name or the list of buttons shown in the failure text of a panel wait; the failure is already decided and the panel's whole text is in the run's evidence."
+      },
+      "inPanel:slice:400": {
+        "class": "ui",
+        "reason": "Cuts a button name or the list of buttons shown in the failure text of a panel wait; the failure is already decided and the panel's whole text is in the run's evidence."
+      }
+    },
+    "packages/test-runner/src/extension-chat-check/run-chat-check.ts": {
+      "runExtensionChatCheck:slice:6": {
+        "class": "ui",
+        "reason": "Adds the first five lines of an error's stack to the failure text of a chat check; the failure is already decided."
+      }
+    },
+    "packages/test-runner/src/flow-lane/creation/recorded-evidence/attach-recorded-demonstration.ts": {
+      "attachRecordedDemonstration:slice:80": {
+        "class": "ui",
+        "reason": "Quotes the first 80 characters of a chip's name in the failure of a wait that has already timed out."
+      }
+    },
+    "packages/test-runner/src/network-guard.ts": {
+      "DeterministicNetworkViolationError.constructor:slice:5": {
+        "class": "ui",
+        "reason": "The error for blocked destinations names the first five and carries the count of all of them."
+      }
+    },
+    "packages/test-runner/src/person-simulation/permission-answer.ts": {
+      "answerPermissionAskAsPerson:slice:160": {
+        "class": "ui",
+        "reason": "Keeps the first 160 characters of the first line of an error in the note a simulated person writes; the failure is already told."
+      }
+    }
+  },
+  "removed": {}
+}

@@ -2,7 +2,6 @@
 // are Core's (`fluxiq/ui`), shared with Core's panel chat; they are re-exported
 // here beside the extension-only page messages and activity state.
 export {
-  ACTIVITY_HISTORY_LIMITS,
   activityAgent,
   activityWording,
   cutAtWord,
@@ -32,3 +31,4 @@ export {
   type ActivityOverlayPreference,
   type ExtensionActivityState
 } from "./extension-activity-state.js";
+export type { ActivityStoryPart } from "./story-part.js";

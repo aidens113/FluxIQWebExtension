@@ -1,6 +1,6 @@
 import { isAutomationStudioAdaptiveFailureClass } from "./failure-category.js";
 import { recordableActionTypes } from "./recordable-actions.js";
-import { SCENARIO_EXTRACT_MAX_PAGES, expectedActionOutcomes, expectedRecoveryRungs, scenarioCapabilities, scenarioExtractPaginationModes, scenarioStepOperations, type ScenarioExtractPaginationMode, type WebScenario } from "./scenario.js";
+import { expectedActionOutcomes, expectedRecoveryRungs, scenarioCapabilities, scenarioExtractPaginationModes, scenarioStepOperations, type ScenarioExtractPaginationMode, type WebScenario } from "./scenario.js";
 
 export type ValidationIssue = { path: string; message: string };
 export type ValidationResult<T> = { valid: true; value: T } | { valid: false; issues: ValidationIssue[] };
@@ -84,8 +84,9 @@ const validatePagination = (pagination: unknown, paginationPath: string, issues:
   checkKeys(pagination, selector === undefined ? ["mode", count] : ["mode", selector, count], paginationPath, issues);
   if (selector !== undefined) requiredString(pagination, selector, paginationPath, issues);
   const bound = pagination[count];
-  if (!Number.isInteger(bound) || Number(bound) < 1 || Number(bound) > SCENARIO_EXTRACT_MAX_PAGES) {
-    issue(issues, `${paginationPath}.${count}`, `must be an integer from 1 to ${SCENARIO_EXTRACT_MAX_PAGES}`);
+  // A positive whole number is the declared fixture size; no global ceiling refuses a scenario that must read more.
+  if (!Number.isInteger(bound) || Number(bound) < 1) {
+    issue(issues, `${paginationPath}.${count}`, "must be a positive integer");
   }
 };
 

@@ -15,7 +15,6 @@ export type ProviderFailureSidecar = Readonly<{
   note: string;
   runId: string;
   failures: number;
-  dropped: number;
   records: unknown;
 }>;
 
@@ -47,7 +46,6 @@ export async function writeProviderFailureSidecar(input: { runDirectory: string;
     note: SIDECAR_NOTE,
     runId: input.runId,
     failures: input.log.size,
-    dropped: input.log.dropped,
     records: input.log.entries(),
   };
   const target = path.join(directory, PROVIDER_FAILURE_SIDECAR_FILENAME);

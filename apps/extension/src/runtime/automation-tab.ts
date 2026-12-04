@@ -26,10 +26,8 @@ import { reportedWait, type ActionProgressPort } from "../shared/action-progress
 
 const DEFAULT_AUTOMATION_URL = "about:blank";
 
-/** How many driven tabs are remembered. A Flow nests tabs far less deeply than this. */
-const AUTOMATION_TAB_HISTORY = 8;
 
-// The tabs FluxIQ has driven, oldest first. The last is the automation tab.
+// The tabs FluxIQ has driven, oldest first. The last is the automation tab. A tab leaves the list when it closes or is forgotten (`forgetAutomationTab`); no count drops one (t1131 finding 16).
 let automationTabs: number[] = [];
 
 type SnapshotReadinessProof = {
@@ -143,7 +141,7 @@ export async function resolveAutomationTab(input: AutomationTabRequest = {}): Pr
 
 /** Points FluxIQ at this tab, so the actions that follow run where this one left off; the tab before it is remembered. */
 export function setAutomationTab(tabId: number): void {
-  automationTabs = [...automationTabs.filter((id) => id !== tabId), tabId].slice(-AUTOMATION_TAB_HISTORY);
+  automationTabs = [...automationTabs.filter((id) => id !== tabId), tabId];
 }
 
 /**

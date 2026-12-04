@@ -1,0 +1,17 @@
+{
+  "entries": {
+    "packages/fluxiq/src/framework/automation-service/run-control/run-controller.ts": {
+      "MAX_EVENTS_KEPT": {
+        "class": "safety",
+        "reason": "latest control events a snapshot carries; every event is counted, so a snapshot's size does not grow with how often a client holds a run (t1131 H-5)"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/hosts/held-allowance.ts": {
+      "FLUXNODE_HELD_RUN_ALLOWANCE_MS": {
+        "class": "safety",
+        "reason": "how long a host that others wait for keeps its place for a held run before the run parks, resumable (resource exhaustion, t1131 H-3); ends no run, and a host may set its own"
+      }
+    }
+  },
+  "removed": {}
+}

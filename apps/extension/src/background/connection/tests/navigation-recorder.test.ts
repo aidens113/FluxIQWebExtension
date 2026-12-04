@@ -40,6 +40,14 @@ test("a page's own navigation with nothing to explain it is dropped", () => {
   assert.deepEqual(recorderAfterClick(recordedClick(7)).shouldRecord(TAB + 1, ACCOUNT, 1_200, "page", undefined), { kind: "drop" }, "a click in another tab explains nothing here");
 });
 
+test("a navigation is judged by the action in force when it committed, however many came after, until the recording ends", () => {
+  const recorder = recorderAfterClick(recordedClick(7));
+  for (let later = 1; later <= 100; later += 1) recorder.noteExplanatoryAction(TAB, 1_200 + later, { kind: "action" });
+  assert.deepEqual(recorder.shouldRecord(TAB, ACCOUNT, 1_200, "page", undefined), { kind: "explained", click: recordedClick(7) });
+  recorder.endRecording();
+  assert.deepEqual(recorder.shouldRecord(TAB, ACCOUNT, 1_200, "page", undefined), { kind: "drop" }, "the recording's actions went with it");
+});
+
 test("a submit extends the window and keeps the click it follows", () => {
   const recorder = recorderAfterClick(recordedClick(7));
   recorder.noteExplanatoryAction(TAB, 1_010, { kind: "submit" });

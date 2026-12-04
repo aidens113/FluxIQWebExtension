@@ -102,7 +102,10 @@ test("live LLM CLI takes a run token budget only when one is typed", () => {
 test("--llm-task repair is a live task with the same budget options as adapt", () => {
   const repair = ["--live-llm", "--llm-profile", "lab-explore-repair", "--llm-provider", "deepseek", "--llm-model", DEFAULT_LLM_MODEL, "--llm-task", "repair"];
   // The campaign's own repair limits, which an iterating repair needs room for.
-  const command = parseLabCommand(["run", "identity-drift", ...repair, "--llm-max-input-tokens", "42000", "--llm-max-output-tokens", "8000", "--llm-max-total-tokens", "50000", "--llm-max-run-tokens", "600000"]);
+  const command = parseLabCommand(["run", "identity-drift", ...repair, "--llm-max-input-tokens", "42000", "--llm-max-total-tokens", "200000", "--llm-max-run-tokens", "600000"]);
+  assert.equal(command.command === "run" ? command.llm?.budget.maxOutputTokens : undefined, DEFAULT_LLM_LAB_BUDGET.maxOutputTokens);
+  // The reply allowance is the model's own; the flag that capped it is gone.
+  assert.throws(() => parseLabCommand(["run", "identity-drift", ...repair, "--llm-max-output-tokens", "8000"]), /--llm-max-output-tokens/);
   assert.equal(command.command === "run" ? command.llm?.task : undefined, "repair");
   assert.equal(command.command === "run" ? command.llm?.budget.maxTotalTokensPerRun : undefined, 600_000);
 });

@@ -98,14 +98,15 @@ test("the production bound admits the measured loaded finalization latency", asy
   assert.ok(finalized.waitedMs < 90_000);
 });
 
-test("the production bound fails closed at 90 seconds with safe diagnostic details", async () => {
+test("the production bound fails closed 90 seconds after the last entry Core appended, with safe diagnostic details", async () => {
   const fake = core({ appendsAt: [0, 30_000] });
   await assert.rejects(
     () => awaitFinalizedRecording(fake.control, input, {}, { now: fake.now, sleep: fake.sleep }),
     (error: unknown) => {
       assert.ok(error instanceof RunnerFailure);
       assert.equal(error.details?.timeoutMs, 90_000);
-      assert.equal(error.details?.waitedMs, 90_000);
+      // The last entry landed at 30 s, which restarted the bound (t1131 finding 16).
+      assert.equal(error.details?.waitedMs, 120_000);
       return true;
     },
   );
@@ -130,4 +131,12 @@ test("only the finalization wait's safe detail shape is selected for publication
     entriesAppendedWhileWaiting: 1, waitedMs: 90_000, polls: 451, timeoutMs: 90_000,
   });
   assert.equal(finalizedRecordingWaitFailureDetails(new RunnerFailure("recording.persistence", "other", { details: { answered: {} } })), undefined);
+});
+
+test("t1131 finding 16: a recording Core is still appending to is not given up on at the bound, only one that stands still is", async () => {
+  // Entries keep landing every 800 ms for 30 s, well past the 10 s bound; the recording is then finished.
+  const fake = core({ appendsAt: Array.from({ length: 38 }, (_, index) => index * 800), finalizedAt: 31_000 });
+  const finalized = await awaitFinalizedRecording(fake.control, input, {}, wait(fake));
+  assert.equal(finalized.entryCount, 38);
+  assert.ok(finalized.waitedMs > 10_000, `waited ${finalized.waitedMs} ms`);
 });

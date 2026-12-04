@@ -44,6 +44,21 @@ test("a search reads the list and filters it here, by the task's name", async ()
   assert.deepEqual(found.value.tasks.map((item) => item.title), ["Kettle"]);
 });
 
+test("t1131 finding 16: a search reads every page of the list, however many there are", async () => {
+  const pages = 25;
+  const sent: PanelMessage[] = [];
+  const request = (async (message: PanelMessage) => {
+    sent.push(message);
+    const index = typeof message.cursor === "string" ? Number(message.cursor) : 0;
+    return ok({ tasks: [task(`task.${index}`, index === pages - 1 ? "Last kettle" : "Other", 1000 + index)], nextCursor: index + 1 < pages ? String(index + 1) : null });
+  }) as PanelStore["request"];
+  const port = extensionTasksPort(request, () => () => undefined, () => undefined).port;
+  const found = await port.list({ projectId: "p1", limit: 5, text: "last kettle" });
+  assert.ok(found.ok);
+  assert.deepEqual(found.value.tasks.map((item) => item.title), ["Last kettle"]);
+  assert.equal(sent.length, pages);
+});
+
 test("a task that does not read, or is another project's, fails the list rather than showing part of it", async () => {
   const wrong = setup({ [AUTOMATION_PANEL_MESSAGES.listTasks]: ok({ tasks: [{ ...task("task.1", "x", 1), latest: { attempt: attempt({ projectId: "other" }) } }], nextCursor: null }) });
   assert.equal((await wrong.tasks.port.list({ projectId: "p1", limit: 5 })).ok, false);
@@ -93,14 +108,18 @@ test("keeping it sends Core the Flow and its subflow, and answers Core's sentenc
   assert.deepEqual(t.sent, [{ type: AUTOMATION_PANEL_MESSAGES.savePart, projectId: "p1", flowId: "f1", subflowId: "s1" }]);
 });
 
-test("Run again starts the task's FluxNode by name through the FluxNode run message, never runAutomation", async () => {
-  const t = setup({
-    [AUTOMATION_PANEL_MESSAGES.listTasks]: ok({ tasks: [task("task.1", "Kettle", 5000)], nextCursor: null }),
-    [RUNTIME_MESSAGES.panelFluxNodeRun]: ok({ runId: "run-7", name: "task.1" })
-  });
+test("Run again starts the FluxNode Core's task row names (chat.<hex>, not the task's id), never runAutomation", async () => {
+  const sent: PanelMessage[] = [];
+  const request = (async (message: PanelMessage) => {
+    sent.push(message);
+    if (message.type === AUTOMATION_PANEL_MESSAGES.listTasks) return ok({ tasks: [{ ...task("task.1", "Kettle", 5000), fluxNodeName: "chat.abc" }], nextCursor: null });
+    if (message.type === RUNTIME_MESSAGES.panelFluxNodeRun) return ok({ runId: "run-7", name: "chat.abc" });
+    return { ok: false, sentence: `unexpected ${message.type}` };
+  }) as PanelStore["request"];
+  const t = { tasks: extensionTasksPort(request, () => () => undefined, () => undefined), sent };
   await t.tasks.port.list({ projectId: "p1", limit: 5 });
   const answer = await t.tasks.results.runAgain({ projectId: "p1", taskId: "task.1" });
-  assert.deepEqual(answer, { ok: true, value: { attemptId: "run-7" } });
-  assert.deepEqual(t.sent.filter((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun), [{ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "task.1" } }]);
+  assert.deepEqual(answer, { ok: true, value: { attemptId: "run-7", fluxNodeName: "chat.abc" } });
+  assert.deepEqual(t.sent.filter((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun && message.op === "start"), [{ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "chat.abc" } }]);
   assert.equal(t.sent.some((message) => message.type === AUTOMATION_PANEL_MESSAGES.runAutomation), false);
 });

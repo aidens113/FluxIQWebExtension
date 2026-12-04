@@ -26,14 +26,12 @@ import { redactText } from "@fluxiq-web-extension/test-evidence";
 export type ExtensionStartTraceDetail = Readonly<Record<string, string | number | boolean | null>>;
 export type ExtensionStartTraceEntry = Readonly<{ atMs: number; source: "lab" | "cdp" | "worker" | "page"; event: string; detail?: ExtensionStartTraceDetail }>;
 
-const MAX_ENTRIES = 500;
 const MAX_TEXT = 300;
 type TargetInfo = { targetId: string; type: string; url: string; attached?: boolean };
 
 export class ExtensionStartTrace {
   readonly startedAt: number;
   private readonly kept: ExtensionStartTraceEntry[] = [];
-  private droppedCount = 0;
   private readonly now: () => number;
   private readonly secrets: readonly string[];
   private readonly workerSessions = new Set<string>();
@@ -93,9 +91,8 @@ export class ExtensionStartTrace {
     page.on("close", () => this.push("page", "close", { label }));
   }
 
-  /** The entries kept so far, in order, and how many were dropped past the cap. */
+  /** Every entry so far, in order; the trace lives as long as the run and is written when it ends. */
   entries(): readonly ExtensionStartTraceEntry[] { return this.kept.map(entry => ({ ...entry })); }
-  get dropped(): number { return this.droppedCount; }
 
   private observeWorker(worker: Worker): void {
     this.push("worker", "announced", { url: screenUrl(worker.url()) });
@@ -149,7 +146,6 @@ export class ExtensionStartTrace {
   }
 
   private push(source: ExtensionStartTraceEntry["source"], event: string, detail?: Record<string, string | number | boolean | null | undefined>): void {
-    if (this.kept.length >= MAX_ENTRIES) { this.droppedCount += 1; return; }
     const screened: Record<string, string | number | boolean | null> = {};
     for (const [key, value] of Object.entries(detail ?? {})) {
       if (value === undefined) continue;

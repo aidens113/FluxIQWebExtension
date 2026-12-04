@@ -6,13 +6,10 @@ export type UiReviewScheduleOptions = {
   take: (label: UiReviewLabel, phase: UiReviewPhase) => Promise<void>;
   /** How often a moment is taken while a build or a Flow run is in progress. */
   periodMs?: number;
-  /** Periodic moments stop once this many moments have been queued; a phase's own moment is always taken. */
-  maxMoments?: number;
   timers?: UiReviewTimers;
 };
 
 const DEFAULT_PERIOD_MS = 20_000;
-const DEFAULT_MAX_MOMENTS = 60;
 /** The label of the moment taken on entering a phase. */
 const ENTRY_LABEL: Readonly<Record<UiReviewPhase, UiReviewLabel>> = { start: "start", build: "mid-build", "flow-run": "before-flow-run", end: "end", failure: "failure" };
 /** The label of a periodic moment, taken while a phase is still in progress. */
@@ -36,19 +33,18 @@ const PERIODIC_LABEL: Readonly<Record<"build" | "flow-run", UiReviewLabel>> = { 
  *
  * A periodic tick that finds a moment still in flight is skipped and
  * counted rather than queued, so a slow browser cannot build a backlog.
- * After a terminal phase nothing more is taken.
+ * After a terminal phase nothing more is taken. No count of moments ends the
+ * periodic ones: they run for as long as the phase does.
  *
  * Moments run one at a time, in order, so a run's review reads as a sequence.
  */
 export class UiReviewSchedule {
   private readonly take: UiReviewScheduleOptions["take"];
   private readonly periodMs: number;
-  private readonly maxMoments: number;
   private readonly timers: UiReviewTimers;
   private tail: Promise<void> = Promise.resolve();
   private timer: unknown;
   private inFlight = 0;
-  private queued = 0;
   private currentPhase: UiReviewPhase | undefined;
   /** Periodic ticks skipped because a moment was still being taken. */
   skippedTicks = 0;
@@ -58,7 +54,6 @@ export class UiReviewSchedule {
   constructor(options: UiReviewScheduleOptions) {
     this.take = options.take;
     this.periodMs = options.periodMs ?? DEFAULT_PERIOD_MS;
-    this.maxMoments = options.maxMoments ?? DEFAULT_MAX_MOMENTS;
     this.timers = options.timers ?? { setInterval: (run, ms) => { const handle = setInterval(run, ms); handle.unref(); return handle; }, clearInterval: handle => clearInterval(handle as ReturnType<typeof setInterval>) };
   }
 
@@ -87,13 +82,11 @@ export class UiReviewSchedule {
   private tick(phase: "build" | "flow-run"): void {
     if (this.currentPhase !== phase) return;
     if (this.inFlight > 0) { this.skippedTicks += 1; return; }
-    if (this.queued >= this.maxMoments) { this.clearTimer(); return; }
     void this.enqueue(PERIODIC_LABEL[phase], phase);
   }
 
   private enqueue(label: UiReviewLabel, phase: UiReviewPhase): Promise<void> {
     this.inFlight += 1;
-    this.queued += 1;
     const moment = this.tail.then(() => this.take(label, phase));
     this.tail = moment.then(
       () => { this.inFlight -= 1; },

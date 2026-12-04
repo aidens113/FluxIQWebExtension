@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_MODEL, LLM_LAB_SCHEMA_VERSION, assertLlmExecutionProfile, type LlmExecutionProfile, type LlmInvocationProvenance, type LlmRunEvaluation, validateLlmRunEvaluation } from "@fluxiq-web-extension/test-contracts";
+import { DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_PROVIDER, DEFAULT_LLM_MODEL, LLM_LAB_SCHEMA_VERSION, assertLlmExecutionProfile, type LlmExecutionProfile, type LlmInvocationProvenance, type LlmRunEvaluation, validateLlmRunEvaluation } from "@fluxiq-web-extension/test-contracts";
 import type { ExistingRunDetail, ExistingRunEvent } from "./existing-fluxiq-control.js";
 import { RunnerFailure } from "./failure.js";
 import { attestWorkspaceSecretAbsence } from "./secret-leak-attestation.js";
@@ -22,9 +22,10 @@ export const FIRST_LIVE_DIAGNOSIS_PROFILE: Readonly<LlmExecutionProfile> = Objec
   retainRawResponses: false,
   maxConcurrentRuns: 1,
   budget: {
-    maxInputTokens: 2_000,
-    maxOutputTokens: 512,
-    maxTotalTokensPerRequest: 3_000,
+    // The model's own limits: no token ceiling fails this probe; the purse (below) bounds spending.
+    maxInputTokens: DEFAULT_LLM_LAB_BUDGET.maxInputTokens,
+    maxOutputTokens: DEFAULT_LLM_LAB_BUDGET.maxOutputTokens,
+    maxTotalTokensPerRequest: DEFAULT_LLM_LAB_BUDGET.maxTotalTokensPerRequest,
     timeoutMs: 20_000,
     maxRetries: 0,
     maxEstimatedCostUsd: 0.25,
@@ -74,11 +75,10 @@ export function evaluateDemoLlmDiagnosis(input: {
   if (inputTokens === undefined || outputTokens === undefined || totalTokens === undefined
     || !Number.isFinite(inputTokens) || !Number.isFinite(outputTokens) || !Number.isFinite(totalTokens)
     || inputTokens < 0 || outputTokens < 0 || totalTokens < 0
-    || inputTokens > profile.budget.maxInputTokens || outputTokens > profile.budget.maxOutputTokens
-    || totalTokens > profile.budget.maxTotalTokensPerRequest || inputTokens + outputTokens !== totalTokens
+    || inputTokens + outputTokens !== totalTokens
     || estimatedCostUsd === undefined || !Number.isFinite(estimatedCostUsd) || estimatedCostUsd < 0
     || estimatedCostUsd > profile.budget.maxEstimatedCostUsd) {
-    throw new RunnerFailure("runtime.behavior", "Diagnosis-only provider usage exceeded or omitted its bounded budget");
+    throw new RunnerFailure("runtime.behavior", "Diagnosis-only provider usage had missing or inconsistent figures, or exceeded its dollar budget");
   }
   if (input.replay.summary.status !== "succeeded"
     || input.replay.actionAttempts.length < 1

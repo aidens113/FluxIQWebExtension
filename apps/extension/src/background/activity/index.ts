@@ -27,3 +27,4 @@ export { sendStartedWork } from "./send-answer";
 export { SendStart, STARTING_HEADLINE, STARTING_HOLD_MS, type StartingOverride } from "./send-start";
 export { OverlayTarget, type OverlayTabCandidate, type OverlayTargetDeps } from "./overlay-target";
 export { overlayPreferenceStorage } from "./overlay-preference-storage";
+export { WorkStory } from "./work-story";

@@ -8,7 +8,7 @@ import { webNodeDispatchWithRetries } from "../retries";
 import { webNodeReadResult } from "../read-result";
 import { webNodeReplayFlowRows, webNodeReplayReadRows } from "../replay-answer";
 import { webNodeTiming } from "../timing";
-import { webNodeFinalGateway } from "../frozen-execution";
+import { webNodeFinalGateway } from "../final-gateway";
 import { captureFixture } from "./capture-fixture";
 
 test("common exploration and saved draft dispatch require capture and preserve complete private rows through wrappers", async () => {

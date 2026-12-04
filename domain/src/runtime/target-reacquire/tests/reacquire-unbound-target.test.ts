@@ -13,6 +13,7 @@ import type { JsonObject } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../../output-nodes";
 import { webResetResource } from "../../llm-evidence/control-spot";
 import type { WebAutomationHostRuntimeGateway } from "../../host-runtime";
+import { IN_RUN } from "../../tests/host/in-run";
 import { createWebTargetPlaces, type WebTargetCaptureProvenance, type WebTargetScope } from "../identity";
 import { webAutomationReacquireUnboundTarget } from "../reacquire-unbound-target";
 
@@ -77,6 +78,7 @@ function places(frame: number) {
 function request(frame: number): AutomationStudioUnboundTargetReacquireRequest {
   const parameters: JsonObject = { selector: "#permit-kind-old", element: { ...OPTION, selector: "#permit-kind-old" }, browserTabId: 17, ...(frame === 0 ? {} : { browserFrameId: frame, browserFrameUrlPath: "/stepper" }) };
   return {
+    ...IN_RUN,
     node: { id: "pick", definitionId: CLICK, definitionVersion: "1", parameterValues: parameters },
     parameters,
     refresh: { container: "node", definitionId: CLICK, definitionVersion: "1", parameterIds: ["selector", "element"], removableParameterIds: ["selector", "element"] },

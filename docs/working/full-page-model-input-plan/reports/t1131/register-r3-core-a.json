@@ -1,0 +1,1065 @@
+{
+  "entries": {
+    "packages/fluxiq/src/client-gateway/service/command-history.ts": {
+      "ClientGatewayCommandHistory.opened:slice:200": {
+        "class": "ui",
+        "reason": "the action type kept on the open-command history entry is cut to its first 200 characters; the command itself carries the whole type and the gateway refuses longer durable ones"
+      }
+    },
+    "packages/fluxiq/src/client-gateway/service/command-ledger/dispatch.ts": {
+      "ClientGatewayDurableDispatch.parseResult:length:200": {
+        "class": "safety",
+        "reason": "a stored command result whose id is longer than 200 characters is refused when read from a request or file, so a corrupt or hostile result cannot be stored"
+      },
+      "ClientGatewayDurableDispatch.parseResult:length:8192": {
+        "class": "safety",
+        "reason": "a stored command result whose message or error text is longer than 8192 characters is refused on write, so one result cannot make an oversized record"
+      },
+      "ClientGatewayDurableDispatch.validateCommand:length:200": {
+        "class": "safety",
+        "reason": "a command whose action type is longer than 200 characters is refused before it is sent, as input validation of the request"
+      }
+    },
+    "packages/fluxiq/src/client-gateway/service/config.ts": {
+      "commandTimeoutMs": {
+        "class": "timing",
+        "reason": "how long the gateway waits for a client to answer a command sent with no timeout of its own; past it the command settles as unanswered, the gateway asks the client what became of it, and the run's own retries decide what follows, so nothing ends a task"
+      }
+    },
+    "packages/fluxiq/src/client-gateway/service/project-focus/conversation-delivery.ts": {
+      "FIRST_RETRY_WAIT_MS": {
+        "class": "timing",
+        "reason": "the first wait before a change a client has not yet decided on is asked again; each later wait doubles up to a ceiling and the push is never given up while the session lives"
+      }
+    },
+    "packages/fluxiq/src/client-gateway/service/trust-issuance/validation.ts": {
+      "validateApprovedTrustInput:length:100": {
+        "class": "safety",
+        "reason": "a client's display name longer than 100 characters, or with control characters, is refused when a trust is approved, as input validation"
+      }
+    },
+    "packages/fluxiq/src/client-gateway/service/views.ts": {
+      "DEFAULT_SUMMARY_PAGE_SIZE": {
+        "class": "wire",
+        "reason": "the page size a summary list uses when the caller names none; a caller may ask for more up to its own ceiling and read the rest with the cursor"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/run-control/run-controller.ts": {
+      "MAX_EVENTS_KEPT": {
+        "class": "safety",
+        "reason": "how many of a run's latest hold and resume events its controller keeps in memory; every event is still counted in exact totals, and the controller is dropped when the run ends, so a caller repeating hold and resume cannot grow it without end"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service.ts": {
+      "AutomationStudioService.listRecordingSessionSummaryPage:min:100": {
+        "class": "wire",
+        "reason": "the most rows a recording-session summary list returns in one page; the rest are read with the cursor or offset, none is left out"
+      },
+      "timeoutMs": {
+        "class": "timing",
+        "reason": "the timeout written on each policy node proposed from mined evidence: how long one attempt of that node waits for its act before it fails and the node's recovery (pause for a person) takes over; it is a stored node setting of a proposal and ends no task by itself"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/candidate-failure/refusal-codes.ts": {
+      "encode:min:9999": {
+        "class": "numeric",
+        "reason": "a refusal count shown in a failure code is written with at most four digits because the code format reads four; a build refused more than 9999 times shows 9999, and the loop's own handling, not this number, decides what happens"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/absorbed.ts": {
+      "pass": {
+        "class": "numeric",
+        "reason": "a pass number shown to the model, one more than the zero-based index; a counter, not a bound"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/executed-steps.ts": {
+      "attempts": {
+        "class": "numeric",
+        "reason": "attempt counter of a step, one more per absorbed retry; a counter, not a bound"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/feedback.ts": {
+      "step": {
+        "class": "numeric",
+        "reason": "step number shown in trial feedback, one more than the zero-based index; a counter, not a bound"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/landed-acts.ts": {
+      "step": {
+        "class": "numeric",
+        "reason": "step number of a landed act, one more than the zero-based index; a counter, not a bound"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/not-run.ts": {
+      "pass": {
+        "class": "numeric",
+        "reason": "pass number of a not-run step, falling back to one more than the index; a counter, not a bound"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/datasets/capture-readback/cursor.ts": {
+      "DatasetCaptureReadbackCursor.open:length:4096": {
+        "class": "safety",
+        "reason": "a paging cursor token longer than 4096 characters is refused before it is decoded, as input validation of a value from a request; real tokens are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/datasets/capture-readback/inventory-request.ts": {
+      "datasetCaptureInventoryRequest:length:4096": {
+        "class": "safety",
+        "reason": "a paging cursor token longer than 4096 characters is refused before it is decoded, as input validation of a value from a request; real tokens are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/datasets/capture-readback/request.ts": {
+      "datasetCaptureReadbackRequest:length:4096": {
+        "class": "safety",
+        "reason": "a paging cursor token longer than 4096 characters is refused before it is decoded, as input validation of a value from a request; real tokens are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/datasets/export-body.ts": {
+      "READ_PAGE_ROWS": {
+        "class": "wire",
+        "reason": "rows read from the dataset store per call while exporting; the export loops until the last row, so every row is written"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/end-view/look.ts": {
+      "LOOK_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "how long the one look at the page a run ended on may take for the judge; past it the look is cancelled and reported as withheld, the judge goes on and no run ends on it"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/evidence/facts.ts": {
+      "confirmationTimeoutMs": {
+        "class": "timing",
+        "reason": "default wait for an expected confirmation after an act when the recording gave none; the node's retries and confirmation checks decide the outcome, so it ends no task"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/flow-bootstrap-commands/field-readings.ts": {
+      "requiredBootstrapCommandId:length:500": {
+        "class": "safety",
+        "reason": "a bootstrap command id longer than 500 characters is refused as input validation of the request"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/flow-bootstrap-commands/save-goal.ts": {
+      "saveAutomationStudioFlowGenerationGoal:length:4000": {
+        "class": "safety",
+        "reason": "a Flow generation instruction longer than 4000 characters is refused when saved, as input validation of a person's request; the same bound guards the recording description"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/flow-bootstrap-requests/bounded-identifier.ts": {
+      "boundedIdentifier:length:200": {
+        "class": "safety",
+        "reason": "an identifier longer than 200 characters or with control characters is refused in a bootstrap request, as input validation"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/flow-instruction-requests/save.ts": {
+      "slugSegment:slice:48": {
+        "class": "numeric",
+        "reason": "the readable slug part of a new instruction id is cut to 48 characters; the time suffix beside it keeps the id distinct, and the title is stored whole"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/flows/instruction-scope-owners.ts": {
+      "SUBFLOW_PAGE": {
+        "class": "wire",
+        "reason": "Subflows read per query when finding the one that owns a node; the loop pages to the last page, so every Subflow is looked at"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/flows/store.ts": {
+      "AutomationStudioFlowStore.listFlowMetadataPage:min:500": {
+        "class": "wire",
+        "reason": "the largest page a list call returns (500); callers read the rest with the cursor, none is left out"
+      },
+      "AutomationStudioFlowStore.listProjectChangeFeed:min:500": {
+        "class": "wire",
+        "reason": "the largest page a list call returns (500); callers read the rest with the cursor, none is left out"
+      },
+      "AutomationStudioFlowStore.listProjectHierarchyChildren:min:500": {
+        "class": "wire",
+        "reason": "the largest page a list call returns (500); callers read the rest with the cursor, none is left out"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/hosts/held-allowance.ts": {
+      "FLUXNODE_HELD_RUN_ALLOWANCE_MS": {
+        "class": "timing",
+        "reason": "how long a host that others wait for keeps its place for a run a person holds before it takes the place back and parks the run; a parked run is resumed by its person, so the run is not ended"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/instruction-led/description.ts": {
+      "requiredRecordingDescription:length:4000": {
+        "class": "safety",
+        "reason": "a recording description longer than 4000 characters is refused when saved, as input validation of text a person writes"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/instruction-led/recordings.ts": {
+      "supportingAutomationRecordings:length:4000": {
+        "class": "safety",
+        "reason": "a supporting recording whose description is longer than 4000 characters is refused, the same bound the description is saved under"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/project-parts/keep.ts": {
+      "PAGE": {
+        "class": "wire",
+        "reason": "parts read per query; the library is paged until its end, however many parts it holds"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/project-parts/shortlist.ts": {
+      "PAGE": {
+        "class": "wire",
+        "reason": "parts read per query; the library is paged until its end, however many parts it holds"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/recording-projections/mapper-candidate.ts": {
+      "confirmationTimeoutMs": {
+        "class": "timing",
+        "reason": "default wait for an expected confirmation of a recorded act when the recording named none; confirmation is checked by the node's own retries, so this ends no task"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/recordings/proposal-candidates.ts": {
+      "timeoutMs": {
+        "class": "timing",
+        "reason": "default wait for an expected confirmation of a recorded act when the recording named none; confirmation is checked by the node's own retries, so this ends no task"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/runtime-session/parked-expiry.ts": {
+      "AutomationStudioParkedRunExpiry.arm:min:2147483647": {
+        "class": "numeric",
+        "reason": "the largest delay a platform timer accepts; a parked run's longer deadline fires the timer early and expire re-checks the stored deadline and re-arms it, so the wait still ends at its real time"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/testing/scale-baseline.ts": {
+      "baselineProfile:min:100000": {
+        "class": "numeric",
+        "reason": "size or slice of a benchmark fixture in the scale baseline tool; a measurement fixture, not product data"
+      },
+      "materialize:min:100000": {
+        "class": "numeric",
+        "reason": "size or slice of a benchmark fixture in the scale baseline tool; a measurement fixture, not product data"
+      },
+      "measureAutomationStudioLegacyBaseline:slice:-50": {
+        "class": "numeric",
+        "reason": "size or slice of a benchmark fixture in the scale baseline tool; a measurement fixture, not product data"
+      },
+      "measureAutomationStudioLegacyBaseline:slice:50": {
+        "class": "numeric",
+        "reason": "size or slice of a benchmark fixture in the scale baseline tool; a measurement fixture, not product data"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/testing/scale-certification.ts": {
+      "attempts": {
+        "class": "numeric",
+        "reason": "fixture count in a certification evidence sample; a test value, not a bound"
+      },
+      "elapsedBudgetMs": {
+        "class": "threshold",
+        "reason": "budget the scale certification fixture states for a query's elapsed time and payload; a pass line of a measurement tool"
+      },
+      "maxAppendP95Ms": {
+        "class": "threshold",
+        "reason": "p95 append latency the certification fixture states; a pass line of a measurement tool"
+      },
+      "maxRetainedHeapMiB": {
+        "class": "threshold",
+        "reason": "retained heap line of the certification fixture; a pass line of a measurement tool"
+      },
+      "maxSingleTaskMs": {
+        "class": "threshold",
+        "reason": "single task duration line of the certification fixture; a pass line of a measurement tool"
+      },
+      "payloadBudgetBytes": {
+        "class": "threshold",
+        "reason": "payload budget of the certification fixture; a pass line of a measurement tool"
+      },
+      "recoveredAttempts": {
+        "class": "numeric",
+        "reason": "recovered attempts count in a certification evidence sample; a test value"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/testing/scale-fixtures.ts": {
+      "automationStudioScaleGraphEdgeBatch:min:97": {
+        "class": "numeric",
+        "reason": "the farthest edge a generated benchmark graph links to; a fixture shape, not product data"
+      },
+      "createBatch:min:100000": {
+        "class": "numeric",
+        "reason": "largest batch the benchmark graph generator returns per call; the caller pages through the rest"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/testing/scale-graph-store.ts": {
+      "limit": {
+        "class": "threshold",
+        "reason": "viewport bounds and limit the graph benchmark asks for, to measure the viewport query; a measurement tool setting"
+      },
+      "maxX": {
+        "class": "threshold",
+        "reason": "viewport bounds and limit the graph benchmark asks for, to measure the viewport query; a measurement tool setting"
+      },
+      "maxY": {
+        "class": "threshold",
+        "reason": "viewport bounds and limit the graph benchmark asks for, to measure the viewport query; a measurement tool setting"
+      },
+      "minX": {
+        "class": "threshold",
+        "reason": "viewport bounds and limit the graph benchmark asks for, to measure the viewport query; a measurement tool setting"
+      },
+      "minY": {
+        "class": "threshold",
+        "reason": "viewport bounds and limit the graph benchmark asks for, to measure the viewport query; a measurement tool setting"
+      }
+    },
+    "packages/fluxiq/src/framework/index.ts": {
+      "parseEnv:slice:from:7": {
+        "class": "numeric",
+        "reason": "the characters of an `export ` prefix skipped when reading an env file line; a format width"
+      }
+    },
+    "packages/fluxiq/src/framework/layout-v3/workspace-root-dir.ts": {
+      "fluxiqWorkspaceRootDir:slice:80": {
+        "class": "ui",
+        "reason": "a workspace id is cut to 80 characters only inside the error text that says it is not a valid id; the caller's value is untouched"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/canonical-authority/catalogue.ts": {
+      "CanonicalAuthorityCatalogue.validateIndex:length:10000": {
+        "class": "safety",
+        "reason": "the canonical catalogue index document is refused when it lists more than 10000 projects; the index is read back whole as one bounded snapshot document, so a count past this would also exceed that read bound"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/canonical-authority/validation.ts": {
+      "id:length:160": {
+        "class": "safety",
+        "reason": "an id, root path or operation root longer than the bound (160 id, 4096 path) is refused in the canonical authority guard; it validates values from a request before they touch storage"
+      },
+      "options:length:4096": {
+        "class": "safety",
+        "reason": "an id, root path or operation root longer than the bound (160 id, 4096 path) is refused in the canonical authority guard; it validates values from a request before they touch storage"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/canonical-authority/whole-operation.ts": {
+      "CanonicalAuthorityWholeOperation.constructor:length:4096": {
+        "class": "safety",
+        "reason": "an id, root path or operation root longer than the bound (160 id, 4096 path) is refused in the canonical authority guard; it validates values from a request before they touch storage"
+      },
+      "CanonicalAuthorityWholeOperation.effects:length:16": {
+        "class": "safety",
+        "reason": "a receipt that lists more than 16 effects is refused; the plan is a fixed small table of effect kinds per operation, so more is corruption"
+      },
+      "CanonicalAuthorityWholeOperation.globalEffects:length:16": {
+        "class": "safety",
+        "reason": "a whole operation is refused when it plans more than 16 effects; the plan is a fixed small table per operation kind"
+      },
+      "CanonicalAuthorityWholeOperation.writeEffects:length:16": {
+        "class": "safety",
+        "reason": "a receipt with more than 16 effects, or over 16384 bytes, is refused when written; the plan is a fixed table, so this guards the stored receipt"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/catalog-index-migration.ts": {
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredName:length:200": {
+        "class": "safety",
+        "reason": "a name arriving in a request is refused when longer than this; it is input validation of text a person types, far above any real name"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/catalog.ts": {
+      "busyTimeoutMs": {
+        "class": "timing",
+        "reason": "how long a statement waits for a database lock held by another connection before the database answers busy; the holder's transaction ends and releases it, and a busy answer reaches the caller as an error its own retries handle"
+      },
+      "clampLimit:min:100": {
+        "class": "wire",
+        "reason": "largest page of a catalogue list (100); the rest is read with the cursor"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredName:length:200": {
+        "class": "safety",
+        "reason": "a name arriving in a request is refused when longer than this; it is input validation of text a person types, far above any real name"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/paging.ts": {
+      "decodeAutomationStudioPageCursor:length:2048": {
+        "class": "safety",
+        "reason": "a paging cursor longer than 2048 characters is refused before decoding, as input validation"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/adaptation-store.ts": {
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/administration.ts": {
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredKind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      },
+      "requiredName:length:200": {
+        "class": "safety",
+        "reason": "a name arriving in a request is refused when longer than this; it is input validation of text a person types, far above any real name"
+      },
+      "requiredPath:length:1000": {
+        "class": "safety",
+        "reason": "a storage path longer than 1000 characters or with a null byte is refused, as input validation"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/authority-guard/validation.ts": {
+      "canonical:length:1024": {
+        "class": "safety",
+        "reason": "an array longer than 1024 entries in a request the authority guard canonicalises is refused, a bound on the request's size"
+      },
+      "canonical:length:8192": {
+        "class": "safety",
+        "reason": "the canonical form of a request is refused past 1024 nodes or a string over 8192 characters, a bound on the work of canonicalising a request"
+      },
+      "capture:length:160": {
+        "class": "safety",
+        "reason": "a capture or operation key longer than 160 characters is refused by the authority guard as input validation"
+      },
+      "id:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "legacy:length:160": {
+        "class": "safety",
+        "reason": "a capture or operation key longer than 160 characters is refused by the authority guard as input validation"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/compiled-plan-store.ts": {
+      "AutomationStudioProjectCompiledPlanStore.processNextCompileJob:slice:4000": {
+        "class": "ui",
+        "reason": "the failure message stored on a failed compile job is cut to 4000 characters before it is written as JSON, so the record parses; the error itself goes on to the caller whole"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/content-address/object-address-backfill.ts": {
+      "DEFAULT_BATCH_SIZE": {
+        "class": "wire",
+        "reason": "rows addressed per batch by the address backfill; it runs batch after batch until every row is done"
+      },
+      "backfillAutomationStudioContentObjectAddresses:min:500": {
+        "class": "wire",
+        "reason": "largest batch size the backfill accepts (500); a caller asking for more still gets every row, in batches"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/content-protection.ts": {
+      "projectId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "safeKeyId:length:100": {
+        "class": "safety",
+        "reason": "a content key id longer than 100 characters or outside the id alphabet is refused when protecting content"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/content-reseal/reseal.ts": {
+      "DEFAULT_BATCH_SIZE": {
+        "class": "wire",
+        "reason": "rows sealed per batch by the content re-seal; it runs until nothing remains under a retiring key"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/content-reseal/retiring-keys.ts": {
+      "ContentResealRetiringKeys.check:length:100": {
+        "class": "safety",
+        "reason": "a retiring key id longer than 100 characters is refused as input validation"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/content-store.ts": {
+      "PENDING_REMOVAL_PAGE": {
+        "class": "wire",
+        "reason": "pending object removals read per query; paged until every one is handled"
+      },
+      "objectRelativePath:slice:2": {
+        "class": "numeric",
+        "reason": "the first two characters of an object's digest name its directory; a path layout, not a bound"
+      },
+      "safeSegment:length:200": {
+        "class": "safety",
+        "reason": "a path segment longer than 200 characters or outside the id alphabet is refused, so a request cannot form an oversized or escaping path"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/database.ts": {
+      "busyTimeoutMs": {
+        "class": "timing",
+        "reason": "how long a statement waits for a database lock held by another connection (at least 100 ms, default 10 s) before the database answers busy; the lock is released when its holder's transaction ends and the caller's retries handle a busy answer"
+      },
+      "normalizeProjectId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/dataset-capture-readback/page.ts": {
+      "readDatasetCaptureReadbackPage:min:65536": {
+        "class": "wire",
+        "reason": "characters of a stored capture chunk read per call; the readback pages through the whole chunk"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/dataset-captures/issue.ts": {
+      "datasetCaptureIssue:length:200": {
+        "class": "safety",
+        "reason": "a capture issue code longer than 200 characters is refused; codes only, never source values"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/event-chunk-store.ts": {
+      "clampLimit:min:500": {
+        "class": "wire",
+        "reason": "largest page of event chunks (500); the cursor reads the rest"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/event-stream-writer.ts": {
+      "AutomationStudioProjectEventStreamStore.recoverExpiredSpools:min:100": {
+        "class": "wire",
+        "reason": "expired spools recovered per call (up to 100, default 25); a later call recovers the next ones, and an expired spool stays on disk until a call reaches it"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/flow-resource-mutations.ts": {
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredName:length:200": {
+        "class": "safety",
+        "reason": "a name arriving in a request is refused when longer than this; it is input validation of text a person types, far above any real name"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/flow-resource-repository.ts": {
+      "AutomationStudioProjectFlowResourceRepository.listRouterTargetReferences:length:50": {
+        "class": "wire",
+        "reason": "a request may name at most 50 Subflows, the largest page the Subflows list offers, and the panel asks for the references of one page at a time, so every Subflow's references are read"
+      },
+      "clampLimit:min:500": {
+        "class": "wire",
+        "reason": "largest page of this list (500); callers read the rest with the cursor"
+      },
+      "clampOffset:min:10000000": {
+        "class": "safety",
+        "reason": "an offset past ten million rows is held at ten million, so a request cannot make the database skip an unbounded count of rows; no real list reaches it, and cursors serve the rest"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredKind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      },
+      "requiredName:length:200": {
+        "class": "safety",
+        "reason": "a name arriving in a request is refused when longer than this; it is input validation of text a person types, far above any real name"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/gateway-trace-rekey/budget.ts": {
+      "DEFAULT_BATCH_SIZE": {
+        "class": "wire",
+        "reason": "rows re-keyed per batch by the trace rekey; it runs until every row is done unless a test sets its own limit"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/graph-judgement-store.ts": {
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/graph-store.ts": {
+      "AUTOMATION_STUDIO_GRAPH_PARTITION_SIZE": {
+        "class": "wire",
+        "reason": "how many graph nodes one stored partition holds; a storage layout, the graph itself has no node limit"
+      },
+      "applyGraphOperation:length:200": {
+        "class": "safety",
+        "reason": "a step label longer than 200 characters is refused when set, as input validation of text a person types"
+      },
+      "id:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "kind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      },
+      "limit:min:500": {
+        "class": "wire",
+        "reason": "largest page of this list (500); callers read the rest with the cursor"
+      },
+      "name:length:200": {
+        "class": "safety",
+        "reason": "a name arriving in a request is refused when longer than this; it is input validation of text a person types, far above any real name"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/hierarchy/feed.ts": {
+      "clampLimit:min:500": {
+        "class": "wire",
+        "reason": "largest page of this list (500); callers read the rest with the cursor"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/hierarchy/mutations.ts": {
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredKind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      },
+      "requiredName:length:200": {
+        "class": "safety",
+        "reason": "a name arriving in a request is refused when longer than this; it is input validation of text a person types, far above any real name"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/hierarchy/repository.ts": {
+      "clampLimit:min:500": {
+        "class": "wire",
+        "reason": "largest page of this list (500); callers read the rest with the cursor"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredKind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      },
+      "requiredName:length:200": {
+        "class": "safety",
+        "reason": "a name arriving in a request is refused when longer than this; it is input validation of text a person types, far above any real name"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/migration-cutover.ts": {
+      "clampLimit:min:500": {
+        "class": "wire",
+        "reason": "largest page of this list (500); callers read the rest with the cursor"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredKind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      },
+      "runAutomationStudioLegacyImporterBatch:min:500": {
+        "class": "wire",
+        "reason": "largest batch the legacy importer takes (500); it continues from its cursor until every row is imported"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/object-index-migration.ts": {
+      "safeSegment:length:200": {
+        "class": "safety",
+        "reason": "a project id longer than 200 characters or outside the id alphabet is refused when forming a path segment"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/object-repository.ts": {
+      "clampLimit:min:500": {
+        "class": "wire",
+        "reason": "largest page of this list (500); callers read the rest with the cursor"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredKeyId:length:100": {
+        "class": "safety",
+        "reason": "a content address key id longer than 100 characters is refused as input validation"
+      },
+      "requiredKind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/parts/search-text.ts": {
+      "partSearchMatch:slice:24": {
+        "class": "rule",
+        "reason": "how many distinct words of a person's request the shortlist's full-text query ORs together; it keeps the query small and the ranker ranks what is found, so a long request still finds parts"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/parts/store.ts": {
+      "DEFAULT_PAGE": {
+        "class": "wire",
+        "reason": "default page size of the parts list; callers read further pages with the cursor"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/retention-store.ts": {
+      "AutomationStudioProjectRetentionStore.archiveChunksBeforeSequence:min:100": {
+        "class": "wire",
+        "reason": "event chunks archived per call (up to 100, default 50); the caller repeats for the rest of the stream"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/reusable-llm-context-digest/rekey.ts": {
+      "DEFAULT_BATCH_SIZE": {
+        "class": "wire",
+        "reason": "rows re-keyed per batch by the context digest rekey; it runs until every row is done"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/reusable-llm-context-store.ts": {
+      "id:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "kind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      },
+      "safeAuditDetail:length:16": {
+        "class": "safety",
+        "reason": "an audit detail with more than 16 items is refused; the code writing it sets a fixed small set of keys, so more is a programming error"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/runtime-stream-store.ts": {
+      "actionDefinitionId:length:1000": {
+        "class": "safety",
+        "reason": "an action definition id longer than 1000 characters or with control characters is refused as input validation of a stored id"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "runtimeActionSummaryRows:slice:1000": {
+        "class": "ui",
+        "reason": "the message summary in a run's action index is cut to 1000 characters; the whole action stays in the run's event stream and its detail"
+      },
+      "statePathFromValue:slice:2048": {
+        "class": "ui",
+        "reason": "the searchable text of a structured state value is cut to 2048 characters; the whole snapshot stays in its stored object"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/ui-cache-store.ts": {
+      "busyTimeoutMs": {
+        "class": "timing",
+        "reason": "how long the cache database waits for a lock held by another connection before answering busy; a cache read or write that fails does not end a run, the cache is rebuilt from the source"
+      },
+      "normalizeIdentifier:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "normalizeUserId:length:200": {
+        "class": "safety",
+        "reason": "a user id longer than 200 characters or with control characters is refused as input validation"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/project/unit-of-work.ts": {
+      "AutomationStudioProjectUnitOfWork.persistFailure:slice:4000": {
+        "class": "ui",
+        "reason": "the failure message stored on a failed mutation is cut to 4000 characters before it is written as JSON, so the record parses; the error goes on to the caller whole (finding 16 fixed the cut JSON)"
+      },
+      "requiredId:length:200": {
+        "class": "safety",
+        "reason": "an id, kind or name arriving in a request is refused when longer than this or outside the id alphabet, so a caller cannot store oversized or path-like keys; real ids are far shorter"
+      },
+      "requiredKind:length:100": {
+        "class": "safety",
+        "reason": "a kind label longer than 100 characters or outside the id alphabet is refused as input validation"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/automation/schema-migrations.ts": {
+      "AutomationStudioSchemaMigrationRunner.recordFailure:slice:2000": {
+        "class": "ui",
+        "reason": "the failure message recorded for a failed migration is cut to 2000 characters; the error goes on to the caller whole"
+      },
+      "lockTimeoutMs": {
+        "class": "timing",
+        "reason": "after this long a migration lock with no finish is treated as left by a runner that died and may be taken over; waiting runners poll until it is released or stale, so a crashed runner cannot block a project for ever"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/performance-metrics/performance-metrics.ts": {
+      "PERFORMANCE_METRICS_PAGE_SIZE": {
+        "class": "wire",
+        "reason": "most performance totals one page carries; the rest are on the next pages"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/program-state/storage.ts": {
+      "ProgramJsonStore.existingOwningLayout:length:1024": {
+        "class": "safety",
+        "reason": "a document id longer than 1024 characters or with a null byte is refused when reading a state document, as input validation"
+      },
+      "ProgramJsonStore.existingOwningLayout:length:4096": {
+        "class": "safety",
+        "reason": "a state file path longer than 4096 characters or with a null byte is refused, as input validation"
+      },
+      "ProgramJsonStore.existingOwningLayout:size:8192": {
+        "class": "safety",
+        "reason": "the owning config file of a state layout is read only up to 8192 bytes; a larger file is refused as not a layout record"
+      },
+      "ProgramJsonStore.readExistingReadOnlyMany:length:256": {
+        "class": "safety",
+        "reason": "at most 256 state files are read in one snapshot call, a bound on the request"
+      },
+      "ProgramJsonStore.readExistingReadOnlyMany:min:4194304": {
+        "class": "safety",
+        "reason": "each document of a read-only snapshot is read up to 4 MiB and the snapshot up to 8 MiB; larger is refused, a resource bound on observations"
+      }
+    },
+    "packages/fluxiq/src/framework/persistence/repository/sqlite-repository.ts": {
+      "ID_BATCH_SIZE": {
+        "class": "wire",
+        "reason": "ids bound per SQL statement when reading by prefix, below the database's parameter limit; the rest are read in further batches"
+      },
+      "SQLiteRepository.getExistingReadOnlyMany:length:256": {
+        "class": "safety",
+        "reason": "at most 256 record ids in one read-only snapshot call, each at most 1024 characters, a bound on the request"
+      },
+      "SQLiteRepository.getExistingReadOnlyMany:min:4194304": {
+        "class": "safety",
+        "reason": "each record of a read-only snapshot is read up to 4 MiB and the snapshot up to 8 MiB; larger is refused as too big to observe, a resource bound"
+      },
+      "SQLiteRepository.listPage:slice:500": {
+        "class": "safety",
+        "reason": "a repository search text is trimmed to 500 characters before it is used in a LIKE query, bounding the query's cost"
+      }
+    },
+    "packages/fluxiq/src/platform/browser-trust/storage/validate-client.ts": {
+      "validateClientTrustRecord:length:128": {
+        "class": "safety",
+        "reason": "a client install id longer than 128 characters is refused when a trust record is stored, as input validation"
+      }
+    },
+    "packages/fluxiq/src/platform/custody/protection/context.ts": {
+      "secretKeyProtectionContext:length:500": {
+        "class": "safety",
+        "reason": "a secret key context field longer than 500 characters is refused when sealing, as input validation guarding key derivation"
+      }
+    },
+    "packages/fluxiq/src/platform/environments/docker/environment-driver.ts": {
+      "tail:slice:-4": {
+        "class": "ui",
+        "reason": "the last four lines of docker's error output are shown in an error message; the error carries the cause which is on the last lines"
+      }
+    },
+    "packages/fluxiq/src/platform/environments/runtime/environment-controller.ts": {
+      "EnvironmentController.command:length:200": {
+        "class": "safety",
+        "reason": "an environment operation id longer than 200 characters is refused as an invalid request"
+      }
+    },
+    "packages/fluxiq/src/platform/iam/audit/ip-prefix.ts": {
+      "ipv6Prefix:slice:3": {
+        "class": "numeric",
+        "reason": "the first three groups of an IPv6 address make the /48 prefix an audit entry keeps; a format, not a bound"
+      }
+    },
+    "packages/fluxiq/src/platform/iam/audit/store.ts": {
+      "dayOfTable:slice:4": {
+        "class": "numeric",
+        "reason": "a four-digit year taken from a table name; a format width"
+      },
+      "decodeOutcome:slice:from:5": {
+        "class": "numeric",
+        "reason": "the five characters of the `fail:` prefix skipped when decoding an outcome; a format width"
+      }
+    },
+    "packages/fluxiq/src/platform/keys/model/proof/read-session-proof.ts": {
+      "readSessionProof:length:2048": {
+        "class": "safety",
+        "reason": "a session proof whose audience is longer than 2048 characters is refused as a bad proof, input validation of a credential"
+      }
+    },
+    "packages/fluxiq/src/platform/keys/runtime/key-binding-principal.ts": {
+      "keyBindingPrincipal:length:256": {
+        "class": "safety",
+        "reason": "a key binding whose user or workspace id is longer than 256 characters is refused before it is stored"
+      }
+    },
+    "packages/fluxiq/src/platform/keys/runtime/session-token-digest.ts": {
+      "keySessionTokenDigest:slice:from:5": {
+        "class": "numeric",
+        "reason": "the five characters of the `fxs1.` token prefix skipped before decoding; a format width"
+      }
+    },
+    "packages/fluxiq/src/platform/profile/resolve/gateway-limits.ts": {
+      "HOSTED_LIMITS.helloDeadlineMs": {
+        "class": "safety",
+        "reason": "gateway limits protecting the transport: frame size, handshake deadline, message rate and burst, and pending pairings per address and in all; these stay as they are, hosted stricter than local"
+      },
+      "HOSTED_LIMITS.maxFrameBytes": {
+        "class": "safety",
+        "reason": "gateway limits protecting the transport: frame size, handshake deadline, message rate and burst, and pending pairings per address and in all; these stay as they are, hosted stricter than local"
+      },
+      "HOSTED_LIMITS.messageBurst": {
+        "class": "safety",
+        "reason": "gateway limits protecting the transport: frame size, handshake deadline, message rate and burst, and pending pairings per address and in all; these stay as they are, hosted stricter than local"
+      },
+      "HOSTED_LIMITS.messagesPerSecond": {
+        "class": "safety",
+        "reason": "gateway limits protecting the transport: frame size, handshake deadline, message rate and burst, and pending pairings per address and in all; these stay as they are, hosted stricter than local"
+      },
+      "HOSTED_LIMITS.pendingPairingsPerAddress": {
+        "class": "safety",
+        "reason": "gateway limits protecting the transport: frame size, handshake deadline, message rate and burst, and pending pairings per address and in all; these stay as they are, hosted stricter than local"
+      },
+      "HOSTED_LIMITS.pendingPairingsTotal": {
+        "class": "safety",
+        "reason": "gateway limits protecting the transport: frame size, handshake deadline, message rate and burst, and pending pairings per address and in all; these stay as they are, hosted stricter than local"
+      },
+      "LOCAL_LIMITS.maxFrameBytes": {
+        "class": "safety",
+        "reason": "gateway limits protecting the transport: frame size, handshake deadline, message rate and burst, and pending pairings per address and in all; these stay as they are, hosted stricter than local"
+      },
+      "LOCAL_LIMITS.pendingPairingsTotal": {
+        "class": "safety",
+        "reason": "gateway limits protecting the transport: frame size, handshake deadline, message rate and burst, and pending pairings per address and in all; these stay as they are, hosted stricter than local"
+      }
+    },
+    "packages/fluxiq/src/platform/provisioning/cli/build-accounts-input.ts": {
+      "splitFlags:slice:from:2": {
+        "class": "numeric",
+        "reason": "the characters of a flag, argv or markdown quote marker skipped when parsing; a format width"
+      }
+    },
+    "packages/fluxiq/src/platform/provisioning/cli/main.ts": {
+      "<module>:slice:from:2": {
+        "class": "numeric",
+        "reason": "the characters of a flag, argv or markdown quote marker skipped when parsing; a format width"
+      }
+    },
+    "packages/fluxiq/src/programs/_shared/docs-generators.ts": {
+      "generate:slice:12": {
+        "class": "numeric",
+        "reason": "the first 12 characters of a commit hash shown in a docs table; a format width"
+      },
+      "generate:slice:25": {
+        "class": "ui",
+        "reason": "the generated runs table lists the 25 newest runs; every run stays in the program's own run list"
+      },
+      "generate:slice:50": {
+        "class": "ui",
+        "reason": "the generated versions table lists the newest 50 versions; the full history stays in git and the panel"
+      },
+      "generate:slice:8": {
+        "class": "numeric",
+        "reason": "the first 8 characters of a run id shown in a docs table; a format width"
+      }
+    },
+    "packages/fluxiq/src/programs/_shared/password-kdf/scrypt-parameters.ts": {
+      "SCRYPT_BLOCK_SIZE": {
+        "class": "safety",
+        "reason": "scrypt block size r of the password hash, a cost parameter of the sign-in KDF that stays as it is"
+      },
+      "SCRYPT_KEY_LENGTH": {
+        "class": "safety",
+        "reason": "the derived key length of the password hash, part of the sign-in KDF parameters that stay as they are"
+      }
+    },
+    "packages/fluxiq/src/programs/background-tasks/runtime/service.ts": {
+      "BackgroundTasksService.detail:min:100": {
+        "class": "wire",
+        "reason": "largest page of a task's runs (100); the offset reads the rest"
+      }
+    },
+    "packages/fluxiq/src/programs/compute-control/runtime/service.ts": {
+      "ComputeControlService.pollCommands:min:100": {
+        "class": "wire",
+        "reason": "commands handed to a compute node per poll (up to 100); the node polls again for the rest, none is dropped"
+      }
+    },
+    "packages/fluxiq/src/programs/docs/runtime/service.ts": {
+      "renderMarkdown:slice:from:2": {
+        "class": "numeric",
+        "reason": "the characters of a flag, argv or markdown quote marker skipped when parsing; a format width"
+      }
+    },
+    "packages/fluxiq/src/programs/identity-access/runtime/sessions/credential-attempts.ts": {
+      "WINDOW_MS": {
+        "class": "safety",
+        "reason": "the window in which wrong passwords count toward a lockout at sign-in; a security bound that stays as it is"
+      }
+    },
+    "packages/fluxiq/src/server/client-gateway-websocket/start-server.ts": {
+      "handleUpgrade:slice:200": {
+        "class": "safety",
+        "reason": "an origin header is cut to 200 characters in the transport event that records a refused upgrade, so a hostile header cannot make an oversized log entry"
+      }
+    },
+    "packages/fluxiq/src/server/data-root-owner/claim.ts": {
+      "CONTENDED_ROUNDS": {
+        "class": "safety",
+        "reason": "how many rounds a process contends for the data-root owner file before it reports the root as contended and refuses to start; the exclusive claim protects the root, and a refusal names the holder"
+      }
+    },
+    "packages/fluxiq/src/server/data-root-owner/process/machine.ts": {
+      "PROBE_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "how long the machine-id probe may take; past it the id is unreadable and the owner check refuses instead of reclaiming, so a hung probe cannot start a second server"
+      }
+    },
+    "packages/fluxiq/src/server/data-root-owner/process/start-time.ts": {
+      "PROBE_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "how long the process start-time probe may take; past it the start time is unreadable and the owner check refuses instead of reclaiming"
+      }
+    },
+    "packages/fluxiq/src/server/drain/drain-gateway.ts": {
+      "retryAfterMs": {
+        "class": "wire",
+        "reason": "the retry-after hint a draining gateway gives clients, equal to the drain time; a hint, no one is ended by it"
+      }
+    },
+    "packages/fluxiq/src/server/drain/program-start-refusal.ts": {
+      "RETRY_AFTER_SECONDS": {
+        "class": "wire",
+        "reason": "the retry-after hint a refused program start gives, in seconds; a hint to the caller"
+      }
+    },
+    "packages/fluxiq/src/server/fluxnode-api/mount/refusal-response.ts": {
+      "fluxNodeRefusalResponse:slice:200": {
+        "class": "wire",
+        "reason": "a refusal response lists at most its first 200 validation issues, so one response stays a sensible size; the caller fixes those and sees more on resubmitting"
+      }
+    },
+    "packages/fluxiq/src/server/fluxnode-api/parse-fluxnode-body.ts": {
+      "parseFluxNodeBody:slice:200": {
+        "class": "wire",
+        "reason": "a refusal response lists at most its first 200 validation issues, so one response stays a sensible size; the caller fixes those and sees more on resubmitting"
+      }
+    },
+    "packages/fluxiq/src/server/fluxnode-api/write-fluxnode-refusal.ts": {
+      "writeFluxNodeRefusal:slice:200": {
+        "class": "wire",
+        "reason": "a refusal response lists at most its first 200 validation issues, so one response stays a sensible size; the caller fixes those and sees more on resubmitting"
+      }
+    }
+  },
+  "removed": {
+    "packages/fluxiq/src/framework/automation-service/service/command-run/controller.ts": [
+      "AutomationStudioCommandRunController.issueEffect:size:4096"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/instruction-led/recordings.ts": [
+      "supportingAutomationRecordings:length:20"
+    ],
+    "packages/fluxiq/src/framework/persistence/automation/project/migration-cutover.ts": [
+      "maxFiles"
+    ],
+    "packages/fluxiq/src/framework/automation-service/composite-execution/owner.ts": [
+      "deadlineAt",
+      "ownDeadline"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/summaries/conversions.ts": [
+      "attemptOutputShape:slice:12"
+    ],
+    "packages/fluxiq/src/programs/automation-studio/api/handlers/diagnostics/runtime-identity.ts": [
+      "handler:length:5000"
+    ]
+  }
+}

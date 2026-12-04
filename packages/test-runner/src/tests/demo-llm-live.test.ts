@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { FIRST_LIVE_DIAGNOSIS_PROFILE, evaluateDemoLlmDiagnosis } from "../demo-llm-live.js";
-import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_MODEL } from "@fluxiq-web-extension/test-contracts";
+import { DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_PROVIDER, DEFAULT_LLM_MODEL } from "@fluxiq-web-extension/test-contracts";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const summary = (runId: string, status: "failed" | "succeeded", interventions: number) => ({
@@ -13,9 +13,9 @@ const summary = (runId: string, status: "failed" | "succeeded", interventions: n
 });
 const action = (status: "failed" | "succeeded") => ({ attemptId: "attempt.one", nodeId: "node.one", definitionId: "builtin.policy.action", order: 0, status, startedAt: 10, finishedAt: 15 });
 
-test("first live profile is stricter than the global ceilings", () => {
+test("first live profile carries the model's own token limits and a dollar purse", () => {
   assert.deepEqual(FIRST_LIVE_DIAGNOSIS_PROFILE.budget, {
-    maxInputTokens: 2_000, maxOutputTokens: 512, maxTotalTokensPerRequest: 3_000,
+    maxInputTokens: DEFAULT_LLM_LAB_BUDGET.maxInputTokens, maxOutputTokens: DEFAULT_LLM_LAB_BUDGET.maxOutputTokens, maxTotalTokensPerRequest: DEFAULT_LLM_LAB_BUDGET.maxTotalTokensPerRequest,
     timeoutMs: 20_000, maxRetries: 0, maxEstimatedCostUsd: 0.25,
   });
   assert.equal(FIRST_LIVE_DIAGNOSIS_PROFILE.externalSideEffects, false);
@@ -52,6 +52,8 @@ test("fails closed on provider, prompt, usage, mutation, ordering, and replay vi
   assert.throws(() => evaluateDemoLlmDiagnosis({ diagnosis: { ...source, interventions: [{ ...source.interventions[0]!, provider: "other" }] }, diagnosisEvents: events, replay }), /violated/);
   assert.throws(() => evaluateDemoLlmDiagnosis({ diagnosis: { ...source, interventions: [{ ...source.interventions[0]!, promptVersion: "unexpected" }] }, diagnosisEvents: events, replay }), /violated/);
   assert.throws(() => evaluateDemoLlmDiagnosis({ diagnosis: { ...source, interventions: [{ ...source.interventions[0]!, totalTokens: 3001 }] }, diagnosisEvents: events, replay }), /budget/);
+  // No token ceiling fails the probe: a whole-page request (far past the old 2,000 / 512 / 3,000) with consistent figures passes.
+  assert.doesNotThrow(() => evaluateDemoLlmDiagnosis({ diagnosis: { ...source, interventions: [{ ...source.interventions[0]!, inputTokens: 400_000, outputTokens: 9_000, totalTokens: 409_000 }] }, diagnosisEvents: events, replay }));
   assert.throws(() => evaluateDemoLlmDiagnosis({ diagnosis: { ...source, interventions: [{ ...source.interventions[0]!, inputTokens: -1, totalTokens: 49 }] }, diagnosisEvents: events, replay }), /budget/);
   assert.throws(() => evaluateDemoLlmDiagnosis({ diagnosis: { ...source, interventions: [{ ...source.interventions[0]!, estimatedCostUsd: Number.NaN }] }, diagnosisEvents: events, replay }), /budget/);
   assert.throws(() => evaluateDemoLlmDiagnosis({ diagnosis: { ...source, adaptationIds: ["adaptation.one"] }, diagnosisEvents: events, replay }), /violated/);

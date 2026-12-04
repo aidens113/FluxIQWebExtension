@@ -3,7 +3,8 @@
 // (`panel/chat/transport/ports/fluxnodes/`) is the SDK's own client seen through messages.
 //
 // Each op names only the fields it needs and sends the SDK exactly those, never the panel's message spread into a
-// request, so a panel cannot widen what the pairing token asks for.
+// request, so a panel cannot widen what the pairing token asks for. A carry on's secret inputs are one of those fields:
+// they reach the SDK's start and are kept, logged and answered nowhere here, whatever becomes of the call.
 
 import type { PanelRelayResponse } from "../../../shared/protocol";
 import type { PanelRelayContext } from "../relay-context";
@@ -11,6 +12,7 @@ import { relayFailure } from "../relay-failure";
 import { collectEvents } from "./collect-events";
 import type { FluxNodeRunClient, FluxNodeRunClientSource } from "./run-client";
 import { NOT_PAIRED, relayFailureOf } from "./relay-failure-of";
+import { runsOfAttempts, type AttemptAsked } from "./runs-of-attempts";
 
 export type FluxNodeRunRelayDeps = {
   readonly client: FluxNodeRunClientSource;
@@ -30,23 +32,28 @@ type RunMessage = {
   readonly request?: unknown;
   readonly projectId?: unknown;
   readonly flowId?: unknown;
+  readonly attempts?: unknown;
 };
 
-const OPS: ReadonlySet<string> = new Set(["start", "startFlow", "events", "answer", "stop", "control", "read"]);
+/** The calls that name no run. */
+const OF_NO_RUN: ReadonlySet<string> = new Set(["start", "startFlow", "runsOfAttempts"]);
+const OPS: ReadonlySet<string> = new Set(["start", "startFlow", "events", "answer", "stop", "control", "read", "runsOfAttempts"]);
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
-const record = (value: unknown): Record<string, unknown> => (value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 
 export async function relayFluxNodeRun(message: RunMessage, deps: FluxNodeRunRelayDeps): Promise<PanelRelayResponse> {
   const op = text(message.op);
   const runId = text(message.runId);
   if (op === undefined || !OPS.has(op)) return relayFailure("invalid_request", "That request names no FluxNode run call.");
-  if (op !== "start" && op !== "startFlow" && runId === undefined) return relayFailure("invalid_request", "That request is missing its run.");
+  if (!OF_NO_RUN.has(op) && runId === undefined) return relayFailure("invalid_request", "That request is missing its run.");
   const client = await deps.client();
   if (client === undefined) return NOT_PAIRED;
   try {
     if (op === "start") return { ok: true, payload: await client.startRun(await startBody(message, deps)) };
     if (op === "startFlow") return await startFlow(message, deps, client);
+    if (op === "runsOfAttempts") return { ok: true, payload: { runs: await runsOfAttempts(client, attemptsAsked(message.attempts)) } };
     const id = runId as string;
     if (op === "events") {
       const after = typeof message.after === "number" && Number.isSafeInteger(message.after) && message.after >= 0 ? message.after : 0;
@@ -91,13 +98,29 @@ function runBody(name: string, inputs: Record<string, unknown>, projectId: strin
   return { name, ...(Object.keys(inputs).length > 0 ? { inputs } : {}), ...(Object.keys(context).length > 0 ? { context } : {}) };
 }
 
-/** A run by a Flow's name, or carried on from its resume handle; the project it belongs to travels as the run's home. */
+/** The attempts a `runsOfAttempts` names; anything that is not one is left out. */
+function attemptsAsked(value: unknown): AttemptAsked[] {
+  return (Array.isArray(value) ? value : []).flatMap((each) => {
+    const { attemptId, startedAtMs } = record(each);
+    return typeof attemptId === "string" && attemptId !== "" && typeof startedAtMs === "number" && Number.isFinite(startedAtMs) ? [{ attemptId, startedAtMs }] : [];
+  });
+}
+
+/**
+ * A run by a Flow's name, or carried on from its resume handle, with the secret inputs the person gave again where they
+ * gave any; the project it belongs to travels as the run's home. The secret inputs go into this body and nowhere else.
+ */
 async function startBody(message: RunMessage, deps: FluxNodeRunRelayDeps): Promise<Record<string, unknown>> {
   const asked = record(message.request);
   const resumeHandle = text(asked.resumeHandle);
   if (resumeHandle !== undefined) {
     const add = asked.addBudgetUsd;
-    return { resumeHandle, ...(typeof add === "number" && Number.isFinite(add) && add > 0 ? { addBudgetUsd: add } : {}) };
+    if (asked.secretInputs !== undefined && !isRecord(asked.secretInputs)) throw new Error("The secret inputs given could not be read. Type them again.");
+    return {
+      resumeHandle,
+      ...(typeof add === "number" && Number.isFinite(add) && add > 0 ? { addBudgetUsd: add } : {}),
+      ...(isRecord(asked.secretInputs) ? { secretInputs: asked.secretInputs } : {})
+    };
   }
   const name = text(asked.name);
   if (name === undefined) throw new Error("Say which FluxNode to run, or which run to carry on.");

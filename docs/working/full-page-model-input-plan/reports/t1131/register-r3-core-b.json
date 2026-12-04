@@ -1,0 +1,1650 @@
+{
+ "entries": {
+  "packages/fluxiq/src/components/automation/control-flow/repeat.ts": {
+   "pass": {
+    "class": "numeric",
+    "reason": "The repeat node reports which pass number it has begun in its outputs; a count of passes done, with nothing it stops."
+   }
+  },
+  "packages/fluxiq/src/components/automation/math/shared.ts": {
+   "applyPrecision:min:12": {
+    "class": "numeric",
+    "reason": "Rounding to a number of decimal places clamps the places to 12 so that the power of ten stays exact in floating point; it changes how a value is written, not what is kept.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/components/automation/parameter-bindings.ts": {
+   "automationNodeOutputReference:slice:from:2": {
+    "class": "numeric",
+    "reason": "Splits a node-output reference into its key and the rest of the path after the first two segments; an offset in a path, not a limit."
+   },
+   "length": {
+    "class": "numeric",
+    "reason": "A loop variable that tries each shorter prefix of a dotted path to find the node key it starts with; it ends when the prefixes are exhausted."
+   }
+  },
+  "packages/fluxiq/src/components/automation/policy/action.ts": {
+   "confirmationTimeoutMs": {
+    "class": "timing",
+    "reason": "The default wait, in milliseconds, for a confirmation input after an action; a node parameter the author may set. Past it the attempt fails and the node's own retries and routes take over."
+   },
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "The default wait, in milliseconds, for an output action to answer before the attempt is treated as failed; a node parameter the author may set, and a failed attempt retries."
+   }
+  },
+  "packages/fluxiq/src/components/automation/random/jitter.ts": {
+   "execute:min:12": {
+    "class": "numeric",
+    "reason": "Rounds a jitter value to at most 12 decimal places, the exact range of floating point; formatting of a number, nothing is dropped.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/components/automation/random/random-number.ts": {
+   "execute:min:12": {
+    "class": "numeric",
+    "reason": "The precision parameter of the random number node is clamped to 0..12 decimal places, the range a double holds exactly; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/components/automation/timing/max-declared-attempts.ts": {
+   "AUTOMATION_STUDIO_MAX_DECLARED_NODE_ATTEMPTS": {
+    "class": "safety",
+    "reason": "The most attempts a node may declare, checked where a Flow is saved or imported (t1131 finding 1), so that an absurd number is refused in plain words instead of building a long list or retrying for ever."
+   }
+  },
+  "packages/fluxiq/src/components/automation/timing/retry.ts": {
+   "minimum": {
+    "class": "safety",
+    "reason": "The Retry node's attempts parameter has a minimum of 1 and the same declared-attempts maximum; a refusal of an absurd declaration at save time, not a count that ends a run."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/composite/boundary.ts": {
+   "deadlineAt": {
+    "class": "numeric",
+    "reason": "The child Flow's deadline is the earlier of the parent's deadline and the child's own declared execution timeout (a Flow author's setting); Infinity here only stands for no deadline when neither is set.",
+    "unsure": true
+   },
+   "ownDeadline": {
+    "class": "numeric",
+    "reason": "The child's own deadline is now plus the timeout its contract declares; absent when the author declared none, so nothing is bounded."
+   },
+   "maxAttempts": {
+    "class": "safety",
+    "reason": "A call-flow node retries its child whole at most the node's declared attempts, itself held to the declared-attempts maximum (t1131 finding 1); absent, one run.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/engine/automation/host-state/capture.ts": {
+   "PAGE_ENDED_FRESH_MS": {
+    "class": "timing",
+    "reason": "How recent the page the last attempt ended on must be to be offered to the next attempt instead of reading it again; past it a fresh read is made and nothing is lost."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/node-execution/layers-report/limit.ts": {
+   "maxBytes": {
+    "class": "wire",
+    "reason": "The most a layers report may weigh in bytes (a wire bound); a larger one is refused with a code and is never silently cut (t1131 finding 11)."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/outside-graph/retries.ts": {
+   "attempt": {
+    "class": "numeric",
+    "reason": "The number of the try handed to the target re-find; a counter that starts at one more than the loop index."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/progress/max-steps-without-progress.ts": {
+   "AUTOMATION_STUDIO_MAX_STEPS_WITHOUT_PROGRESS": {
+    "class": "rule",
+    "reason": "Steps in a row without progress after which a step fails and the Flow goes to repair: the user's rule (2026-10-02) that a run that keeps looping back to the same step without progressing enough times counts as failed. It counts only since the last progress, so a Flow of any length runs whole."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/recovery/ladder.ts": {
+   "retry_node": {
+    "class": "numeric",
+    "reason": "The recovery ladder's rung numbers (retry_node is the fourth); an ordering of rungs, not a limit."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/repeat-progress/no-progress.ts": {
+   "pass": {
+    "class": "numeric",
+    "reason": "The no-progress failure reports how many passes the loop had begun; a counter in the outputs of a failure the progress rule already decided."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/repeat/guard.ts": {
+   "settle:min:2": {
+    "class": "threshold",
+    "reason": "How many times in a row a candidate must repeat before it settles; the count saturates at 2 so that a tally does not grow, and it cuts nothing."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/retry-policy.ts": {
+   "retry": {
+    "class": "numeric",
+    "reason": "The retry's ordinal (attempt number minus one) used to pick the matching entry of the back-off table; an index."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/step-loop/ask-or-park.ts": {
+   "stepsTaken": {
+    "class": "numeric",
+    "reason": "Reports how many steps the run has taken when it asks or parks; a count of what happened, with nothing it stops."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/step-loop/failed-attempt.ts": {
+   "attemptNumber": {
+    "class": "numeric",
+    "reason": "The next attempt's number recorded on a retry (attempts so far plus one); a counter, not a limit."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/step-loop/state-route.ts": {
+   "attemptNumber": {
+    "class": "numeric",
+    "reason": "The next attempt's number recorded when a state route retries; a counter, not a limit."
+   }
+  },
+  "packages/fluxiq/src/engine/automation/target-reacquire/lineage.ts": {
+   "length": {
+    "class": "numeric",
+    "reason": "A loop variable that tries each shorter prefix of a dotted path to find the node a handle came from; it ends when the prefixes are exhausted."
+   }
+  },
+  "packages/fluxiq/src/engine/index.ts": {
+   "RUN_FLOW_STEPS_WITHOUT_A_NEW_NODE": {
+    "class": "rule",
+    "reason": "The steps in a row the simple generic runner may take without reaching a node it has not run before it fails as a loop: a not-progressing rule in the user's spirit (2026-10-02), counted only since the last new node, so a Flow of any length runs whole (t1131 finding 4).",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/flows/authoring/model/fixtures/flow-expansion.ts": {
+   "actionAttemptCount": {
+    "class": "numeric",
+    "reason": "A fixture's declared number of action attempts for a sample run, test data in a shipped fixture module.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/flows/authoring/model/fixtures/large-project.ts": {
+   "createAutomationStudioLargeProjectFixture:min:4": {
+    "class": "numeric",
+    "reason": "The large-project fixture gives each router at most four rules so the generated sample stays a fixed shape; test data in a shipped fixture module.",
+    "unsure": true
+   },
+   "actionAttemptCount": {
+    "class": "numeric",
+    "reason": "A fixture's number of action attempts for a generated sample run (two plus the run index mod five), test data in a shipped fixture module.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/flows/authoring/model/fixtures/recorded-task.ts": {
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "A fixture task's timeout and settle time written as sample data for a recorded-task model; it is not applied by a run."
+   }
+  },
+  "packages/fluxiq/src/io/index.ts": {
+   "timeoutMs": {
+    "class": "timing",
+    "reason": "How long waitForInput waits for a matching input before it rejects, five seconds unless the caller says; the caller's attempt fails and its own retries take over."
+   }
+  },
+  "packages/fluxiq/src/runtime/action-permission-requests/declaration.ts": {
+   "MAX_NAME_INPUT": {
+    "class": "safety",
+    "reason": "The longest a place name read from an action declaration may be before it is refused as no place; a validation of untrusted text."
+   },
+   "readAutomationStudioActionDeclaration:length:10": {
+    "class": "safety",
+    "reason": "An action declaration lists at most ten consequence classes; more is refused as a missing declaration. The vocabulary holds five, so no real declaration is refused."
+   }
+  },
+  "packages/fluxiq/src/runtime/action-permission-requests/instructed.ts": {
+   "MAX_QUOTE": {
+    "class": "safety",
+    "reason": "The longest quote of an instruction accepted in an instructed act; a longer one is refused on read rather than cut."
+   },
+   "MIN_QUOTE": {
+    "class": "threshold",
+    "reason": "The fewest characters a quote must hold to be matched against the instruction; below it the quote is not evidence of an act."
+   },
+   "minItems": {
+    "class": "numeric",
+    "reason": "The schema's lower bound of one consequence word per instructed act; a value's own range."
+   },
+   "maxItems": {
+    "class": "safety",
+    "reason": "The consequence list of an instructed act is schema-bounded to the number of closed classes plus one (the none word), a wire bound that follows the vocabulary."
+   }
+  },
+  "packages/fluxiq/src/runtime/action-permission-requests/instruction-route/schema.ts": {
+   "AUTOMATION_STUDIO_INSTRUCTION_ROUTE_MAX_WAYPOINTS": {
+    "class": "safety",
+    "reason": "The most places one named route may list; more is not shortened, it is unavailable (the route is refused). A wire bound on a model-written structure."
+   },
+   "minLength": {
+    "class": "numeric",
+    "reason": "The schema's lower bound of one character in a quote; a value's own range."
+   },
+   "minItems": {
+    "class": "numeric",
+    "reason": "The schema's lower bound of one waypoint in a route; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/action-permissions/request.ts": {
+   "AUTOMATION_STUDIO_ACTION_PERMISSION_CONTROL_NAME_MAX": {
+    "class": "safety",
+    "reason": "The longest control name a permission request carries; a name is cut at it and never widened, so a request cannot carry a page's text across a wire.",
+    "unsure": true
+   },
+   "MAX_INSTRUCTION_IDS": {
+    "class": "safety",
+    "reason": "The most instruction ids a permission request carries; a longer list is refused on read, bounding the request size."
+   },
+   "MAX_SENTENCE": {
+    "class": "safety",
+    "reason": "The longest sentence a permission request carries; a longer one is refused on read."
+   },
+   "parseAutomationStudioActionPermissionRequest:length:300": {
+    "class": "safety",
+    "reason": "A quote in a permission request longer than 300 characters is refused as malformed; a read-side shape bound."
+   }
+  },
+  "packages/fluxiq/src/runtime/activity/text/human-label.ts": {
+   "MIN_HASH_PART": {
+    "class": "threshold",
+    "reason": "The shortest run of letters and digits that is taken for a generated hash in a token when making a readable label; below it the part is read as a word."
+   }
+  },
+  "packages/fluxiq/src/runtime/adaptation/live-patch/handler-build.ts": {
+   "STEP_X_OFFSET": {
+    "class": "ui",
+    "reason": "The horizontal offset of a step node on the editing canvas; a display distance, the Flow itself is unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/adaptation/live-patch/step-insert.ts": {
+   "STEP_X_OFFSET": {
+    "class": "ui",
+    "reason": "The horizontal offset of a step node on the editing canvas; a display distance, the Flow itself is unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/adaptation/live-patch/unit-replace.ts": {
+   "STEP_X_OFFSET": {
+    "class": "ui",
+    "reason": "The horizontal offset of a step node on the editing canvas; a display distance, the Flow itself is unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/adaptation/recovery/repair-context/parameter-screen.ts": {
+   "MAX_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on walking an authored parameter, not a size bound; no authored parameter nests this deep."
+   }
+  },
+  "packages/fluxiq/src/runtime/agents/calls/id.ts": {
+   "automationStudioLlmEvidenceUnusedCallId:slice:200": {
+    "class": "safety",
+    "reason": "A call id made from a requested id is cut to the 200 characters the id pattern allows so that the id stays valid; it names, it does not hold data."
+   }
+  },
+  "packages/fluxiq/src/runtime/answer-first/act-record/identity/act-id.ts": {
+   "ID_DIGEST_LENGTH": {
+    "class": "numeric",
+    "reason": "The length of the digest in an act id; an id format, long enough never to meet another act of one attempt."
+   }
+  },
+  "packages/fluxiq/src/runtime/answer-first/act-record/record.ts": {
+   "declaredClasses:slice:10": {
+    "class": "safety",
+    "reason": "The declared classes of a call are read from at most ten words; the vocabulary holds five, so nothing real is dropped.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/answer-first/act-record/row-ties.ts": {
+   "HASH_LENGTH": {
+    "class": "numeric",
+    "reason": "The length of a hex digest used to tie a row to its handle; the size of a hash, not a limit on data.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/answer-first/asked-count/read.ts": {
+   "lastWordsBefore:slice:-3": {
+    "class": "threshold",
+    "reason": "A heuristic that looks at the last three words before a clause when reading the asked count; a window of text, nothing is kept or dropped.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/attempt-withholding.ts": {
+   "MAXIMUM_WITHHOLDING_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on walking a value to withhold what a failed attempt must not carry; past it the subtree is withheld whole."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/build.ts": {
+   "AUTOMATION_STUDIO_BUILD_REQUEST_MAX_CHARS": {
+    "class": "ui",
+    "reason": "The most of the person's own words one build-request activity carries for the chat; the build itself reads the whole instructions and the thread keeps them.",
+    "unsure": true
+   },
+   "TITLE_MAX": {
+    "class": "ui",
+    "reason": "The longest label or title the activity stream will carry; cut here first at a word end for the chat line, while the step's whole data stays in the run."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/call-context.ts": {
+   "MAX_ROW_NAME": {
+    "class": "ui",
+    "reason": "The most of a row's name a chat title carries; the row itself is unchanged."
+   },
+   "MAX_LIST_NAME": {
+    "class": "ui",
+    "reason": "The most of a list's name a chat title carries; the list itself is unchanged."
+   },
+   "MAX_TARGET_NAME": {
+    "class": "ui",
+    "reason": "The most of a control's name a chat title carries; the control and its data are unchanged."
+   },
+   "MAX_DEPTH": {
+    "class": "ui",
+    "reason": "How deep into an evidence value the code looks for the text that names a call in a chat title; a title is only a label of data that is kept whole."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/decision-answer/edit-words.ts": {
+   "MAX_NAMED": {
+    "class": "ui",
+    "reason": "How many changes one card names before it says how many more there are; the whole edit is applied and recorded."
+   },
+   "MAX_NAME": {
+    "class": "ui",
+    "reason": "The most of a step's name a change card shows; the step's full name remains in the Flow."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/folded-reason.ts": {
+   "MAX_FOLDED_REASON": {
+    "class": "ui",
+    "reason": "The longest a folded step's one sentence of reason is said in the chat; the step and its data are unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/loop/row.ts": {
+   "MAX_ROW_NAME": {
+    "class": "ui",
+    "reason": "The most of a row's name a loop card carries; the row data is unchanged."
+   },
+   "pass": {
+    "class": "numeric",
+    "reason": "The pass number shown on a loop card (row index plus one); a counter for display."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/step/started.ts": {
+   "LABEL_MAX": {
+    "class": "ui",
+    "reason": "The stream's bound on a label, cut here first where a word ends, for the chat line; the step's data is unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/wording/act-words.ts": {
+   "MAX_NAME": {
+    "class": "ui",
+    "reason": "The longest control name said whole in a chat sentence; the control is unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/wording/action.ts": {
+   "MAX_SAID": {
+    "class": "ui",
+    "reason": "The most of a typed or searched text a chat title shows; what was typed was sent whole."
+   },
+   "MAX_FIELD_WORDS": {
+    "class": "ui",
+    "reason": "The most words a one-field list's field is named with in a chat sentence; the list is unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/wording/core-tool.ts": {
+   "MAX_NAMED": {
+    "class": "ui",
+    "reason": "The most kinds of step a look-up's chat title names before it says and more; the look-up result is whole."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/wording/issue-words.ts": {
+   "MAX_NAMED": {
+    "class": "ui",
+    "reason": "The most steps a chat reason names before it counts the rest; the full list of steps is kept."
+   },
+   "STEP_WORDS": {
+    "class": "ui",
+    "reason": "The most characters of one step's words quoted in a chat reason; the step keeps all of its words."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/wording/left-told.ts": {
+   "MAX_NAMED": {
+    "class": "ui",
+    "reason": "How many acts of each kind a chat sentence names before it counts the rest; every act is recorded."
+   },
+   "MAX_WHERE": {
+    "class": "ui",
+    "reason": "The longest address said whole in a chat sentence; the address itself is unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/automation-activity/wording/page-name.ts": {
+   "MAX_TITLE": {
+    "class": "ui",
+    "reason": "The most of a page's title a page's chat name keeps; the page is unchanged."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/assistant/loop/call-step.ts": {
+   "ATTACHMENT_REF_MAX": {
+    "class": "safety",
+    "reason": "The store's bound on an attachment reference length; a longer one is refused on write, never cut."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/assistant/panel-assistant.ts": {
+   "TITLE_LENGTH": {
+    "class": "ui",
+    "reason": "The longest a new thread's title is taken from the first message; the message itself is kept whole in the thread.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/attached-recording/problem.ts": {
+   "DESCRIPTION_MAX": {
+    "class": "safety",
+    "reason": "The longest description of a problem attached to a recording; a longer one is refused on write."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/commands/confirmation.ts": {
+   "ATTACHMENT_REF_MAX": {
+    "class": "safety",
+    "reason": "The store's bound on an attachment reference length; a longer one is refused on write, never cut."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/commands/progress.ts": {
+   "REFUSED_STEP_WORDS": {
+    "class": "ui",
+    "reason": "The most characters of one refused step's words quoted in a chat line; the step keeps all of its words."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/inputs.ts": {
+   "MAX_ATTACHMENT_REF": {
+    "class": "safety",
+    "reason": "The longest attachment reference a conversation input may carry; a longer one is refused as invalid input."
+   },
+   "MAX_OPTIONS": {
+    "class": "safety",
+    "reason": "The most options one question may offer in a conversation input; more is refused as invalid input."
+   },
+   "AUTOMATION_STUDIO_CONVERSATION_TITLE_MAX": {
+    "class": "safety",
+    "reason": "The longest a thread's title may be; a longer one is refused on write."
+   },
+   "AUTOMATION_STUDIO_CONVERSATION_ANSWER_VALUE_MAX": {
+    "class": "safety",
+    "reason": "The longest value of an answer to a question (an option id or an open reply); a longer one is refused on write."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/instructions/fallback.ts": {
+   "DESCRIBED_JOB_MIN_WORDS": {
+    "class": "threshold",
+    "reason": "The fewest words, filler aside, a message must have to be read as a job to build and not a remark when the model is not used; a heuristic that cuts no data."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/instructions/interpret.ts": {
+   "AUTOMATION_STUDIO_CONVERSATION_INTERPRET_LIMITS.deadlineMs": {
+    "class": "wire",
+    "reason": "The whole interpretation of a message, retries included, must end inside the panel's thirty-second write; past it the model is no longer asked and the words are read without it, so nothing is lost."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/instructions/invocation.ts": {
+   "LISTED_FLOWS": {
+    "class": "ui",
+    "reason": "The most Flows listed by name in an assistant instruction sentence; every Flow remains reachable through the tools.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/instructions/respond.ts": {
+   "ATTACHMENT_REF_MAX": {
+    "class": "safety",
+    "reason": "The store's bound on an attachment reference length; a longer one is refused on write, never cut."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/instructions/says-what-to-do.ts": {
+   "INSTRUCTION_MIN_WORDS": {
+    "class": "threshold",
+    "reason": "The fewest words a message needs, the capability's own name set aside, to say what to do; below it the message only asks to start something. A heuristic that cuts no data."
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/turn.ts": {
+   "AUTOMATION_STUDIO_CONVERSATION_TEXT_MAX": {
+    "class": "safety",
+    "reason": "The longest a turn's text may be; past it the write is refused and never cut, so a person is told rather than silently shortened.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/conversations/whole-thread.ts": {
+   "PAGE_TURNS": {
+    "class": "wire",
+    "reason": "The page size asked of the store when reading a whole thread; paging goes on while the store says there is more, so every turn is read."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring-result/parse.ts": {
+   "parseAutomationStudioCandidateAuthoringResult:length:100": {
+    "class": "safety",
+    "reason": "A provider or model name in a stored authoring result must be an identifier of at most 100 characters; a longer one makes the record unreadable by design."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/assemble-draft.ts": {
+   "NODE_LABEL_MAX": {
+    "class": "safety",
+    "reason": "The longest node label taken from a described name: a name and not a passage of the page; a longer one is cut as a label only."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/assemble.ts": {
+   "assembleAutomationStudioFlowScriptPlan:slice:100": {
+    "class": "safety",
+    "reason": "A route tag taken from a block's own label is cut to the 100 characters the plan accepts for a tag so that the plan check does not refuse it; the block keeps its whole name.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/consequences.ts": {
+   "MAX_CONSEQUENCES": {
+    "class": "safety",
+    "reason": "How many consequence classes one step may declare; the vocabulary holds five, so a larger list is refused as malformed."
+   },
+   "MAX_CONSEQUENCE_LENGTH": {
+    "class": "safety",
+    "reason": "How long one declared consequence word may be; longer is refused as not a class."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/draft-bindings.ts": {
+   "MAXIMUM_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a parameter value is searched, as deep as the executor itself resolves a binding."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/keys.ts": {
+   "authoringSymbol:slice:64": {
+    "class": "safety",
+    "reason": "A symbol made from a name is cut to the 64 characters a symbol may have; an identifier, not data."
+   },
+   "authoringDatasetId:slice:200": {
+    "class": "safety",
+    "reason": "A dataset id made from a name is cut to the 200 characters the id pattern accepts; an identifier, not captured data."
+   },
+   "authoringFieldId:slice:100": {
+    "class": "safety",
+    "reason": "A field id made from a name is cut to the 100 characters the id pattern accepts; an identifier, not captured data."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/parse.ts": {
+   "MAX_SCRIPT_LINES": {
+    "class": "safety",
+    "reason": "The most lines one written script may hold, so a runaway reply is bounded before it is read; a longer script is refused, in a lane whose plan size is already a setting.",
+    "unsure": true
+   },
+   "MAX_VALUE_LENGTH": {
+    "class": "safety",
+    "reason": "The most characters one script value may reach across continuation lines; a longer one is refused as malformed."
+   },
+   "ScriptReader.read:slice:from:2": {
+    "class": "numeric",
+    "reason": "The words after the first two of an `on <event>` line are the handler's scope; an offset in a parse, not a limit."
+   },
+   "ScriptReader.startHandler:slice:120": {
+    "class": "safety",
+    "reason": "A handler's name is cut to 120 characters, the bound on a name in a plan; the situation text is kept whole in the handler.",
+    "unsure": true
+   },
+   "ScriptReader.startBlock:slice:120": {
+    "class": "safety",
+    "reason": "A block's name is cut to 120 characters, the bound on a name in a plan; a name only, the block's steps are whole.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/plan-locator.ts": {
+   "text:slice:200": {
+    "class": "safety",
+    "reason": "A node's name or description used to locate a place in a refusal is cut to 200 characters; a locator label, the node keeps its whole text.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/plan-shapes.ts": {
+   "MAX_NESTED_DEPTH": {
+    "class": "safety",
+    "reason": "How deep the scan for a misplaced node list in a loosely written plan goes before it gives up and refuses with the shape it saw."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/record-output.ts": {
+   "normaliseSchema:slice:200": {
+    "class": "safety",
+    "reason": "A record field's label is cut to 200 characters, the bound on a label; the field's data is unchanged.",
+    "unsure": true
+   },
+   "derivedDatasetId:slice:80": {
+    "class": "safety",
+    "reason": "The readable part of a derived dataset id is cut to 80 characters before its suffix is added; an identifier, not data."
+   },
+   "derivedDatasetId:slice:200": {
+    "class": "safety",
+    "reason": "A derived dataset id is cut to the 200 characters the id pattern accepts after its suffix is kept; an identifier, not data."
+   },
+   "listLabel:slice:200": {
+    "class": "safety",
+    "reason": "A list's label is cut to 200 characters, the bound on a label; the list's rows and fields are unchanged.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/script-binding.ts": {
+   "MAXIMUM_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a written list or object is searched for a binding, as deep as the executor resolves one."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/values.ts": {
+   "HANDLE_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "The longest handle token a script may write; a longer one is refused as not a handle."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/evidence-loop-steps.ts": {
+   "EVIDENCE_STEP_MAX_AMENDED_POSITION": {
+    "class": "safety",
+    "reason": "The largest draft position a stored refusal may name when it is read back; no draft comes near it, and a refusal naming a position past it is left behind.",
+    "unsure": true
+   },
+   "EVIDENCE_STEP_MAX_TIMESTAMP_MS": {
+    "class": "safety",
+    "reason": "A step's time must be a real moment (before 2100) when a stored record is read back, so that a bad number cannot pass as one."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/build-ending.ts": {
+   "AUTOMATION_STUDIO_FLOW_BOOTSTRAP_BUILD_ENDING_MAX_MESSAGE": {
+    "class": "safety",
+    "reason": "The most a build ending's message may hold, what the chat shows of one row; a longer message makes the stored ending unreadable by design."
+   },
+   "MAX_QUOTE": {
+    "class": "safety",
+    "reason": "The longest quote of an act in a build ending; a longer quote is refused on read."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/diagnostic-parse.ts": {
+   "PROVIDER_THROW_MESSAGE_LENGTH": {
+    "class": "safety",
+    "reason": "The longest provider throw message a stored diagnostic may carry; the message was screened and cut to this when it was written."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/diagnostic.ts": {
+   "MAX_DIAGNOSTIC_ENDED_BECAUSE": {
+    "class": "safety",
+    "reason": "The longest screened reason a supervisor gives for ending a build; a longer reason is refused on read."
+   },
+   "MAX_DIAGNOSTIC_ISSUE_CODES": {
+    "class": "safety",
+    "reason": "The most distinct issue codes a failure diagnostic carries, as the producer writes it; a summary of codes, the issues themselves stay in the build's steps.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/act/object.ts": {
+   "MIN_WORD": {
+    "class": "threshold",
+    "reason": "The shortest word that can name a thing when matching an act's object; a heuristic over words, nothing is kept or dropped."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/check.ts": {
+   "MIN_DISTINCTIVE_WORD": {
+    "class": "threshold",
+    "reason": "The shortest word that can tell one act's object from another's when checking instructed acts; a heuristic over words."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/instruction-acts.ts": {
+   "negated:slice:-3": {
+    "class": "threshold",
+    "reason": "A negation is looked for in the last three words before a verb in an instruction sentence; a window of text for a heuristic, nothing is dropped.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/parameter-schema/fit.ts": {
+   "MAX_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a value is followed when fitting it to a parameter schema; it also bounds a cyclic schema."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/output-schema.ts": {
+   "minItems": {
+    "class": "numeric",
+    "reason": "The schema's lower bound of zero router rules; the value's own range."
+   },
+   "maxItems": {
+    "class": "safety",
+    "reason": "The most router rules a plan may declare in the structured-output schema; more is refused visibly at plan check.",
+    "unsure": true
+   },
+   "minContains": {
+    "class": "numeric",
+    "reason": "The schema's minimum of one primary subflow; the value's own range."
+   },
+   "maxContains": {
+    "class": "rule",
+    "reason": "A plan's graph must hold exactly one primary subflow (contains with maxContains 1); a structural rule of the plan, not a size."
+   },
+   "minLength": {
+    "class": "numeric",
+    "reason": "The schema's lower bound of one character in an identifier or text; the value's own range."
+   },
+   "maxLength": {
+    "class": "safety",
+    "reason": "The longest identifier and text a plan field may hold in the structured-output schema; a longer one is refused at plan check."
+   },
+   "maxProperties": {
+    "class": "safety",
+    "reason": "The most parameters a plan node may carry in the structured-output schema; more is refused at plan check."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/parsing.ts": {
+   "MAX_FACTS": {
+    "class": "safety",
+    "reason": "The most facts one condition list may hold when a plan is read; more is refused as invalid with the shape named.",
+    "unsure": true
+   },
+   "MAX_REQUIRES": {
+    "class": "safety",
+    "reason": "The most requirement ids a Flow may name when a plan is read; more is refused as invalid.",
+    "unsure": true
+   },
+   "MAX_INTERFACE_PORTS": {
+    "class": "safety",
+    "reason": "The most ports an interface may declare when a plan is read; more is refused as invalid.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/route-condition.ts": {
+   "AUTOMATION_STUDIO_ROUTE_CONDITION_LIMITS.maxGroupSize": {
+    "class": "safety",
+    "reason": "The most conditions one group in a route condition may hold; more is refused when the plan is read."
+   },
+   "AUTOMATION_STUDIO_ROUTE_CONDITION_LIMITS.maxDepth": {
+    "class": "safety",
+    "reason": "The deepest nesting of condition groups in a route condition; deeper is refused when the plan is read."
+   },
+   "AUTOMATION_STUDIO_ROUTE_CONDITION_LIMITS.maxExpectedLength": {
+    "class": "safety",
+    "reason": "The most characters an expected text in a route condition may hold; a longer one is refused when the plan is read."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/routing-context.ts": {
+   "MAX_STATE_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on walking an observed state for routing, not a size bound."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/size-limits.ts": {
+   "MIN_PLAN_BYTES": {
+    "class": "threshold",
+    "reason": "The plan size the setting started from; a smaller setting never shrinks a plan below it. A floor, nothing is cut by it."
+   },
+   "MIN_RESULT_BYTES": {
+    "class": "threshold",
+    "reason": "The reply size the setting started from; a smaller setting never shrinks a reply budget below it. A floor, nothing is cut by it."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/plan/validation.ts": {
+   "MAX_CONTRACT_ISSUE_CODE_LENGTH": {
+    "class": "safety",
+    "reason": "The longest issue code a contract violation may carry; a longer one is not a code."
+   },
+   "MAXIMUM_NESTED_PARAMETER_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep nested parameter values are checked."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/reachability/location-agreement.ts": {
+   "MIN_SHARED_LOCATION_CHARACTERS": {
+    "class": "threshold",
+    "reason": "How many characters of the start location a value must share to count as being about it; a decision threshold in a check."
+   },
+   "MAX_VALUE_DEPTH": {
+    "class": "safety",
+    "reason": "How deep a value is searched for places the start location agrees with; a scan bound over model-written parameters.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/review-projection.ts": {
+   "boundedText:length:200": {
+    "class": "safety",
+    "reason": "An item's text in a review projection is refused if longer than 200 characters or if it holds control characters; a shape check, never a cut."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-examples/validate.ts": {
+   "MAX_AUTHORED_BYTES": {
+    "class": "safety",
+    "reason": "The most bytes of authored script examples the validator reads; a bound on a shipped authored asset."
+   },
+   "MAX_SECTION_LINES": {
+    "class": "safety",
+    "reason": "The most lines per section of authored script examples the validator reads; a bound on a shipped authored asset."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/entry-points.ts": {
+   "symbolOf:slice:64": {
+    "class": "safety",
+    "reason": "A symbol made from a label is cut to the 64 characters a symbol may have; an identifier, not data."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/fact-condition.ts": {
+   "HANDLE_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "The longest handle token a fact condition may name; a longer one is refused as not a handle."
+   },
+   "readAutomationStudioFlowScriptFact:slice:200": {
+    "class": "safety",
+    "reason": "A dialog name in a fact target is cut to 200 characters, the bound on a locator name; the dialog is found by role as well.",
+    "unsure": true
+   },
+   "targetOf:slice:from:2": {
+    "class": "numeric",
+    "reason": "The words after the first two of a fact line are the rest of its condition; an offset in a parse, not a limit."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/fact-locator.ts": {
+   "MAX_LENGTH": {
+    "class": "safety",
+    "reason": "The longest locator text a fact may carry; a longer one is refused as malformed."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/handler-blocks.ts": {
+   "automationStudioFlowScriptHandlerSteps:slice:60": {
+    "class": "model-view",
+    "reason": "The words a refusal quotes back of a model's `then:` line were cut at sixty characters; they now go through the model-view allowance (t1131 finding 16)."
+   },
+   "automationStudioFlowScriptHandlerSteps:slice:200": {
+    "class": "safety",
+    "reason": "A handler's end node description is cut to 200 characters, the bound on a description; the handler's own text is kept whole.",
+    "unsure": true
+   },
+   "situationLabel:slice:120": {
+    "class": "safety",
+    "reason": "A handler situation's label is cut to 120 characters, the bound on a label; the situation keeps its whole words.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/repeat/row-fields.ts": {
+   "MAXIMUM_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a parameter value is searched for a row binding, as deep as the executor resolves one."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/start-location.ts": {
+   "AUTOMATION_STUDIO_FLOW_START_LOCATION_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "The longest start location a Flow may name; a longer one is refused when the plan is read."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/verification/from-node.ts": {
+   "MAX_KEY_LENGTH": {
+    "class": "safety",
+    "reason": "The longest plan key a from-step run may be asked to start at; plan keys are short identifiers and a longer one is refused."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/domain-build-state/storage/files.ts": {
+   "retryDelay": {
+    "class": "timing",
+    "reason": "The removal of a build-state directory retries up to ten times, 25 ms apart, while a file is briefly locked; past them the removal's own error is thrown to the caller and no stored data is cut.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/draft/binding-forms.ts": {
+   "MAXIMUM_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a value is searched for bindings, as deep as the executor resolves one."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/draft/binding-render.ts": {
+   "MAXIMUM_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a value is rendered for a binding, as deep as one is ever stored."
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/draft/control-words.ts": {
+   "MAX_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a call's evidence is searched for control words; evidence is never nested this deep.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/action-batch/grammar/schema.ts": {
+   "minItems": {
+    "class": "numeric",
+    "reason": "The action batch schema requires at least one action; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/configuration-issue/issue.ts": {
+   "MAX_TOOLS": {
+    "class": "safety",
+    "reason": "The most tools one loop may offer, a bound the provider's own request also has; more is refused as a configuration issue."
+   },
+   "MAX_DESCRIPTION": {
+    "class": "safety",
+    "reason": "The longest description a tool may carry, there and in the provider's preflight; a longer one is refused as a configuration issue."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/evidence-loop-decision.ts": {
+   "minItems": {
+    "class": "numeric",
+    "reason": "The amend-draft decision requires at least one amendment; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/evidence-recall/tool.ts": {
+   "minLength": {
+    "class": "numeric",
+    "reason": "The evidence-recall tool's call id must hold at least one character; a value's own range."
+   },
+   "maxLength": {
+    "class": "safety",
+    "reason": "The longest call id the evidence-recall tool accepts; a longer one is refused by the tool's schema."
+   },
+   "minimum": {
+    "class": "numeric",
+    "reason": "The evidence-recall tool's round starts at one; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/evidence-value/json.ts": {
+   "AUTOMATION_STUDIO_LLM_JSON_MAX_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a JSON value may nest before it is refused; not a size limit."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness-options/builtin.ts": {
+   "minimum": {
+    "class": "numeric",
+    "reason": "The adaptation-reading option's limit is an integer from one with no maximum and no default: absent, the model reads every adaptation."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness-options/option.ts": {
+   "AUTOMATION_STUDIO_HARNESS_OPTION_LIMIT": {
+    "class": "safety",
+    "reason": "The most harness options one bundle may offer, matching the provider's own ceiling on the tool list it will accept."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness-options/plan/node-handles.ts": {
+   "MAX_LOCATION_LENGTH": {
+    "class": "safety",
+    "reason": "The longest location a plan node handle may carry; a longer one is refused."
+   },
+   "MAX_SEARCH_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a value is searched for node handles."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness-options/plan/parameter-resolution.ts": {
+   "MAX_RESOLVED_PARAMETER_BYTES": {
+    "class": "safety",
+    "reason": "The most bytes of one resolved parameter a view may carry; a larger one is refused."
+   },
+   "MAX_HANDLE_VIEWS": {
+    "class": "safety",
+    "reason": "The most handle views a node may name when its parameters are resolved; more is refused.",
+    "unsure": true
+   },
+   "MAX_VIEW_LOCATION_LENGTH": {
+    "class": "safety",
+    "reason": "The longest location one handle view may carry, as long as a handle reference; a longer one is refused."
+   },
+   "MAX_CONTROL_STATE_LENGTH": {
+    "class": "safety",
+    "reason": "The longest control state word a node view may carry (a short word, never a page); a longer one is refused."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness-options/plan/step-consequences.ts": {
+   "MAX_DECLARED": {
+    "class": "safety",
+    "reason": "The most consequence classes one step may name; the vocabulary holds five, so a longer list is refused as malformed."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness-options/registry.ts": {
+   "OBSERVED_STATE_KEY_LIMIT": {
+    "class": "safety",
+    "reason": "The most observed-state keys one bundle may declare; more is refused when the bundle is registered."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness/json-bounds.ts": {
+   "AUTOMATION_STUDIO_JSON_MAX_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a JSON value may nest in the harness; not a size limit."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness/runtime-patch-schema.ts": {
+   "minLength": {
+    "class": "numeric",
+    "reason": "A runtime patch string must hold at least one character; a value's own range."
+   },
+   "maxLength": {
+    "class": "safety",
+    "reason": "The longest string a runtime patch field may hold in the structured-output schema; a longer one is refused visibly."
+   },
+   "minItems": {
+    "class": "numeric",
+    "reason": "The runtime patch requires at least one step; a value's own range."
+   },
+   "minProperties": {
+    "class": "numeric",
+    "reason": "A runtime target must name at least one handle; a value's own range."
+   },
+   "minimum": {
+    "class": "numeric",
+    "reason": "A temporary wait-and-retry patch's timeout and retry count start at zero; a value's own range."
+   },
+   "maxItems": {
+    "class": "safety",
+    "reason": "The most patches one runtime repair may carry in the structured-output schema; more is refused visibly.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/harness/structured-response.ts": {
+   "AUTOMATION_STUDIO_LLM_DIAGNOSIS_TEXT_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "The longest text a diagnosis field may hold in the model's structured reply; a longer one is refused."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_TARGET_HANDLE_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "The longest target handle a runtime patch may name; a longer one is refused as not a handle."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_TARGET_MAX_HANDLES": {
+    "class": "safety",
+    "reason": "The most handles one runtime target may name; more is refused."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_TARGET_MAX_SERIALIZED_LENGTH": {
+    "class": "safety",
+    "reason": "The most serialized characters of one runtime target; more is refused, so a page cannot ride in as a target."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_PATCH_MAX_STEPS": {
+    "class": "safety",
+    "reason": "The most steps one repair may insert: a repair is a missing step or two, never a second Flow; a larger patch is refused visibly and the model repairs in more than one round.",
+    "unsure": true
+   },
+   "AUTOMATION_STUDIO_RUNTIME_PATCH_STEP_MAX_SERIALIZED_LENGTH": {
+    "class": "safety",
+    "reason": "The bound on one inserted step's serialized size, so that a page cannot ride into a graph write inside a parameter."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxConditions": {
+    "class": "safety",
+    "reason": "The most conditions in one `when` or completion check of a runtime patch handler; more is refused."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxFactLength": {
+    "class": "safety",
+    "reason": "The most characters in a condition's fact in a runtime patch handler; more is refused."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxValueLength": {
+    "class": "safety",
+    "reason": "The most characters in a condition's string value in a runtime patch handler; more is refused."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxIdLength": {
+    "class": "safety",
+    "reason": "The most characters in a node, Subflow or checkpoint id a repair names; more is refused."
+   },
+   "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxScopeNodeIds": {
+    "class": "safety",
+    "reason": "The most node ids one nodes scope of a runtime patch handler may name; more is refused.",
+    "unsure": true
+   },
+   "AUTOMATION_STUDIO_RUNTIME_PATCH_HANDLER_BOUNDS.maxResolveOutputsLength": {
+    "class": "safety",
+    "reason": "The most serialized characters of a resolve's outputs in a runtime patch handler; more is refused."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/loop-decision/tool.ts": {
+   "maxLength": {
+    "class": "safety",
+    "reason": "The longest reason or approach the model may give in a loop decision; a longer reply is refused by the schema."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/node-reruns/tool.ts": {
+   "minItems": {
+    "class": "numeric",
+    "reason": "The node-reruns tool requires at least one call id; a value's own range."
+   },
+   "minLength": {
+    "class": "numeric",
+    "reason": "A call id in the node-reruns tool must hold at least one character; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/node-tools/describe-nodes.ts": {
+   "minItems": {
+    "class": "numeric",
+    "reason": "The describe-nodes tool requires at least one node id; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/node-tools/offline/tool.ts": {
+   "minimum": {
+    "class": "numeric",
+    "reason": "The offline tool's step numbers start at one; a value's own range."
+   },
+   "maxLength": {
+    "class": "safety",
+    "reason": "The longest recording id the offline tool accepts for the recording that is out of date or its replacement; a longer one is refused."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/node-tools/replay/row-fields.ts": {
+   "MAXIMUM_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a step's call is searched for a row binding, as deep as the executor resolves one."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/node-tools/result/tool.ts": {
+   "maxLength": {
+    "class": "safety",
+    "reason": "The longest dataset id the result tool accepts; a longer one is refused by the schema."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/node-tools/run/flow.ts": {
+   "minimum": {
+    "class": "numeric",
+    "reason": "The run-flow tool's step numbers start at one; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/node-tools/run/node.ts": {
+   "maxItems": {
+    "class": "safety",
+    "reason": "The most consequence classes a run-node call may name; the vocabulary holds five and the list is unique, so nothing real is refused."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/node-tools/run/part.ts": {
+   "minLength": {
+    "class": "numeric",
+    "reason": "The run-part tool's part id must hold at least one character; a value's own range."
+   },
+   "minimum": {
+    "class": "numeric",
+    "reason": "The run-part tool's version starts at one; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/provider-task/output-schema.ts": {
+   "AUTOMATION_STUDIO_EVIDENCE_DECISION_MAX_SUMMARY_LENGTH": {
+    "class": "safety",
+    "reason": "The length an evidence decision's summary is asked to keep to, as a line a person reads: told, never held to (the reply is read whole).",
+    "unsure": true
+   },
+   "minLength": {
+    "class": "numeric",
+    "reason": "A diagnosis text must hold at least one character; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/provider-task/preflight.ts": {
+   "validEvidenceLoopContext:length:2000": {
+    "class": "safety",
+    "reason": "The longest description a tool may carry in the provider preflight; a longer one is refused as a configuration issue."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/provider-task/unbounded-json.ts": {
+   "AUTOMATION_STUDIO_LLM_MAX_CONTEXT_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a context value is walked when it is packed for a provider."
+   },
+   "PATH_SHOWN": {
+    "class": "ui",
+    "reason": "How many steps of a path are said in a message about where a value was found; the full path is kept in the error."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/repeat-guard/loop-detection/detector.ts": {
+   "passes": {
+    "class": "numeric",
+    "reason": "The number of times a block has been seen to repeat in loop detection, counted from two; a tally that decides nothing by itself."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/repeat-guard/loop-detection/limits.ts": {
+   "AUTOMATION_STUDIO_LLM_LOOP_NO_PROGRESS_WINDOW": {
+    "class": "threshold",
+    "reason": "The calls in a row with no new page state, row, landed act or draft change that make loop detection report a window of no progress; the model then decides what to do, the count ends nothing."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/stages/registry.ts": {
+   "AUTOMATION_STUDIO_LOOP_STAGE_INSTRUCTION_LIMIT": {
+    "class": "safety",
+    "reason": "The most instruction contributions one stage registry may hold across every domain and stage; more is refused at registration."
+   },
+   "assertContribution:length:200": {
+    "class": "safety",
+    "reason": "The longest title one stage instruction may carry; a longer one is refused at registration."
+   },
+   "assertContribution:length:4000": {
+    "class": "safety",
+    "reason": "The longest body one stage instruction may carry; a longer one is refused at registration."
+   },
+   "assertContribution:length:10": {
+    "class": "safety",
+    "reason": "The most tags one stage instruction may carry; more is refused at registration."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/step-log/naming.ts": {
+   "toolSegment:slice:120": {
+    "class": "safety",
+    "reason": "A tool id is cut to 120 characters when it is turned into a step-log file segment; a file name, not data."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/step-log/response-text.ts": {
+   "streamText:slice:from:5": {
+    "class": "numeric",
+    "reason": "The length of the `data:` prefix removed from a server-sent event line; a format constant."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/verification-checked/answer-records.ts": {
+   "minimum": {
+    "class": "numeric",
+    "reason": "The number the site shows may not be negative; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/verification-checked/schema.ts": {
+   "minLength": {
+    "class": "numeric",
+    "reason": "A row and a column name in the verification schema must hold at least one character; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/verification-defects/schema.ts": {
+   "minLength": {
+    "class": "numeric",
+    "reason": "A row and a column name in the defects schema must hold at least one character; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/llm/view-channel/tool.ts": {
+   "minimum": {
+    "class": "numeric",
+    "reason": "The view-channel tool's part number starts at one; a value's own range."
+   }
+  },
+  "packages/fluxiq/src/runtime/loop-limits/evidence-loop.ts": {
+   "AUTOMATION_STUDIO_LLM_EVIDENCE_LOOP_REDIRECT_AT_STEPS_WITHOUT_PROGRESS": {
+    "class": "threshold",
+    "reason": "Steps in a row that give a loop nothing new, after which it changes what it is asking for; a redirection of the model, not an ending."
+   }
+  },
+  "packages/fluxiq/src/runtime/model-presentation/modes/records.ts": {
+   "wholeMinimum": {
+    "class": "numeric",
+    "reason": "The smallest number of bytes any whole record in a page needs, found by taking the minimum of those seen; Infinity here is the start of a minimum, not a bound."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/catalog/anthropic.ts": {
+   "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-sonnet-5-5.contextTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the Anthropic catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-sonnet-5-5.maxOutputTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the Anthropic catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-haiku-5-5.contextTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the Anthropic catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-haiku-5-5.maxOutputTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the Anthropic catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-opus-5-5.contextTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the Anthropic catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS.claude-opus-5-5.maxOutputTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the Anthropic catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_ANTHROPIC_MAX_CONTEXT_TOKENS": {
+    "class": "wire",
+    "reason": "The context window the Anthropic catalog states for these models: the provider's own figure, used to refuse a request that cannot fit before it is sent."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/failures/contracts.ts": {
+   "AUTOMATION_STUDIO_LLM_DEFAULT_TIMEOUT_MS": {
+    "class": "timing",
+    "reason": "The default time one model call may take (twenty seconds) before the attempt is abandoned and retried; a whole-call clock whose ceiling is a Need (t1131 finding 16: a long reply cannot finish past it).",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/models/failures/refusal/record.ts": {
+   "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.messageLength": {
+    "class": "safety",
+    "reason": "How much of the provider's own sentence is kept in a refusal record: long enough to name a field, short enough not to be a payload."
+   },
+   "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.fieldLength": {
+    "class": "safety",
+    "reason": "The longest code, type or param name kept from a provider refusal: names, not prose."
+   },
+   "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.mediaTypeLength": {
+    "class": "safety",
+    "reason": "The longest declared media type kept from a provider refusal."
+   },
+   "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.withheldEntries": {
+    "class": "safety",
+    "reason": "How many named omissions a refusal record may carry; more is not a vocabulary."
+   },
+   "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.requestStringLength": {
+    "class": "safety",
+    "reason": "How long any string inside a request shape recorded in a refusal may be."
+   },
+   "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.requestDepth": {
+    "class": "safety",
+    "reason": "How deep a request shape recorded in a refusal may go."
+   },
+   "AUTOMATION_STUDIO_LLM_PROVIDER_REFUSAL_LIMITS.requestEntries": {
+    "class": "safety",
+    "reason": "How many entries a request shape recorded in a refusal may hold."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/failures/refused-words.ts": {
+   "MOST_SAID": {
+    "class": "safety",
+    "reason": "How much of the provider's sentence is said to a person; the record already holds it to its own bound."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/failures/throw/read.ts": {
+   "AUTOMATION_STUDIO_LLM_PROVIDER_THROW_LIMITS.messageLength": {
+    "class": "safety",
+    "reason": "How much of a thrown message is kept in the record once it has been screened whole."
+   },
+   "AUTOMATION_STUDIO_LLM_PROVIDER_THROW_LIMITS.unscreenedMessageLength": {
+    "class": "safety",
+    "reason": "How much of a thrown message is held for screening; the screens read all of it before it is cut."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/failures/unreadable-reply.ts": {
+   "summary:slice:4": {
+    "class": "ui",
+    "reason": "The kinds of unreadable replies named in a summary sentence; the full tally is kept."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/limits/model-limits.ts": {
+   "AUTOMATION_STUDIO_DEEPSEEK_MODEL_LIMITS.deepseek-flash.contextTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the DeepSeek catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_DEEPSEEK_MODEL_LIMITS.deepseek-flash.maxOutputTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the DeepSeek catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_DEEPSEEK_MODEL_LIMITS.deepseek-v4-pro.contextTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the DeepSeek catalog states for a model: the provider's own figure."
+   },
+   "AUTOMATION_STUDIO_DEEPSEEK_MODEL_LIMITS.deepseek-v4-pro.maxOutputTokens": {
+    "class": "wire",
+    "reason": "A context window or output ceiling the DeepSeek catalog states for a model: the provider's own figure."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/providers/anthropic/cache-content.ts": {
+   "LOOKBACK_STEP": {
+    "class": "timing",
+    "reason": "The distance before the last entry at which the second prompt-cache marker is placed, set by the provider's own lookback of twenty blocks; it moves a cache hint, nothing is dropped.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/models/providers/anthropic/schema-misses.ts": {
+   "MOST_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a response is searched for schema misses."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/providers/anthropic/stream.ts": {
+   "event:slice:from:5": {
+    "class": "numeric",
+    "reason": "The length of the `data:` prefix removed from a server-sent event line; a format constant."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/providers/anthropic/trail-cache-content.ts": {
+   "LOOKBACK_STEP": {
+    "class": "timing",
+    "reason": "The distance before the last entry at which the second prompt-cache marker is placed, set by the provider's own lookback of twenty blocks; it moves a cache hint, nothing is dropped.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/models/retry/limits.ts": {
+   "AUTOMATION_STUDIO_LLM_PROVIDER_RETRY_LIMITS.identicalThrows": {
+    "class": "threshold",
+    "reason": "The same thrown error this many times in a row with nothing sent makes the call wait for a person instead of retrying blindly; a decision threshold, not an ending of the run."
+   }
+  },
+  "packages/fluxiq/src/runtime/models/secrets/model-access/check-key.ts": {
+   "CHECK_TIMEOUT_MS": {
+    "class": "timing",
+    "reason": "How long the key check waits for the provider's answer; past it the check says the provider is unreachable and the person may check again, so no run is ended.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/models/secrets/model-access/ledger.ts": {
+   "readEntry:slice:600": {
+    "class": "safety",
+    "reason": "A stored ledger message is cut to 600 characters when it is read back; a note, not captured data.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/models/transport/refusal.ts": {
+   "AUTOMATION_STUDIO_DEEPSEEK_REFUSAL_MESSAGE_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "How much of DeepSeek's own sentence is kept in a refusal: long enough to name a field, short enough not to be a payload."
+   },
+   "AUTOMATION_STUDIO_DEEPSEEK_REFUSAL_FIELD_MAX_LENGTH": {
+    "class": "safety",
+    "reason": "The longest field name kept from a DeepSeek refusal: a name, not prose."
+   }
+  },
+  "packages/fluxiq/src/runtime/native-nodes/native-node-runtime.ts": {
+   "redactLog:slice:2000": {
+    "class": "safety",
+    "reason": "A native node's log message is cut to 2000 characters as it is recorded, with secrets redacted alongside; a diagnostic line, not a result.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/parking/permission-ask.ts": {
+   "AUTOMATION_STUDIO_PERMISSION_ASK_TIMEOUT_MS": {
+    "class": "timing",
+    "reason": "How long a permission question holds its caller open for an answer; past it the question stays open in the thread and the caller goes on with the refusal it already had, so no run is failed. Whether a long wait should park the run instead is a Need.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/parking/person-needed-ask.ts": {
+   "AUTOMATION_STUDIO_PERSON_NEEDED_ASK_TIMEOUT_MS": {
+    "class": "timing",
+    "reason": "How long the work waits for a person to complete a check; past it the ask is timed out and its failed route is taken. That ends the work by a clock, which decision 7 of the fix brief says it should not: a Need.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/project-parts/card/fixed-values.ts": {
+   "VALUE_MAX": {
+    "class": "safety",
+    "reason": "The most characters of a fixed value a part card carries (screened for secrets); the part keeps the value whole.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/project-parts/card/target-leaves.ts": {
+   "MAX_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a part's target is searched for words."
+   }
+  },
+  "packages/fluxiq/src/runtime/project-parts/card/words.ts": {
+   "LIMIT_OF.name": {
+    "class": "safety",
+    "reason": "The most characters a part card's name, purpose or port words carry; a longer one is refused on write."
+   },
+   "LIMIT_OF.purpose": {
+    "class": "safety",
+    "reason": "The most characters a part card's name, purpose or port words carry; a longer one is refused on write."
+   },
+   "LIMIT_OF.port": {
+    "class": "safety",
+    "reason": "The most characters a part card's name, purpose or port words carry; a longer one is refused on write."
+   }
+  },
+  "packages/fluxiq/src/runtime/recording/client-gateway/bridge.ts": {
+   "AutomationStudioClientGatewayBridge.executeAction:length:3": {
+    "class": "numeric",
+    "reason": "Tells the three-argument call of executeAction from a shorter one by the number of arguments; an overload check, not a bound."
+   }
+  },
+  "packages/fluxiq/src/runtime/recording/client-gateway/client-recording-write-order.ts": {
+   "ClientRecordingWriteOrder.flush:splice:100": {
+    "class": "wire",
+    "reason": "The recording write queue is flushed in batches of one hundred items, and the loop goes on until the queue is empty; a write batch size, nothing is dropped."
+   }
+  },
+  "packages/fluxiq/src/runtime/recording/gateway-trace/termination.ts": {
+   "MAX_DETAIL_LENGTH": {
+    "class": "safety",
+    "reason": "The longest detail a gateway trace termination record carries; a longer one is cut as a note, not a result."
+   }
+  },
+  "packages/fluxiq/src/runtime/recording/gateway-trace/wiring/conversation-turn.ts": {
+   "PAGE_TURNS": {
+    "class": "wire",
+    "reason": "The page size asked of the store when tracing a conversation turn; paging goes on while the store says there is more."
+   }
+  },
+  "packages/fluxiq/src/runtime/recording/normalization/default-normalizer.ts": {
+   "DEFAULT_STATE_CHECKPOINT_CONTEXT_WINDOW_MS": {
+    "class": "timing",
+    "reason": "How far around a state checkpoint the normalizer looks for context; a window used to group evidence, nothing is dropped."
+   }
+  },
+  "packages/fluxiq/src/runtime/recording/policy-model.ts": {
+   "confirmationTimeoutMs": {
+    "class": "timing",
+    "reason": "The confirmation timeout of a proposed policy node, five seconds unless the source had one; a value the proposal copies for the author to change.",
+    "unsure": true
+   },
+   "createTaskProposalModelFromMiningRun:slice:5": {
+    "class": "rule",
+    "reason": "A proposal model keeps the five most telling condition candidates as invariants (they come most telling first), a selection for a proposal the person reviews while the mining run keeps them all.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/asked-words/held-column.ts": {
+   "loose:length:4": {
+    "class": "threshold",
+    "reason": "A heuristic singularising of a column name for matching: a plural suffix is dropped only from a name longer than four letters; text matching, nothing is dropped."
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/deadline.ts": {
+   "AUTOMATION_STUDIO_RESULT_VERIFICATION_DEADLINE_MS": {
+    "class": "timing",
+    "reason": "How long the whole result verification may take (reads and both calls); past it the verification is recorded as not settled and the run stays. Whether a clock should end a judge is a Need.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/judge-evidence/page-of.ts": {
+   "MOST_DEPTH": {
+    "class": "rule",
+    "reason": "How deep a value's members are searched for its page: a view, its wrapper and a reading held inside a note, the shape Core itself writes."
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/request-rows/kept-not-naming-the-item.ts": {
+   "length": {
+    "class": "numeric",
+    "reason": "A loop over phrase lengths from two up to the longest phrase looked for; a search range."
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/request-rows/request-phrases.ts": {
+   "length": {
+    "class": "numeric",
+    "reason": "A loop over phrase lengths from two up to the longest phrase looked for; a search range."
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/request-rows/rerun-rows.ts": {
+   "PREFIX_MIN_WORDS": {
+    "class": "threshold",
+    "reason": "The fewest words a prefix that matches a row must have in the rerun check; a decision threshold in matching."
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/request-rows/row/naming.ts": {
+   "PREFIX_MIN_WORDS": {
+    "class": "threshold",
+    "reason": "The fewest words a prefix that names a row must have, unless the label is shorter; a decision threshold in matching."
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/request-rows/words.ts": {
+   "ID_MIN_LENGTH": {
+    "class": "threshold",
+    "reason": "The shortest id a reply may name a row by in the judge's matching; a decision threshold."
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/run-outcome.ts": {
+   "RECORD_PAGE_SIZE": {
+    "class": "wire",
+    "reason": "The store's largest page of run records; every page is read, so it is a read size and not a limit on what is read."
+   }
+  },
+  "packages/fluxiq/src/runtime/result-verification/run-trail/repeats.ts": {
+   "STUB_MINIMUM_CHARACTERS": {
+    "class": "threshold",
+    "reason": "A member shorter than this is no cheaper as a stub in the run trail; a decision threshold in how the trail is written for the judge, with nothing cut.",
+    "unsure": true
+   }
+  },
+  "packages/fluxiq/src/runtime/run-secrets/without-run-secrets.ts": {
+   "MOST_DEPTH": {
+    "class": "safety",
+    "reason": "A recursion guard on how deep a model request is walked to withhold run secrets; a subtree past it is withheld whole."
+   }
+  },
+  "packages/fluxiq/src/runtime/target-matching/aggregate.ts": {
+   "aggregateElementFingerprintScore:min:3": {
+    "class": "numeric",
+    "reason": "A scoring weight: the number of strong signal matches counted toward confidence stops at three; a formula constant, nothing is cut."
+   }
+  },
+  "packages/fluxiq/src/ui/activity-action/action-of.ts": {
+   "formsOf:length:2": {
+    "class": "numeric",
+    "reason": "A stemming rule on activity words (a doubled final letter is dropped from a stem longer than two letters); text matching."
+   }
+  }
+ },
+ "removed": {
+  "packages/fluxiq/src/runtime/conversations/assistant/loop/page-tools.ts": [
+   "SHOWN"
+  ],
+  "packages/fluxiq/src/runtime/conversations/assistant/loop/run-turn.ts": [
+   "maxIterations"
+  ],
+  "packages/fluxiq/src/runtime/environment-nodes/identity/match/indexed.ts": [
+   "most"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/assemble.ts": [
+   "uniqueKeys:slice:64"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/draft-routing.ts": [
+   "writtenBound:slice:40"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/json-plan.ts": [
+   "router:slice:100",
+   "router:slice:8",
+   "uniqueSymbols:slice:64"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/evidence-loop-steps.ts": [
+   "MAX_DRAFT_CHANGE_TARGETS"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/build-ending.ts": [
+   "MAX_NOT_DONE"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/diagnostic-parse.ts": [
+   "EVIDENCE_LOOP_MAX_ITERATIONS"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/instructed-acts/check.ts": [
+   "checkAutomationStudioInstructedActs:slice:16"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/entry-points.ts": [
+   "automationStudioFlowScriptEntryPoints:slice:40"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/guarded-steps.ts": [
+   "readOptional:slice:40",
+   "strayRefusal:slice:60"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/script-statements/repeat/pace.ts": [
+   "automationStudioFlowScriptRepeatPaces:slice:40"
+  ],
+  "packages/fluxiq/src/runtime/llm/evidence-loop.ts": [
+   "maxIterations"
+  ],
+  "packages/fluxiq/src/runtime/llm/harness/explored-evidence-label.ts": [
+   "AUTOMATION_STUDIO_EXPLORED_EVIDENCE_MAX_ORDINAL"
+  ],
+  "packages/fluxiq/src/runtime/llm/run-budget.ts": [
+   "maxCallsPerRun"
+  ],
+  "packages/fluxiq/src/runtime/loop-limits/evidence-bytes.ts": [
+   "AUTOMATION_STUDIO_LLM_EVIDENCE_ACCOUNTED_BYTES_MAX"
+  ],
+  "packages/fluxiq/src/runtime/models/retry/call.ts": [
+   "maxAttempts"
+  ],
+  "packages/fluxiq/src/runtime/result-verification/value-readings/sort-reading.ts": [
+   "READINGS_SHOWN"
+  ]
+ }
+}

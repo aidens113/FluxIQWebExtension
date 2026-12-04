@@ -1,4 +1,5 @@
-// The extension's store for Core's offline queue (`ClientGatewayOutbox`), and
-// the byte budget it gives the queue out of the session storage quota.
+// The extension's offline queue (Core's `ClientGatewayOutbox`), its store, and
+// the byte budget it is given out of the session storage quota.
 export { extensionOutboxByteBudget } from "./byte-budget";
+export { extensionOutbox } from "./outbox";
 export { extensionOutboxStore } from "./store";

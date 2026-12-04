@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WEB_AUTOMATION_EXTRACT_MAX_PAGES } from "@fluxiq-web-extension/domain/client";
+import { WEB_AUTOMATION_EXTRACT_MAX_PAGES, webAutomationExtractListTimeoutMs } from "@fluxiq-web-extension/domain/client";
 import type { WebAutomationExtractListPagination, WebAutomationExtractListRequest } from "../../types";
 import { extractList } from "../list-reader";
 import { advancePage, BROWSER_PAGE_HOST, deadlineFor, MAX_PAGE_RETRIES, pageRefusalOf, paginationBound, PaginationFault, paginationStopOf, refusedPageWaitMs, type PaginationProgress } from "../pagination";
@@ -43,6 +43,18 @@ test("maxPages is held between 1 and the domain's page bound in every paged mode
 test("maxScrolls is held the same way, and a scroll read ignores any maxPages sent with it", () => {
   for (const [maxScrolls, held] of BOUNDS) assert.equal(paginationBound({ mode: "scroll", maxScrolls }), held, `maxScrolls ${maxScrolls}`);
   assert.equal(paginationBound({ mode: "scroll", maxScrolls: 4, maxPages: 1 } as never), 4);
+});
+
+test("B-10: the command's wait is one page's wait for each page the read's bound allows, whatever count was written", () => {
+  const fields = { name: ".name" };
+  const onePage = webAutomationExtractListTimeoutMs({ item: ".item", fields });
+  for (const [count] of BOUNDS) {
+    const paginations: WebAutomationExtractListPagination[] = [{ next: ".next", maxPages: count }, { mode: "scroll", maxScrolls: count }];
+    for (const paginate of paginations) {
+      assert.equal(webAutomationExtractListTimeoutMs({ item: ".item", fields, paginate }), onePage * paginationBound(paginate), `${paginate.mode ?? "next"} with a count of ${count}`);
+    }
+  }
+  assert.equal(webAutomationExtractListTimeoutMs({ item: ".item", fields, paginate: { next: ".next", maxPages: 100_000 } }), onePage * WEB_AUTOMATION_EXTRACT_MAX_PAGES);
 });
 
 test("a bound that is not a number, sent straight to the page, reads as one", () => {
