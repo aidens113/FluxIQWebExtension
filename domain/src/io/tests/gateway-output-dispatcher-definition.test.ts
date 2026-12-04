@@ -56,7 +56,7 @@ test("canonical dispatch gates projected and predicate-only anchors and sends su
     assert.equal(old.sent.length, 0);
     const current = host([ready("selected", 1)]);
     assert.equal((await current.dispatch(parameters)).ok, true);
-    assert.deepEqual(current.sent, [{ sessionId: "selected", actionType: "web.dom.extract_list", metadata: { datasetCaptureRequired: true }, parameters }]);
+    assert.deepEqual(current.sent, [{ sessionId: "selected", actionType: "web.dom.extract_list", lasting: false, metadata: { datasetCaptureRequired: true }, parameters }]);
   }
 });
 
@@ -74,7 +74,7 @@ test("an ordinary read reaches an old client without the definition column it on
   assert.deepEqual(Object.keys((old.sent[0]!.parameters.extractList as { fields: JsonObject }).fields), ["name"]);
   const current = host([ready("selected", 1)]);
   assert.equal((await current.dispatch(payload)).ok, true);
-  assert.deepEqual(current.sent, [{ sessionId: "selected", actionType: "web.dom.extract_list", metadata: { datasetCaptureRequired: true }, parameters: payload }]);
+  assert.deepEqual(current.sent, [{ sessionId: "selected", actionType: "web.dom.extract_list", lasting: false, metadata: { datasetCaptureRequired: true }, parameters: payload }]);
 });
 
 test("ordinary reads, excluded columns and other actions do not require the new feature", async () => {

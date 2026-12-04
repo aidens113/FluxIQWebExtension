@@ -78,8 +78,8 @@ const lease = { resourceKey: "web.automation:client-1", epoch: 7, holder: { role
 
 test("a leased action arrives with its lease beside the mapped action; an unleased one arrives as before", async () => {
   const [leased, plain] = await commandsFor([
-    { commandId: "cmd-1", actionType: "web.dom.click", parameters: { selector: "#add" }, lease },
-    { commandId: "cmd-2", actionType: "web.dom.click", parameters: { selector: "#add" } }
+    { commandId: "cmd-1", actionType: "web.dom.click", parameters: { selector: "#add" }, lasting: true, lease },
+    { commandId: "cmd-2", actionType: "web.dom.click", parameters: { selector: "#add" }, lasting: true }
   ]);
   assert.equal(leased?.command, "execute_action");
   assert.deepEqual(leased?.command === "execute_action" ? leased.lease : undefined, lease);

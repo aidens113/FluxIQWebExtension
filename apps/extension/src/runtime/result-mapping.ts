@@ -6,7 +6,7 @@ import type { BrowserActionCommand, ClientGatewayActionCommand, ClientGatewayAct
  * its action type is unknown. A rejection carries Core's structured failure
  * record, is answered at once, and never reaches the page.
  */
-export function browserActionFromGatewayCommand(command: ClientGatewayActionCommand & { commandId: string }): BrowserActionCommand | WebAutomationActionRejection {
+export function browserActionFromGatewayCommand(command: Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string }): BrowserActionCommand | WebAutomationActionRejection {
   const mapped = webAutomationActionFromGatewayCommand(command);
   return isWebAutomationActionRejection(mapped) ? mapped : mapped as BrowserActionCommand;
 }

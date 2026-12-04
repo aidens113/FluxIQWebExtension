@@ -11,7 +11,7 @@ import { WEB_AUTOMATION_ACTION_TYPES } from "@fluxiq-web-extension/domain/client
 import type { BrowserActionResult, ClientGatewayActionCommand } from "../../shared/protocol";
 import { browserActionFromGatewayCommand, gatewayActionResultFromRejection, isWebAutomationActionRejection } from "../result-mapping";
 
-function command(actionType: string, overrides: Partial<ClientGatewayActionCommand> = {}): ClientGatewayActionCommand & { commandId: string } {
+function command(actionType: string, overrides: Partial<ClientGatewayActionCommand> = {}): Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string } {
   return { commandId: "cmd-1", actionType, ...overrides };
 }
 

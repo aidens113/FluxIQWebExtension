@@ -38,7 +38,7 @@ import {
   type ClientGatewayOutbox,
   type ClientGatewayOutboxContext
 } from "@fluxiq/client-gateway-websocket";
-import { WEB_AUTOMATION_DOMAIN_ID, webAutomationFactCheckFromGatewayCommand } from "@fluxiq-web-extension/domain/client";
+import { WEB_AUTOMATION_DOMAIN_ID, webAutomationFactCheckFromGatewayCommand, webAutomationLastingMissingRejection } from "@fluxiq-web-extension/domain/client";
 import { HEARTBEAT_INTERVAL_MS, RECONNECT_BASE_DELAY_MS, RECONNECT_MAX_DELAY_MS } from "../../shared/constants";
 import { browserClientLabel, browserDescriptor } from "../../shared/browser";
 import {
@@ -276,13 +276,19 @@ export class GatewaySession extends FluxIQClientGatewayConnection {
       onCommand(withLease({ command: "evaluate_facts", check: facts }, message.payload.lease), message.id, message.sessionId);
       return;
     }
+    // A command that does not say whether its act can last is refused before it is recorded or reaches a page.
+    const unsaid = webAutomationLastingMissingRejection(message.payload);
+    if (unsaid !== undefined) {
+      this.reportRejection(gatewayActionResultFromRejection(unsaid), "Could not report a rejected action.");
+      return;
+    }
     const action = browserActionFromGatewayCommand(message.payload);
     if (isWebAutomationActionRejection(action)) {
       this.reportRejection(gatewayActionResultFromRejection(action), "Could not report a rejected action.");
       return;
     }
-    // The lease rides beside the mapped action, which keeps only the fields it knows.
-    onCommand(withLease({ command: "execute_action", action, ...(message.payload.datasetCapture !== undefined ? { datasetCapture: message.payload.datasetCapture } : {}) }, message.payload.lease), message.id, message.sessionId);
+    // The lease and whether the act can last ride beside the mapped action, which keeps only the fields it knows.
+    onCommand(withLease({ command: "execute_action", action, lasting: message.payload.lasting, ...(message.payload.datasetCapture !== undefined ? { datasetCapture: message.payload.datasetCapture } : {}) }, message.payload.lease), message.id, message.sessionId);
   }
 
   private reportRejection(result: ClientGatewayActionResult, fallback: string): void {
