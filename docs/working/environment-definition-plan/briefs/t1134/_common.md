@@ -1,0 +1,14 @@
+# Rules every t1134 unit 1 brief shares
+
+- Trees: downstream `D/` = `C:/Users/osrs_/FluxStuff/fxwork/t1134/!FluxIQWebExtension/`; Core `!FluxIQ/` beside it; `C/` = `!FluxIQ/packages/fluxiq/src/`; `K/` = `!FluxIQ/packages/contracts/src/`; `E/` = `C/framework/environments/`.
+- Nothing web-specific enters Core (no page, site, address, tab, browser, DOM, selector, element): the words are environment, view, environment node. One exported thing per file, a barrel per directory, tests in `tests/` beside their subject (`!FluxIQ/docs/architecture/code-structure.md`).
+- No backward compatibility (2026-12-02). No fixed-count cache, retry cap, timeout or other cap that ends, resets or forgets: every memory has an owner whose end releases it. Fix root causes.
+- The model sees only Core ids and `showToModel` attributes, never refs or raw attributes. Secrets are never stored, hashed or shown. Lasting acts never repeat when an earlier attempt may have landed, and permission fails closed.
+- The web is not moved in this task. Prove everything on the made-up kiosk environment (`E/tests/**`: use `made-up-environment.ts`, `kiosk-context.ts`, `fake-client.ts` as they are; do not edit them, put new fixtures beside your own tests).
+- Gap numbers G1-G18: `D/docs/working/environment-definition-plan/reports/t1134/map-pipeline.md` section 5; G19-G30: `reports/t1134/r1-e-cutover-inventory.md` "Core gaps". Read the rows for your gaps and the web code they cite, for behaviour only.
+- Other workers edit other Core files in the same tree now. Edit only your owned paths. If `tsc` or a test fails outside them, report it, do not fix it. If you need a change outside your paths, state the exact change in your report.
+- Read-only git only (no fetch, add, commit, stash, checkout). No live or provider call. No browser. Do not build `dist`. Do not edit any `package.json`. Do not touch `C/framework/automation-service/service/{answer-first,fluxnode}/**` (unless your brief names a file), `K/{settings,fluxnode}/**`, `C/server/cli/**`, `packages/ui-components/**`, `apps/web/**`.
+- Write files with the edit tools, and confirm by reading the diff that only your change is there.
+- Checks (quote command and observed output): from `!FluxIQ/packages/fluxiq`, `node ../../scripts/vitest-groups.mjs --groups=parallel,real-sql <your dirs>` (never bare `npx vitest run`); contracts: `npx vitest run <your dirs>` from `packages/contracts`; `node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit` in fluxiq; `node scripts/structure-audit.mjs` at Core's root.
+- For each new behaviour: a test that fails without it, seen failing first. Say plainly what you did not prove.
+- Report to `D/docs/working/environment-definition-plan/reports/t1134/<your-label>.md`, conclusions not dumps, then the return contract.

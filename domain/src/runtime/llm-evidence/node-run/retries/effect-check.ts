@@ -87,6 +87,7 @@ function dispatchResult(outputId: string, result: WebNodeDispatchResult): Output
     outputId,
     status,
     payload: result.payload,
+    message: undefined,
     error: result.error,
     domainId: undefined,
     failure: undefined,

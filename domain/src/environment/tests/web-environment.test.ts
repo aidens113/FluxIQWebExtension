@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { checkEnvironmentView, environmentActionInputSchema, environmentActionNodeParams, type EnvironmentNode, type EnvironmentView } from "@fluxiq/contracts/environment-nodes";
+import { EnvironmentNodeIds, matchEnvironmentNode, renderEnvironmentView, type EnvironmentNodeRules } from "fluxiq/automation";
+import { WEB_ELEMENT_FINGERPRINT_WEIGHTS } from "../../element-fingerprint";
+import { webEnvironment } from "..";
+
+const KEY = new Uint8Array(32).fill(7);
+const rules: EnvironmentNodeRules = { environmentId: webEnvironment.id, attributes: webEnvironment.attributes, identity: webEnvironment.identity };
+
+const page = (nodes: EnvironmentNode[], context?: Record<string, string>): EnvironmentView => ({ settled: true, nodes, ...(context === undefined ? {} : { context }) });
+const button = (ref: string, attributes: EnvironmentNode["attributes"]): EnvironmentNode => ({ ref, attributes: { kind: "button", role: "button", tag: "button", ...attributes }, actions: ["click"] });
+
+/** The web scorer's signal behind each attribute it already weighs. */
+const SIGNAL_OF = {
+  text: "visibleText",
+  accessibleName: "accessibleName",
+  label: "label",
+  testId: "testId",
+  elementId: "id",
+  role: "role",
+  tag: "tagName",
+  selector: "selector",
+  xpath: "xpath",
+  href: "url",
+  classNames: "classNames",
+  attributes: "attributes"
+} as const satisfies Record<string, keyof typeof WEB_ELEMENT_FINGERPRINT_WEIGHTS>;
+
+test("every attribute the web scorer weighs keeps the scorer's weight", () => {
+  for (const [name, signal] of Object.entries(SIGNAL_OF)) {
+    assert.equal(webEnvironment.attributes[name]?.weight, WEB_ELEMENT_FINGERPRINT_WEIGHTS[signal], name);
+  }
+});
+
+test("only what a person reads of a node is shown, and nothing that only tells nodes apart", () => {
+  const shown = Object.entries(webEnvironment.attributes).filter(([, declaration]) => declaration.showToModel === true).map(([name]) => name);
+  for (const hidden of ["accessibleName", "label", "testId", "elementId", "role", "tag", "selector", "xpath", "href", "classNames", "attributes", "drawing", "recordKey", "dialogName"]) {
+    assert.ok(Object.hasOwn(webEnvironment.attributes, hidden), hidden);
+    assert.ok(!shown.includes(hidden), hidden);
+  }
+  assert.deepEqual(shown.slice(0, 2), ["kind", "text"]);
+});
+
+test("no state a step changes counts toward identity", () => {
+  for (const state of ["value", "options", "checked", "unchecked", "open", "closed", "selected", "pressed", "current", "marked", "disabled", "focused", "covered", "coveredBy"]) {
+    assert.equal(webEnvironment.attributes[state]?.weight ?? 0, 0, state);
+    assert.ok(!webEnvironment.identity.idFrom.includes(state), state);
+  }
+});
+
+test("a line reads as a person reads the control, with no hidden attribute in it", () => {
+  const view = page(
+    [
+      { ref: "0:1", attributes: { kind: "link", text: "Harbour tours", link: "/tours", href: "https://example.test/tours?session=zq81", role: "link", tag: "a", elementId: "nav-tours", classNames: ["nav-item"], selector: "nav > a" }, actions: ["click"] },
+      { ref: "0:2", attributes: { kind: "field", text: "Email", value: "", required: true, role: "textbox", tag: "input" }, actions: ["click", "type", "clear"] },
+      { ref: "0:3", attributes: { kind: "checkbox", text: "Remember me", checked: false, unchecked: true, role: "checkbox", tag: "input" }, actions: ["click", "check"] }
+    ],
+    { title: "Tours", url: "https://example.test/" }
+  );
+  assert.deepEqual(checkEnvironmentView(webEnvironment, view), { ok: true });
+  const ids = new EnvironmentNodeIds(rules, KEY).assign(view);
+  const id = (index: number): string => ids.get(view.nodes[index]!)!;
+  assert.deepEqual(renderEnvironmentView(view, ids, { attributes: webEnvironment.attributes }).text.split("\n"), [
+    "title: Tours",
+    "url: https://example.test/",
+    `[${id(0)}] link "Harbour tours" /tours · click`,
+    `[${id(1)}] field "Email" value="" required · click, type, clear`,
+    `[${id(2)}] checkbox "Remember me" unchecked · click, check`
+  ]);
+});
+
+test("a control found again after its state, place and class changed is the same one, and another frame's is not", () => {
+  const saved = button("a", { text: "Save draft", accessibleName: "Save draft", elementId: "save", classNames: ["btn", "idle"], selector: "form > button", frame: 1 });
+  const moved = button("b", { text: "Save draft", accessibleName: "Save draft", elementId: "save", classNames: ["btn", "busy"], selector: "main > div > button", disabled: true, frame: 1 });
+  const other = button("c", { text: "Discard", accessibleName: "Discard", elementId: "discard", classNames: ["btn", "idle"], selector: "form > button", frame: 1 });
+  const found = matchEnvironmentNode(rules, saved, [other, moved]);
+  assert.equal(found.status, "matched");
+  assert.equal(found.status === "matched" ? found.node.ref : undefined, "b");
+  const ids = new EnvironmentNodeIds(rules, KEY);
+  const first = page([saved]);
+  const before = ids.assign(first).get(saved);
+  const elsewhere = { ...saved, attributes: { ...saved.attributes, frame: 2 } };
+  assert.notEqual(ids.assign(page([elsewhere])).get(elsewhere), before);
+});
+
+test("two wordless controls that draw different pictures are never one control", () => {
+  const ids = new EnvironmentNodeIds(rules, KEY);
+  const heart = button("a", { drawing: "d1:heart", classNames: ["icon"] });
+  const share = button("b", { drawing: "d1:share", classNames: ["icon"] });
+  const before = ids.assign(page([heart])).get(heart);
+  assert.notEqual(ids.assign(page([share])).get(share), before);
+});
+
+test("every action's parameters are ones a model tool can take, and each action on a control names it by id", () => {
+  for (const [name, action] of Object.entries(webEnvironment.actions)) {
+    assert.doesNotThrow(() => environmentActionInputSchema(action), name);
+    assert.doesNotMatch(action.description, /\u2014/u, name);
+  }
+  assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.click)], ["target"]);
+  assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.next_page)], ["list", "control"]);
+  assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.keypress)], ["target"]);
+  assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.navigate)], []);
+});
+
+test("the definition judges no press by its words: what lasts is the model's declaration", () => {
+  assert.equal(webEnvironment.lastingAct, undefined);
+  assert.ok(Object.values(webEnvironment.actions).every((action) => !Object.hasOwn(action, "lasting")));
+});
+
+test("a start is a whole web address", () => {
+  const start = webEnvironment.scope?.start;
+  assert.equal(start?.("https://example.test/tours"), true);
+  for (const refused of ["example.test", "ftp://example.test", "javascript:alert(1)", "file:///c:/x", ""]) assert.equal(typeof start?.(refused), "string", refused);
+});
+
+test("a scope of sites allows its own pages and refuses the rest, a page with no address and an app's scope", () => {
+  const allows = webEnvironment.scope?.allows;
+  const at = (url?: string): EnvironmentView => page([], url === undefined ? undefined : { url });
+  const scope = { sites: ["example.test"], acts: [] };
+  assert.equal(allows?.(at("https://example.test/tours"), scope), true);
+  assert.equal(allows?.(at("https://shop.example.test/"), scope), true);
+  assert.equal(allows?.(at("https://other.test/"), scope), false);
+  assert.equal(allows?.(at("https://notexample.test/"), scope), false);
+  assert.equal(allows?.(at("about:blank"), scope), false);
+  assert.equal(allows?.(at(), scope), false);
+  assert.equal(allows?.(at("https://example.test/"), { apps: ["notepad.exe"], acts: [] }), false);
+  assert.equal(allows?.(at("https://other.test/"), { acts: ["send"] }), true);
+});

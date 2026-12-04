@@ -111,7 +111,7 @@
 // (`target-packets.ts` `resolveOn`); a slot's key written dotted beside it is
 // read as its own (`dotted-keys.ts`, W2).
 
-import type { AutomationStudioActionConsequence, AutomationStudioActionPermissionCheck, AutomationStudioResolvedControlIntent } from "fluxiq/automation";
+import type { AutomationStudioActionConsequence, AutomationStudioActionPermissionCheck } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import type { WebAutomationExtractListRequest } from "../../../actions/extraction";
 import { webAutomationCheckWaitNode, webAutomationCommandWaitsOutChecks } from "../../../actions/check-wait";
@@ -139,7 +139,7 @@ import { WEB_LLM_NOT_A_FIELD_KINDS, type WebLlmNotAFieldKind } from "./typing-ta
 import { webPlanReadDottedKeys } from "./dotted-keys";
 import { webPlanModelWrote, webPlanModelWroteAny, webPlanWrittenLiterals, type WebPlanAuthorship } from "./written-literals";
 import type { WebLlmTargetPackets, WebLlmTargetReach, WebLlmTargetResolution } from "./target-packets";
-import { sameWebPlanControlIntent, webPlanResolvedAnswer } from "./control-intents";
+import { sameWebPlanControlIntent, webPlanResolvedAnswer, type WebPlanControlIntent } from "./control-intents";
 
 /**
  * Every code a refusal is made of, in the order a refusal lists them: why the
@@ -284,14 +284,13 @@ export type WebPlanHandleView = { handle: string; view: number; location: string
  * The answer Core reads, and **nothing beside it**.
  *
  * The narrow factory permits only Core's declared companions: handle views,
- * observed effect and trusted control intent. Diagnostics and assumptions
- * stay on WebPlanNodeOutcome. Intent is contextual host evidence and never
- * enters node parameters, identity, handle views or persistence.
+ * and observed effect. Diagnostics and assumptions stay on WebPlanNodeOutcome.
+ * The control-intent companion is gone: intent is kept inside this domain for its own ambiguity guards.
  */
 export type WebPlanNodeResolution =
   | { status: "unchanged" }
   /** `handleViews` only when Core asked for the view history (`handleReach`), and only for a node whose handles resolved from a view; `effect`, what exploration's act on the step's control made true (header). */
-  | { status: "resolved"; parameters: JsonObject; handleViews?: WebPlanHandleView[]; effect?: JsonObject; controlIntent?: AutomationStudioResolvedControlIntent }
+  | { status: "resolved"; parameters: JsonObject; handleViews?: WebPlanHandleView[]; effect?: JsonObject}
   /** `issues`, the field and the names it can use where a refusal names them (`extraction/stored-columns.ts`, t489). */
   | { status: "refused"; issueCodes: readonly (WebPlanHandleIssue | WebPlanStepIssueCode | `record_output.${string}`)[]; issues?: WebPlanRefusalIssue[] }
   /** A person must answer this one. `requestId` is null where there was nobody to ask. */
@@ -389,12 +388,12 @@ type Scope = { projectId: string; flowId: string };
 /** `step`: the resolution is of a step a Flow will save, not of a call the caller gated itself (`gatedByCaller`) or a fact's target. */
 type Scoped = Scope & WebPlanAuthorship & { reach: WebLlmTargetReach | undefined; step: boolean; onPage: string | undefined; after: readonly WebLlmPlanStepMove[] | undefined };
 /** `notAField`: what the element is, where it holds no typed text (`target-packets.ts`, t486). */
-type Resolved = { value: JsonValue; frameId: number | undefined; frameUrlPath: string | undefined; element: JsonObject | undefined; statePath?: string; views?: WebPlanHandleView[]; effect?: JsonObject | undefined; notAField?: WebLlmNotAFieldKind | undefined; spot?: Extract<WebLlmTargetResolution, { ok: true }>["spot"]; controlIntent?: AutomationStudioResolvedControlIntent | undefined };
+type Resolved = { value: JsonValue; frameId: number | undefined; frameUrlPath: string | undefined; element: JsonObject | undefined; statePath?: string; views?: WebPlanHandleView[]; effect?: JsonObject | undefined; notAField?: WebLlmNotAFieldKind | undefined; spot?: Extract<WebLlmTargetResolution, { ok: true }>["spot"]; controlIntent?: WebPlanControlIntent | undefined };
 /** One reason a node was refused, the kind of handle it is about, where, and the node that fits the control -- or the shape that fits the key -- instead when one does; `details`, said after every position (`extraction/stored-columns.ts`). */
 type Refusal = { code: WebPlanHandleIssueCode; kind: WebPlanHandleKind | undefined; path: WebPlanValuePath; fits?: WebPlanHandleIssueCode | undefined; details?: readonly string[]; issues?: readonly WebPlanRefusalIssue[] };
 type NodeOutcome =
   | { status: "unchanged" }
-  | { status: "resolved"; parameters: JsonObject; assumed: WebLlmNameAssumptionSaid[]; views: WebPlanHandleView[]; effect?: JsonObject | undefined; spot?: Extract<WebLlmTargetResolution, { ok: true }>["spot"]; controlIntent?: AutomationStudioResolvedControlIntent | undefined }
+  | { status: "resolved"; parameters: JsonObject; assumed: WebLlmNameAssumptionSaid[]; views: WebPlanHandleView[]; effect?: JsonObject | undefined; spot?: Extract<WebLlmTargetResolution, { ok: true }>["spot"] }
   | { status: "refused"; refusals: Refusal[] };
 
 const TARGET_ISSUES = {
@@ -607,7 +606,7 @@ function resolveNode(nodeDefinitionId: string, written: JsonObject, authored: Sc
       ? stores.targets.absoluteIntent(scope, parameters, scope.onPage, scope.reach) : undefined;
     if (actual?.status === "ambiguous") return { status: "refused", refusals: [{ code: "web.handle.ambiguous", kind: "target", path: [] }] };
     return actual?.status === "found" || actual?.parameters !== undefined // Words seen changing as state, marked as a value (`self-changing/state-words.ts`, t1071).
-      ? { status: "resolved", parameters: actual.parameters ?? written, assumed, views: [], controlIntent: actual.status === "found" ? actual.controlIntent : undefined }
+      ? { status: "resolved", parameters: actual.parameters ?? written, assumed, views: [] }
       : { status: "unchanged" };
   }
 
@@ -680,8 +679,7 @@ function resolveNode(nodeDefinitionId: string, written: JsonObject, authored: Sc
   }
   const views = [...replaced.values()].flatMap((entry) => entry.views ?? []);
   // A step's effect is its element's (t447); a fact's target is read, never acted on, so it has none.
-  return { status: "resolved", parameters: extractionNode && scope.step ? webPlanRunRecordOutput(resolved) : resolved, assumed, views, effect: scope.step ? element?.effect : undefined, spot: element?.spot,
-    controlIntent: nodeDefinitionId === FACT_TARGET_NODE_ID ? undefined : element?.controlIntent };
+  return { status: "resolved", parameters: extractionNode && scope.step ? webPlanRunRecordOutput(resolved) : resolved, assumed, views, effect: scope.step ? element?.effect : undefined, spot: element?.spot };
 }
 
 /** Exact supported state grammar; the public Core guard also accepts extras. */
@@ -726,8 +724,7 @@ function resolveRunOutput(parameters: JsonObject, scope: Scoped, stores: WebPlan
   // `parameters.extractList.…` on this node and a reader holding the Run Output
   // node's authored parameters finds it exactly there.
   const assumed = inner?.status === "resolved" ? inner.assumed.map((entry) => nested(entry)) : [];
-  return { status: "resolved", parameters: resolved, assumed, views: inner?.status === "resolved" ? inner.views : [], effect: inner?.status === "resolved" ? inner.effect : undefined, spot: inner?.status === "resolved" ? inner.spot : undefined,
-    controlIntent: inner?.status === "resolved" ? inner.controlIntent : undefined };
+  return { status: "resolved", parameters: resolved, assumed, views: inner?.status === "resolved" ? inner.views : [], effect: inner?.status === "resolved" ? inner.effect : undefined, spot: inner?.status === "resolved" ? inner.spot : undefined };
 }
 
 /** One assumption of a payload, said as a position on the node that carries the payload. */
