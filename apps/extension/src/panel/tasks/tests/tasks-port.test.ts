@@ -108,14 +108,18 @@ test("keeping it sends Core the Flow and its subflow, and answers Core's sentenc
   assert.deepEqual(t.sent, [{ type: AUTOMATION_PANEL_MESSAGES.savePart, projectId: "p1", flowId: "f1", subflowId: "s1" }]);
 });
 
-test("Run again starts the task's FluxNode by name through the FluxNode run message, never runAutomation", async () => {
-  const t = setup({
-    [AUTOMATION_PANEL_MESSAGES.listTasks]: ok({ tasks: [task("task.1", "Kettle", 5000)], nextCursor: null }),
-    [RUNTIME_MESSAGES.panelFluxNodeRun]: ok({ runId: "run-7", name: "task.1" })
-  });
+test("Run again starts the FluxNode Core's task row names (chat.<hex>, not the task's id), never runAutomation", async () => {
+  const sent: PanelMessage[] = [];
+  const request = (async (message: PanelMessage) => {
+    sent.push(message);
+    if (message.type === AUTOMATION_PANEL_MESSAGES.listTasks) return ok({ tasks: [{ ...task("task.1", "Kettle", 5000), fluxNodeName: "chat.abc" }], nextCursor: null });
+    if (message.type === RUNTIME_MESSAGES.panelFluxNodeRun) return ok({ runId: "run-7", name: "chat.abc" });
+    return { ok: false, sentence: `unexpected ${message.type}` };
+  }) as PanelStore["request"];
+  const t = { tasks: extensionTasksPort(request, () => () => undefined, () => undefined), sent };
   await t.tasks.port.list({ projectId: "p1", limit: 5 });
   const answer = await t.tasks.results.runAgain({ projectId: "p1", taskId: "task.1" });
-  assert.deepEqual(answer, { ok: true, value: { attemptId: "run-7" } });
-  assert.deepEqual(t.sent.filter((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun), [{ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "task.1" } }]);
+  assert.deepEqual(answer, { ok: true, value: { attemptId: "run-7", fluxNodeName: "chat.abc" } });
+  assert.deepEqual(t.sent.filter((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun && message.op === "start"), [{ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "chat.abc" } }]);
   assert.equal(t.sent.some((message) => message.type === AUTOMATION_PANEL_MESSAGES.runAutomation), false);
 });

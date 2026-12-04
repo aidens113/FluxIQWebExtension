@@ -154,6 +154,12 @@
         "reason": "the longest spacing a refusal backoff may reach between page loads; ends nothing"
       }
     },
+    "apps/extension/src/background/panel/fluxnode-run/runs-of-attempts.ts": {
+      "PAGE": {
+        "class": "wire",
+        "reason": "How many runs one answer of Core's run listing carries; every page of each ending a run can be carried on from is read, following the cursor to the last, so no attempt's run is left out."
+      }
+    },
     "apps/extension/src/background/panel/page-url.ts": {
       "MAX_PAGE_URL_LENGTH": {
         "class": "safety",
@@ -1336,6 +1342,12 @@
       "RETRY_PAUSE_MS": {
         "class": "timing",
         "reason": "The 1 s pause before the follower of a run's events asks again after the background failed to answer; it paces the next ask and ends nothing, because the follow continues."
+      }
+    },
+    "apps/extension/src/panel/chat/transport/ports/results/read-task-fluxnode.ts": {
+      "PAGE": {
+        "class": "wire",
+        "reason": "How many tasks one answer of Core's task list carries; the list is read page after page until the task is found or the pages end, and a cursor already followed ends it, so no task is left out."
       }
     },
     "apps/extension/src/panel/chat/transport/ports/task-settings/read-task-humanness.ts": {

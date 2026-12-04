@@ -700,7 +700,7 @@ so it carries `spendUnknown`. An attempt may carry `provenance` (which way it we
 port checks it field by field, since the contract's parsers do not know it, and one that is not exactly that shape fails the read. A result is Core's, kept
 per task, and every read asks Core, so a task that finished while no panel was open is told by the first read of the next one. The port's
 `addBudgetAndCarryOn` sends `carryOnTaskAttempt` and answers at once, without waiting for the attempt to go on; the chat's Keep going on an attempt
-its Core cut off is this call with nothing added. Run again on an attempt's answer sends `runTaskAgain`: the same words typed again
+its Core cut off is this call with nothing added. Run again on an attempt's answer starts the task's FluxNode, by the `fluxNodeName` Core's `list-project-tasks` row for the task carries (a chat task's FluxNode is `chat.<hex>`, never the task's id; the panel derives nothing), and the tasks screen follows the run under that name; the same words typed again
 carry what landed and press nothing twice, so the button is what says do it again. Only a run the panel read from a dataset, with
 no attempt behind it, runs its Flow again as a run. These are program calls over the pairing token, so they have no
 gateway message, domain mapping or capability. They run the same in the side panel and

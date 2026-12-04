@@ -1,7 +1,7 @@
 # FluxNode-Only Plan
 
 Status: Active
-Status detail: Paused 2026-12-03 at the user's word (credits). Phases A to C done and merged (t1114); t1138, t1131, t1134, t1140 and t1142 are in flight, all committed on their local branches. Read "Paused: resume here" first.
+Status detail: Resumed 2026-12-03, no Fable. Phases A to C done and merged (t1114); t1138 merged; t1131, t1134, t1140 and t1142 in flight on their local branches. Read "In progress" first.
 Created: 2026-11-30
 Last updated: 2026-12-03
 Owner: Senior supervisor agent
@@ -11,15 +11,17 @@ Related: [environment-definition-plan.md](./environment-definition-plan.md) (pha
 
 ## Current State
 
-### Paused: resume here (2026-12-03, 18:00)
+### In progress (resumed 2026-12-03, 19:00)
 
-The user: "stop all agents you can for now, we're almost out of credits ill have to reset ... make sure its all written down. Then we'll remvoe the fable usage completely". Every agent is stopped, the heavy gate is empty, and nothing is uncommitted. **No agent uses Fable any more.** Nothing below is pushed except `dev` (Core 1c6a11082, downstream at this commit). The user's order is unchanged: the four points under "MVP cut" below, then recording in the SDK, then the rest.
+**No Fable (user: "NO FABLE").** MeritPrompts' agent-guard hook now refuses it (a3d1f2d). The user's order is unchanged: the four points under "MVP cut" below, then recording in the SDK, then the rest. Core `dev` (1c6a11082) and downstream `dev` are merged into all five task trees; a stale index lock in t1134's tree (17:55, from the stop) was removed.
+
+**Running now:** t1131-finish, t1134-tail (round 3 is in, Core e5ddb5aa2; the tail closes what its two workers left: B-6 at the gateway's door, the old rule's words in contracts, the websocket client and downstream, the raw port, the command ledger, a load cycle, dead code), t1142b (Opus) and t1140b (Opus sub-supervisor, with t1134 merged into its tree). Briefs in each tree's `briefs/` or in `held-security/`. If a session finds no such agent running, read its report first, then re-dispatch from the brief.
 
 All trees are under `C:/Users/osrs_/FluxStuff/fxwork/<task>/{!FluxIQ,!FluxIQWebExtension}`. Held reports are in `C:/Users/osrs_/FluxStuff/fxwork/held-security/` (never commit or push their contents). Every heavy step goes through `fxwork/.heavy-slots/heavy-slot.mjs`, never around it.
 
 | Task | State (local commit) | What is left, in order |
 | --- | --- | --- |
-| **t1138** FluxNode follow-ups | All items coded; acceptance part-way (Core a66279986, downstream 02a16e82d; `dev` merged in) | Re-run the two edited tests (`contracts task-attempt.test.ts:158`, websocket `client-id.test.ts` typecheck). Trace `provider-retry/tests/stalled-provider.test.ts` (red once, its code unchanged on the branch: run it alone, then on `dev`). Then the downstream acceptance. Exact commands: its tree's `docs/working/fluxnode-only-plan/reports/t1138-supervisor.md`. Then the lead verifies, bumps, merges, pushes both |
+| **t1138** FluxNode follow-ups | **Merged and pushed 2026-12-03** (Core 13bc502bc, downstream 4de5c8359); ledger below | Nothing. Its open findings are listed in its ledger entry |
 | **t1131** no fixed limits | Re-reviewed (fix first); R1 to R4 all written (Core 205f33032, downstream 512b1c68d; unpushed) | The remaining checks in `held-security/t1131-fix2-R1.md`, `-R3.md`, `-R4.md` (each lists exact next commands; R4's fix-taken-out runs never ran; R3's audit; R1's and R4's downstream checks). Accept or revert the few files outside their parts each report names. Short check of N1 and B-1 only. Then `docs:reference`, `structure:baseline`, version bumps (contracts, sdk, fluxiq, ui-components, websocket), merge `dev`, finish, push |
 | **t1134** environment support | Second round done and `dev` merged (Core fdf7816f0, downstream at its branch head; unpushed). Lead's checks: builds and five typechecks pass, contracts 1,458 tests, websocket tests pass; fluxiq tests not run. Re-reviewed: fix first | Fix round 3, not started: brief `held-security/t1134-fix3-brief.md` (decisions made). Then the short check it names, `held-security/t1134-verify.sh` steps (Core tests A and B, audits, domain check and tests, proof), ledger, merge, push |
 | **t1142** client reconnect mid-run | Branch holds t1134. Design chosen, half the code written, nothing compiled (Core 1f4fb850b, downstream 4b7707b08) | Its report (`environment-definition-plan/reports/t1142-client-reconnect.md`, in its tree) has the design, file state and five ordered steps. Lead's answers: `trace-tap` and `trace-state/recorded-calls.ts`, `engine.ts` are accepted as owned; "not covered at that point" gets its home in `offline-trial/state/evidence-result.ts` with `recording-result.ts`, as a reason of its own. The held question in `held-security/t1142.md` is answered first |
@@ -368,3 +370,12 @@ All trees are under `C:/Users/osrs_/FluxStuff/fxwork/<task>/{!FluxIQ,!FluxIQWebE
   - Worker: `check-docs.mjs` -> "blocks checked: 77", "typecheck: PASS"; `check-links.mjs` -> "links checked: 451; broken: 1" (`docs/architecture/package-boundaries.md:595`, older).
 - Not verified: the quick start by hand in a real panel; the PowerShell lines; a real model on the shop (t1140 does real models).
 - Follow-up: `docs/architecture/environments.md:358` holds a `ts` fragment that does not parse and stops the docs checker (t1134 edits that file); `CONTRIBUTING.md:9` still says kiosk.
+
+### 2026-12-03 - FluxNode follow-ups round 3 (t1138)
+- Owner: sub-supervisor t1138 (Opus a, b, c, d2, f, h; Sonnet d, e, e2, g, i), stopped at the credit pause; worker t1138-j (Sonnet) for the rest of the acceptance; lead (review, the stalled test, versions, merge). Brief and reports: `fluxnode-only-plan/{briefs,reports}/t1138-supervisor.md`, `reports/t1138/`.
+- Changed: no client connected waits for a person (`client`, 0 model calls); one `fluxiq` command (`@fluxiq/sdk/cli`); `clientId` required; secret inputs in the chat and panel; a run stopped at any traced point keeps its attempt, real cost and words; a failed press keeps its `actionAttempts` (composite child bounds); `provenWhole` on the task row; the dead rerun chain and others removed; one cache miss per run; migration `0045_flow_recordings_way`; contracts 0.39.0, sdk 0.8.0, fluxiq 0.73.0, ui-components 0.21.0, client-gateway-websocket 0.10.0.
+- Lead's decisions: `stalled-provider.test.ts` waited for `meta.json` only until a wall-clock margin from its own start, so a busy test process could give up before the adapter wrote it; it now waits for the file and judges the adapter's own `meta.ms` (the test's timeout still fails a body read that never ends). Recordings saved before migration 0045 are kept and read as whole (recordings are user data, kept). The access-layers comment records the user's approval.
+- Validation: lead, `stalled-provider.test.ts` -> "4 passed (4)" three times; contracts `src/task-attempts src/fluxnode` -> "48 passed", 327 tests; client-gateway-websocket `tsc` exit 0 and `src/environment-client` -> "9 passed", 76 tests; Core audit "passed (458 warning(s), 1321 baselined)"; `pnpm task finish` downstream (structure audit passed) and in Core (`pnpm check` passed, pinned prompt tests passed).
+  - Worker t1138-j (`reports/t1138/j-acceptance.md`): fluxiq `tsc` exit 0; ui-components 861 passed; apps/web 223 passed; README quick start 4 passed; domain 748 of 748 (job-board: exploring 4 calls, offline engine 0, replay 0, already saved 0) and `domain check` exit 0; extension 199 of 199 and `pnpm check` exit 0; downstream audit passed.
+- Not verified: a browser or live run; the panel's secret-input form by eye; the large fluxiq parallel groups after the last test edits.
+- Open, found not fixed: `payload-screen.ts` takes some random UUIDs for card numbers; a run that fails by a throw that is not a Stop reports cost 0 and no attempt id; `answer-first/attempt/rounds.ts:129-132` throws a setup step after work was done; a carried-on run keeps its own ending in Core, so the panel infers its successor; by-hand presses have no `actionAttempts` in any run detail; `environment.client_ambiguous` still reaches the model.

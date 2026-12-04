@@ -119,6 +119,7 @@ import { createWebSourcePlaces, webAutomationReacquireTarget, webAutomationRetur
 import { webCapturedTargetObservation, createWebTargetPlaces, type WebTargetScope } from "./target-reacquire/identity";
 import { createWebRuntimeRepeatMemo } from "./runtime-repeat";
 import { webAutomationReachRouteEffect } from "./route-reach";
+import { webAutomationClients, type WebAutomationClients } from "./web-sessions";
 
 /**
  * Core's public host port, shared by the engine and domain adapters.
@@ -140,6 +141,8 @@ export type WebAutomationHostRuntime = WebAutomationHostRuntimeBoundary & {
    * automation-project-agents plan). Core reads it off the boundary it binds.
    */
   hostResources: AutomationStudioHostResourcePort;
+  /** The browsers a web run acts through (`./web-sessions/web-clients.ts`): with none connected, Core's run waits for the person to connect one. Core reads it off the boundary it binds. */
+  clients: WebAutomationClients;
 };
 
 /**
@@ -188,7 +191,8 @@ const HOST_RUNTIME_CAPABILITIES = Object.freeze(["action-dispatch", "state-snaps
 /**
  * `sessions` is the client gateway's sessions now, which the host-resource
  * port grants a lease from; absent, there is no browser to lend and every
- * acquisition answers `at_capacity`.
+ * acquisition answers `at_capacity`. They are also where Core's run reads
+ * whether a browser is connected at all.
  */
 export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntimeGateway, sessions: () => readonly ClientGatewaySession[] = () => []): WebAutomationHostRuntime {
   // Every page read this boundary makes for a Flow run (the state around each
@@ -328,6 +332,7 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
   return {
     capabilities: HOST_RUNTIME_CAPABILITIES,
     hostResources: createWebAutomationHostResourcePort({ sessions }),
+    clients: webAutomationClients(sessions),
     async captureStateSnapshot(input) {
       if (!actsOnPage(input.node)) {
         // It has no page of its own, and its beginning still ends the attempt before it.

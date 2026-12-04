@@ -1,0 +1,33 @@
+# t1138 d: dead code out, the guide in the constant head, stops in the trace
+
+## Outcome
+Partial. Items 8 and 9 done and tested. Item 5: the trace writes are done and tested; the "stopped" flag on the final activity event is NOT done, because its only emitter is in `service/answer-first/run-control/open.ts` (must-not-touch, workers a/b). Structure audit result: see "Not verified" (queued behind the heavy gate for hours when this was written).
+
+## What changed and why (Core `packages/fluxiq/src`)
+Item 8, dead code (nothing could reach a rerun authority; `service.ts` kept only `permissions`):
+- Deleted `runtime/llm/prior-nodes/**` (source and tests, including the service-wiring pin) and `framework/automation-service/service/execution-authority/**` (its export line in `service/index.ts`). `service.ts` now calls `automationStudioFlowBootstrapActionPermissions` directly; the `personAsk` line stays (the attempt uses it; I had wrongly removed it once, t1138-a caught it, restored).
+- `loop-configuration.ts`: removed the `rerunAuthority` field. `evidence-loop.ts`: removed provenance capture, the `core.run_nodes` tool wiring, `priorNodes`, and every `member` branch of `runCall` (a member only ever came from prior-nodes). The body is wrapped in a bare block where `try/finally` was, to keep the indentation and merge cleanly with t1134.
+- Kept what a live path uses: `automationStudioLlmEvidenceToolAdmission` moved to `decision-handlers/tool-admission.ts` (the `priorSuccessful` option removed; `acceptsNode` kept for action-batch). `action-batch/{gate,run}.ts` import it from there. `evidence-moves/evidence-that-moves.ts`: removed the `core.run_nodes.available.` pattern and its test line.
+- Removed the sentence about `core.run_nodes` from `AUTOMATION_STUDIO_LLM_EVIDENCE_DECISION_INSTRUCTION`, the explorer-system-prompt snapshot and the DeepSeek pins file (the tool can no longer be offered).
+- Removed `AutomationStudioParkedRunExpiry.cancel` and replaced its two tests (one deleted, one turned into "concurrent expiry settles once").
+- Docs: deleted `docs/architecture/automation-studio/prior-call-batches.md`; fixed `action-batches.md` and `evidence-window.md`.
+
+Item 9, `flowDraftGuide`: it was lifted from the draft entry, so it only existed once a step was drafted. `provider-task/draft-guide.ts` now takes `drafts` and always returns the guide for a drafting loop; `request-messages.ts` decides that from the decision schema (`automationStudioLlmEvidenceDecisionSchemaDrafts`, next to the schema builder in `evidence-loop-decision.ts`), because the packet is built in `answer-first/attempt/decide.ts` (not mine) and carries no drafting flag. Same words in every request. `request-prefix.test.ts` no longer allows the guide's one miss and asserts the guide is present and identical on every request; `draft-guide.test.ts` and `cache-content.test.ts` have new cases. `evidence-window.md` updated.
+
+Item 5, trace: new `service/fluxnode/run-control/trace.ts` (`fluxNodeRecordRunControl`) writes a `run_control` event (action `cancel` with `byPerson`, `pause`, `resume`) into the outermost open episode of the run's Flow, before the action takes effect. Called from the FluxNode service `stop` and from `fluxNodeRunControl` (take over = pause, hand back = resume). New test `run-control/tests/trace.test.ts` (helper, take over / hand back, and a Stop through the real service).
+
+## Commands run and observed results
+- Tests, parallel+real-sql, dirs `llm/{provider-task,evidence-moves,action-batch,decision-handlers,anthropic,deepseek,evidence-loop}`, `service/runtime-session`, `service/fluxnode/run-control`, `fluxnode/tests/fluxnode-runs.test.ts`, `runtime/automation-parking`: parallel `Test Files 109 passed (109)`, `Tests 943 passed (943)`; real-sql `Test Files 4 passed (4)`, `Tests 11 passed (11)`; `all groups passed`. (Earlier runs failed on my own test mistakes and on the `personAsk` slip; fixed.)
+- Red proof (mutation applied and restored inside one gated script, restored files confirmed): guide forced off -> `draft-guide.test.ts` 1 failed, `request-prefix.test.ts` failed; stop-record line commented -> `trace.test.ts` "a Stop through the FluxNode service" failed. (The `request-prefix` failure printed `expected 'waiting_for_person' to be 'achieved'` in the first, unrelated, personAsk-broken run; in the red run it failed in the same test; I did not separately read its assertion text.)
+- `tsc --noEmit` (fluxiq): one error, `trace.test.ts(77)` (`answers: undefined` under exactOptionalPropertyTypes). Fixed by removing the line; not re-run after the fix.
+
+## Not verified
+- Structure audit and `pnpm structure:baseline`: queued, no result read when I wrote this. New files are small; `decision-handlers/` gained one file (21 -> 22) and `evidence-loop/` is unchanged.
+- tsc after the one-line test fix; `trace.test.ts` after that fix.
+- Downstream typecheck/tests (see open item 1).
+
+## Open items for the lead
+1. **Downstream break, outside my paths:** `domain/src/runtime/llm-evidence/node-run/frozen-execution/**` is the only consumer of Core's `rerun-provenance` exports (`automationStudioLlmRerunCapture/Execution` via `fluxiq/automation`) and its `tests/core-loop.test.ts` and `tests/paired-host.ts` pass `rerunAuthority`, which no longer exists, so they fail typecheck and the test. Nothing else imports that directory (git grep). Delete it, then Core can delete `runtime/llm/rerun-provenance/**`, `runtime/llm/node-reruns/**` (and its re-export in `node-tools/index.ts`), the two export lines at `framework/automation-service/index.ts:29-30`, `AUTOMATION_STUDIO_LLM_RUN_NODES_TOOL_ID` in `judge-evidence/core-call.ts` (+ its test case), `core.run_nodes` in contracts `fluxnode/overrides/tool-policies.ts` and `docs/fluxnodes/reference/overrides.md`, and the `core.run_nodes` assertion in `action-batch/tests/schema.test.ts`. I left them because a caller still exists in a path I may not touch.
+2. **Final activity event `stopped` (item 5, second half):** `service/answer-first/run-control/open.ts`, the closing function: add `...(signal.aborted ? { stopped: true } : {})` to the `emitAutomationStudioActivity({ phase: "done", label: "The task's work ended", final: true })` call (`signal` is already `run.input.cancellation.signal()` at the top), covers every stop. Its test is in `answer-first/run-control/tests` (t1130 p1 asserted `final` only).
+3. `automationStudioFlowBootstrapPersonNeeded` (`runtime/flow-authoring/bootstrap/person-needed.ts`) now has no non-test caller (the build never used its result). Left; removing it is a separate unit.
+4. The anthropic fixture `run-mwohvt8n-0021-decide.json` still contains the removed sentence; it is a recorded request, left as is.

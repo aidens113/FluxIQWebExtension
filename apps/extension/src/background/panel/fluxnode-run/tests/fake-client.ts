@@ -9,10 +9,12 @@ export type FakeClientOptions = {
   eventDelayMs?: number;
   /** The running runs, newest first; one stopped is no longer listed. */
   running?: ReadonlyArray<string>;
-  /** How many runs one listing page holds (all of them when absent). */
-  pageSize?: number;
   /** Runs that start while a listing page is read, by the number of the listing call. */
   startedDuring?: Readonly<Record<number, string>>;
+  /** Runs `listRuns` lists by state, newest first, with the result `getRun` answers for each. */
+  runs?: ReadonlyArray<{ runId: string; state: string; startedAt: number; endedAt: number; result: Record<string, unknown> }>;
+  /** How many runs one listing page holds: of `runs`, 50 when absent; of `running`, all of them when absent. */
+  pageSize?: number;
   failWith?: Error;
 };
 
@@ -71,11 +73,18 @@ export function fakeClient(options: FakeClientOptions = {}): { client: FluxNodeR
     async getRun(runId) {
       calls.push(["getRun", runId]);
       fail();
-      return { runId, state: "running" };
+      const held = options.runs?.find((run) => run.runId === runId);
+      return held === undefined ? { runId, state: "running" } : { runId, state: held.state, result: held.result };
     },
     async listRuns(query) {
       calls.push(["listRuns", query]);
       fail();
+      if (options.runs !== undefined) {
+        const matching = options.runs.filter((run) => run.state === query.state);
+        const from = query.cursor === undefined ? 0 : matching.findIndex((run) => run.runId === query.cursor) + 1;
+        const page = matching.slice(from, from + (options.pageSize ?? 50));
+        return { runs: page.map(({ result: _result, ...run }) => run), ...(from + page.length < matching.length ? { nextCursor: page.at(-1)?.runId } : {}) };
+      }
       listings += 1;
       const started = options.startedDuring?.[listings];
       // As Core's: a cursor whose run is no longer listed ends the listing.
