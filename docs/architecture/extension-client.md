@@ -441,9 +441,13 @@ while the old holder's late command is refused.
 **The offline queue** (boundary audit finding 2). A message sent while the
 socket is down -- a recorded event, a DOM snapshot, an action result, a state
 update -- is queued by Core's `ClientGatewayOutbox`
-(`@fluxiq/client-gateway-websocket`), stored under `fluxiq.outbox` in
-`chrome.storage.session` (`background/connection/outbox/store.ts`; worker
-memory in a browser without it). It survives a worker restart and is forgotten
+(`@fluxiq/client-gateway-websocket`), stored in `chrome.storage.session`
+(`background/connection/outbox/store.ts`; worker memory in a browser without
+it): a small head under `fluxiq.outbox` (the lineage, the loss record and the
+count of what is held) and each entry under its own key,
+`fluxiq.outbox.entry.<number>`. Queueing a message reads the head and writes
+the head and that one entry, so it costs the same however much is already
+queued; only a flush reads every entry. It survives a worker restart and is forgotten
 when the browser closes, so queued page data never outlives the browser session
 that recorded it. Older builds kept it in `chrome.storage.local` under
 `fluxiq.queuedEvents`; the background removes that key at every start, which
@@ -452,6 +456,7 @@ every upgrade does, and never reads it.
 The queue is bounded by storage only, never by a count of entries: a byte budget of four
 fifths of `chrome.storage.session.QUOTA_BYTES` (10 MB since Chrome 112; 10 MB
 assumed where the browser names none), measured as each entry's UTF-8 JSON
+plus what its own key and size field take
 (`background/connection/outbox/byte-budget.ts`), so a run of large snapshots can
 never fill the area the in-flight records and leases share. Past that budget
 the oldest entries are dropped; an entry alone over the budget is never stored;
@@ -673,7 +678,7 @@ panel's message:
 
 | Message | Core endpoint and request |
 | --- | --- |
-| `listAutomations` | `list-flow-summaries` `{ projectId }`, then `list-flow-runs` `{ projectId, sort: "updated", direction: "desc", limit: 50 }`; answers `{ flows, runs }` |
+| `listAutomations` | `list-flow-summaries` `{ projectId }`, then `list-flow-runs` `{ projectId, onePerFlow: true, sort: "updated", direction: "desc", limit: 100, offset }`, which answers the newest run of each automation, page by page up to Core's `page.total`; answers `{ flows, runs }` |
 | `runAutomation` | `run-runtime-session` `{ projectId, flowId, runIntent: "explore_and_adapt" }`: a saved automation the person runs may be repaired with their own model key when the page changed |
 | `testGeneratedAutomation` | `run-runtime-session` `{ projectId, flowId }`: a test of a Flow just generated from a recording runs as generated, since repairing it would hide what the recording got wrong |
 | `runDetail` | `get-flow-run-detail` `{ projectId, runId, compact: true }`, then `list-flow-adaptations` for its Flow; answers `{ runDetail, adaptations }` |
@@ -2790,9 +2795,20 @@ names a child frame.
 When Core turns a recording into a proposal, it shows the web recording mapper,
 `mapWebRecordingObservation`
 ([`domain/src/web-panel-host.ts`](../../domain/src/web-panel-host.ts)), each
-timeline entry together with up to 32 entries after it (`following`). Besides
+timeline entry together with every entry after it (`following`). Besides
 the node each recorded action maps to, the mapper reads `following` for two
 things: the page a click landed on, and a page change just before a click.
+
+Core hands the mapper the same entries through the whole recording, and each
+call's `following` is the rest of the one list. So the mapper reads the list
+once, at its first call, and each later call finds its entry's place in that
+reading
+([`domain/src/recording/proposals/mapper-timeline.ts`](../../domain/src/recording/proposals/mapper-timeline.ts)):
+each entry is converted once, every click's landing is found in one walk of the
+entries, and every late-target wait in another. A recording of any length is
+read once. A call whose `following` is not the rest of an earlier reading (an
+observation mapped by itself, a caller's own list) is read from its own
+observation on.
 
 ### A Click's Landing
 
@@ -2856,7 +2872,7 @@ describes how that failure is named on a sign-in gate.
 A recording that saw the page add something just before a click proposes waiting
 for that click's target first. A replay that reaches the click before the page
 has added its target then waits for it, rather than failing to find it. The rule
-is `webAutomationLateTargetWait`
+is `webAutomationLateTargetWaits`
 ([`domain/src/recording/proposals/late-target-wait.ts`](../../domain/src/recording/proposals/late-target-wait.ts)).
 
 It starts from a `dom.mutation` batch that added at least one node. Core hands the

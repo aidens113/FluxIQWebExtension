@@ -7,7 +7,9 @@
 // entries that follow each observation, so the click's own mapper call can find
 // its landing there and propose it as the state the click must leave. A replayed
 // click that lands anywhere else then fails, rather than passing because it did
-// not throw.
+// not throw. Every click's landing is found in one walk of the recording's
+// entries (`webAutomationClickLandings`), so a recording costs one reading
+// however many clicks it holds.
 //
 // A click recorded through its action input reaches the mapper as Core's `action`
 // entry instead. Core keeps the event id the click was sent under on that entry's
@@ -33,11 +35,14 @@ const EXPLAINED_TRANSITION = "explained";
 const ACTION_ENTRY = "action";
 
 /**
- * The URL claim for a recorded click, or `undefined` when it has none to make.
+ * The URL claim of every click in one recording, read in one walk of its
+ * entries: given a click's place in `steps`, its claim, or `undefined` when it
+ * has none to make. The entries are walked once however many clicks ask, so a
+ * recording is read once rather than once for each click in it.
  *
- * The landing is the **last** explained navigation in `following` that names
- * this click, because a client redirect inside the recorder's window can commit
- * twice and the page settles on the second. A landing names the click when its
+ * The landing is the **last** explained navigation after the click that names
+ * it, because a client redirect inside the recorder's window can commit twice
+ * and the page settles on the second. A landing names the click when its
  * `explainedByEventId` equals the click's own event id, rebuilt by the domain's
  * recording event builder from the click's sequence and timestamp. A landing
  * with no event id names the nearest preceding click in the same tab whose
@@ -53,32 +58,60 @@ const ACTION_ENTRY = "action";
  * is the click page's own path or `/`, since such a claim would prove nothing,
  * or when either URL cannot be read as a path.
  */
-export function webAutomationClickLandingExpectation(click: RecordedStep, following: readonly RecordedStep[]): JsonObject | undefined {
-  const storedEntry = click.eventType === ACTION_ENTRY;
-  const clickPath = urlPath(click.payload.url);
-  if (clickPath === undefined && !storedEntry) return undefined;
-  const clickEventId = storedEntry ? storedEventId(click) : recordedClickEventId(click);
-  let landing: RecordedStep | undefined;
-  for (const [index, step] of following.entries()) {
-    if (isExplainedLanding(step) && namesClick(step, click, clickEventId, following.slice(0, index))) landing = step;
+export function webAutomationClickLandings(steps: readonly RecordedStep[]): (place: number) => JsonObject | undefined {
+  // The place of the last landing that names each event id, and of the last that names each click by sequence and tab.
+  const lastNamingEventId = new Map<string, number>();
+  const lastNamingClickAt = new Map<number, number>();
+  // The nearest click so far for each tab and sequence: the one a landing with no event id names.
+  const nearestClick = new Map<string, number>();
+  for (const [place, step] of steps.entries()) {
+    if (step.eventType === WEB_AUTOMATION_EVENTS.elementClicked) {
+      const named = tabAndSequence(step.metadata.sourceId, step.payload.sequence);
+      if (named !== undefined) nearestClick.set(named, place);
+    }
+    if (!isExplainedLanding(step)) continue;
+    const explainedByEventId = step.metadata.explainedByEventId;
+    if (typeof explainedByEventId === "string") {
+      lastNamingEventId.set(explainedByEventId, place);
+      continue;
+    }
+    const named = tabAndSequence(step.metadata.sourceId, step.metadata.explainedBy);
+    const click = named === undefined ? undefined : nearestClick.get(named);
+    if (click !== undefined) lastNamingClickAt.set(click, place);
   }
-  const landingPath = landing === undefined ? undefined : urlPath(landing.payload.url);
-  if (landingPath === undefined || landingPath === "/" || landingPath === clickPath) return undefined;
-  return { conditions: [{ assert: { kind: "url", expected: landingPath } }], mode: "all", timeoutMs: LANDING_WAIT_MS };
+  return (place) => {
+    const click = steps[place];
+    if (click === undefined) return undefined;
+    const storedEntry = click.eventType === ACTION_ENTRY;
+    const clickPath = urlPath(click.payload.url);
+    if (clickPath === undefined && !storedEntry) return undefined;
+    const clickEventId = storedEntry ? storedEventId(click) : recordedClickEventId(click);
+    const byEventId = clickEventId === undefined ? undefined : lastNamingEventId.get(clickEventId);
+    // A landing recorded before the click is not where the click led, whatever it names.
+    const landingPlace = later(byEventId !== undefined && byEventId > place ? byEventId : undefined, lastNamingClickAt.get(place));
+    const landingPath = landingPlace === undefined ? undefined : urlPath(steps[landingPlace]?.payload.url);
+    if (landingPath === undefined || landingPath === "/" || landingPath === clickPath) return undefined;
+    return { conditions: [{ assert: { kind: "url", expected: landingPath } }], mode: "all", timeoutMs: LANDING_WAIT_MS };
+  };
 }
 
 function isExplainedLanding(step: RecordedStep): boolean {
   return step.eventType === WEB_AUTOMATION_EVENTS.pageNavigated && step.metadata.transition === EXPLAINED_TRANSITION;
 }
 
-function namesClick(landing: RecordedStep, click: RecordedStep, clickEventId: string | undefined, stepsBefore: readonly RecordedStep[]): boolean {
-  const explainedByEventId = landing.metadata.explainedByEventId;
-  if (typeof explainedByEventId === "string") return clickEventId !== undefined && explainedByEventId === clickEventId;
-  const sequence = landing.metadata.explainedBy;
-  const tab = tabOf(landing.metadata.sourceId);
-  if (typeof sequence !== "number" || tab === undefined) return false;
-  const isNamedClick = (step: RecordedStep) => step.eventType === WEB_AUTOMATION_EVENTS.elementClicked && step.payload.sequence === sequence && tabOf(step.metadata.sourceId) === tab;
-  return isNamedClick(click) && !stepsBefore.some(isNamedClick);
+/**
+ * One name for a tab and a sequence in it, or `undefined` when either is
+ * missing: a click event is known by its own, and a landing with no event id
+ * names a click by the same two.
+ */
+function tabAndSequence(sourceId: unknown, sequence: unknown): string | undefined {
+  const tab = tabOf(sourceId);
+  return tab === undefined || typeof sequence !== "number" || Number.isNaN(sequence) ? undefined : `${tab} ${sequence}`;
+}
+
+function later(one: number | undefined, other: number | undefined): number | undefined {
+  if (one === undefined) return other;
+  return other === undefined || one > other ? one : other;
 }
 
 /**

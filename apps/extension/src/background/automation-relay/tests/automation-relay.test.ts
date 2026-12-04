@@ -43,38 +43,54 @@ test("only the side panel or the popup may ask, and nothing reaches Core otherwi
   assert.equal(h.calls.length, 0);
 });
 
-test("the automations list reads Flows, then their newest runs, and joins nothing itself", async () => {
+test("the automations list reads Flows, then every Flow's newest run in one read, and joins nothing itself", async () => {
   const h = harness({
     "list-flow-summaries": { ok: true, payload: { flows: [{ flowId: "flow-1" }] } },
-    "list-flow-runs": { ok: true, payload: { runs: [{ runId: "run-1", flowId: "flow-1" }], page: {} } }
+    "list-flow-runs": { ok: true, payload: { runs: [{ runId: "run-1", flowId: "flow-1" }], page: { total: 1 } } }
   });
   const reply = await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
   assert.deepEqual(reply, { ok: true, payload: { flows: [{ flowId: "flow-1" }], runs: [{ runId: "run-1", flowId: "flow-1" }] } });
   assert.deepEqual(h.calls.map((call) => [call.endpoint, call.payload]), [
     ["list-flow-summaries", { projectId: "project-1" }],
-    ["list-flow-runs", { projectId: "project-1", flowId: "flow-1", sort: "updated", direction: "desc", limit: 1 }]
+    ["list-flow-runs", { projectId: "project-1", onePerFlow: true, sort: "updated", direction: "desc", limit: 100, offset: 0 }]
   ]);
 });
 
-/** A project whose Flows' runs, newest first, are `runs`, answered as Core answers a per-Flow read. */
-function projectRuns(flows: string[], runs: Array<{ runId: string; flowId: string }>, refuseFor?: string) {
+/**
+ * A project whose runs, newest first, are `runs`, answered as Core answers `list-flow-runs`: with `onePerFlow`, the
+ * first run of each Flow and a total of Flows that ran; without it, every run. Pages hold at most 100, as Core's do.
+ */
+function projectRuns(flows: string[], runs: Array<{ runId: string; flowId: string }>, refuseAtOffset?: number) {
   const asked: Array<Record<string, unknown>> = [];
   const h = harness({}, { call: async (endpoint, payload) => {
     if (endpoint === "list-flow-summaries") return { ok: true, payload: { flows: flows.map((flowId) => ({ flowId })) } };
     asked.push(payload);
-    if (payload.flowId === refuseFor) return { ok: false, code: "failed", error: "No." };
-    const page = runs.filter((run) => run.flowId === payload.flowId).slice(0, Number(payload.limit));
-    return { ok: true, payload: { runs: page, page: { total: page.length } } };
+    if (payload.offset === refuseAtOffset) return { ok: false, code: "failed", error: "No." };
+    const seen = new Set<string>();
+    const listed = payload.onePerFlow === true ? runs.filter((run) => !seen.has(run.flowId) && Boolean(seen.add(run.flowId))) : runs;
+    const offset = Number(payload.offset ?? 0);
+    return { ok: true, payload: { runs: listed.slice(offset, offset + Math.min(Number(payload.limit), 100)), page: { total: listed.length } } };
   } });
   return { ...h, asked };
 }
 
-test("t1131 finding 23: a Flow far behind the newest, and one that never ran, cost one read each, never the project's run history", async () => {
+test("t1131 finding 23: a Flow far behind the newest, and one that never ran, cost no read of their own", async () => {
   const runs = [...Array.from({ length: 5_000 }, (_unused, index) => ({ runId: `busy-${index}`, flowId: "busy" })), { runId: "old-1", flowId: "quiet" }, { runId: "old-0", flowId: "quiet" }];
   const h = projectRuns(["busy", "quiet", "never"], runs);
   const reply = await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
   assert.deepEqual((reply as { payload: { runs: unknown } }).payload.runs, [{ runId: "busy-0", flowId: "busy" }, { runId: "old-1", flowId: "quiet" }]);
-  assert.deepEqual(h.asked.map((payload) => [payload.flowId, payload.limit, payload.offset]), [["busy", 1, undefined], ["quiet", 1, undefined], ["never", 1, undefined]]);
+  assert.deepEqual(h.asked, [{ projectId: "project-1", onePerFlow: true, sort: "updated", direction: "desc", limit: 100, offset: 0 }]);
+});
+
+test("B-12: a project of several hundred Flows reads their newest runs a page at a time, never a call for each Flow", async () => {
+  const flows = Array.from({ length: 350 }, (_unused, index) => `flow-${index}`);
+  // Every Flow ran three times; the list wants the newest of each.
+  const runs = [0, 1, 2].flatMap((age) => flows.map((flowId) => ({ runId: `${flowId}-run-${age}`, flowId })));
+  const h = projectRuns(flows, runs);
+  const reply = await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations });
+  assert.deepEqual((reply as { payload: { runs: unknown } }).payload.runs, flows.map((flowId) => ({ runId: `${flowId}-run-0`, flowId })));
+  assert.deepEqual(h.asked.map((payload) => payload.offset), [0, 100, 200, 300]);
+  assert.ok(h.asked.every((payload) => payload.onePerFlow === true && payload.flowId === undefined));
 });
 
 test("a project with no Flows reads no runs", async () => {
@@ -83,8 +99,15 @@ test("a project with no Flows reads no runs", async () => {
   assert.deepEqual(none.asked, []);
 });
 
-test("a Flow's runs that cannot be read fail the list rather than showing the Flow as never run", async () => {
-  const h = projectRuns(["busy", "other"], [{ runId: "r-0", flowId: "busy" }], "other");
+test("a project whose Flows never ran reads one empty answer", async () => {
+  const h = projectRuns(["never-1", "never-2"], []);
+  assert.deepEqual(await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations }), { ok: true, payload: { flows: [{ flowId: "never-1" }, { flowId: "never-2" }], runs: [] } });
+  assert.equal(h.asked.length, 1);
+});
+
+test("newest runs that cannot be read fail the list rather than showing Flows as never run", async () => {
+  const flows = Array.from({ length: 150 }, (_unused, index) => `flow-${index}`);
+  const h = projectRuns(flows, flows.map((flowId) => ({ runId: `${flowId}-run`, flowId })), 100);
   assert.deepEqual(await h.send({ type: AUTOMATION_PANEL_MESSAGES.listAutomations }), { ok: false, code: "failed", error: "No." });
 });
 

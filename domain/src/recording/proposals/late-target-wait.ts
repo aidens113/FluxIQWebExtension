@@ -10,6 +10,10 @@
 // to be present, so a replay that reaches the click before the page has added
 // its target waits rather than failing to find it.
 //
+// Every addition's wait is found in one walk of the recording's entries
+// (`webAutomationLateTargetWaits`), so a recording costs one reading however
+// many additions it holds.
+//
 // The wait is proposed from the mutation's call, never from the click's: a
 // candidate returned for a click's `action` entry replaces Core's fallback click.
 // It carries no `timeoutMs` in its parameters: a replay waits as long as its Flow
@@ -35,11 +39,14 @@ const WAIT_OUTPUT = "web.dom.wait_for_selector";
 const TOP_FRAME_ID = 0;
 
 /**
- * The wait a recorded DOM addition proposes, or `undefined` when it proposes
- * none.
+ * The wait each recorded DOM addition in one recording proposes, read in one
+ * walk of its entries: given an entry's place in `steps`, its wait, or
+ * `undefined` when it proposes none. The entries are walked once, from the
+ * last to the first, however many additions ask, so a recording is read once
+ * rather than once for each addition in it.
  *
- * `step` must be a mutation batch that added at least one node. The first
- * executable entry in `following` decides: an `action` entry by its `outputId`,
+ * The entry must be a mutation batch that added at least one node. The first
+ * executable entry after it decides: an `action` entry by its `outputId`,
  * any other entry by the domain's one recorded-event mapping. Evidence before it
  * is skipped. The wait is proposed only when that entry is a `web.dom.click`
  * with a selector, in the same document:
@@ -56,19 +63,38 @@ const TOP_FRAME_ID = 0;
  * - No evidence skipped on the way names another URL, which would mean the page
  *   changed between the addition and the click.
  */
-export function webAutomationLateTargetWait(step: RecordedStep, following: readonly RecordedStep[]): AutomationStudioRecordingMapperCandidate | undefined {
-  const document = addedNodesDocument(step);
-  if (document === undefined) return undefined;
-  for (const next of following) {
-    const action = executableAction(next);
-    if (action === undefined) {
-      if (namesAnotherDocument(next, document)) return undefined;
+export function webAutomationLateTargetWaits(steps: readonly RecordedStep[]): (place: number) => AutomationStudioRecordingMapperCandidate | undefined {
+  const selectors = new Map<number, string>();
+  // What lies after the entry being read: the first executable entry, and the documents the entries skipped on the
+  // way to it name. Walking from the end, each entry finds both already read.
+  let next: { action: ExecutableAction; step: RecordedStep } | undefined;
+  let skipped: SkippedDocuments = { named: undefined, several: false };
+  for (let place = steps.length - 1; place >= 0; place -= 1) {
+    const step = steps[place]!;
+    const document = addedNodesDocument(step);
+    if (document !== undefined && next !== undefined && !namesAnotherDocument(skipped, document)) {
+      const selector = clickTargetSelector(next.action, next.step, document);
+      if (selector !== undefined) selectors.set(place, selector);
+    }
+    const action = executableAction(step);
+    if (action !== undefined) {
+      next = { action, step };
+      skipped = { named: undefined, several: false };
       continue;
     }
-    return clickTargetWait(action, next, document);
+    const named = namedDocument(step);
+    if (named !== undefined) skipped = { named, several: skipped.several || (skipped.named !== undefined && skipped.named !== named) };
   }
-  return undefined;
+  return (place) => {
+    const selector = selectors.get(place);
+    return selector === undefined ? undefined : { outputId: WAIT_OUTPUT, parameters: { selector, wait: { condition: "present" } }, confidence: 0.9, label: "Wait for element" };
+  };
 }
+
+type ExecutableAction = { outputId: string; parameters: JsonObject };
+
+/** The documents a run of skipped entries names: one of them, and whether they name more than one. */
+type SkippedDocuments = { named: string | undefined; several: boolean };
 
 /** The document a mutation batch that added nodes happened in, as its URL without the fragment. */
 function addedNodesDocument(step: RecordedStep): string | undefined {
@@ -79,7 +105,7 @@ function addedNodesDocument(step: RecordedStep): string | undefined {
   return typeof added === "number" && added > 0 ? documentKey(evidence.url) : undefined;
 }
 
-function executableAction(step: RecordedStep): { outputId: string; parameters: JsonObject } | undefined {
+function executableAction(step: RecordedStep): ExecutableAction | undefined {
   if (step.eventType === ACTION_ENTRY) {
     const outputId = stringValue(step.payload.outputId) ?? stringValue(step.payload.actionType);
     return outputId === undefined ? undefined : { outputId, parameters: objectValue(step.payload.parameters) ?? {} };
@@ -87,7 +113,8 @@ function executableAction(step: RecordedStep): { outputId: string; parameters: J
   return webAutomationRecordedAction(step.eventType, step.payload, step.metadata);
 }
 
-function clickTargetWait(action: { outputId: string; parameters: JsonObject }, step: RecordedStep, document: string): AutomationStudioRecordingMapperCandidate | undefined {
+/** The selector a wait before this executable entry names, or `undefined` when the entry is no click such a wait can stand before. */
+function clickTargetSelector(action: ExecutableAction, step: RecordedStep, document: string): string | undefined {
   if (action.outputId !== CLICK_OUTPUT) return undefined;
   const selector = stringValue(action.parameters.selector);
   if (selector === undefined || selector.length === 0) return undefined;
@@ -95,7 +122,7 @@ function clickTargetWait(action: { outputId: string; parameters: JsonObject }, s
   if (frameId !== undefined && frameId !== TOP_FRAME_ID) return undefined;
   if (insideShadowRoot(action.parameters)) return undefined;
   if (step.payload.url !== undefined && documentKey(step.payload.url) !== document) return undefined;
-  return { outputId: WAIT_OUTPUT, parameters: { selector, wait: { condition: "present" } }, confidence: 0.9, label: "Wait for element" };
+  return selector;
 }
 
 /** Whether the click's recorded element carries a shadow host chain, so its selector is written within a shadow root. */
@@ -104,11 +131,14 @@ function insideShadowRoot(parameters: JsonObject): boolean {
   return Array.isArray(hosts) && hosts.length > 0;
 }
 
-/** Whether a skipped entry reports a URL that is not the mutation's document. */
-function namesAnotherDocument(step: RecordedStep, document: string): boolean {
-  const url = step.payload.url ?? objectValue(step.payload.latestEvidence)?.url;
-  const key = documentKey(url);
-  return key !== undefined && key !== document;
+/** Whether the skipped entries report a URL that is not the mutation's document. */
+function namesAnotherDocument(skipped: SkippedDocuments, document: string): boolean {
+  return skipped.several || (skipped.named !== undefined && skipped.named !== document);
+}
+
+/** The document a skipped entry reports, or `undefined` when it reports no URL. */
+function namedDocument(step: RecordedStep): string | undefined {
+  return documentKey(step.payload.url ?? objectValue(step.payload.latestEvidence)?.url);
 }
 
 /** A URL without its fragment, which does not change the document; `undefined` when the value is not a URL. */

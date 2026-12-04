@@ -21,7 +21,7 @@
     "apps/extension/src/background/automation-relay/automation-relay.ts": {
       "limit": {
         "class": "ui",
-        "reason": "the panel's Flow row names at most three of a Flow's primary Subflows, and each listed Flow asks for its newest run as one row; the Flow and all its Subflows are kept in Core and shown whole in the Flow view"
+        "reason": "the panel's Flow row names at most three of a Flow's primary Subflows; the Flow and all its Subflows are kept in Core and shown whole in the Flow view"
       }
     },
     "apps/extension/src/background/connection/active-recording/active-recording.ts": {
@@ -3253,17 +3253,13 @@
       }
     },
     "domain/src/actions/extraction/request.ts": {
-      "MAX_TIMER_DELAY_MS": {
-        "class": "numeric",
-        "reason": "2^31-1 ms, the longest delay Node's and the browsers' timers take: a longer one fires at once, so an authored page count whose timeout is past it would have no wait at all. It shortens no read (24.8 days) and caps no page count."
-      },
       "WEB_AUTOMATION_EXTRACT_MAX_ITEMS": {
         "class": "numeric",
         "reason": "A deprecated historical preview figure (1,000) that no product code reads; only a content test still imports it, so it bounds nothing and goes when that test stops."
       },
       "WEB_AUTOMATION_EXTRACT_MAX_PAGES": {
-        "class": "safety",
-        "reason": "The most pages a page follow reads in one extract (50): the content reader stops there and reports the read as truncated with a page-limit stop, so the shortfall is stated and a site that paginates without end cannot hold the read forever; it is still a count that cuts a list, and removing it belongs to t1134's content readers (pagination.ts, actions/extract/list.ts) and the llm-evidence packet."
+        "class": "owned",
+        "reason": "owned by environment phase 2 (t1134); apparent class cuts: the most pages a page follow reads in one extract (50). The content reader (content/extraction/pagination.ts, content/actions/extract/list.ts) stops there and reports the read as truncated with a page-limit stop, so the shortfall is stated but the list is cut; removing the count belongs to t1134's content readers and the llm-evidence packet. Until then the command's wait is one page's wait for each page the reader will read, never for a count past this one."
       },
       "WEB_AUTOMATION_EXTRACT_MAX_SORT_KEYS": {
         "class": "safety",

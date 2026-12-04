@@ -1,34 +1,113 @@
-// The extension's outbox store: the offline queue kept under one key in a
-// session-long storage area, never in `chrome.storage.local`, and read through
-// the saved-state reader so a malformed state is repaired rather than thrown.
+// The extension's outbox store: the offline queue kept in a session-long
+// storage area, never in `chrome.storage.local`, its head under one key and each
+// queued message under its own, and read through the saved-state readers so a
+// malformed head or entry is repaired rather than thrown.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ClientGatewayOutbox, clientGatewayMemoryArea, createClientGatewayMessage, type ClientGatewayOutboxState } from "@fluxiq/client-gateway-websocket";
+import { ClientGatewayOutbox, clientGatewayMemoryArea, createClientGatewayMessage, type ClientGatewayStorageArea } from "@fluxiq/client-gateway-websocket";
 import { gatewayActionResultFromBrowserResult, type WebAutomationActionResult } from "@fluxiq-web-extension/domain/client";
 import type { AutomationStudioTargetActionabilityRecord } from "fluxiq/automation/actionability";
 import { extensionOutbox, extensionOutboxStore } from "../index";
 
 const OUTBOX_STORAGE_KEY = "fluxiq.outbox";
+const entryKey = (sequence: number): string => `fluxiq.outbox.entry.${sequence}`;
 
 const binding = { session: "lineage-1", projectId: "project-1", recordingId: null };
+const result = (commandId: string) => ({ binding, message: createClientGatewayMessage("client.action_result", { commandId, status: "succeeded" }) });
 
-test("an empty area reads as an empty queue with no lineage", async () => {
+// A storage area that copies every value as JSON on the way in and on the way out, the way browser storage does, and
+// counts what each call moves and whether a read took the whole area.
+function copyingArea() {
+  const items = new Map<string, string>();
+  const meter = { wholeReads: 0, bytes: 0 };
+  const out = (keys: Iterable<string>): Record<string, unknown> => {
+    const found: Record<string, unknown> = {};
+    for (const key of keys) {
+      const stored = items.get(key);
+      if (stored === undefined) continue;
+      meter.bytes += stored.length;
+      found[key] = JSON.parse(stored);
+    }
+    return found;
+  };
+  const area: ClientGatewayStorageArea = {
+    get: async (keys) => {
+      if (keys === null) meter.wholeReads += 1;
+      return out(keys ?? items.keys());
+    },
+    set: async (values) => {
+      for (const [key, value] of Object.entries(values)) {
+        const stored = JSON.stringify(value);
+        meter.bytes += stored.length;
+        items.set(key, stored);
+      }
+    },
+    remove: async (keys) => {
+      for (const key of typeof keys === "string" ? [keys] : keys) items.delete(key);
+    }
+  };
+  return { area, meter, keys: () => [...items.keys()] };
+}
+
+test("an empty area reads as an empty head and no entries", async () => {
   const store = extensionOutboxStore(clientGatewayMemoryArea());
-  assert.deepEqual(await store.read(), { entries: [] });
+  assert.deepEqual(await store.head(), {});
+  assert.deepEqual(await store.entries(), []);
+  assert.equal(await store.entry(0), undefined);
 });
 
-test("the state is written under the outbox key and read back", async () => {
+test("the head is written under the outbox key and each entry under its own key, and both are read back", async () => {
   const area = clientGatewayMemoryArea();
   const store = extensionOutboxStore(area);
-  const state: ClientGatewayOutboxState = {
-    lineage: "lineage-1",
-    entries: [{ binding, message: createClientGatewayMessage("client.action_result", { commandId: "cmd-1", status: "succeeded" }) }]
-  };
-  await store.write(state);
-  assert.deepEqual(Object.keys(await area.get(null)), [OUTBOX_STORAGE_KEY]);
-  assert.deepEqual(await store.read(), state);
+  const head = { lineage: "lineage-1", held: { first: 0, next: 2, count: 2, bytes: 200 } };
+  const [first, second] = [result("cmd-1"), result("cmd-2")];
+  await store.write(head, { sequence: 0, entry: first });
+  await store.write(head, { sequence: 1, entry: second });
+  assert.deepEqual(Object.keys(await area.get(null)).sort(), [OUTBOX_STORAGE_KEY, entryKey(0), entryKey(1)]);
+  assert.deepEqual(await store.head(), head);
+  assert.deepEqual(await store.entry(1), second);
+  assert.deepEqual(await store.entries(), [{ sequence: 0, entry: first }, { sequence: 1, entry: second }]);
+  await store.remove([0]);
+  assert.deepEqual(Object.keys(await area.get(null)).sort(), [OUTBOX_STORAGE_KEY, entryKey(1)]);
+});
+
+test("entries read back in the order of their numbers, not of their keys' spelling", async () => {
+  const store = extensionOutboxStore(clientGatewayMemoryArea());
+  for (const sequence of [10, 9, 100]) await store.write({}, { sequence, entry: result(`cmd-${sequence}`) });
+  assert.deepEqual((await store.entries()).map(({ sequence }) => sequence), [9, 10, 100]);
+});
+
+test("B-3: a queued event writes the head and its own entry and reads the head alone, the 12,000th like the first", async () => {
+  const { area, meter, keys } = copyingArea();
+  const outbox = extensionOutbox(area);
+  await outbox.setLineage("lineage-1");
+  const wholeReads = meter.wholeReads;
+  const cost: number[] = [];
+  const started = performance.now();
+  for (let index = 0; index < 12_000; index += 1) {
+    const before = meter.bytes;
+    await outbox.enqueue(createClientGatewayMessage("client.state_update", { state: { step: index } }), binding);
+    cost.push(meter.bytes - before);
+    // Said early too, so a store that reads its area whole for each event fails here and not after twelve thousand reads of it.
+    if (index === 9) assert.equal(meter.wholeReads, wholeReads, "no queued event reads the whole storage area");
+  }
+  const elapsed = performance.now() - started;
+  assert.equal(await outbox.size(), 12_000);
+  assert.equal(keys().length, 12_001);
+  assert.equal(meter.wholeReads, wholeReads, "no queued event reads the whole storage area");
+  // What the last event moves through storage is what the first moved, a few digits of the head's numbers aside.
+  assert.ok(cost.at(-1)! < cost[0]! + 64, `the 12,000th event moved ${cost.at(-1)} bytes, the first ${cost[0]}`);
+  console.log(`B-3 extension store: 12000 enqueued, ${Math.round(meter.bytes / 1024)} KB moved, ${Math.round(elapsed)} ms`);
+  const delivered: number[] = [];
+  await outbox.flush(binding, async (message) => {
+    delivered.push((message.payload as { state: { step: number } }).state.step);
+  });
+  assert.equal(delivered.length, 12_000);
+  assert.deepEqual(delivered.slice(0, 3), [0, 1, 2]);
+  assert.equal(delivered.at(-1), 11_999);
+  assert.deepEqual(keys(), [OUTBOX_STORAGE_KEY], "a delivered queue leaves only its head");
 });
 
 test("the store serves the Core outbox: a queued message survives a second outbox over the same area", async () => {
@@ -76,27 +155,52 @@ test("past its byte budget the queue drops the oldest and declares the loss", as
   }
 });
 
-test("a malformed state is repaired, written back, and reported by field name only", async () => {
+test("a malformed entry is removed and reported by field name only, and the entries beside it are kept", async () => {
   const area = clientGatewayMemoryArea();
-  const kept = { binding, message: createClientGatewayMessage("client.action_result", { commandId: "cmd-1", status: "succeeded" }) };
-  await area.set({ [OUTBOX_STORAGE_KEY]: { lineage: "lineage-1", entries: [kept, { binding: "broken", message: null }] } });
+  const kept = result("cmd-1");
+  await area.set({ [OUTBOX_STORAGE_KEY]: { lineage: "lineage-1" }, [entryKey(0)]: kept, [entryKey(1)]: { binding: "broken", message: null } });
   const reports: string[] = [];
   const store = extensionOutboxStore(area, { onRepaired: (fields) => reports.push(fields.join(",")) });
-  assert.deepEqual(await store.read(), { lineage: "lineage-1", entries: [kept] });
+  assert.deepEqual(await store.entries(), [{ sequence: 0, entry: kept }]);
   assert.deepEqual(reports, ["outbox.entries"]);
-  assert.deepEqual((await area.get(null))[OUTBOX_STORAGE_KEY], { lineage: "lineage-1", entries: [kept] });
+  assert.deepEqual(Object.keys(await area.get(null)).sort(), [OUTBOX_STORAGE_KEY, entryKey(0)]);
   // The next read is clean.
-  await store.read();
+  await store.entries();
   assert.deepEqual(reports, ["outbox.entries"]);
 });
 
-test("a state that is not an object reads as an empty queue", async () => {
+test("a malformed entry read by its number reads as none and is removed", async () => {
   const area = clientGatewayMemoryArea();
-  await area.set({ [OUTBOX_STORAGE_KEY]: "not a queue" });
+  await area.set({ [entryKey(4)]: "not an entry" });
   const reports: string[][] = [];
   const store = extensionOutboxStore(area, { onRepaired: (fields) => reports.push(fields) });
-  assert.deepEqual(await store.read(), { entries: [] });
+  assert.equal(await store.entry(4), undefined);
+  assert.deepEqual(reports, [["outbox.entries"]]);
+  assert.deepEqual(await area.get(null), {});
+});
+
+test("a head that is not an object reads as empty, is written back, and the queue counts its stored entries again", async () => {
+  const area = clientGatewayMemoryArea();
+  await area.set({ [OUTBOX_STORAGE_KEY]: "not a queue", [entryKey(3)]: result("cmd-1"), [entryKey(5)]: result("cmd-2") });
+  const reports: string[][] = [];
+  const outbox = extensionOutbox(area, { onRepaired: (fields) => reports.push(fields) });
+  assert.equal(await outbox.size(), 2);
   assert.deepEqual(reports, [["outbox"]]);
+  // The next queued message takes a number past every stored one.
+  await outbox.enqueue(result("cmd-3").message, binding);
+  assert.deepEqual(Object.keys(await area.get(null)).sort(), [OUTBOX_STORAGE_KEY, entryKey(3), entryKey(5), entryKey(6)]);
+  assert.equal(await outbox.size(), 3);
+  assert.deepEqual(reports, [["outbox"]]);
+});
+
+test("a head whose count is unreadable keeps its lineage, and the queue counts its stored entries again", async () => {
+  const area = clientGatewayMemoryArea();
+  await area.set({ [OUTBOX_STORAGE_KEY]: { lineage: "lineage-1", held: { first: 0, next: "three" } }, [entryKey(0)]: result("cmd-1") });
+  const reports: string[][] = [];
+  const outbox = extensionOutbox(area, { onRepaired: (fields) => reports.push(fields) });
+  assert.equal(await outbox.lineage(), "lineage-1");
+  assert.equal(await outbox.size(), 1);
+  assert.deepEqual(reports, [["outbox.held"]]);
 });
 
 test("measured controls survive the existing wire envelope and a serialized offline queue restart", async () => {

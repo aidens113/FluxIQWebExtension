@@ -11,7 +11,7 @@
 // checks are meant to both hold.
 //
 // A reply carries Core's payload as Core returned it, with two exceptions: the
-// automations list carries each listed Flow's newest run and no other, and the
+// automations list carries each Flow's newest run and no other, and the
 // AI-key snapshot is cut to kind, provider, enabled and safe availability here as
 // well as in Core, so an older Core that answered whole summaries still puts
 // no key name or metadata in the panel.
@@ -120,23 +120,28 @@ async function respond(type: string, message: AutomationPanelRequest, deps: Auto
   }
 }
 
+/** How many Flows' newest runs one answer of Core's run list carries, its largest page; the next page is asked for until Core's total is read. */
+const NEWEST_RUNS_PAGE = 100;
+
 /**
- * Each listed Flow with its newest run, asked of Core Flow by Flow (`list-flow-runs` of that Flow, newest first, one
- * row). A Flow that never ran is one empty answer, never a read through the project's whole run history (t1131
- * finding 23); the Flows are asked one after another, so a project of many Flows is not a burst of calls.
+ * The project's Flows, and each Flow's newest run. Core answers every Flow's newest run in one read (`list-flow-runs`
+ * with `onePerFlow`, newest first): one call while the project has no more Flows than a page holds, and one more for
+ * each further page, whatever the number of runs. A Flow that never ran is simply not in the answer, and no Flow costs
+ * a call of its own or a read through the project's run history (t1131 finding 23, B-12).
  */
 async function listAutomations(projectId: string, deps: AutomationRelayDeps): Promise<PanelRelayResponse> {
   const flows = await deps.call("list-flow-summaries", { projectId });
   if (!flows.ok) return flows;
   const listed = field(flows.payload, "flows") ?? [];
   const runs: unknown[] = [];
-  for (const flow of Array.isArray(listed) ? listed : []) {
-    const flowId = text(field(flow, "flowId"));
-    if (flowId === undefined) continue;
-    const newest = await deps.call("list-flow-runs", { projectId, flowId, sort: "updated", direction: "desc", limit: 1 });
+  while (Array.isArray(listed) && listed.length > 0) {
+    const newest = await deps.call("list-flow-runs", { projectId, onePerFlow: true, sort: "updated", direction: "desc", limit: NEWEST_RUNS_PAGE, offset: runs.length });
     if (!newest.ok) return newest;
     const found = field(newest.payload, "runs");
-    if (Array.isArray(found) && found.length > 0) runs.push(found[0]);
+    if (!Array.isArray(found) || found.length === 0) break;
+    runs.push(...found);
+    const total = count(field(field(newest.payload, "page"), "total"));
+    if (total === undefined || runs.length >= total) break;
   }
   return { ok: true, payload: { flows: listed, runs } };
 }
