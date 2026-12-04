@@ -35,12 +35,6 @@ Internal capture and automatic legacy
 extraction detection still run. Preview token allowances never change extraction
 records or fields, including saved-parameter replay. See [page evidence](page-evidence.md#what-a-model-reads-the-current-lean-view).
 
-## Frozen prior-call execution
-
-The host can attest exact original executions and rerun them without reusing a
-model handle against a replacement map. See [frozen node reruns](frozen-node-reruns.md)
-for scope, actual permission proof, retry/receipt handling and conservative limits.
-
 ## Relative dates share a run reference
 
 Core supplies a fixed `referenceNow` in native-node host context and runtime

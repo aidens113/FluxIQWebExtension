@@ -1,15 +1,22 @@
 import type { ChatAddBudgetQuery, ChatResult, ChatRunAgainQuery, FluxNodeRunPort } from "@fluxiq/ui-components";
 import type { PanelStore } from "../../../../state";
 import { readOneAttempt } from "./read-core-outcomes";
+import { readTaskFluxNode } from "./read-task-fluxnode";
 import { runsOfAttempts } from "./runs-of-attempts";
 
+/** The run a Run again started, and the FluxNode Core named for it (the tasks screen follows the run under that name). */
+export type RunAgainStarted = { attemptId: string; fluxNodeName: string };
+
 /**
- * A person's press of Run again on an attempt's answer: the task's FluxNode, run by its name (a task's id is its
- * FluxNode's name). The chat re-reads the thread and tells the new attempt as it tells any.
+ * A person's press of Run again on an attempt's answer: the task's FluxNode, run by the name Core's task row for it carries
+ * (`fluxNodeName`). A task's id is not that name (a chat task's FluxNode is `chat.<hex>`, a task a FluxNode drove is that
+ * FluxNode), so it is read from Core, never derived here. The chat re-reads the thread and tells the new attempt as it tells any.
  */
-export async function runAttemptAgain(fluxNodes: FluxNodeRunPort, query: ChatRunAgainQuery): Promise<ChatResult<{ attemptId: string }>> {
-  const started = await fluxNodes.start({ name: query.taskId });
-  return started.ok ? { ok: true, value: { attemptId: started.value.runId } } : started;
+export async function runAttemptAgain(request: PanelStore["request"], fluxNodes: FluxNodeRunPort, query: ChatRunAgainQuery): Promise<ChatResult<RunAgainStarted>> {
+  const name = await readTaskFluxNode(request, query);
+  if (!name.ok) return name;
+  const started = await fluxNodes.start({ name: name.value });
+  return started.ok ? { ok: true, value: { attemptId: started.value.runId, fluxNodeName: started.value.name ?? name.value } } : started;
 }
 
 /**

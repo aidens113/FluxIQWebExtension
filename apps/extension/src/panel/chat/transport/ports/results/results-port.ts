@@ -47,6 +47,6 @@ export function resultsPort(request: PanelStore["request"], download: ChatDownlo
       return { ok: true, value: { fileName: exported.value.fileName } };
     },
     addBudgetAndCarryOn: (query) => carryOnAttempt(request, fluxNodes, query),
-    runAgain: (query) => runAttemptAgain(fluxNodes, query)
+    runAgain: (query) => runAttemptAgain(request, fluxNodes, query)
   };
 }

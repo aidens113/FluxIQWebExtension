@@ -19,10 +19,11 @@ const confirmed = (attemptId = "attempt.1") => ({ attemptId, kind: "plain_answer
 const SAVED = { state: "partly_works", trust: "unproven", flowId: "flow-1", savedAtMs: 2900 };
 const outcomes = (...values: unknown[]): PanelResult<unknown> => ({ ok: true, value: { ok: true, payload: { outcomes: values } } });
 
-function setup(script: { thread?: PanelResult<unknown>; attempt?: PanelResult<unknown>; run?: PanelResult<unknown>; start?: PanelResult<unknown> }) {
+function setup(script: { thread?: PanelResult<unknown>; attempt?: PanelResult<unknown>; run?: PanelResult<unknown>; start?: PanelResult<unknown>; tasks?: PanelResult<unknown> }) {
   const sent: PanelMessage[] = [];
   const request = (async (message: PanelMessage) => {
     sent.push(message);
+    if (message.type === AUTOMATION_PANEL_MESSAGES.listTasks) return script.tasks ?? { ok: false, sentence: "no task list" };
     if (message.type === AUTOMATION_PANEL_MESSAGES.taskOutcomes) return (message.attemptId === undefined ? script.thread : script.attempt) ?? { ok: false, sentence: "no answer" };
     if (message.type === RUNTIME_MESSAGES.panelFluxNodeRun) return (message.op === "start" ? script.start : script.run) ?? { ok: false, sentence: "no run call" };
     return { ok: false, sentence: "unexpected" };
@@ -159,14 +160,26 @@ test("a provenance that is not exactly the shape fails the read, and nothing is 
 
 const reply = (payload: unknown): PanelResult<unknown> => ({ ok: true, value: { ok: true, payload } });
 
-test("run again starts the task's FluxNode by its name through the FluxNode port, and answers the run it started", async () => {
-  const t = setup({ start: reply({ runId: "run-2", name: "task.1" }) });
-  assert.deepEqual(await t.results.runAgain({ projectId: "p1", taskId: "task.1" }), { ok: true, value: { attemptId: "run-2" } });
-  assert.deepEqual(t.sent, [{ type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "task.1" } }]);
+// Core names a chat task's FluxNode `chat.<hex>`, never by the task's id (`task.<hex>`), and its task row carries that name.
+const row = (fluxNodeName?: string) => ({ taskId: "task.1", flowId: "flow-1", ...(fluxNodeName === undefined ? {} : { fluxNodeName }), attemptCount: 1, latest: { attempt: attempt(), result: confirmed() } });
+const TASKS = reply({ tasks: [row("chat.abc123")], nextCursor: null });
+
+test("run again starts the FluxNode Core's task row names, not the task's id", async () => {
+  const t = setup({ tasks: TASKS, start: reply({ runId: "run-2", name: "chat.abc123" }) });
+  assert.deepEqual(await t.results.runAgain({ projectId: "p1", taskId: "task.1" }), { ok: true, value: { attemptId: "run-2", fluxNodeName: "chat.abc123" } });
+  assert.deepEqual(t.sent.at(-1), { type: RUNTIME_MESSAGES.panelFluxNodeRun, op: "start", request: { name: "chat.abc123" } });
+  assert.equal(t.sent.some((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun && message.op === "runsOfAttempts"), false, "no lookup of runs");
+});
+
+test("run again on a task whose row names no FluxNode says so and starts nothing", async () => {
+  const t = setup({ tasks: reply({ tasks: [row()], nextCursor: null }) });
+  const answer = await t.results.runAgain({ projectId: "p1", taskId: "task.1" });
+  assert.equal(answer.ok, false);
+  assert.equal(t.sent.some((message) => message.type === RUNTIME_MESSAGES.panelFluxNodeRun && message.op === "start"), false);
 });
 
 test("a run again FluxIQ refuses is its sentence", async () => {
-  const t = setup({ start: { ok: false, sentence: "This task is still going." } });
+  const t = setup({ tasks: TASKS, start: { ok: false, sentence: "This task is still going." } });
   assert.deepEqual(await t.results.runAgain({ projectId: "p1", taskId: "task.1" }), { ok: false, sentence: "This task is still going." });
 });
 

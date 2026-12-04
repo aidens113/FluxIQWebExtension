@@ -14,3 +14,4 @@
 - **Report** to the path in your brief (outcome, what was wrong and why, files changed, commands and observed results, red proof, not verified, open items). End your final message with the return contract:
   `Outcome / Changed / Validation / Not verified / Report / Notes`.
 - **Contract already set by the supervisor (stable; do not rename):** `FluxNodeRunResult.waitingReason` is `person | setup | client`; `secretInputsNeeded?: { name, takes: "text" | "json" }[]` on a waiting result; the attempt wait reason `client_not_connected` (both reason lists in contracts).
+- **Second round (d2, e2, f, g).** The supervisor cannot answer while you run. If the root fix needs a small edit in a file outside your paths that is in neither the must-not-touch list nor another of the four briefs' owned paths, make it and list it in the report. Otherwise report the exact change. Your gate label is `t1138-<your letter>`. `cd` in every command; do not use `sed -i`.
