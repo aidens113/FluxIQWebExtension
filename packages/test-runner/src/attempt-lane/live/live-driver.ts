@@ -76,13 +76,13 @@ function endingOf(attempt: AttemptOutcomeRecord): AttemptEndingFact {
 }
 
 /** What the attempt's record says it left, as the series reads it. */
-function savedOf(outcome: AttemptOutcomeRead): AttemptSavedState | null {
+export function savedOf(outcome: AttemptOutcomeRead): AttemptSavedState | null {
   const { saved } = outcome;
   return saved ? { state: saved.state, ...(saved.flowId ? { flowId: saved.flowId } : {}), draftDigest: saved.stepsDigest ?? null } : null;
 }
 
 /** What Core says the attempt began from, or nothing where it says none. */
-function startedFromOf(attempt: AttemptOutcomeRecord): AttemptStart | null {
+export function startedFromOf(attempt: AttemptOutcomeRecord): AttemptStart | null {
   return attempt.startedFrom ? { draftDigest: attempt.startedFrom.stepsDigest, route: attempt.startedFrom.route } : null;
 }
 

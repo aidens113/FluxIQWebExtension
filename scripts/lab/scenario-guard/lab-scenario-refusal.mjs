@@ -6,6 +6,9 @@
 // imported from source because the runner may not be built yet: that file
 // imports nothing and uses only erasable TypeScript, which Node strips.
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { parseRealSiteTask } from "@fluxiq-web-extension/test-runner/real-site-task";
 import { unrealisticScenarioRefusal } from "@fluxiq-web-extension/test-runner/realistic-scenarios";
 
 /** The subcommands that name one scenario, right after the command. */
@@ -25,6 +28,7 @@ export function labScenarioRefusal(args) {
   if (["recorded-replay", "recorded-capture", "recorded-read", "offline-preflight"].includes(command) && rest.includes("--live-llm")) {
     return `lab ${command} is provider-free and refuses --live-llm before any provider setup.`;
   }
+  if (command === "real-attempt") return realAttemptRefusal(rest);
   if (command === "fluxnode-host") {
     if (rest.includes("--live-llm")) return "lab fluxnode-host is provider-free and refuses --live-llm before any provider setup.";
     const named = rest.flatMap((value, index) => value === "--scenario" ? [rest[index + 1]] : []);
@@ -62,4 +66,29 @@ function option(args, name) {
   const index = args.indexOf(name);
   const value = index === -1 ? undefined : args[index + 1];
   return value === undefined || value.startsWith("--") ? undefined : value;
+}
+
+/**
+ * `lab real-attempt` opens no scenario: it opens the one real site a task file names (user rule, 2026-11-28: Lab tests run on
+ * real websites, properly reviewed). It is admitted only with a task file that parses (`parseRealSiteTask`), and is always
+ * live, so it needs `--live-llm`; every other start still has to name one of the ten realistic scenarios.
+ * @param {readonly string[]} rest the arguments after the command
+ * @returns {string | null}
+ */
+function realAttemptRefusal(rest) {
+  const file = option(rest, "--task-file");
+  if (file === undefined) return "lab real-attempt requires --task-file with the path of a real-site task file (packages/test-runner/real-site-tasks/*.json), so the Lab can check the site it opens before it builds or starts anything.";
+  if (!rest.includes("--live-llm")) return "lab real-attempt is always live: it requires --live-llm.";
+  let text;
+  try {
+    text = readFileSync(path.resolve(file), "utf8");
+  } catch {
+    return `lab real-attempt cannot read the task file ${file}.`;
+  }
+  try {
+    parseRealSiteTask(text);
+  } catch (error) {
+    return `lab real-attempt refused the task file ${file}: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  return null;
 }

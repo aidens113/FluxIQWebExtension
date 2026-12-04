@@ -10,6 +10,7 @@
     "./demo-workspace": "./dist/demo-workspace.js",
     "./demo-workspace/launcher": "./dist/demo-workspace/launcher/index.js",
     "./realistic-scenarios": "./src/realistic-scenarios/index.ts",
+    "./real-site-task": "./src/real-site-task/index.ts",
     "./target-config": "./dist/target-config.js",
     "./offline-scoreboard": "./dist/attempt-lane/scoreboard/index.js",
     "./ui-e2e": "./dist/ui-e2e/index.js",

@@ -1,6 +1,7 @@
 import type { AttemptContinuation, AttemptSeries } from "@fluxiq-web-extension/test-contracts";
 import { assertRealisticScenarios } from "../realistic-scenarios/index.js";
 import type { AttemptDriver, AttemptOutcome, AttemptTask } from "./driver.js";
+import { attemptsInOrder } from "./attempts-in-order.js";
 import { seriesOfOutcomes } from "./series-of-outcomes.js";
 
 export type AttemptSeriesResult = Readonly<{
@@ -25,15 +26,15 @@ export type AttemptSeriesResult = Readonly<{
 export async function runAttemptSeries(input: { task: AttemptTask; driver: AttemptDriver; attempts: number; between: "reseed" | "as_left"; mayGoOn?: (outcome: AttemptOutcome) => Promise<string | undefined>; beforeLater?: (ordinal: number) => Promise<void> }): Promise<AttemptSeriesResult> {
   const { task, driver } = input;
   assertRealisticScenarios([task.scenario.id], "The same-workspace attempt lane");
-  const outcomes: AttemptOutcome[] = [];
-  let stoppedShort: string | undefined;
-  for (let ordinal = 1; ordinal <= input.attempts && stoppedShort === undefined; ordinal += 1) {
-    if (ordinal > 1) await input.beforeLater?.(ordinal);
-    if (ordinal === 1 || input.between === "reseed") await driver.seedSite();
-    const outcome = await driver.run(task, ordinal);
-    outcomes.push(outcome);
-    if (ordinal < input.attempts) stoppedShort = await input.mayGoOn?.(outcome);
-  }
+  const { outcomes, stoppedShort } = await attemptsInOrder({
+    attempts: input.attempts,
+    prepare: async (ordinal) => {
+      if (ordinal > 1) await input.beforeLater?.(ordinal);
+      if (ordinal === 1 || input.between === "reseed") await driver.seedSite();
+    },
+    run: (ordinal) => driver.run(task, ordinal),
+    ...(input.mayGoOn ? { mayGoOn: input.mayGoOn } : {}),
+  });
   const { series, continuations } = seriesOfOutcomes(task, outcomes, input.attempts);
   return Object.freeze({ series, outcomes, continuations, ...(stoppedShort === undefined ? {} : { stoppedShort }) });
 }

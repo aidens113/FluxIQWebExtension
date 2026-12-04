@@ -13,5 +13,6 @@ export { awaitPanelAnswerTurn, panelAnswerPort, readPanelAnswerTurn } from "./pa
 export { attemptResultLine } from "./result-line.js";
 export { attemptCanGoOn } from "./can-go-on.js";
 export { runAttemptCommand, type AttemptCommandInput } from "./run-attempt-command.js";
+export { runRealAttemptCommand, type RealAttemptCommandInput } from "./run-real-attempt-command.js";
 export { shownAnswerOfDom } from "./shown-answer.js";
 export { writeUnscoredAttemptEvidence } from "./unscored-attempt-evidence.js";
