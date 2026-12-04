@@ -25,7 +25,6 @@ import type { JsonObject } from "fluxiq/core";
 import type { WebNodeRun } from "../context";
 import type { WebNodeDispatchResult } from "./dispatch";
 import { webAutomationExtractListReferenceNow } from "../../../../output-nodes/extract-list";
-import type { WebNodeDispatchCapture } from "../frozen-execution";
 
 /** What a caller found: the parameters to dispatch with, or why there are none. */
 export type WebNodeReacquired = { outcome: "found"; parameters: JsonObject } | { outcome: "gone" } | { outcome: "unmatched" | "unavailable" };
@@ -38,20 +37,17 @@ export function webNodeRetryReacquire(
   run: Pick<WebNodeRun, "gateway" | "sessionId"> & Partial<Pick<WebNodeRun, "request">>,
   command: { actionType: string; parameters: JsonObject; metadata: JsonObject },
   reacquire: WebNodeReacquire,
-  answers: WebNodeDispatchResult[],
-  capture?: WebNodeDispatchCapture
+  answers: WebNodeDispatchResult[]
 ): (input: { failure: AutomationStudioFailureRecord }) => Promise<AutomationStudioNodeRetryReacquire<WebNodeDispatchResult>> {
   return async ({ failure }) => {
     const found = await reacquire(failure).catch((): WebNodeReacquired => ({ outcome: "unavailable" }));
     if (found.outcome === "found") {
-      capture?.refreshed(found.parameters);
       const parameters = command.actionType === "web.dom.extract_list" ? webAutomationExtractListReferenceNow(found.parameters, run.request?.referenceNow) : found.parameters;
       const fresh = { ...command, parameters };
       return {
         outcome: "found",
         dispatch: async () => {
-          const send = () => run.gateway.executeAction(run.sessionId, fresh);
-          const answer = await executeWebEvidenceAction(() => capture === undefined ? send() : capture.dispatch(fresh, send));
+          const answer = await executeWebEvidenceAction(() => run.gateway.executeAction(run.sessionId, fresh));
           answers.push(answer);
           return answer;
         }

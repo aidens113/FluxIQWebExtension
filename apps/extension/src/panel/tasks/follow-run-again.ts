@@ -9,7 +9,9 @@ export function followRunAgain(results: ChatResultsPort, follow: ((run: { runId:
     ...results,
     runAgain: async (query) => {
       const answer = await results.runAgain(query);
-      if (answer.ok) follow({ runId: answer.value.attemptId, name: query.taskId });
+      // The name is the FluxNode Core named for the run, which the extension's port reports; a task id is not one.
+      const name = (answer.ok ? (answer.value as { fluxNodeName?: unknown }).fluxNodeName : undefined);
+      if (answer.ok && typeof name === "string") follow({ runId: answer.value.attemptId, name });
       return answer;
     }
   };

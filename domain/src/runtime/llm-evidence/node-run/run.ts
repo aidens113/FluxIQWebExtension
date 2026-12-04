@@ -54,7 +54,6 @@ import {
   withPersonNeeded,
   type WebLlmEvidenceToolExecution
 } from "../capture";
-import type { WebLlmNameAssumption } from "../name-assumption";
 import { publishedWebLlmPage } from "../page-view";
 import { present } from "../present";
 import { webBuildRefusalDiagnostic } from "../refusal-diagnostic";
@@ -93,8 +92,7 @@ import { webNextPageListNamed } from "../action-failure";
 import { webNodeListReadGuard, webNodeListsTurned, webNodeTurnedLists } from "./list-pages";
 import { webAutomationNextPageListMove } from "../../../output-nodes/next-page";
 import { webNodeWithHandleShape } from "./handle-shape";
-import { webNodeFrozenGateway, webNodeFrozenSubject, webNodeFrozenDispatchParameters, type WebNodeFrozenCapture, type WebNodeFrozenCaptureInput } from "./frozen-execution";
-import { webNodeCurrentPage as currentPage, webNodeReadablePage as readablePage } from "./frozen-execution/page";
+import { webNodeCurrentPage as currentPage, webNodeReadablePage as readablePage } from "./page";
 import { webNodeTiming } from "./timing";
 import { webStandingChoicesFound, webStandingChoicesStated, webStandingChoicesUnshown } from "./standing-choices";
 import { webNodeReadCaptureData } from "./read";
@@ -119,13 +117,6 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
   // Every command this run sends is timed, and its parts below, as spans of its step (`./timing/`, task speed S0).
   const timing = webNodeTiming(run.gateway);
   run = { ...run, gateway: timing.gateway };
-  // A selected private capsule is checked before any opening/replay/handle path.
-  // An active refusal never becomes an ordinary call with the same old handle.
-  const frozen = run.frozenExecution?.select(run) ?? { kind: "ordinary" as const };
-  if (frozen.kind === "refused") return refusal(undefined, "target_unobserved", undefined, { call: run.request.value });
-  const entry = frozen.kind === "ordinary" ? run.frozenExecution?.entry(run.request.value) : undefined;
-  const adapterValue = frozen.kind === "selected" ? frozen.call.adapterValue : entry?.kind === "captured" ? entry.value : undefined;
-  if (frozen.kind === "selected") run = { ...run, gateway: webNodeFrozenGateway(run.gateway, frozen.call.scope) };
   // Core's frame says whether this is its opening call of a round, or a move it makes itself (`./build-state/`, t728, t743).
   const { opening, coreMove } = webNodeBuildOf(run.request);
   // An opening carries a repaired proposal's calls (t648) and the build's places (t743), and runs without them (`./arrival.ts`).
@@ -141,7 +132,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
   // may be proposed (`./replay.ts`). It goes to the same executor so it passes
   // the same permission gate, and it is answered in Core's closed replay
   // vocabulary rather than this domain's, because Core reads the answer.
-  const replaying = frozen.kind === "ordinary" ? webNodeReplayCall(value) : undefined;
+  const replaying = webNodeReplayCall(value);
   if (replaying) {
     // Core runs the draft on the page, so no capture before it or during it says how the page stands after (`../plan-resolution/self-changing/`).
     run.stores.targets.acting(buildOf(run));
@@ -161,29 +152,27 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
   // Core's opening of a fresh round starts the build not there, whatever the tab shows (`./arrival.ts`). A build
   // told no start location is not touched. A round that continues a Flow forgets nothing, and each navigation the
   // Flow holds is an address shown and, told a start location, the build's arrival.
-  if (frozen.kind === "ordinary") {
-    if (!continuing && run.request.startLocation !== undefined) run.arrivals.opening(buildOf(run), opening);
-    if (!continuing) run.layers.opening(buildOf(run), opening);
-    if (!continuing) run.choices?.opening(buildOf(run), opening);
-    if (!continuing) run.held.opening(buildOf(run), opening);
-    else run.held.hold(buildOf(run), continuing.calls);
-    for (const address of continuing?.addresses ?? []) {
+  if (!continuing && run.request.startLocation !== undefined) run.arrivals.opening(buildOf(run), opening);
+  if (!continuing) run.layers.opening(buildOf(run), opening);
+  if (!continuing) run.choices?.opening(buildOf(run), opening);
+  if (!continuing) run.held.opening(buildOf(run), opening);
+  else run.held.hold(buildOf(run), continuing.calls);
+  for (const address of continuing?.addresses ?? []) {
     run.addresses.held(buildOf(run), address, run.request.startLocation);
     if (run.request.startLocation !== undefined) run.arrivals.arrive(buildOf(run));
-    }
+  }
   // A repaired proposal's addresses and the build's places are shown; neither arrives anywhere (t648, t743).
-    for (const address of [...(repaired?.addresses ?? []), ...(placed?.places ?? [])]) run.addresses.held(buildOf(run), address, run.request.startLocation);
+  for (const address of [...(repaired?.addresses ?? []), ...(placed?.places ?? [])]) run.addresses.held(buildOf(run), address, run.request.startLocation);
   // Re-armed above like any fresh build, then arrived: the steps that reached its entry began at the start location.
-    if (entered && run.request.startLocation !== undefined) run.arrivals.arrive(buildOf(run));
-  } else value = frozen.call.value;
-  const node = webRunnableNode(frozen.kind === "selected" ? frozen.call.definitionId : value.node);
+  if (entered && run.request.startLocation !== undefined) run.arrivals.arrive(buildOf(run));
+  const node = webRunnableNode(value.node);
   // Before anything is captured: a call naming nothing runnable costs the page
   // nothing and is answered from what the catalog says.
   if (!node) return refusal(undefined, "invalid_input", webNodeRefusalDetail.unknownNode(value.node), { call: value });
   // A declaration written inside `parameters` is the call's, for every reader below (`./nested-consequences.ts`).
   value = webNodeCallWithDeclarationBeside(value, node);
   const parameters = isJsonRecord(value.parameters) ? value.parameters : undefined;
-  const record: WebNodeCallRecord = { actionId: node.definitionId, effect: node.effect, proposes: node.proposes, call: value, parameters: frozen.kind === "selected" ? frozen.call.parameters : isJsonRecord(value.parameters) ? value.parameters : {} };
+  const record: WebNodeCallRecord = { actionId: node.definitionId, effect: node.effect, proposes: node.proposes, call: value, parameters: isJsonRecord(value.parameters) ? value.parameters : {} };
   const writing = webNodeWriteAsked(value);
   if (!parameters || writing === "invalid" || Object.keys(value).some((key) => !ACCEPTED_KEYS.includes(key))) {
     return refusal(undefined, "invalid_input", rejectionDetail({ reason: "unexpected_input_keys", target: undefined, instead: CALL_KEYS, missing: undefined, requestId: undefined }), record);
@@ -191,7 +180,6 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
   let current: WebLlmSnapshotBinding | undefined;
   let actionability: ReturnType<typeof webActionabilityFromPayload>;
   let actionAnswered = false;
-  let capture: WebNodeFrozenCapture | undefined;
   try {
     // A look is one round trip. The capture this domain takes to read the page
     // *is* the snapshot node running, so taking one before it and one after it
@@ -201,18 +189,9 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
       // page as it stands, arrived or not (page-diff D4; the model asks for no look). `run-muqc07fh-eeffbc86` refused it on the start location. It is
       // never a step of the Flow, so it cannot stand in for arriving. Only an
       // unreadable page, the blank tab, answers it with where to go.
-      capture = frozen.kind === "ordinary" && adapterValue !== undefined ? await run.frozenExecution?.capture({ run, node, value, adapterValue, written: parameters, parameters: {}, look: (options) => readablePage(run, run.request, options) }) : undefined;
-      if (frozen.kind === "selected") {
-        // The scope guard is a passive look. The selected main read starts only
-        // after its own opaque capsule has been acknowledged exactly once.
-        const before = await readablePage(run, run.request, { scope: { ...frozen.call.scope, kind: "single-frame" } });
-        if (webNodeFrozenSubject(frozen.call, before) === undefined || !frozen.consume()) return refusal(undefined, "target_unobserved", undefined, record);
-      }
-      const looked = await timing.look("look", () => readablePage(run, run.request, frozen.kind === "selected" ? { scope: { ...frozen.call.scope, kind: "single-frame" } } : undefined, frozen.kind === "selected" ? frozen.capture : capture));
+      const looked = await timing.look("look", () => readablePage(run, run.request));
       if (!looked) return notThereYet(run, record);
-      if (frozen.kind === "selected" && webNodeFrozenSubject(frozen.call, looked) === undefined) return refusal(undefined, "target_unobserved", undefined, record);
       run.shown(looked);
-      capture?.publish(looked);
       // One capture, which is both the state the look found and the one it left.
       return withCallStates(toolExecution(
         nodeEvidence(looked.evidence, present<WebNodeRanOutcome>({ ok: true, node: node.definitionId, status: "succeeded", pageChanged: false, unchangedPress: undefined, noEffect: undefined, pressedAgain: undefined, effectUncertain: undefined, skipped: undefined, pageUnreadable: undefined, actedOn: undefined, actedOnItem: undefined, actedOnCard: undefined, choice: undefined, toggle: undefined, layerCleared: undefined, changed: undefined, control: undefined, controlHandle: undefined, read: undefined, listMove: undefined, stoodChosen: undefined, addable: false, inFlow: undefined, attempts: undefined })),
@@ -228,7 +207,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
         { resultReason: undefined, nodeId: undefined, assumed: undefined }
       ), looked, looked);
     }
-    current = await timing.look("look.before", () => currentPage(run, run.request, frozen.kind === "selected" ? { includeHidden: true, scope: { ...frozen.call.scope, kind: "single-frame" } } : undefined, webMovesThePage(node)));
+    current = await timing.look("look.before", () => currentPage(run, run.request, webMovesThePage(node)));
     const preparing = Date.now();
     // Absent from nowhere, which leaves the state this call found unsaid.
     record.found = current;
@@ -249,17 +228,6 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     // shape the resolver reads before anything else happens, and the *written*
     // form is what the draft keeps, so the step the Flow gains resolves the
     // same way this run did.
-    let written: JsonObject;
-    let ran: JsonObject;
-    let assumed: WebLlmNameAssumption[] | undefined;
-    let handle: string | undefined;
-    if (frozen.kind === "selected") {
-      const prepared = webNodeFrozenSubject(frozen.call, current);
-      if (prepared === undefined) return refusal(undefined, "target_unobserved", undefined, record);
-      written = frozen.call.written;
-      ran = prepared.parameters;
-      handle = prepared.handle;
-    } else {
     const shaped = await webListReadOwnDetection(run, node.definitionId, webNodeWithHandleShape(parameters), current); // A read names its list by a line of it and detects it itself (`./list-read/own-detection.ts`, t1038).
     // `gatedByCaller`, because this call's permission is decided a few lines
     // below against the page the model is looking at, with a refusal that
@@ -272,10 +240,10 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     // by handle (t432); a rerun keeps what the held Flow saved, which it did not write (`./held-literals/`).
     const resolving: WebPlanNodeResolutionInput = { projectId: run.request.projectId, flowId: run.request.flowId, nodeDefinitionId: node.definitionId, parameters: shaped, gatedByCaller: true, onPage: current?.evidence.location }; // A handle only another page showed is refused stale with this page, never sent (t486).
     run.held.author(resolving, buildOf(run));
-    written = resolving.parameters; // A held step's shown copy put back to what its Flow saved (`./held-literals/`, t439).
+    let written = resolving.parameters; // A held step's shown copy put back to what its Flow saved (`./held-literals/`, t439).
     const resolvedCall = await resolveWebPlanNode(resolving, run.stores);
     const { resolution: resolved } = resolvedCall;
-    assumed = resolvedCall.assumed;
+    const assumed = resolvedCall.assumed;
     record.assumed = assumed;
     if (resolved.status === "refused") {
       // The handle codes say which way the handle stopped naming one control,
@@ -299,11 +267,10 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
       }), record);
     }
     // A control named only by the label beside it is named by that label in the node it keeps (`./observed-control.ts`).
-    handle = webPlanFirstTargetHandle(written);
-    ran = webLabelledIdentity(resolved.status === "resolved" ? resolved.parameters : written, current?.evidence, handle);
+    const handle = webPlanFirstTargetHandle(written);
+    const ran = webLabelledIdentity(resolved.status === "resolved" ? resolved.parameters : written, current?.evidence, handle);
     const refusedRead = webListReadFlowRefused(node.actionType, ran); // Told where it is written, not when its loop finds no rows (`./list-read/flow-refused.ts`).
     if (refusedRead) return refusal(current, "target_unobserved", webNodeRefusalDetail.handle(written, refusedRead), record);
-    }
     // A press on a control the look just taken shows covered is sent when the
     // runtime's own defence clears every cover over it: the extension's click
     // refuses it at its gate, presses the cover's way out and presses again, as
@@ -385,13 +352,8 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
       // A list read behind which a robot check stood still read its list (`./list-read/code.ts`).
       reads: webListReadCode(node.definitionId, current?.evidence.location, ran)
     };
-    capture = frozen.kind === "ordinary" && adapterValue !== undefined ? await run.frozenExecution?.capture(present<WebNodeFrozenCaptureInput>({ run, node, value, adapterValue, written, parameters: ran, before: current, look: (options) => readablePage(run, run.request, options) })) : undefined;
-    // The ordinary and frozen paths join here. Frozen semantic args bypass all
-    // target/extraction maps; only a proven current operational locator changes.
-    const dispatchParameters = frozen.kind === "selected" ? webNodeFrozenDispatchParameters(frozen.call, ran) : capture?.parameters ?? ran;
-    const reacquire = await webNodeScopedReacquire(run, { definitionId: node.definitionId, handle, parameters: dispatchParameters, before: current, look: (options) => readablePage(run, run.request, options) });
-    record.turns = webNodeTurnedLists(run, node.actionType, dispatchParameters); // A press on a list's Next is a page turn, as a Next page is: a lost answer is judged so, a landing moves the list (t1096).
-    if (frozen.kind === "selected" && !frozen.consume()) return refusal(undefined, "target_unobserved", undefined, record);
+    const reacquire = await webNodeScopedReacquire(run, { definitionId: node.definitionId, handle, parameters: ran, before: current, look: (options) => readablePage(run, run.request, options) });
+    record.turns = webNodeTurnedLists(run, node.actionType, ran); // A press on a list's Next is a page turn, as a Next page is: a lost answer is judged so, a landing moves the list (t1096).
     timing.record("prepare", preparing, Date.now());
     record.acted = true;
     record.witness = current && node.effect === "mutate" && !webMovesThePage(node) ? handle : undefined; // As `named` below, for the catch.
@@ -401,7 +363,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     // on this command only: the Flow keeps `ran` (`./rejected-rows.ts`).
     // A lasting act whose answer was lost is checked against the step's own
     // expected state before Core would make it again (`./retries/effect-check.ts`, plan B3); a control the page re-rendered is looked for again by its identity (t786).
-    const { result, attempts, lastingAct, failure } = await timing.phase("act", () => webNodeDispatchWithRetries(run, { definitionId: node.definitionId, effect: node.effect, declared }, { actionType: node.actionType, parameters: dispatchParameters, metadata: toolMetadata(run.request) }, record, webNodeEffectCheck(run, ran), reacquire, frozen.kind === "selected" ? frozen.capture : capture));
+    const { result, attempts, lastingAct, failure } = await timing.phase("act", () => webNodeDispatchWithRetries(run, { definitionId: node.definitionId, effect: node.effect, declared }, { actionType: node.actionType, parameters: ran, metadata: toolMetadata(run.request) }, record, webNodeEffectCheck(run, ran), reacquire));
     actionability = webActionabilityFromPayload(result);
     assertActive(run.request.signal);
     // One the check showed landed counts as done, whatever its lost answer said.
@@ -453,7 +415,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     // verdict (t896), and made again by Core's first attempt plus three retries on its `certainNoEffect` (t517, t528).
     const lasting = Array.isArray(declared) && declared.some((entry) => typeof entry === "string" && entry !== "");
     const pressAgain = async () => {
-      const repeated = await webNodeDispatchWithRetries(run, { definitionId: node.definitionId, effect: node.effect, declared }, { actionType: node.actionType, parameters: dispatchParameters, metadata: toolMetadata(run.request) }, undefined, webNodeEffectCheck(run, ran), undefined, frozen.kind === "selected" ? frozen.capture : capture);
+      const repeated = await webNodeDispatchWithRetries(run, { definitionId: node.definitionId, effect: node.effect, declared }, { actionType: node.actionType, parameters: ran, metadata: toolMetadata(run.request) }, undefined, webNodeEffectCheck(run, ran));
       actionability = webActionabilityFromPayload(repeated.result);
       return repeated.result.status === "succeeded";
     };
@@ -536,7 +498,6 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     });
     // The state the node found is the read before it acted, and the state it
     // left is the read after -- unsaid where the page could not be read in time.
-    if (pressed.noEffect === undefined && pressed.uncertain === undefined && lastingAct === undefined) capture?.publish();
     const answered = withClearedWait(result.payload, withCallStates(toolExecution(
       // No page, no packet: the outcome alone, which says why.
       after === undefined ? outcome as unknown as JsonValue : nodeEvidence(after.evidence, outcome),
@@ -646,8 +607,6 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
       return error.personNeeded ? withPersonNeeded(refused, personDraft(record)) : refused;
     }
     throw error;
-  } finally {
-    if (frozen.kind === "selected") frozen.finish();
   }
 }
 
