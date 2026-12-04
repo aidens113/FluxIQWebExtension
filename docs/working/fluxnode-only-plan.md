@@ -30,7 +30,7 @@ All trees are under `C:/Users/osrs_/FluxStuff/fxwork/<task>/{!FluxIQ,!FluxIQWebE
 
 **Known clash:** t1138 and t1131 both add a migration numbered 0045 (`0045_flow_recordings_way`, `0045_gateway_command_runs_v...`). The one that merges second becomes 0046. Both also edit `answer-first/attempt/*`; t1131 and t1134 both edit `act-record/*` and `identity/match/indexed.ts`.
 
-**Merge order:** t1138, t1131, t1134, t1142, then t1140's proof on the merged code, then one full sweep and `main`. After each Core merge: `pnpm task sync-core`. Also open: the `access-layers.ts` comment in contracts still says "awaiting the user's answer" (decided 2026-12-03); t1139 (real-site Lab) stays parked, backed up at `refs/backup/t1139`.
+**Merge order:** t1138, t1131, t1134, t1142, then t1140's proof on the merged code, then one full sweep and `main`. After each Core merge: `pnpm task sync-core`. Also open: the `access-layers.ts` comment in contracts still says "awaiting the user's answer" (decided 2026-12-03); t1139 (real-site Lab) is unparked (2026-12-04): its written code took `dev` and a worker is checking it and proving it with a dry run (brief `full-page-model-input-plan/briefs/t1139b-check-and-dry-run.md` in its tree); no live run until the teams' fixes are merged.
 
 **Left out on purpose:** one processing declaration on a task that declares no outputs (one extra model call, not a failure).
 
