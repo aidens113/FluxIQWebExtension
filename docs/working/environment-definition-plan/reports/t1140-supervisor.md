@@ -1,222 +1,188 @@
 # t1140 supervisor report: prove FluxNodes work for any environment
 
-Stopped on the lead's order (credits nearly out, 2026-12-03) with the work partly done. Nothing is committed.
-All code is in the Core worktree `C:/Users/osrs_/FluxStuff/fxwork/t1140/!FluxIQ`, branch `task/t1140-any-environment-proof`:
-`scripts/any-environment/**` (new) and `packages/fluxiq/src/tests/any-environment.test.ts` (new). Nothing under
-`packages/**` source was edited.
+State on 2026-12-04, after the continuation brief `briefs/t1140b-continue.md` (sub-supervisor t1140b). Nothing is
+committed. All code is in the Core worktree `C:/Users/osrs_/FluxStuff/fxwork/t1140/!FluxIQ` (branch
+`task/t1140-any-environment-proof`, with t1134 merged): `scripts/any-environment/**` and
+`packages/fluxiq/src/tests/any-environment.test.ts`. Nothing under `packages/**` source or `docs/**` was edited.
 
 ## Outcome
 
-Partial.
+Done for this workstream; the product is not. Every world, task and situation is written and was run on the packages
+rebuilt with t1134 merged. The acceptance run `run.mjs --all --model simulated` ends **336 rows: 259 passed, 0 failed,
+77 pending**, exit 0. Every pending row names a confirmed product defect (28 in `reports/t1140-defects.md`), t1134
+round 3, or a held finding. The thin test passes; the structure audit passes. No live run was made.
 
-- **Done and run:** the harness, its interface, the hub world, one situation, the live refusals, the thin test.
-- **Written, partly run:** the commands world (two of five tasks pass 4 of 4).
-- **Written, never run:** the records, phone, orders and field worlds, and four situations. Treat them as untested.
-- **Not written:** seven situations, and the recording situation the lead added.
-- **Not run:** `run.mjs --all --model simulated`, so the acceptance table does not exist. No live run was made.
+## The table (`runs/sup-all-1`, 4 runs a task)
 
-## The interface
+"Pass" means: run 1 achieved and explored; runs 2 to 4 achieved, replayed, 0 model calls; oracle ok on the act log and
+state. The world is never reset between runs.
 
-The full version is `scripts/any-environment/README.md` in the Core worktree (347 lines, written so a world can be
-built from it alone).
+| World | Task | Result | Pending on |
+| --- | --- | --- | --- |
+| commands (no nodes at all) | take-two, take-asked, find-take-count, find-take-asked, list-shelf | pass 4/4 each | |
+| hub | set-two, evening, warm-tank, lock-door | pass 4/4 each | |
+| hub | mode-by-name | run 1 passes; runs 2-4 explore again | WD-1 (was D3) |
+| hub | read-schedule | data cells blanked | t1134 round 3 (D5) |
+| odd (new) | hidden-key (was D1), set-dial (was D2) | pass 4/4 each: D1 and D2 are gone | |
+| odd | read-notes | data cells naming a node blanked | t1134 round 3 (D5) |
+| orders | refund-part, weigh-parcel, reprint-slip, list-waiting, receipt-each (for each row) | pass 4/4 each | |
+| orders | hold-and-back | offline engine fails an act-only Flow | WD-7 |
+| orders | sign-off (secret input) | typing a secret always ends `unknown` | WD-6 |
+| field | park-stage, dispense-b3, correct-oldest (show more), read-log | pass 4/4 each | |
+| field | dispense-c2 | run 1 passes; replays move to the wrong place | WD-3 |
+| field | clear-waste | refused before any model call for the word "clear" | WD-2 |
+| records | pause-one, pause-both (near twins), set-limit, owing-list (300 lines, data) | pass 4/4 each | |
+| records | pause-owing (for each row, other inputs) | run 1 passes; replays stop | WE-4 |
+| records | pause-twins | the second of a record entered twice is skipped | WE-3 |
+| phone (1,023 nodes, 202 deep, eight scripts) | night-large, star-contact, family-list, send-note | pass 4/4 each | |
 
-- Three kinds of process, all on the built packages through each package's `exports`, ports the system picks: the
-  `fluxiq dev` bin with `FLUXIQ_HOST_MODULE=host.mjs`, a world's `client.mjs` on `createEnvironmentClient`, and
-  `program.mjs` on `FluxIQ.connect` and `fluxiq.run`.
-- `run.mjs --world W [--task T] | --situation S | --all | --list`, with `--model simulated|live`, `--runs 4`, `--out`,
-  `--watch`, `--i-am-watching`, `--llm-model`, `--dry-run`. Exit 0 when every row passed or is pending, 1 when a row
-  failed, 2 when the command was refused.
-- A world is `worlds/<name>/{environment,client,tasks}.mjs`. The client is one call, `runWorldClient(environment,
-  makeWorld)`; the helper keeps the client's storage in a folder, logs every act to `acts.jsonl` before its answer
-  leaves, and takes control messages (state, go away, come back, drop the connection or end the process after the
-  next act, change version).
-- A task is `{ name, node, inputs?, simulate(request), judge?, oracle({ before, after, acts, result, inputs }),
-  answerPerson?, pendingOn?, notLive? }`. `simulate` is a pure function of one request, with no memory.
-- A run must: run 1 `achieved` and `explored`; every later run `achieved`, `replayed`, 0 model calls; oracle ok. The
-  world is never reset between runs.
-- A situation is `situations/<name>.mjs` with `play({ stage, task, run, row, say })`; the stage starts, stops, kills and
-  restarts the engine and the client on the same data folder and ports.
-- Each run writes a folder (git-ignored): the row, events, one line per model call, every simulated request and reply,
-  and the engine's own step log.
-- Live: Core's own Anthropic provider, the key read from `CLAUDE_API_KEY` in the engine process at the moment of a
-  call, refused without `--i-am-watching` and without the key, one line per model call and an alert on a repeat.
-- The harness refuses to start when a package was not built from the source in the checkout. That check costs about
-  27 seconds per start, and any edit to a tracked file under a package needs a rebuild of it.
-- `fluxiq dev` has no way to approve a pairing or bind a model without the panel, so the host module does both.
+| Situation | Rows | Pass | Pending on |
+| --- | --- | --- | --- |
+| engine-restart-between-runs | 4 | 4 | |
+| phone-redesign (run 3 `repaired`, runs 4-6 replay with 0 calls) | 7 | 7 | |
+| two-programs-at-once | 12 | 12 | |
+| budget-spent | 8 | 7 | WF-5 |
+| client-gone-mid-run | 7 | 4 | WF-11, WF-12 |
+| engine-restart-during-run | 11 | 6 | WF-10, WF-14 |
+| lost-answer-not-twice | 14 | 11 | t1134 round 3 (run 1), WD-5 |
+| no-client-at-start | 7 | 4 | WF-1, WF-2 |
+| person-question | 14 | 7 | WF-2, WF-3, WF-4, WF-9 |
+| recording | 8 | 6 | WE-1, WE-2 |
+| secret-input-on-resume | 7 | 4 | WD-6, held WD-H1 |
+| stop | 11 | 9 | WF-13 |
+| wrong-definition-refused (13 wrong definitions, through `fluxiq dev` and the client) | 78 | 63 | WF-6, WF-7, WF-8 |
 
-## Worlds and tasks
+`lost-answer-not-twice` is written to the round-3 rule (an unanswered lasting call is unknown, settled by looking,
+never made twice on a guess). Its refund was made exactly once in every run; run 1 is pending only on the settling
+step that round 3 builds.
 
-"Passes" means explored once, then three replays with 0 model calls, oracle ok.
+## Earlier findings re-checked on this code
 
-| World | Task | State |
-| --- | --- | --- |
-| hub | set-two | passes (h1; I re-ran it through the gate: exit 0, table not read before the stop) |
-| hub | evening | passes (h1's run) |
-| hub | warm-tank | passes at the default pace (h1's run); marked `notLive` because of defect D4 |
-| hub | read-schedule | pending t1134: run ends `stopped`, oracle finds 0 of 6 entries |
-| hub | mode-by-name | pending defect D3: achieves, but explores again on every run |
-| hub | lock-door | written by wc, never run; the hub world was not re-run after it was added |
-| commands | take-two | passes |
-| commands | take-asked (inputs differ) | passes |
-| commands | find-take-count (chain of three) | fails, 0 of 4: stopped, 11 calls (defects C1, C2). Not yet marked pending |
-| commands | find-take-asked | run 1 achieved and explored; replays not reached. Not yet marked pending |
-| commands | list-shelf | pending t1134; not reached |
-| records | pause-one, pause-both, set-limit | written, never run |
-| records | owing-list, pause-owing | written, marked pending t1134, never run |
-| phone | night-large, star-contact, send-note | written, never run; `send-note` has no repair plan for version 2 yet |
-| phone | family-list | written, marked pending t1134, never run |
-| orders, field | 13 tasks (names in wb's report) | written, never run; three are shaped for t1134 |
-
-| Situation | State |
+| Finding | Now |
 | --- | --- |
-| engine-restart-between-runs | passes, 4 rows (h1's run): same ports after a stop and after a kill, later runs replayed with 0 calls |
-| phone-redesign | written, never run |
-| secret-input-on-resume, lost-answer-not-twice | written, never run |
-| no-client-at-start | written, syntax-checked, never run |
-| client-gone-mid-run, engine-restart-during-run, person-question, two-programs-at-once, wrong-definition-refused, budget-spent, stop | not written; a plan for each is in wc's report |
-| recording (below) | not started |
+| D1 hidden attribute `key` withholds Core's own text | Gone (`--world odd --task hidden-key` passes) |
+| D2 lasting action `set_number` fails `verb_invalid` | Gone (`--world odd --task set-dial` passes) |
+| D3 text input equal to a shown value stops the Flow saving | Stands, now WD-1: `--world hub --task mode-by-name` |
+| D4 a value that moves by itself | `warm-tank` passes at the default pace; not re-run at `ANY_ENVIRONMENT_HUB_TANK_WARMS=15` |
+| D5 data cells naming a node blanked by the client | Stands (`environment_client.text_withheld`): `--world odd --task read-notes`; pending t1134 round 3 |
+| C1 non-lasting data actions dropped from the Flow | Fixed: find and count are kept |
+| C2 offline engine fails the chain | Fixed: `find-take-count` passes 4/4 |
+| C3 stopped run reports no cost | Fixed: cost is reported |
+| wa's six predictions | Streaming rows: a limit (WE-6). Twins replay: refuted (and WE-3 found). For each row: works. Deep views: refuted by measurement. Web words: confirmed (WE-7). `show_more` ids forgotten: by design |
+| wb's predictions | Retry of an act that failed first works (the client answers `acted: false`); the "clear" word list confirmed (WD-2); number binding by coincidence confirmed (WD-3) |
+
+## Product defects
+
+Full entries (what, where with file:line, command, root cause, run) are in `reports/t1140-defects.md`, appended as
+each was confirmed. In short:
+
+- **Clients and sessions.** WF-1 a run with no client goes on into model calls and never says so. WF-12 a replay
+  whose client is away falls into exploration with no client. WF-11 and WD-5 a client that reconnects (connection or
+  process) leaves a recording over two sessions that the offline engine refuses (`ambiguous_context`), failing a run
+  whose acts were all right.
+- **Recordings that should not count.** WF-2 and WF-5 a run that ended before its session was claimed (no client, or
+  budget out) leaves a recording claimed complete, which fails the next run `offline_engine_failed`. WF-13 a stopped
+  run's recording fails the Flow. WD-7 a read made only to settle an act becomes the recording's result, so an
+  act-only Flow fails offline (`recording.ts:108`).
+- **Binding and replay.** WD-1 (D3) a text input equal to a shown value. WD-3 a number bound to an input by
+  coincidence (a replay moved the instrument to the wrong place). WD-4 a value copied from an earlier answer is saved
+  as a literal, so a replay made a lasting act on the wrong part and still ended "achieved, confirmed by check". WE-4 a
+  typed input that narrows a list cannot replay (`core.step.effect_not_seen`). WE-3 a repeat skips the second row of
+  a record entered twice as "already done".
+- **People, stop, restart.** WF-3 a replay with an at-start permission question still makes one model call. WF-4 an
+  unanswered permission question does not park the run waiting for a person (one run looped 412 calls). WF-9 a
+  person's no ends `stopped` with no word that it was not allowed. WF-10 an engine stopped gracefully loses its run
+  (a killed one can be resumed). WF-14 a carried-on run's `outputs.acts` lacks the acts made before the interruption.
+- **Words and definitions.** WD-2 an English word list of web actions ("clear", "press", "open", "scroll", "key")
+  refuses a goal before any model call. WE-5 "records", "rows", "columns" in a goal force a data task. WE-7 "The page
+  is where it left it" said to a phone. WF-6 a definition missing `attributes`, `identity` or `actions` throws a raw
+  `TypeError`. WF-7 a runtime id no FluxNode can name is accepted, refused late without the rule. WF-8
+  `createEnvironmentClient` given a plain object throws a raw `TypeError`.
+- **Secrets.** WD-6 typing into a secret field always ends `unknown`, so a FluxNode with a secret input can never
+  finish.
+- **Recording for outside developers (the lead's question).** WE-1 the client library cannot start, stop or hear a
+  recording; WE-2 the SDK cannot finish or describe a recording, get its id, or pass it as `evidence`. Missing exactly:
+  start/stop for a connected client, finish-and-describe returning the id, and `evidence` among the SDK's run options.
+  The `recording` situation is written to what should work and its rows wait on these two.
+- **Limit, not failure.** WE-6 `perform` answers data only whole (read from source; 300 rows in one answer work).
+
+Traced from events and run comparisons, not to a line of Core: WF-9, WF-10, WF-12, WF-13, WF-14, and what decides
+WF-4's two behaviours.
+
+**Held.** Two findings are in `C:/Users/osrs_/FluxStuff/fxwork/held-security/t1140.md` only (WD-H1, WD-H2), beside wb's
+earlier prediction there. Read them before committing anything that names them.
+
+## Pending on what
+
+- **t1134 round 3:** hub `read-schedule`, odd `read-notes` (D5), `lost-answer-not-twice` run 1 (settling an unanswered
+  call by looking).
+- **Confirmed defects:** every other pending row, by the label in the tables above.
+- Nothing is pending on t1134 rounds 1 and 2 any more: every task once marked so was re-run unchanged and passes, or is
+  pending on a named defect.
 
 ## Per-worker summary
 
-All four were `worker-heavy` on model `fable` (the user's choice for this session). No escalation.
+| Worker | Tier | Brief | Outcome | What I verified |
+| --- | --- | --- | --- | --- |
+| wd | worker (Sonnet) | `briefs/t1140/wd-run-worlds.md` | Done: commands, hub, odd (new), orders, field, two situations; WD-1 to WD-7, two held | Every world and both situations again in my `--all` run (0 failed); read its defect entries |
+| we | worker (Sonnet) | `briefs/t1140/we-records-phone-recording.md` | Done: records, phone, phone-redesign, recording; WE-1 to WE-7 | The same, in `--all`; fixed the audit violation in its harness edit |
+| wf | worker (Sonnet) | `briefs/t1140/wf-situations.md` | Partial by its own count (each situation run once, which is what `--all` does); eight situations, README; WF-1 to WF-14 | All eight again in `--all`, exit 0; the audit after my fix |
 
-| Worker | Brief | Outcome | What I verified |
-| --- | --- | --- | --- |
-| h1 | `briefs/t1140/h1-harness.md` | Done | Read the README and the file list; `git status` showed only the two owned paths; re-ran `--world hub --task set-two` through the gate (exit 0). I did not re-run the situation, the live refusals, the thin test or the audit. |
-| wa | `briefs/t1140/wa-records-phone.md` | Partial, stopped | Nothing. Its first run sat in the gate about 20 minutes and never started. |
-| wb | `briefs/t1140/wb-orders-field.md` | Partial, stopped | Nothing. Its first run was stopped 86 seconds in. |
-| wc | `briefs/t1140/wc-commands-situations.md` | Partial, stopped | Nothing. Its commands rows were read from run folders, not from a finished table. |
+Common rules for all three: `briefs/t1140/_common-b.md`. No escalation; no Opus or Fable worker was used. World runs
+went one at a time through one gate label (`t1140-worlds`) by a small wrapper in my session scratchpad.
 
-Worker reports are in `reports/t1140/` beside this file: `h1-harness.md`, `wa-records-phone.md`,
-`wb-orders-field.md`, `wc-commands-situations.md`.
+**Conflicts resolved.** wd and wf both changed `worlds/hub/tasks.mjs` (wf replaced the warm-tank look with a two-step
+read), and wd changed orders after its last run; my `--all` run is the check that the merged files hold together: 0
+failed. wd's and wf's two "read before a second act" helpers (`orders/walk.mjs`, `lib/decisions.mjs` `step(..., look)`)
+both stand; merging them is optional tidying.
 
-**Integration changes I made:** none.
+## Integration changes I made
 
-**One departure from the file partition, mine:** the three world workers were allowed small edits to the shared harness
-files for a blocking defect, each to be listed. Only wc made any: `program.mjs` (a task's optional `context` goes to
-`fluxiq.run`; a new `runs` question), `run.mjs` (a situation's `row` and `run` can mark one row `pendingOn`), and a new
-`lib/situations/parts.mjs`. These are syntax-checked only and not in the README. A copy of the harness as h1 left it
-is in my session scratchpad (`h1-snapshot`), which will not outlive the session; `git diff` cannot show wc's edits
-because the files are untracked.
-
-## Product defects so far
-
-None fixed, as briefed. Nothing was written to `fxwork/held-security/t1140.md`.
-
-**Observed in a run:**
-
-- **D1. A hidden attribute named `key` makes Core withhold its own request text.** One decision request held 158
-  withheld spots, 135 of them the `"type"` of tool schemas; renaming the attribute gave 0. The guide's own example uses
-  a hidden `key`. Not re-run on the final harness. t1134's documents say the by-value screen is removed.
-- **D2. A lasting action whose name is not plain words fails every call, and the definition is not refused.**
-  `set_number`, lasting: `AutomationStudioActionDeclarationError`, code `verb_invalid`; the model is told only
-  `llm_evidence_loop.tool_failed`; the run ends `stopped`. Where:
-  `packages/fluxiq/src/framework/environments/permission/declaration.ts:16`. t1134 has `environmentQuestionVerb`.
-  Reproduce: copy hub, rename `set` to `set_number`, run any task that sets a number.
-- **D3. A text input equal to something the target shows stops the Flow from saving.** The run still ends `achieved
-  explored`, nothing tells the developer, and every later run explores again. Where:
-  `packages/fluxiq/src/framework/automation-service/service/answer-first/flow-run/input-bound-steps.ts`, unchanged in
-  t1134. Reproduce: `node scripts/any-environment/run.mjs --world hub --task mode-by-name`.
-- **D4. A node whose shown value moves by itself cannot be acted on once it has moved.** Refused
-  `environment.node.changed`, then the same call is refused `llm_evidence_loop.repeat_refused`, and the model's view is
-  updated once and not again. Reproduce (timing-dependent, failed 3 of 4):
-  `ANY_ENVIRONMENT_HUB_TANK_WARMS=15 node scripts/any-environment/run.mjs --world hub --task warm-tank --runs 1 --watch`.
-- **D5. The client library blanks data cells that name a node.**
-  `packages/client-gateway-websocket/src/environment-client/result-text/screen-result.ts` replaced every cell that held
-  the words of a ref, before the data left the client. Seen on hub's `read-schedule`.
-- **C1. A data action that is not lasting is left out of the Flow as "did not work".** Only the lasting act of a chain
-  is kept. Where: `packages/fluxiq/src/framework/environments/evidence/run-node/live-call.ts:109` and
-  `runtime/flow-authoring/draft/entry.ts:262`. t1134's `statement.ts` adds read facts for such a call (read, not run).
-- **C2. The offline engine fails a chain and the run never ends well.** "The Flow ended on other rows than the ones
-  the recording's result was read from" (`client-gateway/trace-state/verdict.ts:40`); the round starts again and
-  again. The lasting act was not made twice; the lookup and the count were. Cause not isolated.
-- **C3. A stopped run reports no cost:** 0 calls while 11 were answered.
-- C1 to C3 reproduce with `node scripts/any-environment/run.mjs --world commands --task find-take-count --runs 1 --watch`,
-  then `model/0006-decision/request.json` in the run folder.
-- **Smaller:** Core's guidance and outputs use web words for a made-up environment ("the page", "On the site",
-  "Looking over the whole page"); `fluxiq dev` cannot approve a pairing or add a model key without the panel; a failed
-  provider call is counted in the run's `cost.calls`.
-
-**Predicted from reading source, not confirmed by any run** (details in the worker reports): wa lists six (no way for
-`perform` to stream rows; two lines nothing tells apart cannot replay; "for each row" cannot be generalised on dev; a
-200-deep chain spends about 15,000 of 20,000 view tokens on indentation; web words; ids from `core.show_more` may be
-forgotten on a newer view), wb lists five, wc lists six (R1 to R6).
-
-**For the lead before committing:** one of wb's predictions concerns a lasting act whose answer never came. If it
-reproduces it belongs in the held-security file, and `reports/t1140/wb-orders-field.md` already describes it. Read
-that line and decide whether the report is committed as it stands.
-
-## Pending on t1134
-
-- Every data task: hub `read-schedule`, commands `list-shelf`, records `owing-list` and `pause-owing`, phone
-  `family-list`, and three orders and field tasks. On `dev` a data action's rows are not kept as the run's rows for an
-  environment made with `defineEnvironment`, so `core.set_result_processing` is answered `result_processing.invalid`.
-- "For each row do": needs kept rows and the `$row` binding, so it cannot be exercised on `dev`.
-- Whether t1134 changes D1, D2, C1, C2 and C3 is unverified; D3 is unchanged there.
-- After the merge: rebuild the four packages through the gate, or the harness refuses to start.
-
-## Recording
-
-Not started. The lead's request stands as given: in one world (phone or records) a person does the task on the client
-while it is recorded, the recording is finished and described, and a FluxNode run takes it as evidence and builds a
-Flow that replays with other inputs and 0 model calls, using only what an outside developer has. No missing public
-piece has been confirmed by this workstream; the lead's own reading (the client ignores `server.start_recording` and
-`server.stop_recording`; `@fluxiq/sdk` has no `evidence` option and nothing to start or stop a recording) is untested
-here.
+- `scripts/any-environment/lib/world-client.mjs`: rewrote one packed statement in we's `person` handler (the audit's
+  only violation, `statement-packing`).
+- `reports/t1140-defects.md`: added the WF-11 entry (wf appended only a note for it).
+- Briefs: `briefs/t1140/_common-b.md`, `wd-run-worlds.md`, `we-records-phone-recording.md`, `wf-situations.md`.
 
 ## Commands run and observed results
 
-- h1 (its report has the full output): `run.mjs --world hub --model simulated` -> exit 0, 20 rows: 13 passed, 0 failed,
-  7 pending. `--situation engine-restart-between-runs` -> 4 passed. Live without `--i-am-watching` and without the key
-  -> exit 2 each. Dry run with a made-up key -> key found nowhere. `vitest-groups --groups=real-sql
-  src/tests/any-environment.test.ts` -> 2 passed. `structure-audit.mjs` -> passed, 460 warnings against 459 before.
-- Mine: `heavy-slot.mjs run t1140-sup-verify --need-gb 2 -- node scripts/any-environment/run.mjs --world hub --task
-  set-two` -> exit code 0 after a long wait in the gate. I did not read its table before the stop order.
-- wc: `run.mjs --world commands`, stopped before its table; rows above read from the run folders.
+- `heavy-slot run t1140-build -- node scripts/build-cache/cli.mjs contracts:build sdk:build fluxiq:build client-gateway-websocket:build`
+  -> exit 0 (fluxiq built, 298 s; the others restored).
+- `heavy-slot run t1140-worlds -- node scripts/any-environment/run.mjs --all --model simulated --out scripts/any-environment/runs/sup-all-1`
+  -> exit 0, "336 row(s): 259 passed, 0 failed, 77 pending."
+- `heavy-slot run t1140-thin -- node ../../scripts/vitest-groups.mjs --groups=real-sql src/tests/any-environment.test.ts`
+  (in `packages/fluxiq`) -> 1 file, 2 tests passed.
+- `heavy-slot run t1140-audit -- node --max-old-space-size=8192 scripts/structure-audit.mjs` -> passed, 466 warnings,
+  1322 baselined. The only harness warning is advisory: `lib/situations/parts.mjs` exports 11 values (threshold 8).
+- `run.mjs --model live --world hub --task set-two` without `--i-am-watching` -> exit 2 with its refusal; with it and
+  without `CLAUDE_API_KEY` -> exit 2 with its refusal.
 
 ## Not verified
 
-- `run.mjs --all --model simulated`, the acceptance table, and the structure audit on the tree as it stands now.
-- Every file written by wa and wb, and everything wc wrote except the commands rows above.
-- The thin test and the hub world after wc's edits to `program.mjs`, `run.mjs` and `worlds/hub/tasks.mjs`.
-- Any live run, and so the live path through Core's Anthropic provider.
-- Every predicted defect.
+- No live model run (not allowed); the live path through Core's Anthropic provider is untested.
+- D4 at the faster tank pace.
+- WE-6 from source only; WF-9, WF-10, WF-12, WF-13, WF-14 not traced to a Core line.
+- Whether WE-3 and WE-4 each alone block `pause-owing` replays.
+- Each situation's own runs are single runs inside the situation (the `--all` run did each once).
+- Old run folders under `scripts/any-environment/runs/` (git-ignored) are not deleted: Claude Code's safety check
+  refused `rm -rf` of `runs/*`. Delete them by hand when no longer needed.
 
 ## Open questions for the lead
 
-1. The thin test at the briefed path is the 16th file in `packages/fluxiq/src/tests/`, one new advisory warning (the
-   audit still passes). Move the test or accept the warning.
-2. The machine's heavy gate was the bottleneck: single task runs queued 18 to 20 minutes behind other teams. Three
-   workers each gating every run will be slow; consider one worker running worlds in turn, or a lower `--need-gb`.
-3. A stage has one world, because `fluxiq dev` takes one host module. A situation needing two worlds on one engine
-   cannot be written.
-4. Two programs on one stage share the engine's current run folder for model-call files.
+1. The thin test is the 16th file in `packages/fluxiq/src/tests/` (advisory warning only). Move it or accept it.
+2. WD-7 and held WD-H2: the lead decides where they are fixed.
+3. `fluxiq dev` takes one host module, so a stage has one world; a situation with two worlds on one engine cannot be
+   written.
 
-## Exact next steps
+## Next
 
-1. Clean up, in Git Bash (PowerShell fails on the long paths): `rm -rf` of `scripts/any-environment/runs/wa-probe-hub`,
-   `runs/wc-c1`, `runs/wc-c2`, and my own verification folder under `runs/` (all git-ignored).
-2. Check the tree still stands: `--world hub` (with `lock-door`), `--situation engine-restart-between-runs`, the thin
-   test, then add wc's harness edits to the README.
-3. commands: run `--task find-take-asked` (does a replay with another name take the right part?), then mark the two
-   chain tasks pending on C1 and C2 or on t1134.
-4. orders first (`--world orders --watch`), fixing the simulated models in `worlds/orders/tasks.mjs` and `walk.mjs`
-   from each failing row's `model/NNNN-*/request.json`; then field, then `secret-input-on-resume` and
-   `lost-answer-not-twice`.
-5. records, phone, then `--situation phone-redesign`; finish the three half-done simulated models wa names
-   (`pause-owing`, `send-note`, `star-contact`).
-6. Run `no-client-at-start`, write the seven remaining situations from wc's plans, then the recording situation.
-7. Confirm or drop each predicted defect with its command; mark stopped tasks `pendingOn: { task: "defect <name>", why }`.
-8. After t1134 merges and the packages are rebuilt: re-run every pending task unchanged.
-9. `node scripts/any-environment/run.mjs --all --model simulated` for the table, the thin test, and
-   `node --max-old-space-size=8192 scripts/structure-audit.mjs`. Only then the lead's live run.
+The lead's live run (`--model live --i-am-watching`, `CLAUDE_API_KEY` in the shell) on the passing tasks, then the
+defect fixes; after each fix, re-run the pending rows with the command in its entry.
 
 ```text
-Outcome: Partial
-Changed: scripts/any-environment/** (new), packages/fluxiq/src/tests/any-environment.test.ts (new), in C:/Users/osrs_/FluxStuff/fxwork/t1140/!FluxIQ
-Validation: `node scripts/any-environment/run.mjs --world hub --task set-two` (through the gate) -> exit 0, table not read; `--all` not run (stop order)
-Not verified: --all table, structure audit now, every wa and wb file, wc's situations and harness edits, any live run
+Outcome: Done
+Changed: scripts/any-environment/** and packages/fluxiq/src/tests/any-environment.test.ts in C:/Users/osrs_/FluxStuff/fxwork/t1140/!FluxIQ (uncommitted); reports/t1140-defects.md, reports/t1140-supervisor.md, reports/t1140/{wd,we,wf}-*.md, briefs/t1140/{_common-b,wd-run-worlds,we-records-phone-recording,wf-situations}.md
+Validation: `run.mjs --all --model simulated` -> 336 rows, 259 passed, 0 failed, 77 pending, exit 0; thin test 2/2 passed; structure audit passed (466 warnings)
+Not verified: any live run; D4 at the fast pace; five WF defects traced from events only
 Report: docs/working/environment-definition-plan/reports/t1140-supervisor.md
-Notes: Four worker-heavy on fable, no escalation. Harness and hub proven; four worlds written but never run.
-Eight defects observed (D1 to D5, C1 to C3), none fixed; read wb's lost-answer prediction before committing its report.
+Notes: Three Sonnet workers, no escalation, no Opus or Fable. 28 confirmed defects in t1140-defects.md; two held findings in held-security/t1140.md.
 ```
