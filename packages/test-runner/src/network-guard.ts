@@ -70,6 +70,12 @@ export type DeterministicNetworkPolicy = {
    * violation like any other destination.
    */
   verifyScenarioOrigin?: (origin: string) => Promise<boolean>;
+  /**
+   * `lab real-attempt` only: the page may reach the public web, over http(s) and ws(s). Everything on this machine's own
+   * network (loopback, private and link-local addresses, `localhost`) stays refused unless it is one of the run's own
+   * origins listed above, so a real site cannot reach the run's Core, a provider or any other local service.
+   */
+  publicWeb?: true;
 };
 
 export type NetworkViolation = {
@@ -207,7 +213,7 @@ export function scenarioNetworkOrigins(origin: string): string[] {
   return result;
 }
 
-type CompiledPolicy = { pageOrigins: Set<string>; gatewayOrigins: ReadonlySet<string> };
+type CompiledPolicy = { pageOrigins: Set<string>; gatewayOrigins: ReadonlySet<string>; publicWeb: boolean };
 
 function loopbackPageOrigin(input: string): string | undefined {
   try {
@@ -223,6 +229,7 @@ function compilePolicy(policy: DeterministicNetworkPolicy): CompiledPolicy {
       ...policy.fluxiqOrigins.map(value => exactOrigin(value, ["http:", "https:"], "FluxIQ origin")),
     ]),
     gatewayOrigins: new Set((policy.gatewayOrigins ?? []).map(value => exactOrigin(value, ["ws:", "wss:"], "gateway origin"))),
+    publicWeb: policy.publicWeb === true,
   };
 }
 
@@ -230,9 +237,25 @@ function isAllowedWithCompiledPolicy(input: string, policy: CompiledPolicy): boo
   let url: URL;
   try { url = new URL(input); } catch { return false; }
   if (INTERNAL_PROTOCOLS.has(url.protocol)) return true;
-  if (url.protocol === "http:" || url.protocol === "https:") return policy.pageOrigins.has(url.origin);
-  if (url.protocol === "ws:" || url.protocol === "wss:") return policy.gatewayOrigins.has(url.origin);
+  if (url.protocol === "http:" || url.protocol === "https:") return policy.pageOrigins.has(url.origin) || policy.publicWeb && isPublicHost(url.hostname);
+  if (url.protocol === "ws:" || url.protocol === "wss:") return policy.gatewayOrigins.has(url.origin) || policy.publicWeb && isPublicHost(url.hostname);
   return false;
+}
+
+/**
+ * A host on the public web: a dotted name that is not `localhost`-like, or an IPv4 address outside the loopback, private,
+ * link-local, shared and reserved ranges. An IPv6 literal is refused. A name that resolves to a private address is not caught
+ * here (the guard sees the URL, not the lookup), which is why `publicWeb` belongs to one command and the browser holds no key.
+ */
+function isPublicHost(input: string): boolean {
+  const host = input.toLowerCase().replace(/\.$/u, "");
+  if (host === "" || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host);
+  if (v4) {
+    const a = Number(v4[1]), b = Number(v4[2]);
+    return !(a === 0 || a === 10 || a === 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127 || a >= 224);
+  }
+  return host.includes(".") && !host.includes(":");
 }
 
 function exactOrigin(input: string, protocols: readonly string[], label: string): string {

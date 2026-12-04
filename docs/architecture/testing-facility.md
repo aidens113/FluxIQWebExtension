@@ -2303,6 +2303,46 @@ guards and is ledgered under its task. `--dry-run` plans it with no browser, no 
 provider call. It files its steps under `lab-runs/` and leaves `run.json` and
 `snapshots/live-llm.json` for the ledger.
 
+### A real site from the chat: `lab real-attempt`
+
+The user (2026-11-28): "From now on I want all lab tests to be on real websites, properly
+reviewed". `lab real-attempt --task-file FILE --live-llm --llm-model M --llm-max-cost-usd N
+[--attempts N] [--dry-run]` is `lab attempt` on a real site, with the same chat, live
+provider, run watcher, spend ledger, step files, Flow chart and continuation proof. It has
+no fixture seed, reset, variant, oracle or scripted model, and it is always live.
+
+- **The task file** is JSON in `packages/test-runner/real-site-tasks/`: `taskId` (lowercase
+  words and hyphens, and the file's name), `instruction` (the words typed into the chat),
+  `startUrl` (https), `expect` (plain sentences a reviewer checks, including what the
+  instruction leaves open) and `readOnly: true`. `parseRealSiteTask`
+  (`src/real-site-task/index.ts`) checks it, in the runner and in the launcher's scenario
+  guard, which admits `real-attempt` only with a file that parses and refuses every other
+  start that does not name one of the ten scenarios. The first is `eldorado-osrs-mining`,
+  the user's own OSRS task.
+- **The attempts** are one workspace and one thread: the same words typed again on the site
+  as the last attempt left it (default 4: one exploring, three deterministic). Each later
+  attempt is proven to start from the Flow its predecessor saved (`proveContinuation`).
+- **The network.** The browser may reach the public web for this command only
+  (`DeterministicNetworkPolicy.publicWeb`): any http(s) or ws(s) host that is not loopback,
+  `localhost`, a private, link-local or shared address or an IPv6 literal. This run's own
+  Core, recording proxy, gateway and idle fixture are the only destinations on the machine,
+  and the browser holds no provider key (Core does). The guard sees URLs, not lookups, so a
+  public name that resolves to a private address is not caught. Every other command's guard
+  is unchanged; the topology still starts a fixture, which stays idle.
+- **The verdict** is `needs_review` when every attempt ended with a result and each later
+  one held its continuation proof, else `failed`; it is never `passed`, and a
+  `needs_review` run does not refuse a rerun on unchanged source (`rules/unchanged.mjs`). The
+  ledger names the run `real-site/<taskId>`.
+- **`review.md`**, one file in the run folder (`test-runs/.../attempts/<run id>/`): the
+  instruction, `expect`, then per attempt the chat's answer as the panel shows it (kind,
+  headline, rows and columns), path, Flow, model calls (Core's count, the chat's reading and
+  the judge), billed cost and time, the continuation proofs, and links to each step's
+  `request.json` and page files in the run's `steps/`. The chat's picture is
+  `attempt-N/answer-turn.jpg`; the network guard's blocks are appended to the review.
+- **`--dry-run`** validates the task file and the live plan and starts nothing.
+- **Not covered.** The Lab cannot make a real site read-only: `readOnly` is the task's
+  promise, and the reviewer checks the steps for any lasting act.
+
 ### A build that starts from a recorded demonstration
 
 `pnpm lab run <scenario> --live-llm ... --llm-task create-flow --instruction-task <task> --demonstration <id>`

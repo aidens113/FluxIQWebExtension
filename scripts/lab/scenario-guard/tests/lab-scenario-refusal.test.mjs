@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -116,4 +116,27 @@ test("recorded reader is held to the same realistic-site/provider-free launch bo
   assert.match(labScenarioRefusal(["recorded-read", "basic-form", "--input", "x", "--out", "y"]), RULE);
   assert.match(labScenarioRefusal(["recorded-read", "everything-store", "--live-llm"]), /refuses --live-llm/u);
   assert.equal(labScenarioRefusal(["recorded-read", "everything-store", "--input", "x", "--out", "y"]), null);
+});
+
+test("real-attempt is admitted with a task file that parses and --live-llm, and refused otherwise", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "real-site-task-"));
+  try {
+    const good = path.join(directory, "good.json");
+    const bad = path.join(directory, "bad.json");
+    await writeFile(good, JSON.stringify({ taskId: "some-task", instruction: "Do it.", startUrl: "https://example.com/", expect: ["It is done."], readOnly: true }));
+    await writeFile(bad, JSON.stringify({ taskId: "some-task", instruction: "Do it.", startUrl: "http://example.com/", expect: ["It is done."], readOnly: true }));
+    assert.equal(labScenarioRefusal(["real-attempt", "--task-file", good, "--live-llm", "--dry-run"]), null);
+    assert.match(labScenarioRefusal(["real-attempt", "--live-llm"]), /requires --task-file/u);
+    assert.match(labScenarioRefusal(["real-attempt", "--task-file", good]), /requires --live-llm/u);
+    assert.match(labScenarioRefusal(["real-attempt", "--task-file", bad, "--live-llm"]), /refused the task file .*https/u);
+    assert.match(labScenarioRefusal(["real-attempt", "--task-file", path.join(directory, "missing.json"), "--live-llm"]), /cannot read the task file/u);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("every other start still has to name a realistic scenario, whatever else it carries", async () => {
+  assert.match(labScenarioRefusal(["attempt", "basic-form", "--task", "x", "--live-llm", "--task-file", "good.json"]), /refused basic-form/u);
+  assert.match(labScenarioRefusal(["run", "https://example.com", "--live-llm"]), /refused https:\/\/example\.com/u);
+  assert.equal(labScenarioRefusal(["attempt", "everything-store", "--task", "x", "--live-llm"]), null);
 });
