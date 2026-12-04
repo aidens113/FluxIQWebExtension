@@ -168,7 +168,7 @@
 // has bounds of its own (`view-history.ts`).
 
 import type { JsonObject } from "fluxiq/core";
-import type { AutomationStudioResolvedControlIntent } from "fluxiq/automation";
+import type { WebPlanControlIntent } from "./control-intents";
 import { collectWebLlmControlIntents } from "../control-intent";
 import { createWebPlanActWitnesses, sameWebPlanControlIntent, webPlanAbsoluteControlIntent, webPlanControlIntentSource, type WebPlanActWitnesses } from "./control-intents";
 import { canonicalWebLlmTargetHandle } from "../handle-spelling";
@@ -233,7 +233,7 @@ export type WebLlmTargetResolution =
       /** What its view shows of the control's state, when stateful (CC9); absent where the look shows none. */
       control?: WebControlView;
       /** Trusted classification of this exact retained control; never part of its saved identity. */
-      controlIntent?: AutomationStudioResolvedControlIntent;
+      controlIntent?: WebPlanControlIntent;
     }
   /** `not_shown`: under `view_history`, a handle the store holds that no evidence printed (header). */
   | { ok: false; code: "unknown" | "stale" | "ambiguous" | "not_unique" | "not_shown"; renumberedByReload?: true };
@@ -277,7 +277,7 @@ type PageTarget = {
   spot: WebLlmTargetSpot;
   /** The look at its toggle state, kept so what the Flow learns later can still be read against it (CC9). */
   toggle?: WebPlanToggleLook | undefined;
-  controlIntent: AutomationStudioResolvedControlIntent | undefined;
+  controlIntent: WebPlanControlIntent | undefined;
   intentConflict: boolean;
   sourceIntentConflict: boolean;
   crossPageIntentConflict?: boolean;

@@ -35,12 +35,6 @@ Internal capture and automatic legacy
 extraction detection still run. Preview token allowances never change extraction
 records or fields, including saved-parameter replay. See [page evidence](page-evidence.md#what-a-model-reads-the-current-lean-view).
 
-## Frozen prior-call execution
-
-The host can attest exact original executions and rerun them without reusing a
-model handle against a replacement map. See [frozen node reruns](frozen-node-reruns.md)
-for scope, actual permission proof, retry/receipt handling and conservative limits.
-
 ## Relative dates share a run reference
 
 Core supplies a fixed `referenceNow` in native-node host context and runtime
@@ -348,10 +342,10 @@ resolves as before.
 retained binding is classified once, by its own captured control and containing
 layer. Its private target carries `accept`, `dismiss`, `neutral` or `navigate`;
 only an actual consent response may carry `accept` with `responseOnly: true`.
-The resolver supplies that annotation as the top-level `controlIntent`
-companion, including nested Run Output and bound-target fallbacks. It never
-writes it into executable parameters, fingerprints, handler facts or model
-packets. Fact targets and unrelated parameters contribute no annotation.
+The annotation stays inside this domain, where it backs the ambiguity guards;
+the resolver no longer sends it to Core as a `controlIntent` companion (removed
+t1134, and Core refuses one). It is never written into executable parameters,
+fingerprints, handler facts or model packets.
 
 Intent follows the exact selected target's location, frame, document and layer.
 Explicit historical location selection retains that location's own identity,

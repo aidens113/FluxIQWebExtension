@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { REPOSITORY_CHANGES_MAX, parsePorcelainChanges, repositoryChanges } from "../repository-changes.js";
+import { parsePorcelainChanges, repositoryChanges } from "../repository-changes.js";
 
 test("porcelain entries become a status and a path each, a rename naming the path it now has", () => {
   const stdout = " M domain/src/a.ts\0?? docs/new file.md\0R  apps/new.ts\0apps/old.ts\0MM b.ts\0";
@@ -19,11 +19,11 @@ test("porcelain entries become a status and a path each, a rename naming the pat
   assert.deepEqual(parsePorcelainChanges(""), { changes: [] });
 });
 
-test("the list is bounded and says how many it left out", () => {
-  const stdout = Array.from({ length: REPOSITORY_CHANGES_MAX + 3 }, (_, index) => ` M f${index}.ts\0`).join("");
+test("every changed path is listed: no count drops one", () => {
+  const stdout = Array.from({ length: 1000 }, (_, index) => ` M f${index}.ts\0`).join("");
   const parsed = parsePorcelainChanges(stdout);
-  assert.equal(parsed.changes.length, REPOSITORY_CHANGES_MAX);
-  assert.equal(parsed.changesOmitted, 3);
+  assert.equal(parsed.changes.length, 1000, "past the old cap of 200");
+  assert.equal("changesOmitted" in parsed, false);
 });
 
 test("a real checkout's uncommitted changes are named by path and status, never by content", async t => {

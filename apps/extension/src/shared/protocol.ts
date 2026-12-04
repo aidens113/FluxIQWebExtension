@@ -294,7 +294,7 @@ export type PanelHandBackRunRequest = {
  * `stop`, `control` (`action`: take_over or hand_back) and `read` (the run as it stands).
  */
 export type PanelFluxNodeRunRequest = {
-  op: "start" | "startFlow" | "events" | "answer" | "stop" | "control" | "read";
+  op: "start" | "startFlow" | "events" | "answer" | "stop" | "control" | "read" | "runsOfAttempts";
   runId?: string | undefined;
   /** `startFlow`: the saved automation whose FluxNode runs. */
   flowId?: string | undefined;
@@ -304,7 +304,13 @@ export type PanelFluxNodeRunRequest = {
   outcome?: "done" | "declined" | undefined;
   note?: string | undefined;
   action?: "take_over" | "hand_back" | undefined;
-  request?: { name?: string | undefined; resumeHandle?: string | undefined; addBudgetUsd?: number | undefined; inputs?: Record<string, unknown> | undefined } | undefined;
+  /** `runsOfAttempts`: the attempts whose FluxNode run is wanted. Answers `{ runs }`, each run's state by attempt id. */
+  attempts?: ReadonlyArray<{ attemptId: string; startedAtMs: number }> | undefined;
+  /**
+   * `start`. `secretInputs` goes only with `resumeHandle`: the inputs a person gave again so the run can be carried on. They
+   * pass through to Core's start and are never stored, logged, put in an error or sent anywhere else.
+   */
+  request?: { name?: string | undefined; resumeHandle?: string | undefined; addBudgetUsd?: number | undefined; secretInputs?: Record<string, unknown> | undefined; inputs?: Record<string, unknown> | undefined } | undefined;
 };
 
 /**
@@ -774,7 +780,10 @@ export type ServerCommandPayload =
   // the wire (automation-project-agents plan); the action mapping drops every
   // field it does not know, so it rides beside the action rather than in it.
   // Absent, no lease is in force and the command runs as it always has.
-  | { command: "execute_action"; action: BrowserActionCommand; lease?: ClientGatewayHostLease | undefined; datasetCapture?: ClientGatewayDatasetCaptureGrant | undefined }
+  // `lasting` is whether the act can last, as the command said it
+  // (`ClientGatewayActionCommand.lasting`): kept with the in-flight record, and
+  // an act that can last is carried out only once that record is kept.
+  | { command: "execute_action"; action: BrowserActionCommand; lasting: boolean; lease?: ClientGatewayHostLease | undefined; datasetCapture?: ClientGatewayDatasetCaptureGrant | undefined }
   // A fact check (plan B1) arrives as an `execute_action` under its own action
   // type and is split off before the action path, which would refuse it.
   | { command: "evaluate_facts"; check: WebAutomationFactCheckCommand; lease?: ClientGatewayHostLease | undefined }

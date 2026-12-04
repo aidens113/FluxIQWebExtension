@@ -98,6 +98,9 @@ importers:
       '@fluxiq/client-gateway-websocket':
         specifier: link:../../!FluxIQ/packages/client-gateway-websocket
         version: link:../../!FluxIQ/packages/client-gateway-websocket
+      '@fluxiq/contracts':
+        specifier: link:../../!FluxIQ/packages/contracts
+        version: link:../../!FluxIQ/packages/contracts
       fluxiq:
         specifier: link:../../!FluxIQ/packages/fluxiq
         version: link:../../!FluxIQ/packages/fluxiq

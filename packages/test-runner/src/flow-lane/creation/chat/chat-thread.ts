@@ -9,6 +9,7 @@
 // unretried 10 s `list-flows` before the instruction was ever typed.
 
 import type { FluxIQHttpOptions } from "../../../http-control/index.js";
+import { readConversationTurns } from "../../../core-pages/index.js";
 import { retriedRead } from "../retried-read.js";
 
 export type CreatedFlowChatReadControl = {
@@ -31,10 +32,6 @@ export type CreatedFlowChatTurn = Readonly<{
 }>;
 
 const READ_BOUNDS: FluxIQHttpOptions = { timeoutMs: 10_000 };
-/** A thread's turns are read a page at a time. */
-const TURN_PAGE = 200;
-/** No chat in a Lab run is longer than this many pages; a reader past it is reading a loop. */
-const MAX_PAGES = 20;
 
 /** Every chat thread of the project, by id. */
 export async function chatConversationIds(control: CreatedFlowChatReadControl, scope: CreatedFlowChatScope): Promise<string[]> {
@@ -42,20 +39,10 @@ export async function chatConversationIds(control: CreatedFlowChatReadControl, s
   return (Array.isArray(listed.conversations) ? listed.conversations : []).flatMap((thread) => isRecord(thread) && typeof thread.conversationId === "string" ? [thread.conversationId] : []);
 }
 
-/** Every turn of one thread, oldest first, a page at a time. */
+/** Every turn of one thread, oldest first, a page at a time (`readConversationTurns` ends it; a thread that loops is thrown). */
 export async function chatThreadTurns(control: CreatedFlowChatReadControl, scope: CreatedFlowChatScope, conversationId: string): Promise<CreatedFlowChatTurn[]> {
-  const turns: CreatedFlowChatTurn[] = [];
-  let sinceTurnId: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const payload = record(await chatRead(control, scope, "get-conversation", { projectId: scope.projectId, conversationId, limit: TURN_PAGE, ...(sinceTurnId ? { sinceTurnId } : {}) }));
-    const thread = record(payload.conversation);
-    const read = (Array.isArray(thread.turns) ? thread.turns : []).flatMap(turnOf);
-    turns.push(...read);
-    const last = read.at(-1)?.turnId;
-    if (thread.hasMore !== true || last === undefined) break;
-    sinceTurnId = last;
-  }
-  return turns;
+  const turns = await readConversationTurns((request) => chatRead(control, scope, "get-conversation", { projectId: scope.projectId, conversationId, limit: request.limit, ...(request.sinceTurnId === undefined ? {} : { sinceTurnId: request.sinceTurnId }) }));
+  return turns.flatMap(turnOf);
 }
 
 /**

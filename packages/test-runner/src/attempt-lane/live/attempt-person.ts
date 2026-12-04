@@ -1,5 +1,6 @@
 import type { ExpectedPersonHandOff } from "@fluxiq-web-extension/test-contracts";
 import type { ChatPanelDriver } from "../../extension-chat-check/index.js";
+import { readConversationTurns } from "../../core-pages/index.js";
 import { LAB_PROJECT_DOMAIN_ID } from "../../flow-lane/index.js";
 import { loadPersonChecks, startLabPerson, type LabPersonSnapshot, type PendingPersonAsk, type PermissionPlay, type PersonAskAnswer, type PersonAskControl, type PersonChatAnswerer, type PersonHandOff, type PersonPermissionAnswer } from "../../person-simulation/index.js";
 import type { LiveAttemptPerson, LiveAttemptPersonRun } from "./live-driver.js";
@@ -102,9 +103,7 @@ async function settled(core: PersonAskControl, scope: { projectId: string; domai
 }
 
 async function askTurn(core: PersonAskControl, scope: { projectId: string; domainId: string }, ask: PendingPersonAsk): Promise<Record<string, unknown> | undefined> {
-  const payload = await core.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId: ask.conversationId, limit: 200 }, { timeoutMs: 10_000 }, scope.domainId);
-  const conversation = isRecord(payload) && isRecord(payload.conversation) ? payload.conversation : {};
-  const turns = Array.isArray(conversation.turns) ? conversation.turns.filter(isRecord) : [];
+  const turns = await readConversationTurns((page) => core.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId: ask.conversationId, ...page }, { timeoutMs: 10_000 }, scope.domainId));
   return turns.find((turn) => isRecord(turn.ask) && turn.ask.askId === ask.askId);
 }
 

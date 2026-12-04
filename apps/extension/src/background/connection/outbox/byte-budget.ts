@@ -6,11 +6,12 @@
 //
 // Chrome counts every key's length and its value's JSON against
 // `chrome.storage.session.QUOTA_BYTES` (10 MB since Chrome 112, 1 MB before).
-// Core measures each queued entry as the UTF-8 length of its JSON, so the queue
-// is given four fifths of the quota; the rest holds the in-flight records, the
-// ids received, the host leases and the queue's own lineage and loss record. A
-// browser that names no quota (worker memory, or Firefox) gets the share of
-// 10 MB, which still bounds what a worker holds.
+// Each queued entry is measured as the UTF-8 length of its JSON with the key it
+// is stored under (`./outbox.ts`), so the queue is given four fifths of the
+// quota; the rest holds the in-flight records, the ids received, the host
+// leases and the queue's own head. A browser that names no quota (worker
+// memory, or Firefox) gets the share of 10 MB, which still bounds what a worker
+// holds.
 
 const DEFAULT_QUOTA_BYTES = 10 * 1024 * 1024;
 const QUEUE_SHARE = 0.8;

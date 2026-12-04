@@ -9,18 +9,19 @@
 // noted here before the command can start, and the action itself carries
 // nothing new.
 //
-// Bounded: an id whose result never comes (a worker that stopped, a command
-// refused before it ran) is forgotten once newer ones push it out.
+// A request belongs to its command: it is held while the command is handled
+// (`begin` to `end`), however many others are, and goes with it. One noted for a
+// message that never became a command (its action was refused as unreadable) goes
+// when its connection closes; a command still being handled keeps its request
+// across the close, because its result is queued and still owed its trace.
 
 import type { ClientGatewayServerMessage } from "../../shared/protocol";
 import { readTraceRequest } from "./read-trace-request";
 import type { TraceRequest } from "./types";
 
-/** How many traced ids are kept waiting for their result at once. */
-const TRACED_COMMAND_LIMIT = 256;
-
 export class TracedCommands {
   private readonly requests = new Map<string, TraceRequest>();
+  private readonly handled = new Set<string>();
 
   /** Notes the command a server message carries when Core asked for it to be traced. */
   note(message: ClientGatewayServerMessage): void {
@@ -28,11 +29,26 @@ export class TracedCommands {
     const { commandId, metadata } = message.payload;
     const request = readTraceRequest(metadata);
     if (typeof commandId !== "string" || request === undefined) return;
-    this.requests.delete(commandId);
     this.requests.set(commandId, request);
-    while (this.requests.size > TRACED_COMMAND_LIMIT) {
-      const oldest = this.requests.keys().next().value as string;
-      this.requests.delete(oldest);
+  }
+
+  /** The command is being handled now. Answers false for a repeat of one already being handled, which owns its own request. */
+  begin(commandId: string): boolean {
+    if (this.handled.has(commandId)) return false;
+    this.handled.add(commandId);
+    return true;
+  }
+
+  /** The command `begin` answered true for is over, its result sent or refused: nothing is kept for it. */
+  end(commandId: string): void {
+    this.handled.delete(commandId);
+    this.requests.delete(commandId);
+  }
+
+  /** The connection closed: what was noted on it and never became a command goes. */
+  connectionClosed(): void {
+    for (const commandId of this.requests.keys()) {
+      if (!this.handled.has(commandId)) this.requests.delete(commandId);
     }
   }
 

@@ -441,19 +441,24 @@ while the old holder's late command is refused.
 **The offline queue** (boundary audit finding 2). A message sent while the
 socket is down -- a recorded event, a DOM snapshot, an action result, a state
 update -- is queued by Core's `ClientGatewayOutbox`
-(`@fluxiq/client-gateway-websocket`), stored under `fluxiq.outbox` in
-`chrome.storage.session` (`background/connection/outbox/store.ts`; worker
-memory in a browser without it). It survives a worker restart and is forgotten
+(`@fluxiq/client-gateway-websocket`), stored in `chrome.storage.session`
+(`background/connection/outbox/store.ts`; worker memory in a browser without
+it): a small head under `fluxiq.outbox` (the lineage, the loss record and the
+count of what is held) and each entry under its own key,
+`fluxiq.outbox.entry.<number>`. Queueing a message reads the head and writes
+the head and that one entry, so it costs the same however much is already
+queued; only a flush reads every entry. It survives a worker restart and is forgotten
 when the browser closes, so queued page data never outlives the browser session
 that recorded it. Older builds kept it in `chrome.storage.local` under
 `fluxiq.queuedEvents`; the background removes that key at every start, which
 every upgrade does, and never reads it.
 
-The queue is bounded twice: at most 1,000 entries, and a byte budget of four
+The queue is bounded by storage only, never by a count of entries: a byte budget of four
 fifths of `chrome.storage.session.QUOTA_BYTES` (10 MB since Chrome 112; 10 MB
 assumed where the browser names none), measured as each entry's UTF-8 JSON
+plus what its own key and size field take
 (`background/connection/outbox/byte-budget.ts`), so a run of large snapshots can
-never fill the area the in-flight records and leases share. Past either limit
+never fill the area the in-flight records and leases share. Past that budget
 the oldest entries are dropped; an entry alone over the budget is never stored;
 and a storage write the browser refuses never throws out of a send: the oldest
 half of the queue is dropped and the write tried again. Every drop is counted in
@@ -487,9 +492,17 @@ one key per command, never a value the action carries -- and clears it once the
 result is sent or queued. The bookkeeping is Core's
 `ClientGatewayCommandReconciliation` (`@fluxiq/client-gateway-websocket`), the
 client half of Core's C8; `background/connection/in-flight/web-reconciliation.ts`
-hands it the session area and this domain's facts. `committing` is the
-domain's rule (`webAutomationActionCommits`): a press, a key press, a dialog
-answer, or typing that submits. The record names its tab when the command is
+hands it the session area and this domain's facts. `committing` is whether the
+act can last, as the command said it: every `server.execute_action` carries
+`lasting` (`ClientGatewayActionCommand.lasting`), `GatewaySession` hands it to
+the channel beside the mapped action, and the extension decides nothing about it
+from a rule of its own. A command without a boolean `lasting` is answered
+`failed` with `web.action.invalid_parameter` before it is recorded or reaches a
+page (`webAutomationLastingMissingRejection`). The domain's dispatcher sends it
+on every command from its effect floor (`webAutomationCommandLasting`,
+`domain/src/actions/action-effect/`): a press, a key press, a dialog answer,
+typing that submits, a download, a tab or a Next page can last; anything else
+cannot. The record names its tab when the command is
 accepted and is refined with the tab and Chrome's `documentId` just before
 `executeAction` reaches the page (`noteDispatch`, `runtime/action-runner.ts`).
 
@@ -498,9 +511,14 @@ accepted and is refined with the tab and Chrome's `documentId` just before
   command an earlier worker lost. It is sent as `client.action_result` built by
   `webAutomationInterruptedActionResult`: its payload says
   `status: "interrupted", effect: "unknown"`, and its wire status is `unknown`
-  with an `ambiguous` record for a committing act, or `failed` with an
-  `unacted`, retryable record for any other act. A missing acknowledgement is
-  never "did not happen". The record is then cleared.
+  with a `web.action.unknown`, `ambiguous`, not retryable record, whether the
+  act can last or not. A missing acknowledgement is never "did not happen", and
+  that an act cannot last says what a second one would cost, never what the
+  first one did: Core settles it by looking at the page after it and makes it
+  again only when the look shows it did nothing. The domain's output dispatcher
+  restates an `interrupted` payload the same way
+  (`webAutomationInterruptedDispatchReading`); it settles nothing itself. The
+  record is then cleared.
 - **A repeated command id.** An `execute_action` whose id this worker already
   has an answer for is answered with it and never reaches the page: nothing
   while the command is still running (its own result answers), the result
@@ -531,17 +549,15 @@ How far the browser vouches. Each session the channel holds is recorded in the s
 area as the received marks, one key per session, and the browser answers `not_seen` only for a
 command sent on a session that area recorded. `chrome.storage.session` is emptied when the
 browser closes, so after a restart the area vouches for nothing it did not record itself: a
-question about an earlier session is answered `unknown`, with `lasting` from the domain's
-committing rule. A session on which a command could not be recorded before it was carried out is
+question about an earlier session is answered `unknown`. A session on which a command could not be recorded before it was carried out is
 no longer vouched for, in memory at once and in storage by removing its record. The channel ends
 a session when its socket stops being connected or another session replaces it; the record stays
 until a declaration lets it go. A browser without session storage (Firefox before 115) keeps all
 of this in Core's memory area: a repeated id is still answered, but a worker that stops takes its
 records with it, and the next worker vouches only for the sessions it holds itself
-(`in-flight/record-area.ts`). Core settles `unknown` with `lasting: false` as a retryable failure that did nothing
-(`client_gateway.command_unknown_not_lasting`); the output dispatcher reads that result as an
-interrupted act (`client/interrupted-action/dispatch-reading.ts`), and a typed submit, or any act
-the domain counts as committing, stays `unknown` whatever Core said. The client declares the behaviour as
+(`in-flight/record-area.ts`). Core asks by the command id and the session alone, and an `unknown`
+answer is `unknown` to Core whether the act can last or not: Core never makes it again blindly and
+settles it by looking at the page after it. The client declares the behaviour as
 `web.actions.reconcile` version 1 (`domain/src/runtime/capabilities.ts`).
 
 The record comes first. The channel carries out a command only once `reconciliation.begin` has
@@ -673,7 +689,7 @@ panel's message:
 
 | Message | Core endpoint and request |
 | --- | --- |
-| `listAutomations` | `list-flow-summaries` `{ projectId }`, then `list-flow-runs` `{ projectId, sort: "updated", direction: "desc", limit: 50 }`; answers `{ flows, runs }` |
+| `listAutomations` | `list-flow-summaries` `{ projectId }`, then `list-flow-runs` `{ projectId, onePerFlow: true, sort: "updated", direction: "desc", limit: 100, offset }`, which answers the newest run of each automation, page by page up to Core's `page.total`; answers `{ flows, runs }` |
 | `runAutomation` | `run-runtime-session` `{ projectId, flowId, runIntent: "explore_and_adapt" }`: a saved automation the person runs may be repaired with their own model key when the page changed |
 | `testGeneratedAutomation` | `run-runtime-session` `{ projectId, flowId }`: a test of a Flow just generated from a recording runs as generated, since repairing it would hide what the recording got wrong |
 | `runDetail` | `get-flow-run-detail` `{ projectId, runId, compact: true }`, then `list-flow-adaptations` for its Flow; answers `{ runDetail, adaptations }` |
@@ -695,7 +711,7 @@ so it carries `spendUnknown`. An attempt may carry `provenance` (which way it we
 port checks it field by field, since the contract's parsers do not know it, and one that is not exactly that shape fails the read. A result is Core's, kept
 per task, and every read asks Core, so a task that finished while no panel was open is told by the first read of the next one. The port's
 `addBudgetAndCarryOn` sends `carryOnTaskAttempt` and answers at once, without waiting for the attempt to go on; the chat's Keep going on an attempt
-its Core cut off is this call with nothing added. Run again on an attempt's answer sends `runTaskAgain`: the same words typed again
+its Core cut off is this call with nothing added. Run again on an attempt's answer starts the task's FluxNode, by the `fluxNodeName` Core's `list-project-tasks` row for the task carries (a chat task's FluxNode is `chat.<hex>`, never the task's id; the panel derives nothing), and the tasks screen follows the run under that name; the same words typed again
 carry what landed and press nothing twice, so the button is what says do it again. Only a run the panel read from a dataset, with
 no attempt behind it, runs its Flow again as a run. These are program calls over the pairing token, so they have no
 gateway message, domain mapping or capability. They run the same in the side panel and
@@ -880,8 +896,7 @@ the unit readers, the wording and the clock. They live in Core's
 `packages/fluxiq/src/ui/activity-status/` (and its `project/`) and are
 imported from `fluxiq/ui`: `ActivityPacer`, `ACTIVITY_DETAIL_INTERVAL_MS`,
 `activityHeadline`, `endingKindOf`, `SupervisorEnding`, `RunRetry`,
-`CandidateTrial`, `UnitSituation`, `UnitHistory`, `ACTIVITY_HISTORY_LIMITS`,
-`FanOutGate`, `ACTIVITY_FAN_OUT_INTERVAL_MS`, `systemActivityClock`,
+`CandidateTrial`, `UnitSituation`, `UnitHistory`, `FanOutGate`, `ACTIVITY_FAN_OUT_INTERVAL_MS`, `systemActivityClock`,
 `activityWording`, `cutAtWord`, `longestWordCut`, `isHeadlineEcho`,
 `isModelThought`, `isInternalStep`, `notTriedOutcome`, `declinedSubmission`,
 `stepRecovery`, `stepSkip`, `activityAgent`, `projectCard` and the
@@ -907,24 +922,22 @@ no longer on the page" with a "Not done" card, never "Didn't work".
 - keeps `current` and the last `ACTIVITY_RECENT_LIMIT` (60) events in memory
   only, so a worker restart forgets them. The conversation thread stays the
   durable record;
-- keeps, beside them, each recent unit of work's whole story for the chat
-  (`history`, `UnitHistory`): every decision Core explained (a `thought` with
-  text), every check and repair, every action's start and end, every run step
-  and the unit's final event, in arrival order, bounded by
-  `ACTIVITY_HISTORY_LIMITS` (the last 10 units, at most 500 events each, the
-  newest kept). A decision still being made ("Deciding the next step", no
-  text), a pure status change and Core's bookkeeping (`isInternalStep`) are
-  left out. The current build -- the build (by subject id) in progress heard
-  from last, in progress while any unit of it has not sent its final event --
-  is kept whole up to `buildEventsCeiling` (5,000) and is never the unit
-  dropped for a newer one, because a build with a project supervisor,
-  several builders, the validator and a repair passes 500 events, and can
-  pass ten units, on its own (automation-project-agents-plan, since t539).
-  Once it ends, or another build becomes current, it is one more unit,
-  trimmed to 500. A trim takes the oldest unpinned events first: the
-  person's `request` and every `note` row carrying a project card stay, the
-  plan card last of all, so a 1,500-event build still shows the plan it was
-  built from. The pacer and the overlay are untouched by it;
+- keeps, beside them, the whole story of the work each thread shows
+  (`WorkStory` over Core's `UnitHistory`): every decision Core explained (a
+  `thought` with text), every check and repair, every action's start and end,
+  every run step and the unit's final event, in arrival order. A decision still
+  being made ("Deciding the next step", no text), a pure status change and
+  Core's bookkeeping (`isInternalStep`) are left out. No count trims it: a unit
+  owns its story, and it is released once the unit is finished (Core's
+  conversation holds it) and newer work begins in a thread where none goes on.
+  Units that work together, a build's supervisor, builders, validator and
+  repair, release none of each other. The story is told in parts, never whole
+  (`ActivityStoryPart`): a read answers its start, each broadcast only what was
+  not told yet, and what one part cannot carry goes out in the next. The
+  panel's activity port (`panel/chat/transport/ports/activity.ts`,
+  `story-hold.ts`) puts the parts together into the chat's `history`, reads
+  again when it missed one, and keeps a conversation's earlier work for as long
+  as the page is open. The pacer and the overlay are untouched by it;
 - folds the events into one paced **display** (`ActivityPacer`, below), which
   is what the overlay and the chat's live line draw;
 - puts up a **starting status** the moment the person sends a message
@@ -955,7 +968,8 @@ no longer on the page" with a "Not done" card, never "Didn't work".
   `extension-start.local.json`. The answer is handed back to the panel
   unchanged. The content script has no timer for it;
 - broadcasts `{ type: "fluxiq.activity.changed", state }` to the extension's
-  pages when the event list, the display or the overlay preference changed;
+  pages when the event list, the display or the overlay preference changed,
+  with the part of the story told since the one before as `state.story`;
 - sends `{ type: "fluxiq.activity.overlay", activity, display, overlay,
   topFrameOnly: true }` to the top frame of the automation's tab
   (`OverlayTarget`, below) through `ensureContentScript` then `sendToTab`, when
@@ -2792,9 +2806,20 @@ names a child frame.
 When Core turns a recording into a proposal, it shows the web recording mapper,
 `mapWebRecordingObservation`
 ([`domain/src/web-panel-host.ts`](../../domain/src/web-panel-host.ts)), each
-timeline entry together with up to 32 entries after it (`following`). Besides
+timeline entry together with every entry after it (`following`). Besides
 the node each recorded action maps to, the mapper reads `following` for two
 things: the page a click landed on, and a page change just before a click.
+
+Core hands the mapper the same entries through the whole recording, and each
+call's `following` is the rest of the one list. So the mapper reads the list
+once, at its first call, and each later call finds its entry's place in that
+reading
+([`domain/src/recording/proposals/mapper-timeline.ts`](../../domain/src/recording/proposals/mapper-timeline.ts)):
+each entry is converted once, every click's landing is found in one walk of the
+entries, and every late-target wait in another. A recording of any length is
+read once. A call whose `following` is not the rest of an earlier reading (an
+observation mapped by itself, a caller's own list) is read from its own
+observation on.
 
 ### A Click's Landing
 
@@ -2858,7 +2883,7 @@ describes how that failure is named on a sign-in gate.
 A recording that saw the page add something just before a click proposes waiting
 for that click's target first. A replay that reaches the click before the page
 has added its target then waits for it, rather than failing to find it. The rule
-is `webAutomationLateTargetWait`
+is `webAutomationLateTargetWaits`
 ([`domain/src/recording/proposals/late-target-wait.ts`](../../domain/src/recording/proposals/late-target-wait.ts)).
 
 It starts from a `dom.mutation` batch that added at least one node. Core hands the

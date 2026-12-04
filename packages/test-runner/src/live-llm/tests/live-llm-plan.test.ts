@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_MODEL, DEFAULT_LLM_PROVIDER, LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST, LLM_LAB_MAX_ESTIMATED_COST_USD, LLM_LAB_SCHEMA_VERSION, llmActionConsequences, llmModels, llmProviderForModel, type LlmExecutionProfile, type LlmTaskKind } from "@fluxiq-web-extension/test-contracts";
+import { DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_MODEL, DEFAULT_LLM_PROVIDER, LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST, LLM_LAB_MAX_ESTIMATED_COST_USD, LLM_MODEL_MAX_OUTPUT_TOKENS, LLM_LAB_SCHEMA_VERSION, llmActionConsequences, llmModels, llmProviderForModel, type LlmExecutionProfile, type LlmTaskKind } from "@fluxiq-web-extension/test-contracts";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -193,7 +193,7 @@ test("Claude's Lab catalog and context ceiling match Core's public model seam", 
   assert.deepEqual([...AUTOMATION_STUDIO_ANTHROPIC_MODELS].sort(), llmModels.filter(model => model.startsWith("claude-")).sort());
   for (const model of AUTOMATION_STUDIO_ANTHROPIC_MODELS) {
     assert.equal(AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS[model].contextTokens, LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST);
-    assert.equal(AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS[model].maxOutputTokens, 128_000);
+    assert.equal(AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS[model].maxOutputTokens, LLM_MODEL_MAX_OUTPUT_TOKENS);
   }
 });
 

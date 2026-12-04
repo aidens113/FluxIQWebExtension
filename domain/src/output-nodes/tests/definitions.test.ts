@@ -11,7 +11,6 @@ import test from "node:test";
 import { validateAutomationStudioNodeDefinition } from "fluxiq/components/automation";
 import {
   WEB_AUTOMATION_EXTRACT_FIELD_KINDS,
-  WEB_AUTOMATION_EXTRACT_MAX_ITEMS,
   WEB_AUTOMATION_EXTRACT_READ_MODES,
   webAutomationExtractListRequestValue,
   webAutomationExtractReadValue
@@ -344,7 +343,7 @@ test("the list extraction describes its request for a model to write one", () =>
   }
   // maxItems is an explicit answer limit only; the grammar names no infrastructure ceiling (user, 2026-11-28).
   assert.equal(grammar.includes("maxItems only for an explicit read limit"), true);
-  assert.equal(grammar.includes(String(WEB_AUTOMATION_EXTRACT_MAX_ITEMS)), false);
+  assert.doesNotMatch(grammar, /1,?000/u);
   // Its example is the handle form a model writes (t432), which plan resolution
   // makes the request the page runs; it is not itself a literal request.
   assert.equal((extractList?.example as { handle?: unknown } | undefined)?.handle, "t12");

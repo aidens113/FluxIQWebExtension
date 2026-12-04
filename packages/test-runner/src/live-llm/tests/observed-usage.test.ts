@@ -97,7 +97,8 @@ test("an evidence call over a per-call cap fails the run, and is named", () => {
 
   const amount = (value: number) => String(value).replace(/\./gu, "\\.");
   assert.throws(() => assertLiveLlmBudgetHeld(adapting, observed), new RegExp(`call 3 \\(evidence_tool_decision\\) cost ${amount(overCap)} against its per-call cap of ${amount(LAB_CEILING_USD)} \\(--llm-max-cost-usd`, "u"));
-  assert.throws(() => assertLiveLlmBudgetHeld(adapting, observed), /call 3 \(evidence_tool_decision\) used 9000 output tokens against --llm-max-output-tokens/u);
+  // A long reply (9,000 output tokens, past the old 8,000 cap) is no breach of its own: only the cost above is.
+  assert.equal(liveLlmBudgetBreaches(adapting, observed).some((breach) => /output tokens/u.test(breach)), false);
   // Read the old way, from the interventions, the same run passed: that call was invisible.
   assert.deepEqual(liveLlmBudgetBreaches(adapting, liveLlmObservedUsage(detail(undefined, 4))), []);
 });

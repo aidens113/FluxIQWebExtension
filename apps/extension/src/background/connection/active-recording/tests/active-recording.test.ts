@@ -8,8 +8,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { UnsupportedPageState } from "../../../../shared/protocol";
 import { RECORDING_START_PROJECT_LOOKUP_BOUND_MS } from "../active-recording";
+import { NavigationRecorder } from "../../navigation-recorder";
 import { RECORDING_START_ACCEPT_TIMEOUT_MS } from "../../recording-start/index";
 import { fakeTimers, harness, NO_PROJECT, settle, STALE, stubManifest } from "./active-recording-test-harness";
+
+test("a recording owns its log: it opens when the recording starts and closes when it stops", async (t) => {
+  stubManifest(t);
+  const navigation = new NavigationRecorder();
+  const h = harness({ projectId: "project-1", navigation });
+  h.activityLog.record("runtime", "Before the recording");
+  await h.recording.beginAccepted("recording-1", "project-1");
+  const step = h.activityLog.record("dom.click", "Click");
+  navigation.noteExplanatoryAction(4, 1_000, { kind: "click", recorded: { sequence: 1, eventId: "web.1.1000" } });
+  await h.recording.stop(false);
+  h.activityLog.record("runtime", "After the recording");
+  assert.deepEqual(h.activityLog.page(1, 25).items.map((entry) => entry.id), [step]);
+  assert.deepEqual(navigation.shouldRecord(4, "https://shop.test/next", 1_200, "page", undefined), { kind: "drop" }, "its recorded actions ended with it");
+});
 
 test("nothing is sent while disconnected, and an unsupported page refuses with its reason", async () => {
   const offline = harness({ gatewayState: "disconnected" });

@@ -1,7 +1,7 @@
 // The web host's `returnToSourcePlace` (t786, D3): before Core re-runs a stale
 // target's source step, the page must stand where that step ran.
 //
-// `same_place` unless the source's attempt in this run recorded a location
+// `same_place` unless the source's attempt in this invocation recorded a location
 // (`./source-places.ts`) that differs from the page's current one; then the
 // host goes back there with the domain's own navigate output -- a move, never
 // a lasting act -- and answers `returned`, or `unavailable` when the move
@@ -24,8 +24,8 @@ const NAVIGATE_TIMEOUT_MS = 15_000;
 export type WebSourcePlaceDispatch = (request: { outputId: string; payload: JsonObject; metadata: JsonObject; timeoutMs?: number }) => Promise<{ ok: boolean; payload?: JsonObject | undefined }>;
 
 /** Whether the page is where the source ran, going back there when it moved (header). */
-export async function webAutomationReturnToSourcePlace(request: Pick<AutomationStudioSourcePlaceRequest, "node" | "source" | "sourceAttempt">, places: WebSourcePlaces, dispatch: WebSourcePlaceDispatch): Promise<AutomationStudioSourcePlaceAnswer> {
-  const recorded = request.sourceAttempt === undefined ? undefined : places.of(request.sourceAttempt.attemptId);
+export async function webAutomationReturnToSourcePlace(request: Pick<AutomationStudioSourcePlaceRequest, "node" | "source" | "sourceAttempt">, places: WebSourcePlaces | undefined, dispatch: WebSourcePlaceDispatch): Promise<AutomationStudioSourcePlaceAnswer> {
+  const recorded = request.sourceAttempt === undefined ? undefined : places?.of(request.sourceAttempt.attemptId);
   if (recorded === undefined) return "same_place";
   const metadata = { source: SOURCE, domainId: WEB_AUTOMATION_DOMAIN_ID, nodeId: request.node.id, sourceNodeId: request.source.id };
   const looked = await dispatch({ outputId: SNAPSHOT_OUTPUT_ID, payload: {}, timeoutMs: SNAPSHOT_TIMEOUT_MS, metadata: { ...metadata, point: "reacquire" } });

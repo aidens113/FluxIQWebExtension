@@ -92,3 +92,10 @@ test("the thread reads before the send retry the same way", async () => {
   assert.deepEqual(turns.map((turn) => turn.turnId), ["turn.1"]);
   assert.deepEqual(core.calls, ["list-conversations", "list-conversations", "get-conversation", "get-conversation"]);
 });
+
+test("t1131 finding 22: a thread whose pages cycle is read as a thread that loops, not for ever", async () => {
+  const turn = (turnId: string, ordinal: number) => ({ conversation: { turns: [{ turnId, ordinal, author: "person", text: "hi", ask: null, attachment: null }], hasMore: true } });
+  const core = fakeCore({ "get-conversation": [turn("turn.a", 1), turn("turn.b", 2), turn("turn.a", 1)] });
+  await assert.rejects(chatThreadTurns(core.control, SCOPE, "conversation.chat"), /loops/u);
+  assert.equal(core.calls.length, 3);
+});

@@ -57,16 +57,16 @@
 //  - **Public snapshots are not stored here.** Core hands both refs back to
 //    `inspectStateDiff`, so the diff reads the summaries it was given. A cache
 //    keyed by `stateRef` would be a second copy of state Core already holds.
-//    The repeat observer retains a bounded private capture binding instead:
+//    The repeat observer keeps a private capture binding instead:
 //    summaries cannot prove complete coverage, resource or subject identity.
-//  - **Their places are, briefly (t609).** A diff also says where the step's
+//  - **Their places are, until their attempt is over (t609).** A diff also says where the step's
 //    control sat (`spot`) and which items each page listed (`items`), the
 //    opaque tokens Core ties a trial's act to its own item by (Core t598). Both
 //    are read from the capture's records and selectors, which a summary must
 //    not carry: it is returned to a recovery model. So each capture's places
-//    (`./state-diff/places/`) are remembered here by `stateRef`, for the last
-//    few snapshots only, and a diff of refs this memory no longer holds names
-//    neither key. `items` holds only the lists both pages show, so a list the
+//    (`./state-diff/places/`) are kept here, in the one life object of the run
+//    Core captured it for (`./state-refs/run-lives.ts`), until the attempt it
+//    bracketed is over, and a diff of refs no longer held names neither key. `items` holds only the lists both pages show, so a list the
 //    step merely revealed (a mini-cart drawer over lines that were there before
 //    the build) never reads as lines the step made. Neither key is page data,
 //    and both stay under Core's withholding of `stateDiff` in a saved trace.
@@ -85,6 +85,8 @@
 //    that source ran first, from the `from` token each capture of the run
 //    recorded for its attempt -- remembered here, beside the places, never on
 //    a summary.
+//  - **A run ends once (t1131 finding 21).** `runEnded` lets go of everything
+//    kept for the run, on every way out. No clock and no other run ever does.
 
 import type { ClientGatewaySession } from "@fluxiq/client-gateway-websocket";
 import type { FluxIQ } from "fluxiq";
@@ -99,7 +101,7 @@ import { createWebAutomationExpectationEvaluator, type WebAutomationExpectationD
 import { createWebAutomationFactEvaluator, type WebAutomationFactEvaluator } from "./facts";
 import { createWebAutomationHostResourcePort } from "./host-resources";
 import { recordWebCommandSpans } from "./llm-evidence/node-run/timing";
-import { publishedWebLlmPage, webResetResource, sanitizeWebLlmSnapshot, sanitizeWebLlmSnapshotWithBindings, screenedEvidenceUrl } from "./llm-evidence";
+import { publishedWebLlmPage, webLlmStateDigest, webResetResource, sanitizeWebLlmSnapshot, sanitizeWebLlmSnapshotWithBindings, screenedEvidenceUrl } from "./llm-evidence";
 import { webLlmPageOptionGroups, webLlmPageResultCount } from "./llm-evidence/page-groups";
 import {
   compareWebAutomationRouteSignatures,
@@ -111,11 +113,13 @@ import {
   webAutomationRouteState,
   webAutomationRouteConditionState
 } from "./route-state";
+import { createWebRunLives } from "./state-refs";
 import { createWebStatePlacesMemo, webAutomationStateDiff, webStateDiffPlaces, webStateSnapshotPlaces } from "./state-diff";
 import { createWebSourcePlaces, webAutomationReacquireTarget, webAutomationReturnToSourcePlace, webAutomationReacquireUnboundTarget } from "./target-reacquire";
 import { webCapturedTargetObservation, createWebTargetPlaces, type WebTargetScope } from "./target-reacquire/identity";
 import { createWebRuntimeRepeatMemo } from "./runtime-repeat";
 import { webAutomationReachRouteEffect } from "./route-reach";
+import { webAutomationClients, type WebAutomationClients } from "./web-sessions";
 
 /**
  * Core's public host port, shared by the engine and domain adapters.
@@ -137,6 +141,8 @@ export type WebAutomationHostRuntime = WebAutomationHostRuntimeBoundary & {
    * automation-project-agents plan). Core reads it off the boundary it binds.
    */
   hostResources: AutomationStudioHostResourcePort;
+  /** The browsers a web run acts through (`./web-sessions/web-clients.ts`): with none connected, Core's run waits for the person to connect one. Core reads it off the boundary it binds. */
+  clients: WebAutomationClients;
 };
 
 /**
@@ -185,7 +191,8 @@ const HOST_RUNTIME_CAPABILITIES = Object.freeze(["action-dispatch", "state-snaps
 /**
  * `sessions` is the client gateway's sessions now, which the host-resource
  * port grants a lease from; absent, there is no browser to lend and every
- * acquisition answers `at_capacity`.
+ * acquisition answers `at_capacity`. They are also where Core's run reads
+ * whether a browser is connected at all.
  */
 export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntimeGateway, sessions: () => readonly ClientGatewaySession[] = () => []): WebAutomationHostRuntime {
   // Every page read this boundary makes for a Flow run (the state around each
@@ -201,17 +208,30 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
   };
   const evaluate = createWebAutomationExpectationEvaluator(gateway.dispatch);
   const factEvaluator = createWebAutomationFactEvaluator(gateway.dispatch);
-  const places = createWebStatePlacesMemo();
-  // Where each attempt found the page, for a stale target's source re-run (header, t786).
-  const sourcePlaces = createWebSourcePlaces();
-  const targetPlaces = createWebTargetPlaces();
-  const repeatCaptures = createWebRuntimeRepeatMemo();
+  const repeat = createWebRuntimeRepeatMemo();
+  // What is kept for one invocation of a run, each in the run's one life object until Core says the run has
+  // ended, and a captured page only while its attempt lasts (`./state-refs/run-lives.ts`).
+  const runs = createWebRunLives(
+    () => ({
+      places: createWebStatePlacesMemo(),
+      // Where each attempt found the page, for a stale target's source re-run (header, t786).
+      sourcePlaces: createWebSourcePlaces(),
+      targetPlaces: createWebTargetPlaces(),
+      repeatCaptures: repeat.captures()
+    }),
+    (kept, ref) => {
+      kept.places.drop(ref);
+      kept.targetPlaces.drop(ref);
+      kept.repeatCaptures.drop(ref);
+    }
+  );
   let captures = 0;
   const beforeAction = async (
     input: Parameters<NonNullable<WebAutomationHostRuntimeBoundary["captureStateSnapshot"]>>[0],
     state: AutomationStudioHostStateSnapshotRef
   ): Promise<{ kind: "captured" | "absent" | "unreadable" | "rejected" }> => {
-    if (input.point !== "before_action") return { kind: "absent" };
+    const targetPlaces = runs.of(input)?.targetPlaces;
+    if (input.point !== "before_action" || targetPlaces === undefined) return { kind: "absent" };
     targetPlaces.bind(input.attemptId, state);
     const top = targetPlaces.captured(state);
     const parameters = pageTargetParameters(input.node);
@@ -247,10 +267,14 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
     // step started since and it arrived moments ago: the same page, so it is
     // answered rather than read a second time (t480).
     const ended = input.point === "before_action" ? input.previousStateRef : undefined;
-    if (ended?.summary !== undefined && ended.stateSnapshotId.startsWith(STATE_SNAPSHOT_ID_PREFIX)) {
-      sourcePlaces.keep(input.attemptId, input.point, ended.from);
-      await beforeAction(input, ended);
-      return ended;
+    // Only while its places are still held: another attempt of the run may have
+    // begun meanwhile, and then the page is read again.
+    const reused = ended?.summary !== undefined && ended.stateSnapshotId.startsWith(STATE_SNAPSHOT_ID_PREFIX) && runs.of(input)?.places.of(ended) !== undefined ? ended : undefined;
+    if (input.point === "before_action") runs.begun(input, reused);
+    if (reused !== undefined) {
+      runs.of(input)?.sourcePlaces.keep(input.attemptId, input.point, reused);
+      await beforeAction(input, reused);
+      return reused;
     }
     const result = await gateway.dispatch({
       outputId: SNAPSHOT_OUTPUT_ID,
@@ -293,21 +317,26 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
     const stateSnapshotId = `${STATE_SNAPSHOT_ID_PREFIX}${captures}`;
     const from = resetToken(snapshot);
     const stateRef = `${stateSnapshotId}@${input.attemptId}:${input.point}`;
-    // Beside the summary, never on it (header, t609).
-    places.keep(stateRef, webStateSnapshotPlaces(binding));
-    sourcePlaces.keep(input.attemptId, input.point, from);
-    const state = { stateSnapshotId, stateRef, capturedAt: Date.now(), summary, ...(from ? { from } : {}) };
-    repeatCaptures.keep(state, snapshot, binding, result.metadata?.sessionId, isRecord(action) ? action.sourceId : undefined, result.status === undefined || result.status === "succeeded");
+    const state = { stateSnapshotId, stateRef, capturedAt: Date.now(), summary, stateDigest: webLlmStateDigest(packet), ...(from ? { from } : {}) };
+    // Beside the summary, never on it (header, t609), and nowhere once the attempt or its run is over.
+    const kept = runs.captured(input, state);
+    if (kept === undefined) return state;
+    kept.places.keep(state, webStateSnapshotPlaces(binding));
+    kept.sourcePlaces.keep(input.attemptId, input.point, state);
+    repeat.keep(kept.repeatCaptures, state, snapshot, binding, result.metadata?.sessionId, isRecord(action) ? action.sourceId : undefined, result.status === undefined || result.status === "succeeded");
     const captured = webCapturedTargetObservation({ snapshot, page: binding, sessionId: result.metadata?.sessionId, sourceId: isRecord(action) ? action.sourceId : undefined, requested: { kind: "merged", browserFrameId: 0 } });
-    if (captured.kind === "observed") targetPlaces.keep(state, captured.observation);
+    if (captured.kind === "observed") kept.targetPlaces.keep(state, captured.observation);
     await beforeAction(input, state);
     return state;
   };
   return {
     capabilities: HOST_RUNTIME_CAPABILITIES,
     hostResources: createWebAutomationHostResourcePort({ sessions }),
+    clients: webAutomationClients(sessions),
     async captureStateSnapshot(input) {
       if (!actsOnPage(input.node)) {
+        // It has no page of its own, and its beginning still ends the attempt before it.
+        if (input.point === "before_action") runs.begun(input);
         return { kind: "unavailable", reason: "unsupported_node" };
       }
       try {
@@ -317,7 +346,8 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
         throw error;
       }
     },
-    observeRuntimeRepeat: (input) => repeatCaptures.observe(input),
+    runEnded: ({ runId }) => runs.ended(runId),
+    observeRuntimeRepeat: (input) => repeat.observe(runs.of(input)?.repeatCaptures, input),
     // What a Router's `state.*` conditions test, observed on the page the run
     // stands on before any step runs, and what a Flow build is shown so it can
     // write them. It is the evidence packet projected, never more of the page.
@@ -349,13 +379,16 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
     // synchronous; the rule is in `./route-state/effect/seen.ts`.
     routeEffectSeen: (effect, observed) => webAutomationRouteEffectSeen(effect, observed),
     inspectStateDiff(input) {
+      runs.diffed(input);
       if (input.before?.summary === undefined || input.after?.summary === undefined) {
         throw new Error("A web state diff needs a snapshot on both sides, so none was computed.");
       }
       const diff = webAutomationStateDiff(input.before?.summary, input.after?.summary, input.before?.stateRef, input.after?.stateRef);
       // Where the step's control sat and the items of the lists both pages show (header, t609);
       // a loop pass's control in its own row, from the attempt's `item` (job rerun round 4).
-      return { ...diff, ...webStateDiffPlaces(places.of(input.before?.stateRef), places.of(input.after?.stateRef), input.node, diff.documentChanged === true, input.inputs?.item) };
+      const places = runs.of(input)?.places;
+      const placed = webStateDiffPlaces(places?.of(input.before), places?.of(input.after), input.node, diff.documentChanged === true, input.inputs?.item);
+      return { ...diff, ...placed };
     },
     expectationEvaluator: (conditions, mode, timeoutMs, context) => evaluate(conditions, mode, timeoutMs, context),
     factEvaluator,
@@ -366,9 +399,9 @@ export function createWebAutomationHostRuntime(untimed: WebAutomationHostRuntime
     // The item a stale step was bound to, among its source's fresh answer, by
     // identity and never by position (t786, `./target-reacquire/`). Pure.
     reacquireTarget: (request) => webAutomationReacquireTarget(request),
-    reacquireUnboundTarget: (request) => webAutomationReacquireUnboundTarget(request, targetPlaces, gateway.dispatch),
+    reacquireUnboundTarget: (request) => webAutomationReacquireUnboundTarget(request, runs.of(request)?.targetPlaces, gateway.dispatch),
     // Back to where that source ran before it is re-run, when the page moved (t786).
-    returnToSourcePlace: (request) => webAutomationReturnToSourcePlace(request, sourcePlaces, gateway.dispatch),
+    returnToSourcePlace: (request) => webAutomationReturnToSourcePlace(request, runs.of(request)?.sourcePlaces, gateway.dispatch),
     // A step passed over as never arisen still owes where its recorded effect went:
     // the page is brought there by a link it shows, or the recorded destination (t1083, `./route-reach/`).
     reachRouteEffect: (request) => webAutomationReachRouteEffect(request, gateway.dispatch)

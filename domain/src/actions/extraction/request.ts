@@ -240,8 +240,7 @@ export const WEB_AUTOMATION_EXTRACT_CONDITION_PRESENCE = ["present", "absent"] a
  * - `numbered`: visit the page controls `pages` selects, reading at most
  *   `maxPages` pages, the first included.
  *
- * Every bound is held to `WEB_AUTOMATION_EXTRACT_MAX_PAGES`, as the scenario
- * contract holds its own.
+ * Every bound is the author's own, and nothing here holds it to another.
  *
  * **Retired in a Flow (read-list redesign S4).** A Flow's read reads one page;
  * a Next page step and a repeat go through the rest. So a Flow dispatch refuses
@@ -475,7 +474,12 @@ export type WebAutomationExtractListRequest = {
 /** The one value `answer` takes. */
 export const WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT = "kept" as const satisfies NonNullable<WebAutomationExtractListRequest["answer"]>;
 
-/** Upper bound on the pages one `web.dom.extract_list` may follow, mirroring the scenario contract's own. */
+/**
+ * The bound the content scripts still hold a page follow to, and the scrolls a declared feed is proposed with
+ * (`content/extraction/pagination.ts`, `runtime/llm-evidence/structure/packet.ts`). A request carries its author's
+ * own count; the page reader stops at this many pages and reports the read truncated at its page limit, and the
+ * command's wait (`webAutomationExtractListTimeoutMs`) is for the pages the reader will read, never for more.
+ */
 export const WEB_AUTOMATION_EXTRACT_MAX_PAGES = 50;
 
 /** @deprecated Historical preview allowance only. Never constrain capture, processing or loop inputs with it. */
@@ -493,9 +497,14 @@ export const WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS = 10_000;
 
 /**
  * The timeout a recorded `extract_list` node declares: the per-page wait times
- * the pages the request may read, which is `maxPages` for every mode that
- * follows pages and `maxScrolls` for `scroll`. An unpaginated read reads one
- * page and takes the per-page wait unmultiplied.
+ * the pages the page reader will read. That is the request's own count
+ * (`maxPages` for every mode that follows pages, `maxScrolls` for `scroll`)
+ * as the reader takes it: whole, at least one, and no more than the pages it
+ * reads before it stops and reports the read truncated
+ * (`WEB_AUTOMATION_EXTRACT_MAX_PAGES`). A count above that buys no further
+ * page, so it asks for no further wait: the answer, or the failure that says
+ * none came, arrives within the time the read itself can take. An unpaginated
+ * read reads one page and takes the per-page wait unmultiplied.
  *
  * Without the scaling, a read of 3 pages inherits Core's 5,000 ms default and
  * is cut short by the first page it waits for (D14, `x3-x5-execution`
@@ -503,6 +512,8 @@ export const WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS = 10_000;
  */
 export function webAutomationExtractListTimeoutMs(request: WebAutomationExtractListRequest): number {
   const paginate = request.paginate;
-  const pages = paginate === undefined ? 1 : paginate.mode === "scroll" ? paginate.maxScrolls : paginate.maxPages;
-  return WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS * pages;
+  const authored: unknown = paginate === undefined ? 1 : paginate.mode === "scroll" ? paginate.maxScrolls : paginate.maxPages;
+  const whole = typeof authored === "number" && !Number.isNaN(authored) ? Math.trunc(authored) : 1;
+  const pagesRead = Math.min(Math.max(1, whole), WEB_AUTOMATION_EXTRACT_MAX_PAGES);
+  return WEB_AUTOMATION_EXTRACT_PAGE_TIMEOUT_MS * pagesRead;
 }

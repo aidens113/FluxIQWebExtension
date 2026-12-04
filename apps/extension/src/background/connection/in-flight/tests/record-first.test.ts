@@ -107,8 +107,9 @@ function harness(options: Options = {}) {
 
 type Harness = ReturnType<typeof harness>;
 
-function execute(action: BrowserActionCommand): ServerCommandPayload {
-  return { command: "execute_action", action } as ServerCommandPayload;
+/** `lasting` is what Core sent with the command: whether its act can last. */
+function execute(action: BrowserActionCommand, lasting: boolean): ServerCommandPayload {
+  return { command: "execute_action", action, lasting };
 }
 
 async function holdSession(h: Harness, sessionId: string): Promise<void> {
@@ -124,7 +125,7 @@ test("a lasting act whose record cannot be kept is answered failed and unacted a
   const h = harness({ area: kept.area });
   await holdSession(h, "session-1");
   kept.state.broken = true;
-  await h.channel.handleCommand(execute(press), "m-1", "session-1");
+  await h.channel.handleCommand(execute(press, true), "m-1", "session-1");
   assert.deepEqual(h.boundaries, [], "nothing was started toward the page");
   assert.equal(results(h).length, 1);
   const answer = results(h)[0];
@@ -141,7 +142,7 @@ test("an act that cannot last still runs when its record cannot be kept", async 
   const h = harness({ area: kept.area });
   await holdSession(h, "session-1");
   kept.state.broken = true;
-  await assert.rejects(h.channel.handleCommand(execute(typing), "m-2", "session-1"), /stop before the router/u);
+  await assert.rejects(h.channel.handleCommand(execute(typing, false), "m-2", "session-1"), /stop before the router/u);
   assert.deepEqual(h.boundaries, ["before"]);
   assert.deepEqual(results(h), []);
 });
@@ -156,7 +157,7 @@ test("a command is tagged with its envelope's session even when another session 
     await gate;
     return await answerRepeat(commandId);
   };
-  const running = h.channel.handleCommand(execute(press), "m-3", "session-1");
+  const running = h.channel.handleCommand(execute(press, true), "m-3", "session-1");
   await holdSession(h, "session-2");
   release();
   await assert.rejects(running, /stop before the router/u);
@@ -198,7 +199,7 @@ test("an acknowledgement that cannot be sent is reported and never an unhandled 
 test("a declaration that does not come on its own session changes nothing and is not acknowledged", async () => {
   const h = harness();
   await holdSession(h, "session-0");
-  await h.reconciliation.begin({ commandId: "cmd-old", actionType: "web.dom.click", sessionId: "session-0" });
+  await h.reconciliation.begin({ commandId: "cmd-old", actionType: "web.dom.click", lasting: true, sessionId: "session-0" });
   await h.reconciliation.settled({ commandId: "cmd-old", status: "succeeded", startedAt: 1, completedAt: 2 });
   await holdSession(h, "session-1");
   const before = Object.keys(await h.area.get(null)).sort();

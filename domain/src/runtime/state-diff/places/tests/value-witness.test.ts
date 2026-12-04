@@ -129,6 +129,9 @@ test("a value still on the page is no replacement; a value gone from it is, mark
   assert.deepEqual(webStateValueReplacements({ a: "old", b: "new" }, { a: "new" }), [{ place: "a", from: "old", to: "new" }]);
   // A notice that left, putting the line below it at its place: the same weak shape, which Core never lets keep an act open.
   assert.deepEqual(webStateValueReplacements({ a: "notice", b: "time" }, { a: "time" }), [{ place: "a", from: "notice", to: "time" }]);
+  // Every replacement, however many the step made: a whole table's values edited at once.
+  const table = (word: string) => Object.fromEntries(Array.from({ length: 300 }, (_unused, index) => [`cell-${index}`, `${word}-${index}`]));
+  assert.equal(webStateValueReplacements(table("old"), table("new")).length, 300);
   // One value shown twice and replaced at both places is two replacements.
   assert.deepEqual(webStateValueReplacements({ a: "old", b: "old" }, { a: "new", b: "new" }), [{ place: "a", from: "old", to: "new", newValue: true }, { place: "b", from: "old", to: "new", newValue: true }]);
 });

@@ -14,8 +14,14 @@ export async function sendChatMessage(context: ChatCheckContext, text: string, t
   if (!panel) throw new Error("The chat is not open, so there is nowhere to type");
   const before = context.coreCalls().length;
   await panel.send(text);
-  const deadline = Date.now() + timeoutMs;
+  // The bound is how long the extension may go without any call to Core, not how long the send may take.
+  let deadline = Date.now() + timeoutMs;
+  let calls = before;
   for (;;) {
+    if (context.coreCalls().length !== calls) {
+      calls = context.coreCalls().length;
+      deadline = Date.now() + timeoutMs;
+    }
     const call = context.coreCalls().slice(before).find(candidate => candidate.endpoint === "append-turn" && (candidate.request as { text?: unknown } | null)?.text === text);
     if (call) {
       const conversationId = (call.request as { conversationId?: unknown }).conversationId;
@@ -25,7 +31,7 @@ export async function sendChatMessage(context: ChatCheckContext, text: string, t
     if (Date.now() >= deadline) {
       const seen = context.coreCalls().slice(before).map(candidate => `${candidate.endpoint}:${candidate.status}`).join(", ") || "nothing";
       const shown = await panel.text().catch((error: unknown) => `(the panel could not be read: ${error instanceof Error ? error.message.split(/\r?\n/u)[0] : String(error)})`);
-      throw new Error(`The panel sent no append-turn for the message within ${timeoutMs} ms; the extension called ${seen}. The panel read: ${JSON.stringify(shown.slice(-400))}`);
+      throw new Error(`The panel sent no append-turn for the message within ${timeoutMs} ms of its last call to Core; the extension called ${seen}. The panel read: ${JSON.stringify(shown.slice(-400))}`);
     }
     await new Promise(resolve => setTimeout(resolve, 200));
   }

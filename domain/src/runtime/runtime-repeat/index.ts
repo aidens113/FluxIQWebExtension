@@ -1,1 +1,1 @@
-export { createWebRuntimeRepeatMemo } from "./memo";
+export { createWebRuntimeRepeatMemo, type WebRuntimeRepeatCaptures } from "./memo";

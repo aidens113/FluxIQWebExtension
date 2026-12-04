@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
 import { webAutomationActionDefinitions } from "../schemas";
-import { WEB_AUTOMATION_ACTION_TYPES, WEB_AUTOMATION_EXTRACT_MAX_PAGES, type WebAutomationActionType } from "../types";
+import { WEB_AUTOMATION_ACTION_TYPES, type WebAutomationActionType } from "../types";
 
 function definitionFor(actionType: WebAutomationActionType) {
   const definition = webAutomationActionDefinitions.find((candidate) => candidate.actionType === actionType);
@@ -89,12 +89,12 @@ test("web.dom.extract_list mirrors the scenario contract's extract step and boun
   // D14: the discriminator is `mode`, with the scenario contract's four names in its order.
   assert.deepEqual((pagination.mode as JsonObject).enum, ["next", "loadMore", "scroll", "numbered"]);
   for (const key of ["next", "control", "pages"]) assert.equal((pagination[key] as JsonObject | undefined)?.type, "string", `paginate is missing ${key}`);
-  // The bound is the domain's, so no Flow can follow pages, or scroll, without end.
+  // The count is the author's own: no infrastructure ceiling is declared.
   for (const key of ["maxPages", "maxScrolls"]) {
     const bound = pagination[key] as JsonObject;
     assert.equal(bound.type, "integer", key);
     assert.equal(bound.minimum, 1, key);
-    assert.equal(bound.maximum, WEB_AUTOMATION_EXTRACT_MAX_PAGES, key);
+    assert.equal(bound.maximum, undefined, key);
   }
 });
 

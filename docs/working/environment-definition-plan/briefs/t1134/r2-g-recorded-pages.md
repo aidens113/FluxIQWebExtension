@@ -1,0 +1,12 @@
+# Brief r2-g (worker-heavy): the web definition and the measured proof on the eight recorded pages
+Read `_common.md` first (the "no web word" rule is Core's; `D/domain/src/environment/**` is the web's own definition).
+
+**Goal.** Every model-view change in this task must be shown as a measured difference on the eight recorded real pages, not assumed: no text and no control lost, and comparable estimated tokens. Build the proof harness and the web's `EnvironmentDefinition`; registration stays as it is (unit 2 moves the web).
+
+**Do**
+1. `D/domain/src/environment/**` (new): `webEnvironment` by `defineEnvironment`, from the sketch in `reports/t1134/map-pipeline.md` section 6, weights from `D/domain/src/element-fingerprint/matcher.ts`, compare kinds from `element-fingerprint/tests/core-identity-equivalence.test.ts`. Attributes, identity, words, actions (zod, node ids), scope; guidance may be a placeholder marked as unit 2's. It registers nothing. A cover relation is a node reference (r2-a adds the format; leave it out until it lands and say so).
+2. `D/scripts/environment-proof/**` (new): reads the eight `capture.json` trees (`C:/Users/osrs_/FluxStuff/fxwork/recorded-evidence/t1102-phase1b/phase1b-reviewed-2026-11-28/<page>/`), builds an `EnvironmentNode` tree for each with the definition, renders through Core's `renderEnvironmentView` (source or dist: use what the repo's scripts use) and prints per page: text strings in the capture versus in the render (every missing one listed), control tags in capture versus rendered, characters, estimated tokens; and the same for the recorded `all.txt`, `first5.txt` and, if it can be run faithfully, today's web lean view (the captures are the t1102 prototype's DOM trees, not `DomSnapshot`s: rebuild a DOM in the extension's own test DOM and run its capture if that is faithful; if not, say why and compare with `all.txt` only). Hidden nodes, collapsed runs and withheld values are accounted for line by line, never counted as lost. A missing text is a defect: trace its cause.
+3. Identity: across one page no two nodes share an id, and rendering again gives the same ids.
+
+**Owned.** `D/domain/src/environment/**` (and its `tests/`), `D/scripts/environment-proof/**`. **Must not touch** anything else (the domain barrel `domain/src/index.ts` included).
+**Acceptance.** The eight-page table (say which Core changes were present); `DOMAIN_TEST_BUILD_LABEL=t1134g node domain/scripts/test-domain.mjs environment/`; domain `tsc` of your files; both structure audits. Report label `r2-g-recorded-pages`.

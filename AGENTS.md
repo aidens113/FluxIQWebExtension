@@ -383,7 +383,10 @@ to web please. You can use examples but thats it."; "The docs need to be easy to
 understand, especially the readme!" Core's README and `docs/fluxnodes/` never mention the
 web extension and use no web terms outside an example. This repository's own README
 documents the web client, because it is that client. Every name in a code example is
-introduced before the example that uses it.
+introduced before the example that uses it. The README's running example is a very
+simple website with its own small client (user, 2026-12-03: "Nobody knows what a kiosk
+really means in this context ... rewrite the kiosk example to seomthing more relatable. EG
+a very simple website"); it is an example, never FluxIQ's web extension.
 
 ## Validation
 

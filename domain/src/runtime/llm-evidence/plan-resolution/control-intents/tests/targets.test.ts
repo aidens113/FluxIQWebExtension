@@ -15,13 +15,13 @@ test("reused handles retain each selected page's real identity and intent, inclu
   if (original.status !== "resolved") return;
   assert.equal(original.parameters.selector, "#answer-a");
   assert.equal((original.parameters.element as { accessibleName?: string }).accessibleName, "Accept all");
-  assert.deepEqual(original.controlIntent, { intent: "accept", responseOnly: true });
+  assert.equal(Object.hasOwn(original, "controlIntent"), false);
   assert.deepEqual(original.handleViews, [{ handle: "t2", view: 1, location: a.evidence.location }]);
   const latest = await resolve({ target: { handle: "t2", location: b.evidence.location } }, { handleReach: "view_history" });
   assert.equal(latest.status, "resolved", JSON.stringify(latest));
   if (latest.status !== "resolved") return;
   assert.equal(latest.parameters.selector, "#answer-b");
-  assert.deepEqual(latest.controlIntent, { intent: "accept" });
+  assert.equal(Object.hasOwn(latest, "controlIntent"), false);
 });
 
 test("same-selector cross-page and cross-view semantic conflicts refuse instead of dropping or choosing an annotation", async () => {
@@ -39,7 +39,7 @@ test("same-selector cross-page and cross-view semantic conflicts refuse instead 
     if (!samePage) {
       const exact = await resolve({ target: { handle: "t2", location: a.evidence.location } });
       assert.equal(exact.status, "resolved", JSON.stringify(exact));
-      if (exact.status === "resolved") assert.deepEqual(exact.controlIntent, { intent: "accept", responseOnly: true });
+      if (exact.status === "resolved") assert.equal(Object.hasOwn(exact, "controlIntent"), false);
     }
   }
 });
@@ -53,7 +53,7 @@ test("current exact-page resolution uses its newest actual intent while historic
     const current = await resolve(undefined, extra);
     assert.equal(current.status, "resolved", JSON.stringify(current));
     if (current.status === "resolved") {
-      assert.deepEqual(current.controlIntent, { intent: "neutral" });
+      assert.equal(Object.hasOwn(current, "controlIntent"), false);
       assert.equal((current.parameters.element as { accessibleName?: string }).accessibleName, "Done");
     }
   }
@@ -73,10 +73,10 @@ test("pre-act restoration cannot erase a bare cross-page semantic conflict even 
   if (bare.status === "refused") assert.ok(bare.issueCodes.includes("web.handle.ambiguous"));
   const exact = await resolve({ target: { handle: "t2", location: consent.evidence.location } }, { handleReach: "view_history" });
   assert.equal(exact.status, "resolved", JSON.stringify(exact));
-  if (exact.status === "resolved") assert.deepEqual(exact.controlIntent, { intent: "accept", responseOnly: true });
+  if (exact.status === "resolved") assert.equal(Object.hasOwn(exact, "controlIntent"), false);
 });
 
-test("pre-act restoration carries its original intent and never the changed done-label classification", async () => {
+test("pre-act restoration resolves from its original pre-act control, never the changed done-label one", async () => {
   const { targets, capture, scope, resolve } = controlIntentHost();
   const before = capture({ consent: true });
   const after = capture({ words: "Done", consent: true });
@@ -87,13 +87,8 @@ test("pre-act restoration carries its original intent and never the changed done
   assert.equal(answer.status, "resolved", JSON.stringify(answer));
   if (answer.status !== "resolved") return;
   assert.equal((answer.parameters.element as { accessibleName?: string }).accessibleName, "Accept all");
-  assert.deepEqual(answer.controlIntent, { intent: "accept", responseOnly: true });
+  assert.equal(Object.hasOwn(answer, "controlIntent"), false);
   assert.equal(Object.hasOwn(answer.parameters, "controlIntent"), false);
-  // Caller mutation cannot change the retained classification.
-  (answer.controlIntent as { intent: string }).intent = "dismiss";
-  const again = await resolve(undefined, { handleReach: "view_history" });
-  if (again.status === "resolved") assert.deepEqual(again.controlIntent, { intent: "accept", responseOnly: true });
-  else assert.fail(JSON.stringify(again));
 });
 
 test("an original historical pre-act target remains bound to its document after that page changes documents", async () => {
@@ -104,7 +99,7 @@ test("an original historical pre-act target remains bound to its document after 
   targets.remember(scope, capture({ empty: true, document: 12 }));
   const answer = await resolve(undefined, { handleReach: "view_history" });
   assert.equal(answer.status, "resolved", JSON.stringify(answer));
-  if (answer.status === "resolved") assert.deepEqual(answer.controlIntent, { intent: "accept", responseOnly: true });
+  if (answer.status === "resolved") assert.equal(Object.hasOwn(answer, "controlIntent"), false);
 });
 
 test("pre-act source collisions across location, document, frame and layer cannot lend response-only intent", async () => {
@@ -120,7 +115,7 @@ test("pre-act source collisions across location, document, frame and layer canno
     const answer = await resolve({ target: { handle: "t2", location: other.evidence.location } }, { handleReach: "view_history" });
     assert.equal(answer.status, "resolved", JSON.stringify(answer));
     if (answer.status === "resolved") assert.equal((answer.parameters.element as { accessibleName?: string }).accessibleName, "Buy now");
-    if (answer.status === "resolved") assert.deepEqual(answer.controlIntent, { intent: "accept" });
+    if (answer.status === "resolved") assert.equal(Object.hasOwn(answer, "controlIntent"), false);
   }
 });
 

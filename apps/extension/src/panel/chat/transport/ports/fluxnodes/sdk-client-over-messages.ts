@@ -2,7 +2,7 @@ import type { FluxNodeSdkClient } from "@fluxiq/ui-components";
 import { RUNTIME_MESSAGES } from "../../../../../shared/constants";
 import type { PanelFluxNodeRunRequest } from "../../../../../shared/protocol";
 import type { PanelStore } from "../../../../state";
-import { payloadOf } from "../../reply";
+import { namedFailureOf, payloadOf } from "../../reply";
 import { pollRunEvents } from "./poll-run-events";
 
 /** An SDK call the background refused or could not make, thrown with its sentence (and code) for the port to answer as a failed result. */
@@ -18,7 +18,10 @@ function refusal(failure: { sentence: string; code?: string }): Error {
  */
 export function sdkClientOverMessages(request: PanelStore["request"]): FluxNodeSdkClient {
   const call = async (message: PanelFluxNodeRunRequest): Promise<Record<string, unknown>> => {
-    const answered = payloadOf(await request({ type: RUNTIME_MESSAGES.panelFluxNodeRun, ...message }));
+    const result = await request({ type: RUNTIME_MESSAGES.panelFluxNodeRun, ...message });
+    // Core's own refusal is said in Core's words: the panel's general sentence would not say what to put right.
+    const named = !result.ok && result.coreCode !== undefined && result.code === "failed" ? namedFailureOf(result) : undefined;
+    const answered = named ?? payloadOf(result);
     if (!answered.ok) throw refusal(answered);
     return answered.value;
   };

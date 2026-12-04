@@ -72,7 +72,6 @@ import {
   WEB_AUTOMATION_EXTRACT_FIELD_KINDS,
   WEB_AUTOMATION_EXTRACT_FIELD_MARKS,
   WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT,
-  WEB_AUTOMATION_EXTRACT_MAX_PAGES,
   WEB_AUTOMATION_EXTRACT_PAGINATION_MODES,
   WEB_AUTOMATION_EXTRACT_READ_MODES,
   type WebAutomationExtractField,
@@ -427,8 +426,9 @@ function markReadBy(kind: WebAutomationExtractFieldKind, mark: WebAutomationExtr
 /**
  * Read by `mode`, and an absent mode is `next`, which leaves in today's shape.
  * A mode missing its own control or bound, or carrying another mode's key, is
- * refused. Every bound is held to the domain's page bound, the one the scenario
- * contract and the page-side reader also apply, so no Flow pages forever.
+ * refused. The count is the author's own and arrives as written: a follow ends
+ * where the list ends, the same page repeats, the person presses Stop or the
+ * act's own timeout passes.
  */
 function paginationValue(value: unknown): WebAutomationExtractListPagination | undefined {
   const paginate = jsonObject(value);
@@ -439,11 +439,10 @@ function paginationValue(value: unknown): WebAutomationExtractListPagination | u
   if (Object.values(PAGINATION_KEYS).flat().some((key) => !(ownKeys as readonly string[]).includes(key) && paginate[key] !== undefined)) return undefined;
   if (mode === "scroll") {
     const maxScrolls = positiveInteger(paginate.maxScrolls);
-    return maxScrolls === undefined ? undefined : { mode, maxScrolls: Math.min(maxScrolls, WEB_AUTOMATION_EXTRACT_MAX_PAGES) };
+    return maxScrolls === undefined ? undefined : { mode, maxScrolls };
   }
-  const requestedPages = positiveInteger(paginate.maxPages);
-  if (requestedPages === undefined) return undefined;
-  const maxPages = Math.min(requestedPages, WEB_AUTOMATION_EXTRACT_MAX_PAGES);
+  const maxPages = positiveInteger(paginate.maxPages);
+  if (maxPages === undefined) return undefined;
   if (mode === "next") {
     const next = nonEmptyString(paginate.next);
     return next === undefined ? undefined : { next, maxPages };

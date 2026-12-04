@@ -22,7 +22,8 @@ test("a run's paths are built under the API mount", () => {
 });
 
 test("a run state reads as running, succeeded or ended otherwise", () => {
-  assert.deepEqual(panelRunStateOf({ runId: "r", name: "n", state: "running" }), { runId: "r", name: "n", state: "running", ended: false, succeeded: false, message: "" });
+  assert.deepEqual(panelRunStateOf({ runId: "r", name: "n", state: "running" }), { runId: "r", name: "n", state: "running", ended: false, succeeded: false, message: "", progress: "[\"running\",null,null]" });
+  assert.notEqual(panelRunStateOf({ runId: "r", name: "n", state: "running", cost: { usd: 0.1 } })?.progress, panelRunStateOf({ runId: "r", name: "n", state: "running", cost: { usd: 0.2 } })?.progress, "t1131 finding 16: a run that spends is a run still working");
   assert.equal(panelRunStateOf({ runId: "r", name: "n", state: "achieved", result: { status: "achieved" } })?.succeeded, true);
   const failed = panelRunStateOf({ runId: "r", name: "n", state: "failed", result: { status: "failed", message: "target missing" } });
   assert.equal(failed?.ended, true);

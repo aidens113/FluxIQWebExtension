@@ -1,4 +1,4 @@
-import { AUTHORED_FLOW_GRAPH_BOUNDS, type AuthoredFlowControlNode, type AuthoredFlowEdge, type AuthoredFlowGraph } from "./graph.js";
+import { type AuthoredFlowControlNode, type AuthoredFlowEdge, type AuthoredFlowGraph } from "./graph.js";
 import { isCoreIdentifier } from "../harness-recovery-validation.js";
 import { add, array, finite, isObject, keys, object, result, uniqueStrings } from "../runtime-validation.js";
 import { ContractValidationError, type ValidationIssue, type ValidationResult } from "../validation.js";
@@ -13,8 +13,7 @@ const omittedKeys = ["controlNodes", "edges"] as const satisfies readonly (keyof
  * `snapshots/flow-lane.json` carries: the Flow's control nodes and its edges.
  *
  * Every string must be a Core identifier, the one shape that cannot hold a
- * label or page text, and each list must sit inside
- * `AUTHORED_FLOW_GRAPH_BOUNDS`. Control node ids and edge ids are unique.
+ * label or page text. Each list may hold any number of entries. Control node ids and edge ids are unique.
  */
 export function validateAuthoredFlowGraph(input: unknown): ValidationResult<AuthoredFlowGraph> {
   const issues: ValidationIssue[] = [];
@@ -24,11 +23,9 @@ export function validateAuthoredFlowGraph(input: unknown): ValidationResult<Auth
     array(value.controlNodes, "$.controlNodes", issues, (entry, path) => checkControlNode(entry, path, issues));
     array(value.edges, "$.edges", issues, (entry, path) => checkEdge(entry, path, issues));
     if (Array.isArray(value.controlNodes)) {
-      if (value.controlNodes.length > AUTHORED_FLOW_GRAPH_BOUNDS.controlNodes) add(issues, "$.controlNodes", `must hold at most ${AUTHORED_FLOW_GRAPH_BOUNDS.controlNodes} nodes`);
       uniqueStrings(value.controlNodes.filter(isObject).map((entry) => entry.nodeId), "$.controlNodes", issues, "node ids");
     }
     if (Array.isArray(value.edges)) {
-      if (value.edges.length > AUTHORED_FLOW_GRAPH_BOUNDS.edges) add(issues, "$.edges", `must hold at most ${AUTHORED_FLOW_GRAPH_BOUNDS.edges} edges`);
       uniqueStrings(value.edges.filter(isObject).map((entry) => entry.edgeId), "$.edges", issues, "edge ids");
     }
     const omitted = object(value.omitted, "$.omitted", issues);

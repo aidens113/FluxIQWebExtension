@@ -37,7 +37,7 @@ import { DEFAULT_PROFILES } from "./profiles.mjs";
  * ceiling variable itself can raise it.
  */
 const REPAIR_LIMITS = Object.freeze([
-  ["--llm-max-input-tokens", "992000"], ["--llm-max-output-tokens", "8000"], ["--llm-max-total-tokens", "1000000"],
+  ["--llm-max-input-tokens", "872000"], ["--llm-max-total-tokens", "1000000"],
 ]);
 
 /**
@@ -62,7 +62,7 @@ const REPAIR_LIMITS = Object.freeze([
  * cost is passed, for the reasons given at `REPAIR_LIMITS`.
  */
 const CREATE_LIMITS = Object.freeze([
-  ["--llm-max-input-tokens", "992000"], ["--llm-max-output-tokens", "8000"], ["--llm-max-total-tokens", "1000000"],
+  ["--llm-max-input-tokens", "872000"], ["--llm-max-total-tokens", "1000000"],
 ]);
 
 /**

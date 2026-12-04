@@ -138,7 +138,10 @@ export class ServerCommandChannel {
     deps.gateway.on?.("close", () => {
       this.captures.disconnect();
       // A close of a socket this connect already replaced arrives while the new one is connected; it ends nothing.
-      if (deps.gateway.state() !== "connected") this.sessionClosed();
+      if (deps.gateway.state() !== "connected") {
+        this.sessionClosed();
+        this.traced.connectionClosed();
+      }
     });
   }
 
@@ -274,6 +277,18 @@ export class ServerCommandChannel {
    */
   async handleCommand(payload: ServerCommandPayload, messageId: string, envelopeSession?: string): Promise<void> {
     const commandSession = envelopeSession ?? this.heldSession;
+    const commandId = payload.command === "execute_action" ? payload.action.commandId : payload.command === "evaluate_facts" ? payload.check.commandId : undefined;
+    // What was noted to trace this command is kept until it is over, whatever became of it.
+    const began = commandId !== undefined && this.traced.begin(commandId);
+    try {
+      await this.carryOut(payload, messageId, commandSession);
+    } finally {
+      if (began) this.traced.end(commandId);
+    }
+  }
+
+  /** `handleCommand`'s work, for the session its command came on. */
+  private async carryOut(payload: ServerCommandPayload, messageId: string, commandSession: string | undefined): Promise<void> {
     if (payload.command === "ping") {
       this.deps.gateway.noteMessageReceived();
       this.deps.emitStatus();
@@ -330,7 +345,6 @@ export class ServerCommandChannel {
       const refusal = await this.leaseRefusal(payload.check.commandId, payload.lease);
       if (refusal !== undefined) {
         // A refused check read nothing, so nothing is traced for it.
-        this.traced.take(payload.check.commandId);
         await this.deps.send("client.action_result", refusal);
         return;
       }
@@ -348,7 +362,6 @@ export class ServerCommandChannel {
       // its id gets the refusal and Core asking about it never hears `not_seen`.
       const refusal = await this.leaseRefusal(commandId, payload.lease);
       if (refusal !== undefined) {
-        this.traced.take(commandId);
         try {
           await this.deps.send("client.action_result", refusal);
           await this.reconciliation.settled(refusal).catch((error: unknown) => this.inFlightRecordFailed(error));
@@ -357,12 +370,12 @@ export class ServerCommandChannel {
         }
         return;
       }
-      // The record names the command, whether it commits (decided from its
-      // options, which are never kept) and the tab it is meant for.
+      // The record names the command, whether its act can last (as the
+      // command said it; its options are never kept) and the tab it is meant for.
       const tabId = this.deps.page.tabId();
       try {
         await this.reconciliation.begin(
-          { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined, sessionId: commandSession },
+          { commandId, actionType: payload.action.actionType, lasting: payload.lasting, sessionId: commandSession },
           tabId === undefined ? undefined : { tabId }
         );
       } catch (error) {
@@ -411,7 +424,6 @@ export class ServerCommandChannel {
 
   /** Answers a command that was not carried out because its record could not be kept: a retryable failure that did nothing. */
   private async refuseUnrecorded(commandId: string): Promise<void> {
-    this.traced.take(commandId);
     const refusal = webAutomationRecordNotKeptActionResult(commandId, Date.now());
     try {
       await this.deps.send("client.action_result", refusal);

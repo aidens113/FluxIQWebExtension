@@ -1,0 +1,1 @@
+export { webEnvironmentAttributes } from "./table";

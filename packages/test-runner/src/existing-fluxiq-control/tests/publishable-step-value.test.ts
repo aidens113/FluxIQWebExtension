@@ -39,7 +39,8 @@ test("anything that could be a sentence, an address, a selector or a label does 
 test("a list keeps the members that may travel, and is dropped when none may", () => {
   assert.deepEqual(publishableStepValue(["web.inspect", "a label with spaces", 4]), ["web.inspect", 4]);
   assert.equal(publishableStepValue(["a label", "another label"]), undefined);
-  assert.equal((publishableStepValue(Array.from({ length: 40 }, (_, index) => index)) as readonly number[]).length, 32);
+  // Every entry that may travel is kept: a list of 500 is not cut to the old 32.
+  assert.equal((publishableStepValue(Array.from({ length: 500 }, (_, index) => index)) as readonly number[]).length, 500);
 });
 
 test("a record one level deep travels, which is what Core's per-call usage is", () => {

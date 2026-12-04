@@ -19,11 +19,12 @@ import { screenWebBuildRefusalDiagnostic } from "@fluxiq-web-extension/domain/no
 
 /**
  * The most members one row may carry, counting its `toolId`, and the most one
- * nested record or list inside it.
+ * nested record inside it (a member-count shape screen). A list inside a row
+ * keeps every entry that may travel: the copy is all that survives the run, so
+ * no count cuts it.
  */
 const MAX_STEP_FIELDS = 24;
 const MAX_STEP_RECORD_FIELDS = 24;
-const MAX_STEP_LIST_ENTRIES = 32;
 /** Core's own maximum number of draft targets on one amendment decision. */
 const MAX_DRAFT_CHANGE_TARGETS = 16;
 /** The shape a field name must have to be one Core wrote: a plain member name, never a path or a sentence. */
@@ -102,7 +103,7 @@ export function publishableStepValue(value: unknown, nested = false): Publishabl
 }
 
 function publishableScalarList(value: readonly unknown[]): PublishableStepScalar[] {
-  return value.slice(0, MAX_STEP_LIST_ENTRIES).flatMap((item) => {
+  return value.flatMap((item) => {
     const member = publishableStepValue(item, true);
     return member === undefined || typeof member === "object" ? [] : [member];
   });

@@ -265,7 +265,7 @@ test("an action of an unknown type is answered as rejected and never reaches the
   let sent: ReturnType<OpeningSocket["messages"]> = [];
   await withOpenSession(h, async (socket) => {
     await acceptSession(h, socket);
-    socket.deliver("server.execute_action", { commandId: "cmd-unknown", actionType: "web.not.a.thing", parameters: {} }, "m-1");
+    socket.deliver("server.execute_action", { commandId: "cmd-unknown", actionType: "web.not.a.thing", parameters: {}, lasting: true }, "m-1");
     await nextTurn();
     sent = socket.messages().slice(1);
   });
@@ -282,9 +282,9 @@ test("a changed Core host lease invalidates context before mapped actions, once 
   await withOpenSession(h, async (socket) => {
     await acceptSession(h, socket);
     const lease = { resourceKey: "fluxnode.host:one", epoch: 1, holder: { role: "fluxnode-run", briefId: "run" } };
-    socket.deliver("server.execute_action", { commandId: "one", actionType: "web.dom.capture_snapshot", parameters: {}, lease }, "lease-one");
-    socket.deliver("server.execute_action", { commandId: "two", actionType: "web.dom.capture_snapshot", parameters: {}, lease }, "lease-same");
-    socket.deliver("server.execute_action", { commandId: "three", actionType: "web.dom.capture_snapshot", parameters: {}, lease: { ...lease, epoch: 2 } }, "lease-two");
+    socket.deliver("server.execute_action", { commandId: "one", actionType: "web.dom.capture_snapshot", parameters: {}, lasting: false, lease }, "lease-one");
+    socket.deliver("server.execute_action", { commandId: "two", actionType: "web.dom.capture_snapshot", parameters: {}, lasting: false, lease }, "lease-same");
+    socket.deliver("server.execute_action", { commandId: "three", actionType: "web.dom.capture_snapshot", parameters: {}, lasting: false, lease: { ...lease, epoch: 2 } }, "lease-two");
     await nextTurn();
   });
   assert.equal(changed, 2);
@@ -296,7 +296,7 @@ test("a server capture grant stays beside the mapped action and never becomes mo
   const datasetCapture = { version: 1, datasetId: "capture.command", sourceKey: "capture.command", chunkBytes: 65_536, required: true };
   await withOpenSession(h, async (socket) => {
     await acceptSession(h, socket);
-    socket.deliver("server.execute_action", { commandId: "capture.command", actionType: "web.dom.extract", parameters: { selector: "#records" }, datasetCapture }, "capture.message");
+    socket.deliver("server.execute_action", { commandId: "capture.command", actionType: "web.dom.extract", parameters: { selector: "#records" }, lasting: false, datasetCapture }, "capture.message");
     await nextTurn();
   });
   const mapped = h.state.commands[0]?.payload;
@@ -304,6 +304,26 @@ test("a server capture grant stays beside the mapped action and never becomes mo
   if (mapped?.command !== "execute_action") throw new Error("mapped command missing");
   assert.deepEqual(mapped.datasetCapture, datasetCapture);
   assert.equal(Object.hasOwn(mapped.action.options ?? {}, "datasetCapture"), false);
+});
+
+test("whether the act can last rides beside the mapped action as Core sent it, and a command that does not say is refused unrecorded", async () => {
+  const h = harness({ session: { clientId: "client-1", token: SYNTHETIC_TOKEN } });
+  let sent: ReturnType<OpeningSocket["messages"]> = [];
+  await withOpenSession(h, async (socket) => {
+    await acceptSession(h, socket);
+    socket.deliver("server.execute_action", { commandId: "cmd-lasts", actionType: "web.dom.type", parameters: { selector: "#q", text: "2" }, lasting: true }, "m-1");
+    socket.deliver("server.execute_action", { commandId: "cmd-passes", actionType: "web.dom.click", parameters: { selector: "#add" }, lasting: false }, "m-2");
+    socket.deliver("server.execute_action", { commandId: "cmd-unsaid", actionType: "web.dom.click", parameters: { selector: "#add" } }, "m-3");
+    await nextTurn();
+    sent = socket.messages().slice(1);
+  });
+  // What Core said is kept, never decided again here from the action.
+  assert.deepEqual(h.state.commands.map(({ payload }) => payload.command === "execute_action" ? [payload.action.commandId, payload.lasting] : undefined), [["cmd-lasts", true], ["cmd-passes", false]]);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]!.type, "client.action_result");
+  assert.equal(sent[0]!.payload.commandId, "cmd-unsaid");
+  assert.equal(sent[0]!.payload.status, "failed");
+  assert.equal((sent[0]!.payload.failure as { code?: string } | undefined)?.code, "web.action.invalid_parameter");
 });
 
 // Core writes nothing to a socket before `server.session_ready` (the old
@@ -334,7 +354,7 @@ test("a project focus is never queued while offline, and goes out on the socket 
   await h.outbox.setLineage("lineage-1");
   const focus = new ProjectFocus({ send: h.session.send, connected: () => h.session.state() === "connected", chosenProject: () => "project-2" });
   await focus.chosen("project-2");
-  assert.equal((await h.store.read()).entries.length, 0, "a focus queued offline would reach a later session than the one it was for");
+  assert.equal((await h.store.entries()).length, 0, "a focus queued offline would reach a later session than the one it was for");
   let sent: ReturnType<OpeningSocket["messages"]> = [];
   await withOpenSession(h, async (socket) => {
     await acceptSession(h, socket);
@@ -348,9 +368,9 @@ test("a message sent while offline is queued under the extension's project, reco
   const h = harness({ session: { clientId: "client-1", token: SYNTHETIC_TOKEN }, context: { projectId: "project-1", recordingId: "rec-1" } });
   await h.outbox.setLineage("lineage-1");
   await h.session.send("client.recording_event", { eventId: "event-offline", eventType: "dom.click" });
-  const [entry] = (await h.store.read()).entries;
-  assert.deepEqual(entry!.binding, bound("lineage-1", "project-1", "rec-1"));
-  assert.equal(entry!.message.clientId, "client-1");
+  const [queued] = await h.store.entries();
+  assert.deepEqual(queued!.entry.binding, bound("lineage-1", "project-1", "rec-1"));
+  assert.equal(queued!.entry.message.clientId, "client-1");
   assert.equal(h.session.statusFields().queueSize, 1);
   let sent: ReturnType<OpeningSocket["messages"]> = [];
   await withOpenSession(h, async (socket) => {

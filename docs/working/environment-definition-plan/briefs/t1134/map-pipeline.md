@@ -1,0 +1,19 @@
+# Brief (worker-heavy, read-only): map the web page pipeline onto Core's environment nodes
+
+**Goal.** Environment plan phase 2: the web's capture must produce environment node trees (`EnvironmentNode`, `@fluxiq/contracts/environment-nodes`) with identity attributes; Core mints the `n…` ids (`packages/fluxiq/src/runtime/environment-nodes/identity/**`) and renders the model view (`runtime/environment-nodes/view/render.ts`); the domain's `tN` handles (`domain/src/runtime/llm-evidence/stable-handles.ts`, 45 importers), the web scorer (`domain/src/element-fingerprint/`) and the domain's own renderer go, with no second path left. The model must still get the whole page: no text or control lost. Produce a design map concrete enough to brief workers by file. EDIT NOTHING except your report.
+
+**Trees.** Downstream `C:/Users/osrs_/FluxStuff/fxwork/t1134/!FluxIQWebExtension`, Core `C:/Users/osrs_/FluxStuff/fxwork/t1134/!FluxIQ`.
+
+**Context to read.** `docs/working/environment-definition-plan.md` sections "Design" (Identity, What the model sees, What registerEnvironment compiles into) and "Phase 2"; Core `packages/fluxiq/src/framework/environments/**` (2,977 lines: register, evidence, views, targets, dispatch); Core `packages/fluxiq/src/runtime/environment-nodes/**`; `domain/src/element-fingerprint/tests/core-identity-equivalence.test.ts` (web weights as a Core declaration). Then trace in downstream as needed.
+
+**Answer, with file:line evidence:**
+1. Capture: where `apps/extension/src/content/**` builds the page snapshot, its wire shape, which fingerprint signals each element carries, and what the domain does to it before the model sees it.
+2. Handles: where `tN` is minted, and each consumer grouped by responsibility (tool rejection, plan resolution, retained-list ranges / show-more, Core's published-handle check, recording, offline reads, judge evidence, etc.). Which Core files read the `tN` spelling.
+3. The domain's renderer (`page-view`, `full-page`, `shown-page`, `present.ts`, ...): what it renders that Core's `render.ts` does not (layers, groups, page header, previews, withheld values, look-alikes, dataset rows). For each, say whether it maps to node attributes + `showToModel`, to view `context`, to Core's renderer as a neutral extension, or must stay as domain text, and why.
+4. Web scorer users: every caller of `element-fingerprint` (including `domain/src/output-nodes/**`, `domain/src/runtime/target-reacquire/**`, `apps/extension/src/content/identity/**`) and what replaces each with Core's engine.
+5. Registration: how the web domain registers into Core today (the six registrations, `bindLlmEvidenceRuntime`, `web-panel-host.ts`), and what a web `defineEnvironment` + `registerEnvironment` needs that Core's `register-environment.ts` lacks (name any gap in Core).
+6. A proposed web `EnvironmentDefinition` sketch: attributes with weight/compare/showToModel/modelFormat, idFrom, actions (with which take a node id), words.
+7. Work breakdown: 4-8 worker briefs partitioned by file (disjoint sets), each with goal, files, dependency order, risk, and tier (Opus for identity/view/simulation, Sonnet for mechanical). Owned paths are `domain/src/runtime/llm-evidence/**`, `domain/src/element-fingerprint/**`, `domain/src/recording/**`, `domain/src/runtime/offline-reads/**`, `apps/extension/src/content/**`, Core `framework/environments/**`; flag every file outside them the change needs. Estimate size (files/lines touched) per brief.
+8. Risks: what could lose text/controls or change model calls; what the eight recorded pages under `C:/Users/osrs_/FluxStuff/fxwork/recorded-evidence/t1102-phase1b/phase1b-reviewed-2026-11-28/` contain (format) and whether an existing script renders them (name it and its command).
+
+**Report** to `docs/working/environment-definition-plan/reports/t1134/map-pipeline.md` (under the downstream tree), at most ~250 lines, conclusions not dumps. End with the return contract.

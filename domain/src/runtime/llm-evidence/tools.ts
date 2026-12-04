@@ -7,6 +7,7 @@ import type { WebAutomationLlmEvidenceRuntime } from "./runtime-contract";
 import { AUTOMATION_STUDIO_ACTION_CONSEQUENCES, automationStudioEvidenceBuildScope, readAutomationStudioDatasetCaptureRecords } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../../constants";
+import { webAutomationCommandLasting } from "../../actions/action-effect";
 import { isEligibleWebSession, leasedWebSessionId } from "../web-sessions";
 import { WEB_AUTOMATION_STRUCTURE_DETECTION_CAPABILITY_ID } from "../capabilities";
 import { webDefinitionFieldAdmission } from "../definition-fields";
@@ -67,7 +68,7 @@ import { projectWebRepairCandidates } from "./target";
 import { createWebLlmRepeatedRefusals } from "./repeated-refusal";
 import { recoverable, RecoverableToolRejection, rejectionDetail, toolRejection } from "./tool-rejection";
 import { boundedIdentifier, jsonRecord } from "./untrusted-json";
-import { createWebNodeFrozenExecution, webNodeFinalGateway } from "./node-run/frozen-execution";
+import { webNodeFinalGateway } from "./node-run/final-gateway";
 import { webPressSelfChangeWatch } from "./node-run/press-effect";
 import {
   webLlmToolRejectionResultCode,
@@ -99,7 +100,6 @@ export function createWebAutomationLlmEvidenceRuntime(
   // engine, so they go out as they always did, without the check allowance
   // (`actions/check-wait.ts`).
   const passiveGateway = sessions;
-  const frozenExecution = createWebNodeFrozenExecution();
   // Which node one free look runs, read from this domain's own definitions
   // rather than named here (`./node-run/catalog.ts`).
   const observationNode = webObservationNodeId();
@@ -330,7 +330,6 @@ export function createWebAutomationLlmEvidenceRuntime(
             layers,
             held,
             choices,
-            frozenExecution,
             viewAllowance
           }));
         }
@@ -503,7 +502,8 @@ export function bindWebAutomationLlmEvidenceRuntime(fluxiq: FluxIQ): void {
       // A definition column the read only retains is left out for a client that cannot read it (`../definition-fields/admission.ts`).
       const admitted = webDefinitionFieldAdmission(command.actionType, command.parameters, session);
       if (admitted.status !== "admitted") return admitted;
-      return await fluxiq.programs.automationStudioClientGateway.executeAction(sessionId, admitted.parameters === command.parameters ? command : { ...command, parameters: admitted.parameters });
+      // Every command says whether its act can last, from this domain's effect floor (`../../actions/action-effect/command-lasting.ts`).
+      return await fluxiq.programs.automationStudioClientGateway.executeAction(sessionId, { ...command, parameters: admitted.parameters, lasting: webAutomationCommandLasting(command.actionType, admitted.parameters) });
     },
   }, webAutomationClearedWayOutsOf(fluxiq), webAutomationBuildStateSource(fluxiq)));
 }

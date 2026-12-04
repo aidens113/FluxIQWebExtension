@@ -1,4 +1,4 @@
-// Parser 1: flows joined to their newest run, newest first, at most thirty, and
+// Parser 1: every flow joined to its newest run, newest first, and
 // nothing Core sent wrongly shaped gets through.
 
 import assert from "node:assert/strict";
@@ -20,13 +20,13 @@ test("each flow is joined to its newest run by updatedAt", () => {
   assert.equal(rows[0]?.lastRun?.runId, "new");
 });
 
-test("rows are newest first by their latest activity, capped at thirty", () => {
+test("every flow is a row, newest first by its latest activity", () => {
   const ids = Array.from({ length: 32 }, (_, index) => `f${index + 1}`);
   const flows = ids.map((id, index) => flow(id, new Date(Date.UTC(2026, 8, 1, index)).toISOString()));
   const rows = automationRows({ flows, runs: [run("r", "f1", "2026-09-20T00:00:00Z")] });
-  assert.equal(rows.length, 30);
+  assert.equal(rows.length, 32);
   assert.deepEqual(rows.slice(0, 3).map((row) => row.flowId), ["f1", "f32", "f31"], "f1's run makes it newest");
-  assert.equal(rows.at(-1)?.flowId, "f4", "the two oldest drop");
+  assert.equal(rows.at(-1)?.flowId, "f2", "the oldest is last");
 });
 
 test("a flow with no run has no lastRun, and a nameless flow is still listed", () => {

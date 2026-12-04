@@ -2,9 +2,6 @@ import { AUTOMATION_STUDIO_ADAPTIVE_FAILURE_CLASSES, type AutomationStudioAdapti
 
 export const SCENARIO_SCHEMA_VERSION = "0.1" as const;
 
-/** Upper bound on pages an extract step may read, or scrolls it may make, shared by the validator and the JSON Schema. */
-export const SCENARIO_EXTRACT_MAX_PAGES = 50;
-
 export const scenarioCapabilities = [
   "navigation",
   "forms",
@@ -441,7 +438,7 @@ export type WebScenario = {
 
 const stringArray = { type: "array", items: { type: "string" } } as const;
 const kebabId = { type: "string", pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$", minLength: 1 } as const;
-const pageBound = { type: "integer", minimum: 1, maximum: SCENARIO_EXTRACT_MAX_PAGES } as const;
+const pageBound = { type: "integer", minimum: 1 } as const;
 
 /** Portable JSON Schema for editors and non-TypeScript scenario producers. */
 export const webScenarioJsonSchema = {

@@ -310,11 +310,13 @@ export class ActiveRecording {
     }
     this.deps.scriptedNavigation.cancelAll("recording_stopped");
     this.recordingState = "idle";
+    this.deps.navigation.endRecording();
     this.stoppedRecordingId = recordingId;
     this.deps.clicks.clear();
     this.activeRecordingId = undefined;
     this.deps.projects.setActiveRecordingProject(undefined);
     this.deps.onActivity("recording", "Recording stopped", `${this.events} user actions captured`, "neutral");
+    this.deps.activityLog.endRecording();
     this.deps.emitStatus();
     void this.deps.attachment.broadcast({ type: "recording", recording: false, settings: this.deps.settings() }, false);
     if (notifyServer && stopPayload) {
@@ -425,6 +427,7 @@ export class ActiveRecording {
     const recordingTabs = await this.deps.allTabs();
     this.recordingStartedAt = Date.now();
     this.recordingState = "recording";
+    this.deps.activityLog.beginRecording();
     for (const tab of recordingTabs) {
       if (tab.tabId < 0 || !tab.url || unsupportedPageForUrl(tab.url)) continue;
       this.deps.navigation.seedRecordingTab(tab.tabId, tab.url, this.recordingStartedAt);
@@ -511,6 +514,8 @@ export class ActiveRecording {
     if (this.recordingState === "recording") {
       this.deps.scriptedNavigation.cancelAll("recording_stopped");
       this.recordingState = "idle";
+      this.deps.navigation.endRecording();
+      this.deps.activityLog.endRecording();
       this.deps.clicks.clear();
       void this.deps.attachment.broadcast({ type: "recording", recording: false, settings: this.deps.settings() }, false);
     }

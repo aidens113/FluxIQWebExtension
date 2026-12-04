@@ -25,7 +25,7 @@ export type WebAutomationFactCheckCommand = { commandId: string; request: WebAut
  * check at all and belongs to the action path.
  */
 export function webAutomationFactCheckFromGatewayCommand(
-  command: ClientGatewayActionCommand & { commandId: string }
+  command: Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string }
 ): WebAutomationFactCheckCommand | WebAutomationActionRejection | undefined {
   if (command.actionType !== WEB_AUTOMATION_FACT_CHECK_ACTION_TYPE) return undefined;
   const request = webAutomationFactCheckRequestValue(command.parameters);

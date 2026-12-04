@@ -1,0 +1,79 @@
+{
+  "entries": {
+    "packages/fluxiq/src/components/automation/timing/max-declared-attempts.ts": {
+      "AUTOMATION_STUDIO_MAX_DECLARED_NODE_ATTEMPTS": {
+        "class": "safety",
+        "reason": "the most attempts one step may declare (the first and 100 retries, the retries setting's own maximum): refused in plain words where a Flow is saved, imported, patched or authored by a model (flows/executable/validation/retry.ts), and held at every read (engine/automation/retry-policy.ts, composite/boundary.ts), so a declaration costs a run the same whatever it asks; far above the user's first attempt plus 3 retries"
+      }
+    },
+    "packages/fluxiq/src/components/automation/timing/retry.ts": {
+      "minimum": {
+        "class": "numeric",
+        "reason": "a Retry node's attempts are at least one"
+      },
+      "maximum": {
+        "class": "safety",
+        "reason": "AUTOMATION_STUDIO_MAX_DECLARED_NODE_ATTEMPTS on the Retry node's attempts parameter: an editor or a generated plan past it is refused"
+      }
+    },
+    "packages/fluxiq/src/engine/automation/progress/max-steps-without-progress.ts": {
+      "AUTOMATION_STUDIO_MAX_STEPS_WITHOUT_PROGRESS": {
+        "class": "rule",
+        "reason": "user, 2026-10-02: \"if it keeps looping back to the same step and not progressing ENOUGH TIMES, it should count as failed\". Steps in a row a run may take with no progress (engine/automation/progress/frame-progress.ts: a node's first success, a list item not reached before and that item's steps, a new row, a state a loop had not been in) before the run stops on a step the Flow's repair takes up; any of them starts it again, so no length of Flow, list or loop that gets somewhere is cut, a retry is not one of these steps, and a pass or a reset list mints none. Moved from iteration-allowance.ts"
+      }
+    },
+    "packages/fluxiq/src/engine/automation/progress/digest.ts": {
+      "DIGEST_CHARACTERS": {
+        "class": "numeric",
+        "reason": "characters kept of a SHA-256 digest (132 bits) that stands for a stored row or a seen state, for equality alone; no data is cut"
+      },
+      "HASHED_AT_ONCE": {
+        "class": "numeric",
+        "reason": "characters gathered before they are handed to the hash; the whole value is hashed"
+      }
+    },
+    "packages/fluxiq/src/engine/automation/repeat-progress/no-progress.ts": {
+      "AUTOMATION_STUDIO_REPEAT_NO_PROGRESS_LIMIT": {
+        "class": "rule",
+        "reason": "user, 2026-10-02: \"if it keeps looping back to the same step and not progressing ENOUGH TIMES, it should count as failed\". Passes in a row of one do-while that stored no row the loop had not stored and reached no state it had not been in, across every entry of the loop on the same item, before its step fails repeat.no_progress (engine/automation/progress/): a revisited state and a pass nothing can be seen of are no progress, so the loop always ends where no purse and no model sees it. Progress resets it, no count of passes that get somewhere ends a loop, and the failure hands the Flow to repair (framework/automation-service/tests/no-progress-repair.test.ts). The build's test shares the tracker and the number (runtime/llm/node-tools/replay/span.ts)"
+      }
+    },
+    "packages/fluxiq/src/engine/automation/state-routing/progress-guard.ts": {
+      "AUTOMATION_STUDIO_STATE_ROUTE_RETURN_LIMIT": {
+        "class": "rule",
+        "reason": "user, 2026-10-02: \"if it keeps looping back to the same step and not progressing ENOUGH TIMES, it should count as failed\". Returns in a row to one node, or by a handler to one checkpoint (step-loop/lifecycle/route-guard.ts), with no progress in between (engine/automation/progress/: never a raw pass of a loop) before the step fails; progress resets it, and the failure hands the Flow to repair and does not end the task (framework/automation-service/tests/no-progress-repair.test.ts)"
+      }
+    },
+    "packages/fluxiq/src/engine/automation/defensive/retry-wait.ts": {
+      "AUTOMATION_STUDIO_MAX_NODE_RETRY_WAIT_MS": {
+        "class": "timing",
+        "reason": "the waiting at one arrival at one node past which its waits stop growing and the last one repeats, sized for the user's three retries and scaled with the node's own attempts; no attempt is made without a wait and none is taken away"
+      },
+      "ALLOWANCES_SIZED_FOR_RETRIES": {
+        "class": "rule",
+        "reason": "3 retries after the first attempt (user, 2026-10-07: first attempt plus 3 retries), which the allowance above is sized for and scaled from"
+      }
+    },
+    "packages/fluxiq/src/engine/index.ts": {
+      "maxSteps": {
+        "class": "safety",
+        "reason": "a caller's own maxSteps of the small state engine's runFlow helper, or the steps left since a node it had not run; no product code calls it (Flow runs go through engine/automation)"
+      },
+      "RUN_FLOW_STEPS_WITHOUT_A_NEW_NODE": {
+        "class": "safety",
+        "reason": "hang guard of the same helper, which spins without yielding on a cyclic flow: steps in a row that only go round nodes already run; a Flow of any length runs whole"
+      }
+    },
+    "packages/fluxiq/src/engine/automation/progress/max-unseen-passes.ts": {
+      "AUTOMATION_STUDIO_MAX_UNSEEN_PASSES": {
+        "class": "safety",
+        "reason": "passes of one loop, over every entry, that an author's own most may ask for where no state is seen and no new row is stored; past it such a pass is no progress and three in a row fail the step for repair, so the number is taken as asked for up to it. A loop that stores a new row or reaches a new state is never counted"
+      }
+    }
+  },
+  "removed": {
+    "packages/fluxiq/src/engine/automation/iteration-allowance.ts": [
+      "AUTOMATION_STUDIO_MAX_STEPS_WITHOUT_PROGRESS"
+    ]
+  }
+}

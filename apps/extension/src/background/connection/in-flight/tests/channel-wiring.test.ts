@@ -16,7 +16,6 @@ import type {
   ClientGatewayServerMessage,
   FluxIQSession,
   FluxIQSettings,
-  JsonObject,
   ServerCommandPayload
 } from "../../../../shared/protocol";
 import type { ActivePage } from "../../active-page";
@@ -90,13 +89,13 @@ function harness(area: ClientGatewayStorageArea, queued: readonly ClientGatewayA
 
 const press: BrowserActionCommand = { commandId: "cmd-press", actionType: "web.dom.click", selector: "#add" };
 
-/** The command as the reconciliation is told of it: its id, action type and parameters. */
+/** The command as the reconciliation is told of it: its id, action type and whether its act can last, as Core sent it. */
 function begun(action: BrowserActionCommand) {
-  return { commandId: action.commandId, actionType: action.actionType, parameters: action.options as JsonObject | undefined };
+  return { commandId: action.commandId, actionType: action.actionType, lasting: true };
 }
 
 function execute(action: BrowserActionCommand): ServerCommandPayload {
-  return { command: "execute_action", action } as ServerCommandPayload;
+  return { command: "execute_action", action, lasting: true };
 }
 
 type ResultReply = { sendActionResult(result: BrowserActionResult, tabId?: number, frameId?: number): Promise<void> };

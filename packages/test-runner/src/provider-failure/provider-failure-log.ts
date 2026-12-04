@@ -1,9 +1,6 @@
 import { assertNoSensitiveText, redactText } from "@fluxiq-web-extension/test-evidence";
 import { providerFailureRecord, type ProviderFailureObservation, type ProviderFailureRecord, type ProviderFailureRequestBounds } from "./provider-failure-record.js";
 
-/** The most failures one run keeps. A run is capped at 48 provider calls; a run that fails more than this has said what it had to say. */
-export const PROVIDER_FAILURE_LOG_MAX_RECORDS = 20;
-
 /** What stands in for a record whose body could not be made safe to keep. */
 export type WithheldProviderFailure = Readonly<{ at: string; route: string; httpStatus: number; withheld: "redaction_failed" }>;
 
@@ -55,7 +52,6 @@ export class ProviderFailureLog {
   private readonly bounds: ProviderFailureRequestBounds | null;
   private readonly now: () => Date;
   private readonly redact: (value: string) => string;
-  private overflowed = 0;
 
   constructor(options: ProviderFailureLogOptions) {
     this.secrets = options.secrets.filter(secret => secret.length > 0);
@@ -69,16 +65,8 @@ export class ProviderFailureLog {
     return this.records.length;
   }
 
-  /** How many failures were dropped for exceeding the cap, so a truncated log says it is truncated. */
-  get dropped(): number {
-    return this.overflowed;
-  }
-
+  /** Keeps every failure the run has; the log lives as long as the run and is written when it ends. */
   record(observation: ProviderFailureObservation): void {
-    if (this.records.length >= PROVIDER_FAILURE_LOG_MAX_RECORDS) {
-      this.overflowed += 1;
-      return;
-    }
     const at = this.now().toISOString();
     try {
       const entry = providerFailureRecord(observation, this.bounds, this.redact, at);

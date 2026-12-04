@@ -18,8 +18,25 @@ test("a named run is stopped directly through the client", async () => {
 test("with no run named, every running run is stopped", async () => {
   const { client, calls } = fakeClient({ running: ["run-a", "run-b"] });
   const reply = await stopRun({ projectId: "p" }, client);
-  assert.deepEqual(calls, [["listRuns", { state: "running", limit: 25 }], ["stop", "run-a", reason], ["stop", "run-b", reason]]);
+  assert.deepEqual(calls, [["listRuns", { state: "running" }], ["stop", "run-a", reason], ["stop", "run-b", reason], ["listRuns", { state: "running" }]]);
   assert.deepEqual(reply, { ok: true, payload: { stopped: ["run-a", "run-b"], cancellationRequested: true } });
+});
+
+test("Stop reaches every running run, past one page of them, and one that started meanwhile", async () => {
+  const running = Array.from({ length: 130 }, (_unused, index) => `run-${index}`);
+  const { client, calls } = fakeClient({ running, pageSize: 50, startedDuring: { 3: "run-new" } });
+  const reply = await stopRun({}, client);
+  assert.deepEqual(reply, { ok: true, payload: { stopped: [...running, "run-new"], cancellationRequested: true } });
+  assert.equal(calls.filter(([name]) => name === "stop").length, 131, "each run is stopped once");
+});
+
+test("a listing that gives a cursor already followed ends rather than going round", async () => {
+  const { client, calls } = fakeClient();
+  const looping = { ...client, listRuns: async (query: { cursor?: string }) => {
+    calls.push(["listRuns", query]);
+    return { runs: [{ runId: "run-a" }], nextCursor: "same" };
+  } };
+  assert.deepEqual(await stopRun({}, looping), { ok: true, payload: { stopped: ["run-a"], cancellationRequested: true } });
 });
 
 test("with nothing running, Stop says it requested no cancellation", async () => {

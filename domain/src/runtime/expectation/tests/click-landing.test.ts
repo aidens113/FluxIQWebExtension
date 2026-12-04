@@ -8,9 +8,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
 import { createWebAutomationRecordingEvent } from "../../../client";
-import { webAutomationClickLandingExpectation } from "../click-landing";
+import { webAutomationClickLandings } from "../click-landing";
 
-type Step = Parameters<typeof webAutomationClickLandingExpectation>[0];
+type Step = Parameters<typeof webAutomationClickLandings>[0][number];
+
+/** A click's claim, read from a recording that begins at the click: the click, then the entries after it. */
+function webAutomationClickLandingExpectation(click: Step, following: readonly Step[]) {
+  return webAutomationClickLandings([click, ...following])(0);
+}
 
 const SIGN_IN = "https://example.test/scenarios/auth-gate/sign-in";
 const ACCOUNT = "https://example.test/scenarios/auth-gate/account";
@@ -141,4 +146,34 @@ test("a click's action entry is named by its stored event id alone", () => {
   assert.equal(webAutomationClickLandingExpectation(storedClick(), [landing(ACCOUNT, signIn.eventId)]), undefined, "an entry with no stored id");
   assert.equal(webAutomationClickLandingExpectation(storedClick(" "), [landing(ACCOUNT, " ")]), undefined, "a blank id names nothing");
   assert.equal(webAutomationClickLandingExpectation(storedClick(signIn.eventId, { sequence: 3 }), [navigation(ACCOUNT, { transition: "explained", explainedBy: 3, sourceId: "tab:7" })]), undefined, "a landing with no event id names no entry by sequence and tab");
+});
+
+// One recording, many clicks: every claim comes from the one walk of its entries, asked for by each click's place.
+
+test("each click in one recording claims its own landing, wherever it stands in the recording", () => {
+  const first = click(1, 100);
+  const second = click(2, 900, { url: ACCOUNT });
+  const landings = webAutomationClickLandings([first.step, landing(ACCOUNT, first.eventId), second.step, landing("https://example.test/scenarios/auth-gate/settings", second.eventId), click(4, 950, { url: ACCOUNT }).step]);
+  assert.deepEqual(landings(0), urlClaim("/scenarios/auth-gate/account"));
+  assert.deepEqual(landings(2), urlClaim("/scenarios/auth-gate/settings"));
+  assert.equal(landings(4), undefined, "a click no landing names");
+  assert.equal(landings(9), undefined, "a place the recording does not hold");
+});
+
+test("a landing recorded before the click is not where the click led", () => {
+  const signIn = click(3, 900);
+  assert.equal(webAutomationClickLandings([landing(ACCOUNT, signIn.eventId), signIn.step])(1), undefined);
+  const stored = webAutomationClickLandings([landing(ACCOUNT, signIn.eventId), storedClick(signIn.eventId), landing("https://example.test/scenarios/auth-gate/settings", signIn.eventId)]);
+  assert.deepEqual(stored(1), urlClaim("/scenarios/auth-gate/settings"), "the landing after it still is");
+});
+
+test("a landing with no event id is the nearest preceding click's, read from either click's place", () => {
+  const earlier = click(3, 900, { sourceId: "tab:7:frame:0" });
+  const nearer = click(3, 950, { sourceId: "tab:7:frame:0" });
+  const byTab = navigation(ACCOUNT, { transition: "explained", explainedBy: 3, sourceId: "tab:7" });
+  const landings = webAutomationClickLandings([earlier.step, nearer.step, byTab]);
+  assert.equal(landings(0), undefined);
+  assert.deepEqual(landings(1), urlClaim("/scenarios/auth-gate/account"));
+  const redirected = webAutomationClickLandings([earlier.step, navigation("https://example.test/scenarios/auth-gate/checking", { transition: "explained", explainedBy: 3, sourceId: "tab:7" }), landing(ACCOUNT, earlier.eventId), nearer.step]);
+  assert.deepEqual(redirected(0), urlClaim("/scenarios/auth-gate/account"), "of a landing by sequence and a later one by event id, the later one is where the page settled");
 });

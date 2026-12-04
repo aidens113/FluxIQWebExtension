@@ -94,7 +94,9 @@ export async function awaitFinalizedRecording(
   const timeoutMs = wait.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const intervalMs = wait.intervalMs ?? DEFAULT_INTERVAL_MS;
   const startedAt = now();
-  const deadline = startedAt + timeoutMs;
+  // The bound is how long the recording may go with no new entry, not how long it may take: Core appending entries is it still being written.
+  let deadline = startedAt + timeoutMs;
+  let lastCount: number | undefined;
   let polls = 0;
   let firstEntryCount: number | undefined;
   let observed: RecordingObservation | undefined;
@@ -104,6 +106,8 @@ export async function awaitFinalizedRecording(
     observed = await readRecording(control, input, bounds);
     polls += 1;
     if (firstEntryCount === undefined) firstEntryCount = observed.entryCount;
+    if (lastCount !== undefined && observed.entryCount !== lastCount) deadline = now() + timeoutMs;
+    lastCount = observed.entryCount;
     if (observed.endedAt !== undefined) {
       finishedReads += 1;
       // Two consecutive finished reads at the same count: the signal says the

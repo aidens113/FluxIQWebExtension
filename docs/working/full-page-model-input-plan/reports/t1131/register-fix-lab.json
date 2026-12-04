@@ -1,0 +1,162 @@
+{
+  "removed": {
+    "packages/test-contracts/src/authored-flow/graph.ts": [
+      "AUTHORED_FLOW_GRAPH_BOUNDS.controlNodes",
+      "AUTHORED_FLOW_GRAPH_BOUNDS.edges"
+    ],
+    "packages/test-contracts/src/llm.ts": [
+      "DEFAULT_LLM_LAB_BUDGET.maxOutputTokens",
+      "DEFAULT_LLM_LAB_BUDGET.maxInputTokens"
+    ],
+    "packages/test-contracts/src/scenario.ts": [
+      "SCENARIO_EXTRACT_MAX_PAGES"
+    ],
+    "packages/test-runner/src/attempt-lane/live/attempt-person.ts": [
+      "limit"
+    ],
+    "packages/test-runner/src/browser-evidence.ts": [
+      "maxBytes",
+      "maxScreenshots"
+    ],
+    "packages/test-runner/src/demo-llm-create-ui/limits.ts": [
+      "EVIDENCE_GUIDED_CREATION_LIMITS.maxTotalTokensPerRun",
+      "EVIDENCE_GUIDED_CREATION_LIMITS.runDeadlineSeconds",
+      "FIRST_LIVE_CREATION_LIMITS.maxCalls",
+      "FIRST_LIVE_CREATION_LIMITS.maxInputTokens",
+      "FIRST_LIVE_CREATION_LIMITS.maxOutputTokens",
+      "FIRST_LIVE_CREATION_LIMITS.maxTotalTokens"
+    ],
+    "packages/test-runner/src/demo-llm-live.ts": [
+      "maxInputTokens",
+      "maxOutputTokens",
+      "maxTotalTokensPerRequest"
+    ],
+    "packages/test-runner/src/demo-workspace/diagnosis-lanes.ts": [
+      "limit"
+    ],
+    "packages/test-runner/src/evidence-policy/effective-evidence-policy.ts": [
+      "MAX_BYTES",
+      "MAX_SCREENSHOTS"
+    ],
+    "packages/test-runner/src/existing-fluxiq-control.ts": [
+      "limit"
+    ],
+    "packages/test-runner/src/existing-fluxiq-control/adaptation-evidence-loop.ts": [
+      "CORE_MAX_BUILD_ROUNDS",
+      "MAX_EVIDENCE_BYTES",
+      "MAX_EVIDENCE_LOOP_STEPS",
+      "MAX_EVIDENCE_LOOP_TRACE_ROWS"
+    ],
+    "packages/test-runner/src/existing-fluxiq-control/publishable-step-value.ts": [
+      "MAX_STEP_LIST_ENTRIES"
+    ],
+    "packages/test-runner/src/extension-chat-check/prove/approved-client/model-probe.ts": [
+      "limit"
+    ],
+    "packages/test-runner/src/extension-chat-check/thread-reader.ts": [
+      "limit"
+    ],
+    "packages/test-runner/src/flow-lane/creation/chat/chat-thread.ts": [
+      "MAX_PAGES"
+    ],
+    "packages/test-runner/src/flow-lane/creation/permission-point.ts": [
+      "MAX_PAGES"
+    ],
+    "packages/test-runner/src/flow-lane/flow-action-types.ts": [
+      "limit"
+    ],
+    "packages/test-runner/src/flow-lane/flow-state/read-flow-state.ts": [
+      "limit"
+    ],
+    "packages/test-runner/src/flow-lane/run-datasets.ts": [
+      "MAX_DATASET_PAGES"
+    ],
+    "packages/test-runner/src/interactive-session.ts": [
+      "MAX_ACTIONS"
+    ],
+    "packages/test-runner/src/live-llm/exploration-record.ts": [
+      "MAX_LISTED"
+    ],
+    "packages/test-runner/src/person-simulation/asks.ts": [
+      "MAX_PAGES"
+    ],
+    "packages/test-runner/src/provider-failure/provider-failure-log.ts": [
+      "PROVIDER_FAILURE_LOG_MAX_RECORDS"
+    ],
+    "packages/test-runner/src/run-expectations/extension-recording-log.ts": [
+      "MAX_PAGES"
+    ],
+    "packages/test-runner/src/run-lifecycle/pair-extension.ts": [
+      "COLD_RECONNECT_LIMIT"
+    ],
+    "packages/test-runner/src/run-manifest/repository-changes.ts": [
+      "REPOSITORY_CHANGES_MAX"
+    ],
+    "packages/test-runner/src/run-scenario/chat-build/chat-entry.ts": [
+      "limit"
+    ],
+    "packages/test-runner/src/run-scenario/decision-trace/publishable-tree.ts": [
+      "MAX_LIST_ENTRIES",
+      "MAX_STEP_ROWS"
+    ],
+    "packages/test-runner/src/run-scenario/decision-trace/read-decision-trace.ts": [
+      "DECISION_TRACE_MAX_ADAPTATIONS_PER_FLOW",
+      "DECISION_TRACE_MAX_FLOWS",
+      "DECISION_TRACE_MAX_RUNS_PER_FLOW"
+    ],
+    "packages/test-runner/src/run-scenario/extension-start-trace/extension-start-trace.ts": [
+      "MAX_ENTRIES"
+    ],
+    "packages/test-runner/src/run-scenario/ui-review/schedule.ts": [
+      "DEFAULT_MAX_MOMENTS"
+    ],
+    "packages/test-runner/src/run-scenario/window-capture/run-screenshot-adapter.ts": [
+      "MAX_LOGGED_REASONS"
+    ],
+    "packages/test-runner/src/ui-e2e/journeys/status-shots.ts": [
+      "STATUS_SHOT_LIMIT"
+    ],
+    "packages/test-runner/src/web-flow-exploration.ts": [
+      "DEFAULT_MAX_PAGES",
+      "maxAdditionalPages"
+    ]
+  },
+  "entries": {
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/company-website-apprentices.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/company-website-saturday-certificate.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/crossborder-marketplace-free-hubs-under-ten.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/local-classifieds-save-dining-tables.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      }
+    },
+    "packages/test-runner/src/attempt-lane/scripted-model/scripts/professional-network-accept-messaged-invitations.ts": {
+      "MOST_DECISIONS": {
+        "class": "threshold",
+        "reason": "length of a scripted fake model's decision script in provider-free tests; a run that asks for more fails the test; the product counts nothing"
+      }
+    },
+    "packages/test-contracts/src/llm.ts": {
+      "LLM_MODEL_MAX_OUTPUT_TOKENS": {
+        "class": "wire",
+        "reason": "the model's own maximum reply, mirrored from Core's AUTOMATION_STUDIO_ANTHROPIC_MODEL_LIMITS (128,000 for every configured Claude model) and pinned to it by the runner's plan test; the default reply allowance, not a Lab cap: the dollar purse bounds spending"
+      }
+    }
+  }
+}
