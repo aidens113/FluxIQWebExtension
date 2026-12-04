@@ -1,7 +1,7 @@
 // The extension's reconciliation (plan B3, Core C8): Core's
-// `ClientGatewayCommandReconciliation` with this domain's facts -- which acts
-// commit, what an interrupted command is, and what a late copy of a command
-// answered `not_seen` is refused with -- over the browser's session storage,
+// `ClientGatewayCommandReconciliation` with this domain's facts -- what an
+// interrupted command is, and what a late copy of a command answered
+// `not_seen` is refused with -- over the browser's session storage,
 // under the keys earlier builds used. Core's own tests cover the mechanics;
 // these rows cover what the web domain decides.
 //
@@ -27,10 +27,10 @@ function worker(area: ClientGatewayStorageArea) {
   return { reconciliation, store: new ClientGatewayInFlightRecordStore(area), sent };
 }
 
-const press = { commandId: "cmd-press", actionType: "web.dom.click", parameters: {} };
-const typing = { commandId: "cmd-type", actionType: "web.dom.type", parameters: { text: "2" } };
+const press = { commandId: "cmd-press", actionType: "web.dom.click", parameters: {}, lasting: true };
+const typing = { commandId: "cmd-type", actionType: "web.dom.type", parameters: { text: "2" }, lasting: false };
 
-test("a press is recorded as committing, under the key earlier builds used, with the tab and document it went to", async () => {
+test("a press Core sent as lasting is recorded so, under the key earlier builds used, with the tab and document it went to", async () => {
   const area = clientGatewayMemoryArea();
   const w = worker(area);
   await w.reconciliation.begin(press, { tabId: 7 });
@@ -40,17 +40,17 @@ test("a press is recorded as committing, under the key earlier builds used, with
   assert.deepEqual(items["fluxiq.commandSeen.cmd-press"], { at: 500 }, "and the id is remembered as received");
 });
 
-test("a typing that submits commits, one that does not sets a state, and the typed value is never kept", async () => {
+test("whether an act can last is recorded as the command said it, never decided again from the action, and the typed value is never kept", async () => {
   const w = worker(clientGatewayMemoryArea());
-  await w.reconciliation.begin({ ...typing, commandId: "cmd-submit", parameters: { text: "typed-value", submit: true } });
-  await w.reconciliation.begin({ ...typing, parameters: { text: "typed-value" } });
+  await w.reconciliation.begin({ ...typing, commandId: "cmd-submit", parameters: { text: "typed-value", submit: true }, lasting: true });
+  await w.reconciliation.begin({ ...typing, parameters: { text: "typed-value", submit: true } });
   const byId = new Map((await w.store.all()).map((record) => [record.commandId, record]));
   assert.equal(byId.get("cmd-submit")?.committing, true);
   assert.equal(byId.get("cmd-type")?.committing, false);
   assert.doesNotMatch(JSON.stringify([...byId.values()]), /typed-value/u);
 });
 
-test("after a restart, a lost press is reported unknown and a lost typing a failure that did nothing", async () => {
+test("after a restart, a lost press and a lost typing are both reported unknown: what they did is never guessed", async () => {
   const area = clientGatewayMemoryArea();
   const before = worker(area);
   await before.reconciliation.begin(press, { tabId: 7 });
@@ -59,13 +59,14 @@ test("after a restart, a lost press is reported unknown and a lost typing a fail
   assert.equal(await after.reconciliation.reportLeftovers(), 2);
   const byId = new Map(after.sent.map((result) => [result.commandId, result]));
   const lostPress = byId.get("cmd-press");
-  assert.equal(lostPress?.status, "unknown", "a committing act is an uncertain outcome, never a failure that did nothing");
+  assert.equal(lostPress?.status, "unknown", "a lasting act is an uncertain outcome, never a failure that did nothing");
   assert.equal(lostPress?.failure?.effect, "ambiguous");
   assert.deepEqual({ status: lostPress?.payload?.status, effect: lostPress?.payload?.effect }, { status: "interrupted", effect: "unknown" });
   assert.doesNotMatch(JSON.stringify(lostPress), /tabId|documentId/u, "the report names nothing about the page");
   const lostType = byId.get("cmd-type");
-  assert.equal(lostType?.status, "failed");
-  assert.equal(lostType?.failure?.effect, "unacted");
+  assert.equal(lostType?.status, "unknown", "an act that cannot last is uncertain too: Core settles it by looking");
+  assert.equal(lostType?.failure?.effect, "ambiguous");
+  assert.equal(lostType?.failure?.retryable, false);
   assert.deepEqual(await after.store.all(), []);
 });
 

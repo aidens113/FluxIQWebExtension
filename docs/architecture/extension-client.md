@@ -487,9 +487,17 @@ one key per command, never a value the action carries -- and clears it once the
 result is sent or queued. The bookkeeping is Core's
 `ClientGatewayCommandReconciliation` (`@fluxiq/client-gateway-websocket`), the
 client half of Core's C8; `background/connection/in-flight/web-reconciliation.ts`
-hands it the session area and this domain's facts. `committing` is the
-domain's rule (`webAutomationActionCommits`): a press, a key press, a dialog
-answer, or typing that submits. The record names its tab when the command is
+hands it the session area and this domain's facts. `committing` is whether the
+act can last, as the command said it: every `server.execute_action` carries
+`lasting` (`ClientGatewayActionCommand.lasting`), `GatewaySession` hands it to
+the channel beside the mapped action, and the extension decides nothing about it
+from a rule of its own. A command without a boolean `lasting` is answered
+`failed` with `web.action.invalid_parameter` before it is recorded or reaches a
+page (`webAutomationLastingMissingRejection`). The domain's dispatcher sends it
+on every command from its effect floor (`webAutomationCommandLasting`,
+`domain/src/actions/action-effect/`): a press, a key press, a dialog answer,
+typing that submits, a download, a tab or a Next page can last; anything else
+cannot. The record names its tab when the command is
 accepted and is refined with the tab and Chrome's `documentId` just before
 `executeAction` reaches the page (`noteDispatch`, `runtime/action-runner.ts`).
 
@@ -498,9 +506,14 @@ accepted and is refined with the tab and Chrome's `documentId` just before
   command an earlier worker lost. It is sent as `client.action_result` built by
   `webAutomationInterruptedActionResult`: its payload says
   `status: "interrupted", effect: "unknown"`, and its wire status is `unknown`
-  with an `ambiguous` record for a committing act, or `failed` with an
-  `unacted`, retryable record for any other act. A missing acknowledgement is
-  never "did not happen". The record is then cleared.
+  with a `web.action.unknown`, `ambiguous`, not retryable record, whether the
+  act can last or not. A missing acknowledgement is never "did not happen", and
+  that an act cannot last says what a second one would cost, never what the
+  first one did: Core settles it by looking at the page after it and makes it
+  again only when the look shows it did nothing. The domain's output dispatcher
+  restates an `interrupted` payload the same way
+  (`webAutomationInterruptedDispatchReading`); it settles nothing itself. The
+  record is then cleared.
 - **A repeated command id.** An `execute_action` whose id this worker already
   has an answer for is answered with it and never reaches the page: nothing
   while the command is still running (its own result answers), the result

@@ -357,12 +357,12 @@ export class ServerCommandChannel {
         }
         return;
       }
-      // The record names the command, whether it commits (decided from its
-      // options, which are never kept) and the tab it is meant for.
+      // The record names the command, whether its act can last (as the
+      // command said it; its options are never kept) and the tab it is meant for.
       const tabId = this.deps.page.tabId();
       try {
         await this.reconciliation.begin(
-          { commandId, actionType: payload.action.actionType, parameters: payload.action.options as JsonObject | undefined, sessionId: commandSession },
+          { commandId, actionType: payload.action.actionType, lasting: payload.lasting, sessionId: commandSession },
           tabId === undefined ? undefined : { tabId }
         );
       } catch (error) {

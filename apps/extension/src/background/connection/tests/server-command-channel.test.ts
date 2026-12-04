@@ -661,7 +661,7 @@ test("a thrown action releases private capture and progress listeners", async (t
       throw new Error("synthetic action failure");
     }
   });
-  await assert.rejects(h.channel.handleCommand({ command: "execute_action", action: { commandId: "command.one", actionType: "web.dom.extract", selector: "#records" }, datasetCapture: { version: 1, datasetId: "command.one", sourceKey: "command.one", chunkBytes: 65_536, required: true } }, "message.one"), /synthetic action failure/u);
+  await assert.rejects(h.channel.handleCommand({ command: "execute_action", action: { commandId: "command.one", actionType: "web.dom.extract", selector: "#records" }, lasting: false, datasetCapture: { version: 1, datasetId: "command.one", sourceKey: "command.one", chunkBytes: 65_536, required: true } }, "message.one"), /synthetic action failure/u);
   assert.equal(listeners.size, 0);
   assert.equal(released, 1);
 });

@@ -5,6 +5,7 @@ import type { JsonObject } from "fluxiq/core";
 import { automationStudioEvidenceBuildScope, automationStudioDatasetCaptureData, readAutomationStudioDatasetCaptureRecords } from "fluxiq/automation";
 import { ClientGatewayCommandContext, ClientGatewayRequiredCommandContext } from "fluxiq/client-gateway";
 import { webAutomationClearedCheckWaitValue } from "../actions/cleared-check-wait";
+import { webAutomationCommandLasting } from "../actions/action-effect";
 import { webAutomationClearedLayersValue } from "../actions/cleared-layers";
 import { webAutomationHumannessRecordValue } from "../actions/humanness-record";
 import { webAutomationObstructionValue } from "../actions/obstruction";
@@ -38,9 +39,11 @@ export async function dispatchWebAutomationOutput(
   const payload = admitted.parameters;
   try {
     const target = outputTargetFromPayload(payload);
-    const command: { actionType: string; parameters: JsonObject; target?: JsonObject; timeoutMs?: number; metadata?: JsonObject } = {
+    // Every command says whether its act can last, from this domain's effect floor (`../actions/action-effect/command-lasting.ts`).
+    const command: { actionType: string; parameters: JsonObject; lasting: boolean; target?: JsonObject; timeoutMs?: number; metadata?: JsonObject } = {
       actionType: request.outputId,
-      parameters: payload
+      parameters: payload,
+      lasting: webAutomationCommandLasting(request.outputId, payload)
     };
     if (webAutomationReadRequiresCapture(request.outputId)) command.metadata = { datasetCaptureRequired: true };
     if (target) command.target = target;
@@ -59,10 +62,10 @@ export async function dispatchWebAutomationOutput(
     const settled = durable ? durable.result : await fluxiq.programs.automationStudioClientGateway.executeAction(sessionId, command);
     const result = settled.payload === undefined ? settled : { ...settled, payload: webAutomationCanonicalCapturePayload(settled.payload) };
     // A command the browser lost in flight answers `interrupted` in its payload
-    // (plan B3). Its status and record are decided again here from the command
-    // this dispatch sent: a committing act is `unknown` and uncertain, any
-    // other act a failure that did nothing (`client/interrupted-action/`).
-    const interrupted = webAutomationInterruptedDispatchReading(request.outputId, payload, result.payload);
+    // (plan B3). It is restated in this domain's words as `unknown` and
+    // uncertain, whatever the act: what it did is settled by Core looking at the
+    // page, never here (`client/interrupted-action/`).
+    const interrupted = webAutomationInterruptedDispatchReading(result.payload);
     const status = interrupted?.status ?? result.status;
     const reportedFailure = interrupted?.failure ?? result.failure;
     // Keep the existing invalid-original fallback path visible to the adapter;

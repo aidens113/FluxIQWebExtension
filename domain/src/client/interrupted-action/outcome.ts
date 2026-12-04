@@ -6,44 +6,35 @@
 // The wire's status vocabulary has no `interrupted` (Core
 // `ClientGatewayActionResult`, whose durable ledger refuses any other word), so
 // the browser's own account rides in the payload -- `status: "interrupted"`,
-// `effect: "unknown"` -- and the wire status says what Core must do with it:
+// `effect: "unknown"` -- and the wire status says what Core must do with it.
 //
-//  - **A committing act** answers `unknown` with `web.action.unknown`, effect
-//    `ambiguous`: Core holds it as uncertain and runs the effect check before
-//    any retry, route or alternative. It is never made again blindly.
-//  - **Every other act** answers `failed` with `web.transport.transient`,
-//    effect `unacted`: it sets a state rather than commits one, so making it
-//    again under the first attempt and three retries cannot do anything twice.
+// One rule, whether the act can last or not: it answers `unknown` with
+// `web.action.unknown`, effect `ambiguous`. That an act cannot last says what a
+// second one would cost, never what the first one did. Core settles it by
+// looking at the page after it, and makes it again only when the look shows it
+// did nothing; one that can last and whose effect stays unknown is never made
+// again. Nothing in this domain settles it a second way.
 //
-// The same outcome is built in the extension, from the record it kept, and in
-// the domain's output dispatcher, from the command it sent
-// (`io/gateway-output-dispatcher.ts`), so the dispatcher's answer is the one
-// Core acts on even if the two ever disagreed.
+// The same outcome is built in the extension, for a command its worker lost
+// (`./result.ts`), and in the domain's output dispatcher, for a result whose
+// payload says `interrupted` (`./dispatch-reading.ts`).
 
 import type { AutomationStudioFailureRecord } from "fluxiq/automation";
 import { WEB_AUTOMATION_FAILURE_CODES, webAutomationFailureRecord } from "../../runtime/failure";
 
-/** The wire status, record and words for an interrupted command. */
+/** The wire status, record and words for an interrupted or never-received command. */
 export type WebAutomationInterruptedOutcome = {
   status: "unknown" | "failed";
   failure: AutomationStudioFailureRecord;
   message: string;
 };
 
-export function webAutomationInterruptedOutcome(committing: boolean): WebAutomationInterruptedOutcome {
+export function webAutomationInterruptedOutcome(): WebAutomationInterruptedOutcome {
   const expected = "an answer from the browser for this action";
-  if (committing) {
-    const actual = "the browser was interrupted while the action was in flight, so whether it took effect is unknown";
-    return {
-      status: "unknown",
-      failure: { ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNKNOWN, { expected, actual }), effect: "ambiguous" },
-      message: "The browser was interrupted while this action was in flight; whether it took effect is unknown, so it was not made again."
-    };
-  }
-  const actual = "the browser was interrupted while the action was in flight";
+  const actual = "the browser was interrupted while the action was in flight, so whether it took effect is unknown";
   return {
-    status: "failed",
-    failure: { ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.TRANSPORT_TRANSIENT, { expected, actual }), effect: "unacted" },
-    message: "The browser was interrupted while this action was in flight; it changes nothing that lasts, so it may be made again."
+    status: "unknown",
+    failure: { ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNKNOWN, { expected, actual }), effect: "ambiguous" },
+    message: "The browser was interrupted while this action was in flight; whether it took effect is unknown, so it is not made again unless the page shows it did nothing."
   };
 }

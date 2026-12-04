@@ -108,7 +108,7 @@ function press(commandId: string): BrowserActionCommand {
 }
 
 function execute(action: BrowserActionCommand, leased?: unknown): ServerCommandPayload {
-  return (leased === undefined ? { command: "execute_action", action } : { command: "execute_action", action, lease: leased }) as ServerCommandPayload;
+  return (leased === undefined ? { command: "execute_action", action, lasting: true } : { command: "execute_action", action, lasting: true, lease: leased }) as ServerCommandPayload;
 }
 
 const results = (sent: Array<{ type: string; payload: unknown }>) => sent.filter((message) => message.type === "client.action_result").map((message) => message.payload as ClientGatewayActionResult);

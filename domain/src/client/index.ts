@@ -26,6 +26,7 @@ export * from "../recording/state";
 export * from "../recording/web-state";
 export * from "./capabilities";
 export * from "./gateway-mapping";
+export { webAutomationLastingMissingRejection } from "./lasting-missing";
 export { gatewayActionResultFromBrowserResult } from "./browser-result-mapping";
 export { executeActionMessage, type ExecuteActionMessage } from "./execute-action-message";
 export * from "./fact-check-mapping";
