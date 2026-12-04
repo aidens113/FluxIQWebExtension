@@ -7,6 +7,7 @@ import { ActivityLog } from "../activity-log";
 
 function filled(count: number): ActivityLog {
   const log = new ActivityLog();
+  log.beginRecording();
   for (let index = 0; index < count; index += 1) log.record("event", `Event ${index}`);
   return log;
 }
@@ -38,15 +39,32 @@ test("recentEntries hands out a copy", () => {
   assert.equal(log.recentEntries().length, 2);
 });
 
-test("the recent list keeps 20 entries and the recording log 500", () => {
-  const log = filled(501);
+test("the recent list keeps 20 entries and the recording log every one, the first removable from its page", () => {
+  const log = filled(600);
   const recent = log.recentEntries();
   assert.equal(recent.length, 20);
-  assert.equal(recent[0]?.label, "Event 500");
-  assert.equal(recent[19]?.label, "Event 481");
-  const lastPage = log.page(5, 100);
-  assert.equal(lastPage.total, 500);
-  assert.equal(lastPage.items.at(-1)?.label, "Event 1", "the oldest entry is dropped first");
+  assert.equal(recent[0]?.label, "Event 599");
+  assert.equal(recent[19]?.label, "Event 580");
+  const lastPage = log.page(6, 100);
+  assert.equal(lastPage.total, 600);
+  const first = lastPage.items.at(-1);
+  assert.equal(first?.label, "Event 0");
+  assert.equal(log.remove(String(first?.id)), true);
+  assert.equal(log.page(6, 100).items.at(-1)?.label, "Event 1");
+});
+
+test("the log belongs to its recording: nothing is logged outside one, it stays after the stop, and the next one empties it", () => {
+  const log = new ActivityLog();
+  log.record("runtime", "Runtime started");
+  assert.equal(log.page(1, 25).total, 0, "work outside a recording is recent activity only");
+  assert.equal(log.recentEntries().length, 1);
+  log.beginRecording();
+  const step = log.record("dom.click", "Click");
+  log.endRecording();
+  for (let index = 0; index < 1_000; index += 1) log.record("runtime", "Runtime started");
+  assert.deepEqual(log.page(1, 25).items.map((entry) => entry.id), [step], "a stopped recording is still there to review");
+  log.beginRecording();
+  assert.equal(log.page(1, 25).total, 0);
 });
 
 test("paging clamps the page size to 5..100 and the page to at least 1", () => {

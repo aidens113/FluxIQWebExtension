@@ -1,0 +1,107 @@
+{
+ "removed": {
+  "packages/contracts/src/task-attempts/limits.ts": [
+   "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.listMaxEntries",
+   "AUTOMATION_STUDIO_TASK_ATTEMPT_LIMITS.triedMaxEntries"
+  ],
+  "packages/fluxiq/src/client-gateway/service/sessions.ts": [
+   "limit"
+  ],
+  "packages/fluxiq/src/engine/automation/defensive/ledger.ts": [
+   "MAXIMUM_LEDGER_ENTRIES"
+  ],
+  "packages/fluxiq/src/engine/automation/node-execution/cleared-layers.ts": [
+   "CONTROL_MAX",
+   "LAYERS_MAX",
+   "NAME_MAX"
+  ],
+  "packages/fluxiq/src/engine/automation/node-execution/obstruction/read.ts": [
+   "NAME_MAX",
+   "WAY_OUTS_MAX"
+  ],
+  "packages/fluxiq/src/framework/automation-service/service/evidence/correlations.ts": [
+   "MAX_POST_ACTION_STATE_DELTAS",
+   "MAX_PRE_ACTION_STATE_CORRELATIONS"
+  ],
+  "packages/fluxiq/src/framework/automation-service/service/instruction-led/recording-steps.ts": [
+   "RECORDING_STEPS_MAX"
+  ],
+  "packages/fluxiq/src/framework/automation-service/service/project-parts/shortlist.ts": [
+   "MAX_PAGES"
+  ],
+  "packages/fluxiq/src/framework/automation-service/service/project-parts/stores.ts": [
+   "limit"
+  ],
+  "packages/fluxiq/src/framework/automation-service/service/runtime-session/late-action-result.ts": [
+   "AUTOMATION_STUDIO_LATE_ACTION_RESULTS_LIMIT"
+  ],
+  "packages/fluxiq/src/framework/persistence/automation/project/adaptation-store.ts": [
+   "limit"
+  ],
+  "packages/fluxiq/src/framework/persistence/performance-metrics/performance-metrics.ts": [
+   "MAX_METRICS",
+   "limit"
+  ],
+  "packages/fluxiq/src/programs/automation-studio/api/flow-outline/outline-of.ts": [
+   "limit"
+  ],
+  "packages/fluxiq/src/programs/identity-access/runtime/sessions/credential-attempts.ts": [
+   "MAX_REMEMBERED_SESSIONS"
+  ],
+  "packages/fluxiq/src/runtime/action-permission-requests/declared.ts": [
+   "AUTOMATION_STUDIO_ACTION_DECLARATIONS_MAX"
+  ],
+  "packages/fluxiq/src/runtime/answer-first/act-record/item-names.ts": [
+   "MOST_ROWS"
+  ],
+  "packages/fluxiq/src/runtime/answer-first/act-record/row-ties.ts": [
+   "MOST_READS_KEPT",
+   "MOST_ROWS"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/explored-interruptions.ts": [
+   "MAX_RECORDS"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/explored-toggles.ts": [
+   "MAX_RECORDS"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/generation-failure/candidate-kept.ts": [
+   "MAX_TRIALS"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/reset-settlement/value-witness.ts": [
+   "MAX_REPLACED"
+  ],
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/reset-settlement/values-of.ts": [
+   "MAX_REPLACED",
+   "MAX_VALUES"
+  ],
+  "packages/fluxiq/src/runtime/llm/run-budget.ts": [
+   "AUTOMATION_STUDIO_LLM_RUN_CALL_RECORD_LIMIT"
+  ],
+  "packages/fluxiq/src/runtime/llm/step-log/span.ts": [
+   "SPANS_MAX"
+  ],
+  "packages/fluxiq/src/ui/activity-status/history-limits.ts": [
+   "ACTIVITY_HISTORY_LIMITS.buildEventsCeiling",
+   "ACTIVITY_HISTORY_LIMITS.eventsPerUnit",
+   "ACTIVITY_HISTORY_LIMITS.units"
+  ]
+ },
+ "entries": {
+  "packages/fluxiq/src/client-gateway/service/audit-log.ts": {
+   "CLIENT_GATEWAY_DEFAULT_AUDIT_LIMIT": {
+    "class": "safety",
+    "reason": "abuse guard on the gateway's in-memory audit view: unauthenticated peers produce entries at will (transport refusals such as Origin refused, frame too large, rate limit, hello deadline; pairing attempts), so an unbounded log is a memory-exhaustion vector. No security record is lost to it: every security event is handed whole to the onSecurityEvent listeners as it is recorded, before the ring can overwrite it, and the web host persists them durably (apps/web/src/server/security-audit/attach-gateway-audit-persistence.ts); command outcomes live in the durable command ledger and run evidence. The ring is the snapshot's view of recent gateway events. Removing it needs a durable gateway audit store (follow-up), not a different number."
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/change-feed-retention/policy.ts": {
+   "keepMs": {
+    "class": "threshold",
+    "reason": "age past which a change-feed row may be pruned; cuts nothing a consumer has not read: the feed is a notification log over the authoritative project database, and a reader whose cursor falls behind the pruned watermark is told resync (change-feed-retention/position.ts) and reloads the whole state (apps/web project-sync onResync), so no change is ever missed, only re-read."
+   },
+   "keepRows": {
+    "class": "threshold",
+    "reason": "newest rows always kept before pruning by age; cuts nothing a consumer has not read: a reader behind the pruned watermark gets an explicit resync and reloads from the authoritative project database (change-feed-retention/position.ts, apps/web project-sync onResync)."
+   }
+  }
+ }
+}

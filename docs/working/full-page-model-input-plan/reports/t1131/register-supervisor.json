@@ -1,0 +1,132 @@
+{
+ "entries": {
+  "packages/fluxiq/src/platform/iam/audit/buffered-sink.ts": {
+   "DEFAULT_RETAINED_ROWS": {
+    "class": "safety",
+    "reason": "resource-exhaustion guard: rows the audit buffer holds while its store keeps failing; every drop is counted and reported, and the store is the rows' durable home"
+   }
+  },
+  "packages/fluxiq/src/programs/secret-keys/runtime/unlocks/credential-unlocks.ts": {
+   "SESSIONS_ENDED_REMEMBERED": {
+    "class": "safety",
+    "reason": "resource-exhaustion guard on the ended sessions a password change is judged against; more than anything still running could have started from"
+   }
+  },
+  "packages/fluxiq/src/runtime/recording/gateway-trace/episodes.ts": {
+   "maxEvents": {
+    "class": "safety",
+    "reason": "resource-exhaustion guard: events a trace holds only while its flush to the store is failing or behind; flushed every few events, and anything past it is declared lost, never dropped silently"
+   },
+   "maxArtifactBytes": {
+    "class": "safety",
+    "reason": "resource-exhaustion guard: artifact bytes a trace holds only while its flush to the store is failing or behind; anything past it is declared lost, never dropped silently"
+   }
+  },
+  "packages/fluxiq/src/components/automation/database/update.ts": {
+   "limit": {
+    "class": "safety",
+    "reason": "guard on a write: an update changes one record unless its author gives a number, so an empty filter cannot rewrite a whole table"
+   }
+  },
+  "packages/fluxiq/src/components/automation/policy/recovery.ts": {
+   "maxAttempts": {
+    "class": "numeric",
+    "reason": "the policy node's own declared value as it states it in its output; no engine code reads it, and every node keeps its first attempt and three retries"
+   }
+  },
+  "packages/fluxiq/src/engine/automation/iteration-allowance.ts": {
+   "AUTOMATION_STUDIO_MAX_STEPS_WITHOUT_PROGRESS": {
+    "class": "rule",
+    "reason": "\"if it keeps looping back to the same step and not progressing enough times, it should count as failed\" (user, 2026-10-02): steps in a row with nothing new done; any first-time step or new list item starts it again, and the failure hands the Flow to repair"
+   }
+  },
+  "packages/fluxiq/src/engine/index.ts": {
+   "maxSteps": {
+    "class": "safety",
+    "reason": "hang guard of the small state engine's runFlow helper, which spins without yielding on a cyclic flow; no product code calls it (Flow runs go through engine/automation)"
+   }
+  },
+  "packages/fluxiq/src/framework/automation-service/composite-execution/owner.ts": {
+   "maxAttempts": {
+    "class": "numeric",
+    "reason": "a call with no declared retry is made once as a whole; the steps inside it keep their first attempt and three retries"
+   }
+  },
+  "packages/fluxiq/src/framework/automation-service/testing/scale-fixtures.ts": {
+   "maxBatchSize": {
+    "class": "numeric",
+    "reason": "batch size of a generated scale fixture; every batch is written"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/compiled-plan-store.ts": {
+   "maxCachedBytes": {
+    "class": "safety",
+    "reason": "memory guard of a cache of compiled plans; an evicted plan is read again from the store with the same result"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/content-store.ts": {
+   "limit": {
+    "class": "timing",
+    "reason": "unreferenced objects released in one sweep; the rest go in the next one, and nothing referenced is touched"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/dataset-occurrences/store.ts": {
+   "limit": {
+    "class": "wire",
+    "reason": "page size of a cursor read of a snapshot; every row is reachable by the cursor"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/event-chunk-store.ts": {
+   "maxBytes": {
+    "class": "wire",
+    "reason": "storage format size of one event chunk; a larger one is refused, never cut"
+   },
+   "maxEvents": {
+    "class": "wire",
+    "reason": "storage format size of one event chunk; a longer batch is written as consecutive chunks"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/event-stream-writer.ts": {
+   "limit": {
+    "class": "timing",
+    "reason": "spools recovered in one pass; the rest stay for the next pass"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/migration-cutover.ts": {
+   "maxFiles": {
+    "class": "safety",
+    "reason": "refuses an implausibly large legacy project folder at inventory; nothing is dropped"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/retention-store.ts": {
+   "limit": {
+    "class": "timing",
+    "reason": "chunks archived in one pass; the rest stay for the next pass"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/runtime-stream-store.ts": {
+   "maxEvents": {
+    "class": "wire",
+    "reason": "events in one stored chunk; a longer batch is written as consecutive chunks"
+   }
+  },
+  "packages/fluxiq/src/framework/persistence/automation/project/ui-cache-store.ts": {
+   "limit": {
+    "class": "timing",
+    "reason": "expired cache entries deleted in one sweep; only expired ones, and the rest go in the next sweep"
+   }
+  },
+  "packages/fluxiq/src/runtime/flow-authoring/bootstrap/authoring/draft-routing.ts": {
+   "minimum": {
+    "class": "numeric",
+    "reason": "least whole number of passes an author may write"
+   }
+  },
+  "packages/test-runner/src/run-scenario/extension-control-page.ts": {
+   "MAX_OPEN_ATTEMPTS": {
+    "class": "rule",
+    "reason": "\"the first attempt plus 3 retries\" (user, 2026-10-07), for opening the Lab's control page before a run starts"
+   }
+  }
+ }
+}

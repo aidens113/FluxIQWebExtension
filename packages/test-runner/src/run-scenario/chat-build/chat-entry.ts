@@ -13,6 +13,7 @@
 import type { Page } from "@playwright/test";
 import type { CreatedFlowLaneEntry } from "../../flow-lane/index.js";
 import { extensionViewPanelDriver } from "../../extension-chat-check/index.js";
+import { readConversationTurns } from "../../core-pages/index.js";
 import { RunnerFailure } from "../../failure.js";
 import { assertCreationProjectReady } from "./creation/index.js";
 import type { PersonAskAnswer, PersonChatAnswerer, PendingPersonAsk } from "../../person-simulation/index.js";
@@ -122,9 +123,7 @@ async function settled(core: ChatEntryCore, scope: ChatEntryInput["scope"], ask:
 }
 
 async function askTurn(core: ChatEntryCore, scope: ChatEntryInput["scope"], ask: PendingPersonAsk): Promise<Record<string, unknown> | undefined> {
-  const payload = await core.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId: ask.conversationId, limit: 200 }, { timeoutMs: 10_000 }, scope.domainId);
-  const conversation = isRecord(payload) && isRecord(payload.conversation) ? payload.conversation : {};
-  const turns = Array.isArray(conversation.turns) ? conversation.turns.filter(isRecord) : [];
+  const turns = await readConversationTurns((page) => core.automationStudioCall("get-conversation", { projectId: scope.projectId, conversationId: ask.conversationId, ...page }, { timeoutMs: 10_000 }, scope.domainId));
   return turns.find((turn) => isRecord(turn.ask) && turn.ask.askId === ask.askId);
 }
 

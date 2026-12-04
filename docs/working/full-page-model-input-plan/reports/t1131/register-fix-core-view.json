@@ -1,0 +1,81 @@
+{
+  "removed": {
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/absorbed.ts": [
+      "MAX_ABSORBED",
+      "MAX_ROW_CHARS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/check-step.ts": [
+      "AWAITED_MAX_CHARS",
+      "VISIBLE_NEAR_MAX_CHARS",
+      "VISIBLE_NEAR_MAX_ITEMS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/feedback.ts": [
+      "MAX_NOT_RUN",
+      "MAX_STEPS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/interruptions.ts": [
+      "MAX_INTERRUPTIONS",
+      "NAME_MAX_CHARS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/step-control.ts": [
+      "MAX_READ_WORDS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/step-issues.ts": [
+      "MAX_CODE",
+      "MAX_NAME"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/target-on-page.ts": [
+      "LABEL_MAX_CHARS",
+      "NEAR_MISS_MIN_LEAD",
+      "NEAR_MISS_MIN_SCORE"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/way-outs.ts": [
+      "MAX_WAY_OUTS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/recordings/proposal-candidates.ts": [
+      "FOLLOWING_OBSERVATION_LIMIT"
+    ],
+    "packages/fluxiq/src/programs/_shared/assistant/find-assistant-tools.ts": [
+      "DEFAULT_LIMIT"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/draft/condition-account.ts": [
+      "MOST_VALUES"
+    ],
+    "packages/fluxiq/src/runtime/flow-authoring/draft/step-words.ts": [
+      "MAX_WORDS"
+    ],
+    "packages/fluxiq/src/runtime/llm/draft-statement/changed.ts": [
+      "MOST_CHANGED_LINES"
+    ],
+    "packages/fluxiq/src/runtime/llm/draft-statement/chosen.ts": [
+      "MOST_CHOSEN"
+    ],
+    "packages/fluxiq/src/runtime/llm/harness/context-packet.ts": [
+      "IN_RUN_REPAIR_HISTORY_MAX_ENTRIES"
+    ],
+    "packages/fluxiq/src/runtime/llm/view-channel/budget.ts": [
+      "AUTOMATION_STUDIO_LLM_PAGE_BUDGET_CHARS"
+    ],
+    "packages/fluxiq/src/runtime/project-parts/shortlist/rank.ts": [
+      "AUTOMATION_STUDIO_KNOWN_PARTS_LIMIT"
+    ]
+  },
+  "entries": {
+    "packages/fluxiq/src/framework/automation-service/service/candidate-trial/target-on-page.ts": {
+      "NEAR_MISS_MIN_SCORE": {
+        "class": "threshold",
+        "reason": "a decision threshold compared with the domain's measured target score (0.12) to tell a control recovered after its address drifted from one that only resembles it; it classifies a measurement and cuts no model view, data or run"
+      },
+      "NEAR_MISS_MIN_LEAD": {
+        "class": "threshold",
+        "reason": "a decision threshold compared with the measured lead of the best control over the runner-up (0.1) to tell one control from several alike; it classifies a measurement and cuts no model view, data or run"
+      }
+    },
+    "packages/fluxiq/src/runtime/model-presentation/view-allowance.ts": {
+      "MODEL_VIEW_ALLOWANCE_TOKENS": {
+        "class": "model-view",
+        "reason": "the one allowance (estimated tokens, UTF-8 bytes / 3, 20,000) every model view that has none of its own is held to; the same figure as the downstream page view allowance; it only decides when a view collapses and says so"
+      }
+    }
+  }
+}

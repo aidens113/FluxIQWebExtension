@@ -18,9 +18,6 @@ const NAVIGATION_DEBOUNCE_MS = 250;
 const INITIAL_NAVIGATION_GRACE_MS = 10_000;
 // How long a click or submit keeps explaining the navigations that follow it.
 const EXPLANATORY_ACTION_WINDOW_MS = 5_000;
-// Recorded actions remembered per tab, so a navigation committed before the
-// latest of them is still judged by the one in force when it committed.
-const MAX_EXPLANATORY_ACTIONS = 16;
 
 /**
  * Where a committed navigation came from, as far as recording it goes.
@@ -90,6 +87,9 @@ export class NavigationRecorder {
   private generation = 0;
   private readonly lastRecorded = new Map<number, { url: string; timestamp: number }>();
   private readonly initialUrls = new Map<number, string>();
+  // Every recorded action of the recording, per tab, so a navigation committed
+  // before the latest of them is still judged by the one in force when it
+  // committed. The recording owns it: it goes when the recording ends.
   private readonly explanatoryActions = new Map<number, ExplanatoryAction[]>();
 
   // Opens the window in which a navigation is this action's consequence, or,
@@ -112,7 +112,6 @@ export class NavigationRecorder {
     let at = history.length;
     while (at > 0 && history[at - 1]!.timestamp > timestamp) at -= 1;
     history.splice(at, 0, action);
-    if (history.length > MAX_EXPLANATORY_ACTIONS) history.splice(0, history.length - MAX_EXPLANATORY_ACTIONS);
     this.explanatoryActions.set(tabId, history);
   }
 
@@ -216,6 +215,11 @@ export class NavigationRecorder {
   seedRecordingTab(tabId: number, url: string, timestamp: number): void {
     this.lastRecorded.set(tabId, { url, timestamp });
     this.initialUrls.set(tabId, url);
+  }
+
+  // The recording ended, and its last navigations were judged (`flush`).
+  endRecording(): void {
+    this.explanatoryActions.clear();
   }
 
   // A new recording starts from nothing. A click from the last one must not

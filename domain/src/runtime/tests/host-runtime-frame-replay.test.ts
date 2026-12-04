@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { captured } from "./host/captured";
+import { IN_RUN } from "./host/in-run";
 import type { JsonObject } from "fluxiq/core";
 import type { AutomationStudioUnboundTargetReacquireRequest } from "fluxiq/runtime/automation-host";
 import { webAutomationOutputNodeId } from "../../output-nodes";
@@ -66,6 +67,7 @@ function reacquireRequest(beforeAction: Awaited<ReturnType<typeof captured>>): A
   return {
     node: savedStep, parameters: savedStep.parameterValues,
     refresh: { container: "node", definitionId: CLICK_NODE_ID, definitionVersion: "1", parameterIds: ["selector", "element"], removableParameterIds: ["selector", "element"] },
+    ...IN_RUN,
     previousAttempt: { attemptId: "slot.attempt.1", beforeAction },
     failure: { category: "target_not_found", code: "web.target.not_found", retryable: true, effect: "unacted" }
   };
@@ -74,7 +76,7 @@ function reacquireRequest(beforeAction: Awaited<ReturnType<typeof captured>>): A
 test("a replayed frame step's stale target is found again in the frame at its path, though the browser renumbered it", async () => {
   const tab = reloadedTab();
   const boundary = createWebAutomationHostRuntime(tab.gateway);
-  const before = await captured(boundary, { node: savedStep, attemptId: "slot.attempt.1", inputs: {}, point: "before_action" });
+  const before = await captured(boundary, { ...IN_RUN, node: savedStep, attemptId: "slot.attempt.1", inputs: {}, point: "before_action" });
   const answer = await boundary.reacquireUnboundTarget!(reacquireRequest(before));
   assert.equal(answer.outcome, "found", JSON.stringify(answer));
   if (answer.outcome !== "found") return;
@@ -90,7 +92,7 @@ test("a frame at another path is still another document, whatever its id", async
   const tab = reloadedTab();
   const boundary = createWebAutomationHostRuntime(tab.gateway);
   const elsewhere = { ...savedStep, parameterValues: { ...savedStep.parameterValues, browserFrameUrlPath: "/widget/other", browserFrameId: RELOADED_FRAME_ID } };
-  const before = await captured(boundary, { node: elsewhere, attemptId: "slot.attempt.1", inputs: {}, point: "before_action" });
+  const before = await captured(boundary, { ...IN_RUN, node: elsewhere, attemptId: "slot.attempt.1", inputs: {}, point: "before_action" });
   const answer = await boundary.reacquireUnboundTarget!({ ...reacquireRequest(before), node: elsewhere, parameters: elsewhere.parameterValues });
   assert.equal(answer.outcome, "unavailable");
 });

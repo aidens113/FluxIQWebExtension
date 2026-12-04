@@ -22,7 +22,7 @@ export async function writeExtensionStartSidecar(input: { runDirectory: string; 
     throw new Error("The extension-start sidecar may not be written into an evidence bundle staging directory: the bundle would index and publish it");
   }
   const base = { schemaVersion: "0.1", tier: "local", published: false, note: SIDECAR_NOTE, runId: input.runId, startedAt: new Date(input.trace.startedAt).toISOString() };
-  let body = `${JSON.stringify({ ...base, dropped: input.trace.dropped, entries: input.trace.entries() }, null, 2)}\n`;
+  let body = `${JSON.stringify({ ...base, entries: input.trace.entries() }, null, 2)}\n`;
   try {
     assertNoSensitiveText(body, input.secrets.filter(secret => secret.length > 0));
   } catch {

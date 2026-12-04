@@ -1,7 +1,8 @@
 // Coverage of traced-commands.ts and is-trace-request.ts: only a server
 // `execute_action` whose `metadata.trace` is exactly `{ artifacts: true }`
 // marks its command traced, the mark (with the request's scope, read by
-// read-trace-request.ts) is taken once, and the set stays bounded.
+// read-trace-request.ts) is taken once, and it is held while its command is
+// handled, then goes with it.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -35,17 +36,35 @@ test("a traced execute_action is noted and taken once; an untraced one, or anoth
   assert.equal(traced.take("m-4"), undefined);
 });
 
-test("the oldest marks are forgotten past the bound, and a repeat of an id refreshes it", () => {
+test("the oldest command still being handled keeps its mark, however many are noted after it", () => {
   const traced = new TracedCommands();
-  traced.note(executeAction("first", { trace: { artifacts: true } }));
-  traced.note(executeAction("kept", { trace: { artifacts: true } }));
-  for (let index = 0; index < 255; index += 1) {
-    if (index === 100) traced.note(executeAction("kept", { trace: { artifacts: true } }));
+  for (let index = 0; index < 400; index += 1) {
     traced.note(executeAction(`c-${index}`, { trace: { artifacts: true } }));
+    assert.equal(traced.begin(`c-${index}`), true);
   }
-  assert.equal(traced.take("first"), undefined, "pushed out");
-  assert.deepEqual(traced.take("kept"), {}, "refreshed before it could be");
-  assert.deepEqual(traced.take("c-254"), {});
+  assert.deepEqual(traced.take("c-0"), {});
+  assert.deepEqual(traced.take("c-399"), {});
+});
+
+test("a command's end lets its mark go, and a repeat of one being handled neither ends it nor loses it", () => {
+  const traced = new TracedCommands();
+  traced.note(executeAction("over", { trace: { artifacts: true } }));
+  assert.equal(traced.begin("over"), true);
+  traced.note(executeAction("over", { trace: { artifacts: true } }));
+  assert.equal(traced.begin("over"), false, "the one being handled owns it");
+  traced.end("over");
+  assert.equal(traced.take("over"), undefined);
+  assert.equal(traced.begin("over"), true, "a later command of the id is its own");
+});
+
+test("a closed connection lets go of what never became a command, and keeps what is being handled", () => {
+  const traced = new TracedCommands();
+  traced.note(executeAction("refused", { trace: { artifacts: true } }));
+  traced.note(executeAction("running", { trace: { artifacts: true } }));
+  traced.begin("running");
+  traced.connectionClosed();
+  assert.equal(traced.take("refused"), undefined);
+  assert.deepEqual(traced.take("running"), {}, "its result is queued and still owed its trace");
 });
 
 test("the request's scope is read and handed back when the command is taken; a missing or malformed scope is no scope", () => {

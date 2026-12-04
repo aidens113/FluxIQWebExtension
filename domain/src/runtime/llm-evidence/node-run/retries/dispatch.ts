@@ -73,7 +73,6 @@ import { webNodeRetryReacquire, type WebNodeReacquire } from "./reacquire";
 import { webNodeRetryWait } from "./wait";
 import { webNodePageEffectCheck } from "./page-effect";
 import type { WebLlmSnapshotBinding } from "../../sanitize";
-import type { WebNodeDispatchCapture } from "../frozen-execution";
 
 /** What the gateway answers one command with. */
 export type WebNodeDispatchResult = Awaited<ReturnType<WebLlmEvidenceGateway["executeAction"]>>;
@@ -116,8 +115,7 @@ export async function webNodeDispatchWithRetries(
   command: { actionType: string; parameters: JsonObject; metadata: JsonObject },
   noted?: { attempts?: number; found?: WebLlmSnapshotBinding | undefined; turns?: readonly string[] | undefined },
   checkEffect?: AutomationStudioLastingActCheck<WebNodeDispatchResult>,
-  reacquire?: WebNodeReacquire,
-  capture?: WebNodeDispatchCapture
+  reacquire?: WebNodeReacquire
 ): Promise<WebNodeRetriedDispatch> {
   if (webAutomationReadRequiresCapture(command.actionType)) command = { ...command, metadata: { ...command.metadata, datasetCaptureRequired: true } };
   if (command.actionType === "web.dom.extract_list") {
@@ -130,8 +128,7 @@ export async function webNodeDispatchWithRetries(
     actionEffect: webAutomationResolvedActionEffect(command.actionType, command.parameters),
     // Core sends nothing more once the build is cancelled between attempts.
     dispatch: async () => {
-      const send = () => run.gateway.executeAction(run.sessionId, command);
-      const answer = await executeWebEvidenceAction(() => capture === undefined ? send() : capture.dispatch(command, send));
+      const answer = await executeWebEvidenceAction(() => run.gateway.executeAction(run.sessionId, command));
       if (answer.payload !== undefined) answer.payload = webAutomationCanonicalCapturePayload(answer.payload);
       if (answer.status === "succeeded") {
         const data = await webNodeReadCaptureData(run, command.actionType, answer.payload);
@@ -147,7 +144,7 @@ export async function webNodeDispatchWithRetries(
     read: (result) => webNodeRetryReading(result, command),
     // The step's declared check first; where it cannot say, the page the call found against the page the act left (t1096).
     checkEffect: webNodePageEffectCheck(run, { actionType: command.actionType, pager: (noted?.turns?.length ?? 0) > 0 }, () => noted?.found, checkEffect),
-    reacquire: reacquire === undefined ? undefined : webNodeRetryReacquire(run, command, reacquire, answers, capture),
+    reacquire: reacquire === undefined ? undefined : webNodeRetryReacquire(run, command, reacquire, answers),
     delay: webNodeRetryWait,
     signal: run.request.signal
   });

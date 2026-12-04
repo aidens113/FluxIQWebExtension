@@ -4,8 +4,8 @@ import type { ScenarioStepOperation } from "./scenario.js";
 export const RUN_SCHEMA_VERSION = "0.1" as const;
 
 export type RepositoryChange = { status: string; path: string; from?: string };
-/** `changes` names changed paths and porcelain status only, never content; `changesOmitted` counts entries past the cap. */
-export type RepositoryRevision = { path: string; commit: string; dirty: boolean; changes?: RepositoryChange[]; changesOmitted?: number };
+/** `changes` names every changed path and its porcelain status, never content. */
+export type RepositoryRevision = { path: string; commit: string; dirty: boolean; changes?: RepositoryChange[] };
 /** How the run was started: screened arguments and FLUXIQ_ variable names only, never values. */
 export type RunInvocationRecord = {
   via: "run-lab" | "test-runner";

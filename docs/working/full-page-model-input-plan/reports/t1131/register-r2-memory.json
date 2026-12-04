@@ -1,0 +1,23 @@
+{
+  "entries": {
+    "packages/fluxiq/src/framework/persistence/performance-metrics/performance-metrics.ts": {
+      "PERFORMANCE_METRICS_PAGE_SIZE": {
+        "class": "wire",
+        "reason": "the most totals one page of the endpoint carries; the rest are on the next pages (nextCursor), and none is left out"
+      }
+    },
+    "apps/extension/src/background/activity/work-story.ts": {
+      "STORY_PART_MAX_CHARS": {
+        "class": "wire",
+        "reason": "the most one message to the panels carries of the work's story; what does not fit goes in the next part, and a part always carries at least one row"
+      }
+    },
+    "apps/extension/src/shared/activity/extension-activity-state.ts": {
+      "ACTIVITY_RECENT_LIMIT": {
+        "class": "ui",
+        "reason": "recent events in the activity feed; the chat reads the whole story of the work shown, told to the panel in parts"
+      }
+    }
+  },
+  "removed": {}
+}

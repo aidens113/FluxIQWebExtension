@@ -1,13 +1,11 @@
 // Parser 1: `listAutomations`' flows and runs, joined into the rows the
-// automations tab shows -- each flow with its newest run, the most recently
-// active first, at most thirty.
+// automations tab shows -- every flow with its newest run, the most recently
+// active first. The tab scrolls, so a person sees all of them.
 
 import type { AutomationRow, RunSummary } from "./types";
 import { readCore } from "./read-core";
 
-const ROW_LIMIT = 30;
-
-/** Joins Core's `{ flows, runs }` into at most thirty rows, newest first. Anything unreadable is skipped. */
+/** Joins Core's `{ flows, runs }` into one row per flow, newest first. Anything unreadable is skipped. */
 export function automationRows(payload: unknown): AutomationRow[] {
   const record = readCore.record(payload);
   const flows = Array.isArray(record?.flows) ? record.flows : [];
@@ -33,5 +31,5 @@ export function automationRows(payload: unknown): AutomationRow[] {
     const at = Math.max(lastRun?.updatedAt ?? -Infinity, readCore.time(flow?.updatedAt) ?? -Infinity);
     rows.push({ row: lastRun === undefined ? { flowId, name } : { flowId, name, lastRun }, at });
   }
-  return rows.sort((a, b) => (a.at === b.at ? 0 : b.at > a.at ? 1 : -1)).slice(0, ROW_LIMIT).map((entry) => entry.row);
+  return rows.sort((a, b) => (a.at === b.at ? 0 : b.at > a.at ? 1 : -1)).map((entry) => entry.row);
 }

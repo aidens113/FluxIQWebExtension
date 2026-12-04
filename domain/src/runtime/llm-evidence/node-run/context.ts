@@ -15,7 +15,6 @@ import type { WebNodeHeldLiterals } from "./held-literals";
 import type { WebNodeOwnLayers } from "./own-layers";
 import type { WebNodeShownAddresses } from "./shown-addresses";
 import type { WebNodeStandingChoices } from "./standing-choices";
-import type { WebNodeFrozenExecution } from "./frozen-execution";
 
 export type WebNodeRun = {
   gateway: WebLlmEvidenceGateway;
@@ -50,8 +49,6 @@ export type WebNodeRun = {
   choices?: WebNodeStandingChoices;
   /** What the Flow a round continues holds, which the model's call did not write (`./held-literals/`). */
   held: WebNodeHeldLiterals;
-  /** Host-local rerun authority; never a field of a model call or its result. */
-  frozenExecution?: WebNodeFrozenExecution;
   /**
    * The model-view token allowance the runtime's page view uses, which also bounds the rows a read shows
    * (`./read/row-preview.ts`, t1122). Absent: the default (`../page-view/lean/allowance.ts`).

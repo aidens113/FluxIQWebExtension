@@ -17,6 +17,13 @@ test("a new run of the chosen project switches once, on its first event only", (
   assert.equal(follow.observe({ ...quiet, current: event("run", "r2") }), true, "the next run is followed again");
 });
 
+test("a run already decided is never followed again, however many runs came between", () => {
+  const follow = createRunFollow();
+  assert.equal(follow.observe({ ...quiet, current: event("run", "long") }), true);
+  for (let index = 0; index < 100; index += 1) follow.observe({ ...quiet, current: event("run", `other-${index}`) });
+  assert.equal(follow.observe({ ...quiet, current: event("run", "long", { sequence: 2 }) }), false, "the person who went elsewhere is not pulled back");
+});
+
 test("builds, nothing, another project's run and an already finished run never switch", () => {
   const follow = createRunFollow();
   assert.equal(follow.observe({ ...quiet, current: null }), false);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { captured } from "./host/captured";
+import { IN_RUN } from "./host/in-run";
 import type { OutputDispatchResult } from "fluxiq";
 import type { JsonObject } from "fluxiq/core";
 import { webAutomationOutputNodeId } from "../../output-nodes";
@@ -25,13 +26,15 @@ function snapshot(extra: JsonObject = {}): JsonObject {
 
 function host(pages: JsonObject[], sources: string[] = [], sessions: string[] = []) {
   let commands = 0;
+  let attempts = 0;
   const gateway: WebAutomationHostRuntimeGateway = { dispatch: async (request) => {
     const index = commands++;
     return { outputId: request.outputId, ok: true, status: "succeeded", metadata: { sessionId: sessions[index] ?? "paired.one" }, payload: { result: { snapshot: pages[index] ?? pages[0], sourceId: sources[index] ?? "tab:17:frame:0" } } } as OutputDispatchResult<JsonObject>;
   } };
   const runtime = createWebAutomationHostRuntime(gateway);
-  async function capture(node = read, point: "before_action" | "after_action" = "before_action") {
-    const input = { node, inputs: {}, attemptId: `attempt.${commands}`, point };
+  async function capture(node = read, point: "before_action" | "after_action" = "before_action", run: { runId: string; invocationId: string } = IN_RUN) {
+    if (point === "before_action") attempts += 1;
+    const input = { ...run, node, inputs: {}, attemptId: `attempt.${attempts}`, point };
     const stateRef = await captured(runtime, input);
     return { ...input, stateRef } as ObserveInput;
   }
@@ -156,7 +159,7 @@ test("positive top-only proof requires actual complete frame enumeration and rep
   }
 });
 
-test("accepted previous state reuse retains private proof while forged and evicted refs do not", async () => {
+test("accepted previous state reuse retains private proof however many captures follow, while forged refs and an attempt that is over do not", async () => {
   const h = host([snapshot()]);
   const first = await h.capture();
   const before = await h.runtime.observeRuntimeRepeat!(first);
@@ -167,8 +170,32 @@ test("accepted previous state reuse retains private proof while forged and evict
   for (const stateRef of [{ ...first.stateRef, capturedAt: -1 }, { ...first.stateRef, stateSnapshotId: "foreign" }, { ...first.stateRef, stateRef: "foreign" }]) {
     assert.deepEqual(await h.runtime.observeRuntimeRepeat!({ ...first, stateRef }), { kind: "unavailable", reason: "missing" });
   }
-  for (let index = 0; index < 32; index++) await h.capture();
+  // Other invocations of the run, inside this attempt, and other runs.
+  for (let index = 0; index < 60; index++) await h.capture(read, "before_action", { ...IN_RUN, ...(index % 2 ? { runId: "run.2" } : { invocationId: "invocation-2" }) });
+  assert.deepEqual(await h.runtime.observeRuntimeRepeat!(first), before);
+  const ended: ObserveInput = { ...first, point: "after_action" };
+  const after: ObserveInput = { ...ended, stateRef: await captured(h.runtime, ended) };
+  await h.runtime.inspectStateDiff!({ ...IN_RUN, before: first.stateRef, after: after.stateRef, node: read, attemptId: first.attemptId });
+  assert.deepEqual(await h.runtime.observeRuntimeRepeat!(after), before, "the attempt's own checks still read both");
+  assert.equal((await h.runtime.observeRuntimeRepeat!(first)).kind, "observed");
+  await h.capture();
   assert.deepEqual(await h.runtime.observeRuntimeRepeat!(first), { kind: "unavailable", reason: "missing" });
+});
+
+test("one identity is one token for the host's whole life, however many others it has named", async () => {
+  const at = (timeOrigin: number) => {
+    const page = snapshot();
+    (page.evidence as JsonObject).navigation = { timeOrigin };
+    return page;
+  };
+  const h = host([...Array.from({ length: 300 }, (_unused, index) => at(index + 1)), at(1)]);
+  const resources: unknown[] = [];
+  for (let index = 0; index <= 300; index++) {
+    const observed = await h.runtime.observeRuntimeRepeat!(await h.capture());
+    resources.push(observed.kind === "observed" ? observed.resource : undefined);
+  }
+  assert.equal(new Set(resources).size, 300);
+  assert.equal(resources[300], resources[0]);
 });
 
 test("abort and unreadable input fail closed with fixed reasons and no error text", async () => {
@@ -239,4 +266,24 @@ test("a different bound host cannot share private resource tokens", async () => 
   assert.equal(left.kind, "observed");
   assert.equal(right.kind, "observed");
   assert.notEqual(left.kind === "observed" && left.resource, right.kind === "observed" && right.resource);
+});
+
+test("t1131 finding 21: the repeat check of one run still reads its captures while another run begins attempt after attempt", async () => {
+  const h = host([snapshot()]);
+  const beforeRef = await h.capture(click, "before_action");
+  const afterRef = await h.capture(click, "after_action");
+  await h.runtime.inspectStateDiff!({ ...IN_RUN, before: beforeRef.stateRef, after: afterRef.stateRef, node: click, attemptId: beforeRef.attemptId });
+  // Another run of the same host goes through many attempts; its refs are copies of ids, as Core may hand them back.
+  const otherRun = { ...IN_RUN, runId: "run.2" };
+  for (let step = 0; step < 40; step += 1) {
+    const other = await h.capture(click, "before_action", otherRun);
+    const otherAfter = await h.capture(click, "after_action", otherRun);
+    await h.runtime.inspectStateDiff!({ ...otherRun, before: { ...other.stateRef }, after: { ...otherAfter.stateRef }, node: click, attemptId: other.attemptId });
+  }
+  const asked = { ...afterRef, stateRef: { ...afterRef.stateRef } };
+  assert.equal((await h.runtime.observeRuntimeRepeat!(asked)).kind, "observed");
+  h.runtime.runEnded!({ runId: "run.2" });
+  assert.equal((await h.runtime.observeRuntimeRepeat!(asked)).kind, "observed", "the other run ended, not this one");
+  h.runtime.runEnded!({ runId: IN_RUN.runId });
+  assert.deepEqual(await h.runtime.observeRuntimeRepeat!(asked), { kind: "unavailable", reason: "missing" });
 });

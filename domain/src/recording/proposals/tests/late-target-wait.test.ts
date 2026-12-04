@@ -12,9 +12,14 @@ import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
 import { createWebAutomationRecordingEvent } from "../../../client";
 import { webAutomationOutputPayload } from "../../../output-nodes";
-import { webAutomationLateTargetWait } from "../late-target-wait";
+import { webAutomationLateTargetWaits } from "../late-target-wait";
 
-type Step = Parameters<typeof webAutomationLateTargetWait>[0];
+type Step = Parameters<typeof webAutomationLateTargetWaits>[0][number];
+
+/** An entry's wait, read from a recording that begins at the entry: the entry, then the entries after it. */
+function webAutomationLateTargetWait(step: Step, following: readonly Step[]) {
+  return webAutomationLateTargetWaits([step, ...following])(0);
+}
 
 const PAGE = "https://example.test/scenarios/delayed-ui/";
 const OTHER_PAGE = "https://example.test/scenarios/delayed-ui/other";
@@ -121,4 +126,25 @@ test("a click recorded inside a shadow root proposes nothing", () => {
   const inDocument = { ...element, context: { heading: "We value your privacy" } };
   const light = recorded({ kind: "dom.click", sequence: 3, url: PAGE, title: "Delayed UI", eventTimestampMs: 1_100, element: inDocument });
   assert.equal(webAutomationLateTargetWait(mutation(1), [light])?.outputId, "web.dom.wait_for_selector", "the same click in the document still waits");
+});
+
+// One recording, many additions: every wait comes from the one walk of its entries, asked for by each addition's place.
+
+test("each addition in one recording waits for the first executable entry after it, wherever it stands", () => {
+  const elsewhere = evidence({ kind: "browser.tab", url: OTHER_PAGE, timestamp: 1_050 });
+  const other = clickEntry({ parameters: { selector: "#other" } });
+  const waits = webAutomationLateTargetWaits([mutation(1), mutation(2), clickEntry(), mutation(1), elsewhere, other, mutation(1), other, mutation(1)]);
+  assert.deepEqual(waits(0), lateWait, "an addition before another addition still waits for the click after both");
+  assert.deepEqual(waits(1), lateWait);
+  assert.equal(waits(2), undefined, "the click itself proposes nothing");
+  assert.equal(waits(3), undefined, "evidence between this addition and its click names another URL");
+  assert.deepEqual(waits(6), { ...lateWait, parameters: { selector: "#other", wait: { condition: "present" } } }, "the next addition waits for its own click, whatever lay before the click it follows");
+  assert.equal(waits(8), undefined, "nothing executable after the last addition");
+  assert.equal(waits(20), undefined, "a place the recording does not hold");
+});
+
+test("evidence skipped on the way that names the addition's own document, however often, changes nothing", () => {
+  const here = evidence({ kind: "browser.tab", url: `${PAGE}#top`, timestamp: 1_050 });
+  assert.deepEqual(webAutomationLateTargetWaits([mutation(1), here, mutation(0), here, clickEntry()])(0), lateWait);
+  assert.equal(webAutomationLateTargetWaits([mutation(1), here, evidence({ kind: "browser.tab", url: OTHER_PAGE, timestamp: 1_050 }), here, clickEntry()])(0), undefined, "one of them naming another URL does");
 });

@@ -10,6 +10,6 @@ export const CORE_MIRRORS = Object.freeze([
   Object.freeze({
     name: "structure-audit",
     include: Object.freeze(["scripts/structure-audit.mjs", "scripts/structure-audit/"]),
-    exclude: Object.freeze(["scripts/structure-audit/config.mjs"])
+    exclude: Object.freeze(["scripts/structure-audit/config.mjs", "scripts/structure-audit/bounds-register.json"])
   })
 ]);

@@ -1,0 +1,57 @@
+{
+  "entries": {
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/attempt-store/locator.ts": {
+      "KEPT": {
+        "class": "safety",
+        "reason": "retention of the attempt-to-Flow locator: the newest 5,000 attempts and threads of ended history per project stay listed; an attempt that can still be gone on with, and a thread holding its Flow, are always kept besides"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/attempt-store/store.ts": {
+      "KEPT_ATTEMPTS": {
+        "class": "safety",
+        "reason": "retention of ended attempt records per Flow: the newest 100 stay, so a Flow run for years does not grow its file without end; an attempt that is open, waiting or can be carried on is always kept besides"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/chat-permission/store.ts": {
+      "KEPT_NEEDS": {
+        "class": "safety",
+        "reason": "retention of the permission needs one chat has already had answered: the newest 20 stay, and an older one is classified again if asked again; a need a person has not answered is never dropped, and grants and refusals are kept apart and not cut"
+      }
+    },
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/task-memory/store.ts": {
+      "KEPT_ATTEMPTS": {
+        "class": "safety",
+        "reason": "retention of attempt entries in one task's memory: the newest 100 stay; the last attempt and any other the memory still names (its acts, its Flow) are always kept"
+      },
+      "KEPT_FLOW_BASES": {
+        "class": "safety",
+        "reason": "retention of Flow bases in one task's memory: the newest 20 stay; a base of a Flow the task still uses is always kept"
+      },
+      "KEPT_INDEX": {
+        "class": "safety",
+        "reason": "retention of the project's attempt-to-task index: the newest 2,000 stay; the last attempt of every task, the only one that can be carried on, is always kept besides"
+      },
+      "KEPT_NOTES": {
+        "class": "safety",
+        "reason": "retention of one task's notes: the newest 10 stay, each whole; they are of rounds already ended, the newest is the one a waiting attempt goes on from, and what a round shows of them goes through the model-view allowance"
+      }
+    }
+  },
+  "removed": {
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/trail/held.ts": [
+      "MOST_HELD"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/witnesses/before-readings.ts": [
+      "MOST_HELD"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/answer-first/witnesses/carried-evidence.ts": [
+      "MOST_HELD"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/pin/pins.ts": [
+      "KEPT_PROPOSALS"
+    ],
+    "packages/fluxiq/src/framework/automation-service/service/fluxnode/pipeline/datasets.ts": [
+      "MOST_HELD"
+    ]
+  }
+}

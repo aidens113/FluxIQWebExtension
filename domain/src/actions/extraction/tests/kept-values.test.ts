@@ -1,12 +1,11 @@
 // What each condition read on the rows the read kept, carried inside
-// `conditions` beside its counts, at most a few per condition, and a summary
+// `conditions` beside its counts, every value that arrives, and a summary
 // dropped for a malformed one (`../kept-values.ts`, t693). Run
 // `run-mvbr0w7e-6a01c05b`'s repair could not tell a condition every row met. The
 // examples are a library catalogue's, not a store's.
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WEB_AUTOMATION_EXTRACT_CONDITION_KEPT_VALUES_MOST } from "../kept-values";
 import { webAutomationExtractionSummaryValue } from "../summary";
 
 const COUNTS = { applied: 12, kept: 9, rejected: [0, 3], unfiltered: false };
@@ -21,10 +20,14 @@ test("each condition's kept values arrive beside its counts, an empty list where
   assert.equal("keptValues" in (older?.conditions ?? {}), false);
 });
 
+test("a condition's values arrive whole, however many the kept rows had", () => {
+  const conditions = { ...COUNTS, keptValues: [Array.from({ length: 400 }, (_unused, index) => `Shelf ${index}`), []] };
+  assert.deepEqual(webAutomationExtractionSummaryValue({ ...SUMMARY, conditions })?.conditions, conditions);
+});
+
 test("a malformed list drops the whole summary, as every other member does", () => {
   const cases: Array<[unknown, string]> = [
     [[["On loan"]], "one list for two conditions"],
-    [[Array.from({ length: WEB_AUTOMATION_EXTRACT_CONDITION_KEPT_VALUES_MOST + 1 }, (_unused, index) => `Shelf ${index}`), []], "more values than the bound"],
     [[["On loan", 7], []], "a value that is not a string"],
     [[[""], []], "an empty value"],
     [["On loan", []], "a value where a list belongs"]

@@ -8,8 +8,6 @@ import assert from "node:assert/strict";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import {
   WEB_AUTOMATION_ACTION_TYPES,
-  WEB_AUTOMATION_EXTRACT_MAX_ITEMS,
-  WEB_AUTOMATION_EXTRACT_MAX_PAGES,
   WEB_AUTOMATION_UPLOAD_MAX_FILE_BYTES,
   type WebAutomationActionCommand,
   type WebAutomationActionType
@@ -96,8 +94,8 @@ assert.deepEqual(mapped("web.dom.extract_list", {
 assert.deepEqual(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" } } }).extractList, { item: "li", fields: { title: "h3" } });
 // `discloseText` reaches the page: the read presses each kept row's own text-disclosure control itself.
 assert.equal(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, discloseText: true } }).extractList?.discloseText, true);
-// The domain's own page bound, the same one the page-side reader applies.
-assert.deepEqual(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, paginate: { next: "a.next", maxPages: 5_000 } } }).extractList?.paginate, { next: "a.next", maxPages: WEB_AUTOMATION_EXTRACT_MAX_PAGES });
+// The author's own page count arrives as written, however many pages it names.
+assert.deepEqual(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, paginate: { next: "a.next", maxPages: 5_000 } } }).extractList?.paginate, { next: "a.next", maxPages: 5_000 });
 refusedWhole("web.dom.extract_list", { extractList: { item: "li", fields: {} } }, ["extractList"], "no fields extracts nothing");
 refusedWhole("web.dom.extract_list", { extractList: { item: "li", fields: { title: "" } } }, ["extractList"], "a field naming no selector would extract a column of nothing");
 refusedWhole("web.dom.extract_list", { extractList: { fields: { title: "h3" } } }, ["extractList"], "no item selector selects no records");
@@ -116,7 +114,6 @@ assert.deepEqual(
 // No record bound (t1106, `ed147b910`; user, 2026-11-28: "Preview limits never limit captured data"): an explicit
 // maxItems is the author's own read limit and arrives as written, past the retired 1,000.
 assert.equal(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, maxItems: 5_000 } }).extractList?.maxItems, 5_000);
-assert.ok(5_000 > WEB_AUTOMATION_EXTRACT_MAX_ITEMS, "the retired bound no longer applies");
 // `minItems` (D4). Absent, the page applies 1, so a list matching nothing fails;
 // 0 is how a Flow says an empty list is an answer, and it must survive the lift.
 assert.deepEqual(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, minItems: 0 } }).extractList, { item: "li", fields: { title: "h3" }, minItems: 0 }, "zero is a declaration, not an absent minimum");
@@ -134,7 +131,7 @@ const droppedMinimums: Array<[why: string, minItems: JsonValue, maxItems?: JsonV
   ["a minimum above the maximum", 5, 3]
 ];
 // A request naming no maximum reads unbounded (t1106), so no minimum is above its bound: past the retired 1,000 it stays.
-assert.equal(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, minItems: WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 1 } }).extractList?.minItems, WEB_AUTOMATION_EXTRACT_MAX_ITEMS + 1);
+assert.equal(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, minItems: 1_001 } }).extractList?.minItems, 1_001);
 for (const [why, minItems, maxItems] of droppedMinimums) {
   const lifted = mapped("web.dom.extract_list", {
     extractList: { item: "li", fields: { title: "h3" }, minItems, ...(maxItems === undefined ? {} : { maxItems }) }
@@ -229,14 +226,15 @@ for (const key of ["Product name", "price.amount", "prix€", `k${"x".repeat(100
 refusedWhole("web.dom.extract_list", { extractList: { item: "li", fields: JSON.parse("{\"__proto__\":\"h3\"}") as JsonObject } }, ["extractList"], "the __proto__ key");
 
 // -- Pagination modes (D14) ---------------------------------------------------
-// An absent mode is `next`, and `next` leaves in today's shape. Every bound is the page bound.
+// An absent mode is `next`, and `next` leaves in today's shape. Every count is the author's own.
 const paginationRows: Array<[what: string, sent: JsonObject, lifted: JsonObject]> = [
   ["next, named", { mode: "next", next: "a.next", maxPages: 3 }, { next: "a.next", maxPages: 3 }],
   ["loadMore", { mode: "loadMore", control: "button.more", maxPages: 4 }, { mode: "loadMore", control: "button.more", maxPages: 4 }],
   ["scroll", { mode: "scroll", maxScrolls: 6 }, { mode: "scroll", maxScrolls: 6 }],
   ["numbered", { mode: "numbered", pages: "[data-testid^=pagination-page-]", maxPages: 2 }, { mode: "numbered", pages: "[data-testid^=pagination-page-]", maxPages: 2 }],
-  ["loadMore past the bound", { mode: "loadMore", control: "button.more", maxPages: 5_000 }, { mode: "loadMore", control: "button.more", maxPages: WEB_AUTOMATION_EXTRACT_MAX_PAGES }],
-  ["scroll past the bound", { mode: "scroll", maxScrolls: 5_000 }, { mode: "scroll", maxScrolls: WEB_AUTOMATION_EXTRACT_MAX_PAGES }]
+  ["loadMore over many pages", { mode: "loadMore", control: "button.more", maxPages: 5_000 }, { mode: "loadMore", control: "button.more", maxPages: 5_000 }],
+  ["numbered over many pages", { mode: "numbered", pages: "a.page", maxPages: 5_000 }, { mode: "numbered", pages: "a.page", maxPages: 5_000 }],
+  ["many scrolls", { mode: "scroll", maxScrolls: 5_000 }, { mode: "scroll", maxScrolls: 5_000 }]
 ];
 for (const [what, sent, lifted] of paginationRows) {
   assert.deepEqual(mapped("web.dom.extract_list", { extractList: { item: "li", fields: { title: "h3" }, paginate: sent } }).extractList?.paginate, lifted, what);

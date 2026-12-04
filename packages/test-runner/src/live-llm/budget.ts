@@ -50,9 +50,6 @@ export function liveLlmBudgetBreaches(plan: LiveLlmPlan, usage: LiveLlmObservedU
     if (call.inputTokens !== null && call.inputTokens > declared.maxInputTokens) {
       breaches.push(`${name} used ${call.inputTokens} input tokens against --llm-max-input-tokens ${declared.maxInputTokens}`);
     }
-    if (call.outputTokens !== null && call.outputTokens > declared.maxOutputTokens) {
-      breaches.push(`${name} used ${call.outputTokens} output tokens against --llm-max-output-tokens ${declared.maxOutputTokens}`);
-    }
     if (call.totalTokens !== null && call.totalTokens > declared.maxTotalTokensPerRequest) {
       breaches.push(`${name} used ${call.totalTokens} total tokens against --llm-max-total-tokens ${declared.maxTotalTokensPerRequest}`);
     }

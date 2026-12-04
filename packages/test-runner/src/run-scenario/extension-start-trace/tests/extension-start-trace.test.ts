@@ -58,3 +58,10 @@ test("the sidecar is written beside a finalized bundle only, and is withheld who
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("every entry is kept: no count of entries drops one", () => {
+  const trace = new ExtensionStartTrace({ secrets: [] });
+  for (let index = 0; index < 1200; index += 1) trace.mark(`step-${index}`);
+  assert.equal(trace.entries().length, 1200, "past the old cap of 500");
+  assert.equal("dropped" in trace, false);
+});

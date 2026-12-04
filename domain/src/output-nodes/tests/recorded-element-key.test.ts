@@ -45,3 +45,14 @@ test("a withheld secret and a chosen file are each asked for under the key this 
   const secretKey = webAutomationRecordedElementKey(withheldPasswordEntry);
   assert.equal(webAutomationSecretBindingPath(webAutomationOutputPayload("web.dom.type", withheldPasswordEntry).text), webAutomationSecretStatePath(secretKey ?? "(no key)"));
 });
+
+test("t1131 finding 16: two long selectors that share a start are still two keys, each within the key length", () => {
+  const key = (selector: string) => webAutomationRecordedElementKey({ element: { selector } });
+  const start = `form#checkout > div.${"section-".repeat(30)}`;
+  const first = key(`${start} > input:nth-child(1)`);
+  const second = key(`${start} > input:nth-child(2)`);
+  assert.ok(first !== undefined && second !== undefined);
+  assert.notEqual(first, second);
+  assert.ok(first.length <= 120 && second.length <= 120);
+  assert.equal(key(`${start} > input:nth-child(1)`), first);
+});

@@ -240,7 +240,7 @@ export function expandMatrix(command: Extract<LabCommand, { command: "matrix" }>
 
 const llmOptionNames = [
   "--live-llm", "--llm-profile", "--llm-provider", "--llm-model", "--llm-task", "--llm-permit",
-  "--llm-max-input-tokens", "--llm-max-output-tokens", "--llm-max-total-tokens",
+  "--llm-max-input-tokens", "--llm-max-total-tokens",
   "--llm-max-calls", "--llm-max-run-tokens", "--llm-timeout-ms", "--llm-max-retries", "--llm-max-cost-usd", "--llm-cost-ceiling-usd",
 ] as const;
 
@@ -287,7 +287,8 @@ function llmOptions(args: string[]): LlmExecutionProfile | undefined {
     ...permittedConsequencesOption(args),
     budget: {
       maxInputTokens: integerOption(args, "--llm-max-input-tokens", DEFAULT_LLM_LAB_BUDGET.maxInputTokens),
-      maxOutputTokens: integerOption(args, "--llm-max-output-tokens", DEFAULT_LLM_LAB_BUDGET.maxOutputTokens),
+      // The reply allowance is the model's own maximum output; no flag lowers it.
+      maxOutputTokens: DEFAULT_LLM_LAB_BUDGET.maxOutputTokens,
       maxTotalTokensPerRequest: integerOption(args, "--llm-max-total-tokens", DEFAULT_LLM_LAB_BUDGET.maxTotalTokensPerRequest),
       ...(maxTotalTokensPerRun === undefined ? {} : { maxTotalTokensPerRun }),
       timeoutMs: integerOption(args, "--llm-timeout-ms", DEFAULT_LLM_LAB_BUDGET.timeoutMs),

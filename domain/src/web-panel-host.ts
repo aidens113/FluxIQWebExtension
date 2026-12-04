@@ -22,11 +22,10 @@ import {
   WEB_AUTOMATION_RUNTIME_PERMISSIONS
 } from "./output-nodes/native-runtime";
 import { webAutomationRecordingDomain } from "./recording/domain";
-import { webAutomationLateTargetWait, webAutomationRecordOutput } from "./recording/proposals";
+import { webAutomationMapperPlace, webAutomationRecordOutput, type WebAutomationMapperPlace } from "./recording/proposals";
 import { WEB_AUTOMATION_STATE_NAMESPACE } from "./recording/state";
 import { WEB_AUTOMATION_VIEWPORT_VISUALIZER_ID } from "./recording/web-state";
 import { webAutomationOutputPayload } from "./web-panel/output-nodes";
-import { webAutomationClickLandingExpectation } from "./runtime/expectation";
 import { registerWebAutomationRuntime } from "./runtime/service";
 
 const RECORDING_MAPPER_ID = "web-recording-actions";
@@ -128,6 +127,11 @@ const CANDIDATE_LABELS: Partial<Record<string, string>> = {
  * (`context.following`). The context is optional so a caller holding one
  * observation can still map it; without it a click claims nothing.
  *
+ * Core shows every entry after the observation, so those entries are never
+ * copied or converted here for one call: the observation's place in the
+ * recording is found (`recording/proposals/mapper-timeline.ts`), and what the
+ * entries after it say is read from the one reading of the whole recording.
+ *
  * A recorded DOM addition that no action maps from proposes a wait for the
  * next click's target, from the mutation's own call (`recording/proposals`).
  *
@@ -140,35 +144,15 @@ const CANDIDATE_LABELS: Partial<Record<string, string>> = {
  * for it.
  */
 export function mapWebRecordingObservation(observation: AutomationStudioRecordingMapperObservation, context?: Pick<AutomationStudioRecordingMapperContext, "following">): AutomationStudioRecordingMapperCandidate | null {
-  const step = recordedStep(observation);
+  const place = webAutomationMapperPlace(observation, context?.following ?? []);
+  const { step } = place;
   const action = webAutomationRecordedAction(step.eventType, step.payload, step.metadata);
-  if (!action) return recordedExtractionEntry(observation) ?? recordedActionEntry(observation, context?.following ?? []) ?? webAutomationLateTargetWait(step, (context?.following ?? []).map(recordedStep)) ?? null;
+  if (!action) return recordedExtractionEntry(observation) ?? recordedActionEntry(observation, place) ?? place.lateTargetWait() ?? null;
   // A recorded extraction proposes a candidate of its own. There is one such
   // input: the single-value form is registered as none (`io/input-model.ts`).
   if (action.inputId === WEB_AUTOMATION_INPUT_IDS.dataExtractionDefined) return extractionCandidate(action, step.payload);
-  const expectedState = action.outputId === "web.dom.click" ? webAutomationClickLandingExpectation(step, (context?.following ?? []).map(recordedStep)) : undefined;
+  const expectedState = action.outputId === "web.dom.click" ? place.clickLanding() : undefined;
   return candidate(action.outputId, action.parameters, action.inputId, CANDIDATE_LABELS[action.outputId] ?? action.outputId, expectedState);
-}
-
-/** An observation as the recorded event it carries: its event type, its own payload, and its metadata over the payload's. */
-function recordedStep(observation: AutomationStudioRecordingMapperObservation): { eventType: string; timestamp: number; payload: JsonObject; metadata: JsonObject } {
-  const payload = recordedEventPayload(observation);
-  const metadata = { ...(readObject(payload.metadata) ?? {}), ...observation.metadata } as JsonObject;
-  return { eventType: recordedEventType(observation), timestamp: observation.timestamp, payload, metadata };
-}
-
-/** Timeline mapper observations retain the entry kind, with domain events nested in their payload. */
-function recordedEventType(observation: AutomationStudioRecordingMapperObservation): string {
-  if (observation.type === "domain_event") return readString(observation.payload.eventType) ?? "";
-  if (observation.type === "observation") return readString(observation.payload.observationType) ?? "";
-  return observation.type;
-}
-
-function recordedEventPayload(observation: AutomationStudioRecordingMapperObservation): JsonObject {
-  if (observation.type === "domain_event" || observation.type === "observation") {
-    return (readObject(observation.payload.payload) ?? observation.payload) as JsonObject;
-  }
-  return observation.payload;
 }
 
 /**
@@ -245,13 +229,13 @@ const FALLBACK_LABELS: Readonly<Record<string, string>> = { "web.dom.click": "We
  * one the fallback refuses (`policyEligible: false`), so Core's fallback
  * decides for it.
  */
-function recordedActionEntry(observation: AutomationStudioRecordingMapperObservation, following: readonly AutomationStudioRecordingMapperObservation[]): AutomationStudioRecordingMapperCandidate | undefined {
+function recordedActionEntry(observation: AutomationStudioRecordingMapperObservation, place: WebAutomationMapperPlace): AutomationStudioRecordingMapperCandidate | undefined {
   if (observation.type !== "action" || observation.metadata.policyEligible === false) return undefined;
   const entry = observation.payload;
   const outputId = nonBlankString(entry.outputId) ?? nonBlankString(entry.actionType);
   const label = outputId === undefined ? undefined : FALLBACK_LABELS[outputId];
   if (outputId === undefined || label === undefined) return undefined;
-  const expectedState = outputId === "web.dom.click" ? webAutomationClickLandingExpectation(recordedStep(observation), following.map(storedStep)) : undefined;
+  const expectedState = outputId === "web.dom.click" ? place.storedClickLanding() : undefined;
   const sourceInputId = nonBlankString(observation.metadata.inputId) ?? nonBlankString(entry.confirmationInputId);
   const confirmationInputId = readString(entry.confirmationInputId);
   const timeoutMs = entry.confirmationTimeoutMs;
@@ -297,17 +281,6 @@ function recordedExtractionEntry(observation: AutomationStudioRecordingMapperObs
   const action = webAutomationRecordedAction(WEB_AUTOMATION_EVENTS.dataExtractionDefined, payload, metadata);
   if (action?.inputId !== WEB_AUTOMATION_INPUT_IDS.dataExtractionDefined) return undefined;
   return extractionCandidate(action, payload);
-}
-
-/**
- * An entry after an `action` entry, read as Core hands it over. Core records a
- * domain event's own payload inside its `{ target?, payload }`, one level below
- * where `recordedStep` looks, so a landing's URL is read from there.
- */
-function storedStep(observation: AutomationStudioRecordingMapperObservation): ReturnType<typeof recordedStep> {
-  if (observation.type !== "domain_event") return recordedStep(observation);
-  const payload = (readObject(readObject(observation.payload.payload)?.payload) ?? {}) as JsonObject;
-  return { eventType: recordedEventType(observation), timestamp: observation.timestamp, payload, metadata: { ...(readObject(payload.metadata) ?? {}), ...observation.metadata } as JsonObject };
 }
 
 function nonBlankString(value: unknown): string | undefined {

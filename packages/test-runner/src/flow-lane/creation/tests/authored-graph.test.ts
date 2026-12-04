@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AUTHORED_FLOW_GRAPH_BOUNDS, validateAuthoredFlowGraph } from "@fluxiq-web-extension/test-contracts";
+import { validateAuthoredFlowGraph } from "@fluxiq-web-extension/test-contracts";
 import type { FlowNodeRecord } from "../../flow-action-types.js";
 import type { RecordingProposalControl } from "../../recording-flow-proposal.js";
 import { createdFlowAuthoredGraph } from "../authored-graph.js";
@@ -64,11 +64,15 @@ test("an id not shaped like Core's is never carried, and what is left out is cou
   assert.deepEqual(validateAuthoredFlowGraph(recorded), { valid: true, value: recorded });
 });
 
-test("a graph past its bounds says how much it left out", () => {
-  const many = Array.from({ length: AUTHORED_FLOW_GRAPH_BOUNDS.edges + 3 }, (_, index) => ({ id: `e.${index}`, sourceNodeId: "main.s8", targetNodeId: "main.s9" }));
+test("a large graph is recorded whole: no count cuts its edges or nodes", () => {
+  const many = Array.from({ length: 1000 }, (_, index) => ({ id: `e.${index}`, sourceNodeId: "main.s8", targetNodeId: "main.s9" }));
   const recorded = graph(NODES, many);
-  assert.equal(recorded.edges.length, AUTHORED_FLOW_GRAPH_BOUNDS.edges);
-  assert.equal(recorded.omitted.edges, 3);
+  assert.equal(recorded.edges.length, 1000);
+  assert.equal(recorded.omitted.edges, 0);
+  const nodes = [NODES[0]!, ...Array.from({ length: 600 }, (_, index) => ({ id: `main.c${index}`, definitionId: "builtin.control.merge", parameterValues: {} }))];
+  const wide = graph(nodes, []);
+  assert.equal(wide.controlNodes.length, 600);
+  assert.equal(wide.omitted.controlNodes, 0);
   assert.deepEqual(validateAuthoredFlowGraph(recorded).valid, true);
 });
 

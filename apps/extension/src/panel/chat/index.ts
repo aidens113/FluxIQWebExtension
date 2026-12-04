@@ -12,7 +12,6 @@ export {
   activityForTarget,
   buildChatStream,
   cardWords,
-  CHAT_STEP_MESSAGE_LIMIT,
   createHoldControl,
   createStopControl,
   createTurnClock,

@@ -59,16 +59,18 @@ test("after end or failure nothing more is taken, and the first terminal phase i
   assert.equal(schedule.phase, "failure");
 });
 
-test("a moment that fails is kept as a failure and the queue goes on; periodic moments stop at the cap", async () => {
+test("a moment that fails is kept as a failure and the queue goes on; no count of moments ends the periodic ones", async () => {
   const timers = fakeTimers();
   const taken: UiReviewLabel[] = [];
-  const schedule = new UiReviewSchedule({ take: async label => { taken.push(label); if (taken.length === 1) throw new Error("screenshot timed out"); }, timers, maxMoments: 3 });
+  const schedule = new UiReviewSchedule({ take: async label => { taken.push(label); if (taken.length === 1) throw new Error("screenshot timed out"); }, timers });
   await schedule.enter("build");
-  for (let tick = 0; tick < 5; tick += 1) { timers.tick(); await schedule.idle(); }
-  assert.deepEqual(taken, ["mid-build", "mid-build", "mid-build"]);
+  for (let tick = 0; tick < 100; tick += 1) { timers.tick(); await schedule.idle(); }
+  assert.equal(taken.length, 101, "the entry moment and every one of 100 ticks, past the old cap of 60");
+  assert.ok(taken.every((label) => label === "mid-build"));
   assert.deepEqual(schedule.failures, ["mid-build: screenshot timed out"]);
-  assert.equal(timers.active(), 0, "the timer is cleared at the cap");
+  assert.equal(timers.active(), 1, "the timer runs for as long as the phase does");
   schedule.stop();
+  assert.equal(timers.active(), 0);
   await schedule.enter("end");
-  assert.equal(taken.length, 3, "stop ends the schedule: a later end takes nothing");
+  assert.equal(taken.length, 101, "stop ends the schedule: a later end takes nothing");
 });

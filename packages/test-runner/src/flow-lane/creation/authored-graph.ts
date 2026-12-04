@@ -10,7 +10,6 @@
 // glance. This record is what lets a bundle answer that by itself.
 
 import type { AuthoredFlowControlNode, AuthoredFlowEdge, AuthoredFlowGraph } from "@fluxiq-web-extension/test-contracts";
-import { AUTHORED_FLOW_GRAPH_BOUNDS } from "@fluxiq-web-extension/test-contracts";
 import type { FlowNodeRecord } from "../flow-action-types.js";
 import { flowIdentifier } from "./document-identifier.js";
 import type { FlowEdgeDocument } from "./graph-read.js";
@@ -22,8 +21,8 @@ import type { FlowEdgeDocument } from "./graph-read.js";
  * Nothing else of either is copied: no label, no description, no metadata and
  * no parameter. An id not shaped like one Core writes is never carried; a
  * control node or an edge whose endpoint is such an id is counted under
- * `omitted` instead, as is anything past `AUTHORED_FLOW_GRAPH_BOUNDS`, so a
- * partial graph says it is partial. An edge or definition id that is not
+ * `omitted` instead, so a partial graph says it is partial. Every other node
+ * and edge is carried, however large the Flow. An edge or definition id that is not
  * identifier-shaped, or a port the document did not name, is `null`.
  */
 export function createdFlowAuthoredGraph(
@@ -38,7 +37,7 @@ export function createdFlowAuthoredGraph(
   for (const node of nodes) {
     if (actionTypes.has(node.id)) continue;
     const nodeId = flowIdentifier(node.id);
-    if (nodeId === undefined || seenNodes.has(nodeId) || controlNodes.length >= AUTHORED_FLOW_GRAPH_BOUNDS.controlNodes) { omitted.controlNodes += 1; continue; }
+    if (nodeId === undefined || seenNodes.has(nodeId)) { omitted.controlNodes += 1; continue; }
     seenNodes.add(nodeId);
     controlNodes.push({ nodeId, definitionId: flowIdentifier(node.definitionId) ?? null });
   }
@@ -46,7 +45,7 @@ export function createdFlowAuthoredGraph(
   for (const edge of edges) {
     const sourceNodeId = flowIdentifier(edge.sourceNodeId);
     const targetNodeId = flowIdentifier(edge.targetNodeId);
-    if (sourceNodeId === undefined || targetNodeId === undefined || authoredEdges.length >= AUTHORED_FLOW_GRAPH_BOUNDS.edges) { omitted.edges += 1; continue; }
+    if (sourceNodeId === undefined || targetNodeId === undefined) { omitted.edges += 1; continue; }
     // A repeated edge id would make two edges one; the second keeps its endpoints and loses only the id.
     const id = flowIdentifier(edge.id);
     const edgeId = id === undefined || seenEdges.has(id) ? null : id;

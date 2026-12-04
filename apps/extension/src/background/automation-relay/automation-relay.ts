@@ -10,7 +10,8 @@
 // on its side (`apps/web/src/lib/program-route.ts` in FluxIQ Core), and the two
 // checks are meant to both hold.
 //
-// A reply carries Core's payload as Core returned it, with one exception: the
+// A reply carries Core's payload as Core returned it, with two exceptions: the
+// automations list carries each Flow's newest run and no other, and the
 // AI-key snapshot is cut to kind, provider, enabled and safe availability here as
 // well as in Core, so an older Core that answered whole summaries still puts
 // no key name or metadata in the panel.
@@ -32,9 +33,6 @@ export type AutomationRelayDeps = {
 };
 
 type ControlResult = { readonly handled: false } | { readonly handled: true; readonly response: PanelRelayResponse };
-
-/** How many runs the automations list reads; the panel joins each Flow to its newest. */
-export const AUTOMATION_RUN_LIST_LIMIT = 50;
 
 /** What a list's Run says: a run is a FluxNode run, which the chat follows to its answer, not a call that answers with a finished summary. */
 const RUNS_FROM_THE_CHAT = "Ask for it in the chat and FluxIQ runs it there, where you can follow it.";
@@ -122,12 +120,30 @@ async function respond(type: string, message: AutomationPanelRequest, deps: Auto
   }
 }
 
+/** How many Flows' newest runs one answer of Core's run list carries, its largest page; the next page is asked for until Core's total is read. */
+const NEWEST_RUNS_PAGE = 100;
+
+/**
+ * The project's Flows, and each Flow's newest run. Core answers every Flow's newest run in one read (`list-flow-runs`
+ * with `onePerFlow`, newest first): one call while the project has no more Flows than a page holds, and one more for
+ * each further page, whatever the number of runs. A Flow that never ran is simply not in the answer, and no Flow costs
+ * a call of its own or a read through the project's run history (t1131 finding 23, B-12).
+ */
 async function listAutomations(projectId: string, deps: AutomationRelayDeps): Promise<PanelRelayResponse> {
   const flows = await deps.call("list-flow-summaries", { projectId });
   if (!flows.ok) return flows;
-  const runs = await deps.call("list-flow-runs", { projectId, sort: "updated", direction: "desc", limit: AUTOMATION_RUN_LIST_LIMIT });
-  if (!runs.ok) return runs;
-  return { ok: true, payload: { flows: field(flows.payload, "flows") ?? [], runs: field(runs.payload, "runs") ?? [] } };
+  const listed = field(flows.payload, "flows") ?? [];
+  const runs: unknown[] = [];
+  while (Array.isArray(listed) && listed.length > 0) {
+    const newest = await deps.call("list-flow-runs", { projectId, onePerFlow: true, sort: "updated", direction: "desc", limit: NEWEST_RUNS_PAGE, offset: runs.length });
+    if (!newest.ok) return newest;
+    const found = field(newest.payload, "runs");
+    if (!Array.isArray(found) || found.length === 0) break;
+    runs.push(...found);
+    const total = count(field(field(newest.payload, "page"), "total"));
+    if (total === undefined || runs.length >= total) break;
+  }
+  return { ok: true, payload: { flows: listed, runs } };
 }
 
 async function runDetail(projectId: string, runId: string, deps: AutomationRelayDeps): Promise<PanelRelayResponse> {

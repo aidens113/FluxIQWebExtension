@@ -9,9 +9,8 @@ const verdicts = ["passed", "failed", "inconclusive"] as const;
 
 const repository: Check = (input, path, issues) => {
   const value = object(input, path, issues); if (!value) return;
-  keys(value, ["path", "commit", "dirty", "changes", "changesOmitted"], path, issues); text(value, "path", path, issues);
+  keys(value, ["path", "commit", "dirty", "changes"], path, issues); text(value, "path", path, issues);
   if (value.changes !== undefined) array(value.changes, `${path}.changes`, issues, repositoryChange);
-  if (value.changesOmitted !== undefined) finite(value.changesOmitted, `${path}.changesOmitted`, issues, 0, Number.MAX_SAFE_INTEGER, true);
   if (typeof value.commit !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(value.commit)) add(issues, `${path}.commit`, "must be a full lowercase Git commit digest");
   if (typeof value.dirty !== "boolean") add(issues, `${path}.dirty`, "must be a boolean");
 };

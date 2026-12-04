@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Locator, Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { executeInteractiveAction, parseInteractiveAction } from "../interactive-session.js";
 
 test("parses the closed interactive action vocabulary", () => {
@@ -102,3 +104,9 @@ function fakePage(options: { sensitive?: boolean; sensitiveValuePresent?: boolea
     evaluate: async () => [],
   } as unknown as Page;
 }
+
+test("no count of actions ends an interactive session: only a stop action or the closed input does", async () => {
+  // The loop needs a live browser, so this pins the compiled module: the 500-action ceiling and its refusal are gone.
+  const source = await readFile(fileURLToPath(new URL("../interactive-session.js", import.meta.url)), "utf8");
+  assert.doesNotMatch(source, /MAX_ACTIONS|limited to|actionLimit/u);
+});

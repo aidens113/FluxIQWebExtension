@@ -142,7 +142,7 @@ export async function runDemoLlmDiagnosis(config: DemoWorkspaceConfiguration): P
         diagnosisDetail = await control.getRunDetail(state.projectId, diagnosis.runId);
       }
       if (!isTerminalRuntimeStatus(diagnosisDetail.summary.status)) throw new RunnerFailure("runtime.behavior", "Diagnosis-only run did not reach a terminal state");
-      const diagnosisEvents = await control.listRunEvents(state.projectId, diagnosis.runId, { limit: 100 });
+      const diagnosisEvents = await control.listAllRunEvents(state.projectId, diagnosis.runId);
 
       await restoreDiagnosisScenario(scenarioPage, evidence, "no-llm-replay");
       await openFlowInCurrentProject(panelPage, state.flowName, evidence);

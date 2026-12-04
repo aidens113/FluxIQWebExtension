@@ -31,11 +31,13 @@ test("decision rows inside a record go through the decision-row rule, refused am
   ] } });
 });
 
-test("the copy is bounded in depth and in list length, and an emptied record is absent", () => {
+test("the copy is bounded in depth, keeps every list entry, and an emptied record is absent", () => {
   let deep: Record<string, unknown> = { count: 1 };
   for (let level = 0; level < 10; level += 1) deep = { inner: deep };
   assert.equal(publishableTree(deep), undefined);
-  assert.equal((publishableTree(Array.from({ length: 50 }, (_, index) => index)) as readonly number[]).length, 32);
+  assert.equal((publishableTree(Array.from({ length: 500 }, (_, index) => index)) as readonly number[]).length, 500, "past the old 32");
+  const rows = Array.from({ length: 400 }, (_, index) => ({ toolId: "core.run_node", iteration: index }));
+  assert.equal((publishableTree(rows) as readonly unknown[]).length, 400, "every decision row, past the old 129");
   assert.equal(publishableTree({ message: "a sentence", nested: { text: "another" } }), undefined);
 });
 

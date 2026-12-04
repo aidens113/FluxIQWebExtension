@@ -26,7 +26,6 @@ import {
   WEB_AUTOMATION_EXTRACT_FIELD_KINDS,
   WEB_AUTOMATION_EXTRACT_FIELD_MARKS,
   WEB_AUTOMATION_EXTRACT_LIST_ANSWER_KEPT,
-  WEB_AUTOMATION_EXTRACT_MAX_PAGES,
   WEB_AUTOMATION_EXTRACT_PAGINATION_MODES,
   WEB_AUTOMATION_EXTRACT_SORT_ORDERS,
   WEB_AUTOMATION_EXTRACT_SORT_TYPES
@@ -34,7 +33,7 @@ import {
 import { WEB_AUTOMATION_EXTRACT_VALUE_SHOWN } from "./value-shown";
 
 export function webAutomationExtractListSchema(elementFingerprintSchema: JsonObject): JsonObject {
-  const pageBound = { type: "integer", minimum: 1, maximum: WEB_AUTOMATION_EXTRACT_MAX_PAGES };
+  const pageBound = { type: "integer", minimum: 1 };
   const fieldSpecSchema = {
     type: "object",
     label: "Field",

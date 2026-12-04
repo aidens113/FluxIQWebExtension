@@ -58,7 +58,7 @@ test("a manifest records each repository's changes and how the run was invoked",
   assert.deepEqual(manifest.invocation, { via: "test-runner", args: ["--x"], fluxiqEnvironment: ["FLUXIQ_A"] });
   for (const repo of [manifest.repositories.facility, manifest.repositories.core]) {
     assert.ok(Array.isArray(repo.changes));
-    assert.equal(repo.dirty, repo.changes!.length > 0 || (repo.changesOmitted ?? 0) > 0);
+    assert.equal(repo.dirty, repo.changes!.length > 0);
   }
 });
 

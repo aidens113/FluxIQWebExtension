@@ -1,3 +1,4 @@
+import { readOffsetPages } from "../core-pages/index.js";
 import { RunnerFailure } from "../failure.js";
 import type { FluxIQHttpOptions } from "../http-control/index.js";
 import type { RecordingProposalControl } from "./recording-flow-proposal.js";
@@ -104,9 +105,7 @@ async function flowNodes(control: RecordingProposalControl, projectId: string, f
 }
 
 async function graphFlowIds(control: RecordingProposalControl, projectId: string, flowId: string, bounds: FluxIQHttpOptions): Promise<string[]> {
-  const payload = asRecord(await control.automationStudioCall("list-flow-subflows", { projectId, flowId, limit: 100, offset: 0 }, bounds), "subflows payload");
-  const page = optionalRecord(payload.page);
-  const subflows = Array.isArray(payload.subflows) ? payload.subflows : Array.isArray(page?.subflows) ? page.subflows : [];
+  const subflows = await readOffsetPages("subflows", (page) => control.automationStudioCall("list-flow-subflows", { projectId, flowId, ...page }, bounds));
   return subflows.flatMap((value) => {
     const graphFlowId = optionalRecord(value)?.graphFlowId;
     return typeof graphFlowId === "string" && graphFlowId ? [graphFlowId] : [];

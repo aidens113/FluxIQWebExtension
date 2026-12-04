@@ -186,9 +186,29 @@ test("history keeps a whole unit's story past the recent window, and the display
   }
   const state = h.relay.state();
   assert.equal(state.recent.length, ACTIVITY_RECENT_LIMIT);
-  assert.equal(state.history?.length, total, "every explained decision, none of the pure status changes");
-  assert.equal(state.history?.[0]?.detail?.title, "Clicking button 2");
+  assert.equal(state.story, undefined, "a state never carries the whole story");
+  const story = (await h.relay.read()).story;
+  assert.equal(story?.rows.length, total, "every explained decision, none of the pure status changes");
+  assert.equal(story?.rows[0]?.event.detail?.title, "Clicking button 2");
   assert.equal(state.display?.headline, "Building your Flow");
+});
+
+test("t1131 finding 15: a broadcast carries what was not told yet, and never the story again", async () => {
+  const h = harness();
+  const step = (sequence: number) => activity(sequence, { conversationId: "c1", detail: { kind: "step", title: `Step ${sequence}`, text: "x".repeat(1_000), status: "succeeded" } });
+  const sent: number[] = [];
+  for (let sequence = 1; sequence <= 2_000; sequence += 1) {
+    await h.relay.accept(step(sequence));
+    if (sequence % 10 === 0) h.clock.advance(1_000);
+  }
+  await settle();
+  h.clock.advance(1_000);
+  await settle();
+  for (const broadcast of h.broadcasts) {
+    sent.push(...(broadcast.story?.rows ?? []).map((row) => row.order));
+    assert.ok(JSON.stringify(broadcast).length < 200_000, "a broadcast is as long as what is new in it");
+  }
+  assert.deepEqual(sent, Array.from({ length: 2_000 }, (_, index) => index + 1), "each row told once, in order");
 });
 
 test("the overlay preference defaults to expanded, is read from storage once, and a set one is stored and sent", async () => {
