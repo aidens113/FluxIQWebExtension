@@ -8,7 +8,7 @@
 // differ in anything else -- another frame, other shadow hosts, another shape
 // -- are not this, and the handle stays ambiguous (`../target-packets.ts`).
 
-import type { AutomationStudioResolvedControlIntent } from "fluxiq/automation";
+import type { WebPlanControlIntent } from "../control-intents";
 import { sameWebPlanControlIntent } from "../control-intents";
 
 /** What this reads of a remembered target. */
@@ -17,7 +17,7 @@ type MovableTarget = {
   frameId: number | undefined;
   element: { context?: { shadowHosts?: readonly string[] | undefined } | undefined };
   shared: boolean;
-  controlIntent: AutomationStudioResolvedControlIntent | undefined;
+  controlIntent: WebPlanControlIntent | undefined;
   crossPageIntentConflict?: boolean;
 };
 

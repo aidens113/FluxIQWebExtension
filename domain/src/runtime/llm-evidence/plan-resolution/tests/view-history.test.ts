@@ -103,12 +103,11 @@ test("exploration's node run on a handle from a view it has left is still refuse
   const legacy = await resolveWebPlanNodeParameters(input({ target: { handle: close } }), stores);
   assert.equal(legacy.status === "refused" && legacy.issueCodes.includes("web.handle.unknown"), true, JSON.stringify(legacy));
 
-  // The current page's actual action receives only the declared host companion.
+  // The current page's actual action receives only the declared host companions, and no control intent.
   const add = targets.resolve(SCOPE, "t5", undefined);
   assert.equal(add.ok && add.selector, "#add-to-cart");
   const current = await resolveWebPlanNodeParameters(input({ target: { handle: "t5" } }), stores);
-  assert.deepEqual(Object.keys(current).sort(), ["controlIntent", "parameters", "status"]);
-  if (current.status === "resolved") assert.deepEqual(current.controlIntent, { intent: "accept" });
+  assert.deepEqual(Object.keys(current).sort(), ["parameters", "status"]);
 });
 
 test("a handle no view ever showed is refused by name under the view history, and one the current page shows records its view", async () => {

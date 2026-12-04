@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@fluxiq/client-gateway-websocket": "link:../../!FluxIQ/packages/client-gateway-websocket",
+    "@fluxiq/contracts": "link:../../!FluxIQ/packages/contracts",
     "fluxiq": "link:../../!FluxIQ/packages/fluxiq"
   },
   "devDependencies": {
