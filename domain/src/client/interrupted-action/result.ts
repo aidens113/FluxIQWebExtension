@@ -12,16 +12,15 @@ import { webAutomationInterruptedOutcome } from "./outcome";
 /** The browser's word for a command its background worker lost, carried in the result's payload. */
 export const WEB_AUTOMATION_INTERRUPTED_STATUS = "interrupted";
 
-/** What the extension kept about a command while it was in flight, as far as the result needs it. */
+/** What the extension kept about a command while it was in flight, as far as the result needs it: whether its act can last is not, since a lost answer is read the same either way. */
 export type WebAutomationInFlightCommand = {
   commandId: string;
   actionType: string;
-  committing: boolean;
   startedAt: number;
 };
 
 export function webAutomationInterruptedActionResult(command: WebAutomationInFlightCommand, completedAt: number): ClientGatewayActionResult {
-  const outcome = webAutomationInterruptedOutcome(command.committing);
+  const outcome = webAutomationInterruptedOutcome();
   return {
     commandId: command.commandId,
     status: outcome.status,

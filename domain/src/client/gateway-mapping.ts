@@ -159,7 +159,8 @@ export function createWebAutomationStateUpdate(input: { activeContextId?: string
  * left absent rather than coerced. The raw parameters still travel in
  * `options`, so nothing a Flow sent is lost on the way to the page.
  */
-export function webAutomationActionFromGatewayCommand(command: ClientGatewayActionCommand & { commandId: string }): WebAutomationActionCommand | WebAutomationActionRejection {
+/** Maps what the page runs; whether the act can last (`lasting`) is not read here: the session refuses a command without it before mapping (`webAutomationLastingMissingRejection`). */
+export function webAutomationActionFromGatewayCommand(command: Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string }): WebAutomationActionCommand | WebAutomationActionRejection {
   const normalized = normalizeWebAutomationActionType(command.actionType);
   if (!normalized.ok) {
     return { commandId: command.commandId, status: "rejected", actionType: command.actionType, message: normalized.message, failure: normalized.failure };
