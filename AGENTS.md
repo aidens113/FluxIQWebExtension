@@ -10,10 +10,18 @@ rules supplement it and take precedence where they conflict.
 - Claude Code sessions: read [CLAUDE.md](CLAUDE.md); its imports load the
   project rules and FluxIQ family lesson index. Global Claude settings own
   the MeritPrompts hooks; do not duplicate them in project configuration.
+- Gemini (Antigravity) sessions: read [GEMINI.md](GEMINI.md) for runtime
+  guidance, Antigravity subagent dispatch, and the FluxIQ family lesson index.
 
 Codex model ceiling: GPT-6.1 Sol at Max effort. Never use Astra for any
 role, fallback or review. Follow the shared Codex routing guide for worker
 models and escalation.
+
+Gemini (Antigravity) ceilings: do not use Orchestrator mode; the Gemini track
+uses Gemini 4 Neon (High) as ceiling (High/Medium/Low by tier), and the
+Antigravity Claude track uses Claude Opus 5.5 (`xhigh`) for supervisors and
+Opus 5.5 (`high`) for heavy workers, never Fable. Follow the shared Gemini
+guide for routing and escalation.
 
 ## Agent Roles
 
@@ -175,8 +183,9 @@ needs verifying, so reads are the cost: route discovery through a worker or
 Model routing follows the global MeritPrompts rules and the current
 runtime guide. Use the configured models and agent tools available in that
 runtime. Claude Code tier names and model aliases apply only to Claude Code;
-Codex uses its own supported models and tools. Keep dependent work waiting
-for the worker result and verify it before integration.
+Codex and Gemini (Antigravity) each use their own supported models and tools.
+Keep dependent work waiting for the worker result and verify it before
+integration.
 
 ## Repository Boundaries
 
@@ -571,13 +580,24 @@ profiles, or run artifacts. Never use `--no-verify`.
 
 ## Automated Testing Facility Boundary
 
-**Live model provider (user, 2026-10-30).** All live model-backed tests use
-Anthropic Claude. The Lab reads `CLAUDE_API_KEY` from the repository's
-`.env.local` (or its explicitly supplied environment); never print or commit
-the value, and never silently fall back to DeepSeek. Keep scenarios and
-acceptance criteria unchanged for comparison, and record the exact Claude
-model, verdict, provider calls, billed cost and runtime. Provider-free tests
-remain provider-free. Existing supervision and paid-launch rules still apply.
+**Live model provider (user, 2026-10-30; updated 2026-12-05).** All live
+model-backed tests use Anthropic Claude — **Haiku only** (user, 2026-12-05:
+"to be clear about testing, only use haiku from now on. You can experiment with
+thought lvls"). Do not run live tests on Sonnet or Opus; experimenting with
+thinking/effort levels on Haiku is allowed. The Lab reads `CLAUDE_API_KEY` from
+the repository's `.env.local` (or its explicitly supplied environment); never
+print or commit the value, and never silently fall back to DeepSeek. Keep
+scenarios and acceptance criteria unchanged for comparison, and record the exact
+Claude model, thinking level, verdict, provider calls, billed cost and runtime.
+**Audit what the model saw on every live run (user, 2026-12-05):** "when live
+testing its VERY important taht you audit exactly what the model would have seen
+when trying to complete a task so we can figure out any holes in the harness that
+make it hard for model to perform well". After every live run, inspect the exact
+requests, prompts, offered tools, environment views, and error/result payloads
+the model actually received at each decision, and report any harness, framing,
+prompt, or missing-context holes before running more.
+Provider-free tests remain provider-free. Existing supervision and paid-launch
+rules still apply.
 **$0.25 per task, and no credits spent on runs that teach nothing (user,
 2026-12-04):** "THE NEW LIMIT IS $0.25 per task. I dont want you burning all my
 fucking credits on fluxnode tests that result in nothing valualbe. FIX THE ROOT
