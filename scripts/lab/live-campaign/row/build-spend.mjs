@@ -6,7 +6,7 @@
 // one Flow, so its whole spend is judged once against the ceiling. This read
 // each build, the run's recovery and each re-author as a build of its own,
 // each allowed the whole ceiling, and so read `run-mv4912r9-53b05a51` ($0.1203
-// against $0.10) as inside it.
+// against a $0.10 ceiling) as inside it.
 //
 // The Flow's figure is the runner's, where it recorded one
 // (`observed.perBuild.builds`, one `flow` entry,

@@ -1,4 +1,4 @@
-import { CLAUDE_LIVE_BUILD_COST_USD } from "./llm-models/index.js";
+import { FLUXNODE_DEFAULT_BUDGET_USD } from "@fluxiq/contracts/fluxnode";
 
 export const LLM_LAB_SCHEMA_VERSION = "0.1" as const;
 export * from "./llm-models/index.js";
@@ -21,12 +21,10 @@ export const LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST = 1_000_000 as const;
 /**
  * The most `--llm-max-cost-usd` may declare: Core's largest configurable
  * per-build ceiling (`AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_MAX_USD`), not the
- * ceiling itself. The ceiling is `FLUXIQ_LLM_RUN_COST_CEILING_USD` (default
- * $0.25, Core's `AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_DEFAULT_USD`; $0.10
- * was the old test default, and Lab tests run at $0.25 since 2026-10-12), set
- * per run, so a static bound can only be its maximum; the Lab's
- * plan then holds the build to the ceiling Core resolved, and a declared number
- * may only lower it. Mirrored because this package depends only on Core's
+ * ceiling itself. A live task's limit is the one budget, `FLUXNODE_DEFAULT_BUDGET_USD`
+ * ($0.25 per task, the user, 2026-12-04), which the Lab's ceiling may only lower; a
+ * static bound can only be Core's maximum, and the Lab's plan then holds the build to
+ * the ceiling Core resolved, and a declared number may only lower it. Mirrored because this package depends only on Core's
  * public contracts; the test runner's plan tests pin it to Core's export.
  */
 export const LLM_LAB_MAX_ESTIMATED_COST_USD = 10 as const;
@@ -125,7 +123,8 @@ export const DEFAULT_LLM_LAB_BUDGET: Readonly<LlmTokenBudget> = Object.freeze({
   maxTotalTokensPerRequest: LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST,
   timeoutMs: 30_000,
   maxRetries: 0,
-  maxEstimatedCostUsd: CLAUDE_LIVE_BUILD_COST_USD,
+  // The one per-task budget (the user, 2026-12-04: "$0.25 per task"), Core's own default, imported and never copied.
+  maxEstimatedCostUsd: FLUXNODE_DEFAULT_BUDGET_USD,
 });
 
 export function createDeterministicDryLlmProfile(task: LlmTaskKind = "diagnose"): LlmExecutionProfile {

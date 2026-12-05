@@ -8,7 +8,8 @@ import { loadCreatedFlowRequest, resetScenarioLab, type CreatedFlowRequest } fro
 import { armScenarioVariant } from "../../lab-control/index.js";
 import { resolveLabPaths } from "../../lab-instance/index.js";
 import { countSteps, LabRunRecord } from "../../lab-runs/index.js";
-import { ensureLiveLlmSecretKey } from "../../live-llm/index.js";
+import { ensureLiveLlmSecretKey, LAB_TASK_BUDGET_USD } from "../../live-llm/index.js";
+import { taskSpendOverBudget } from "./task-spend-over-budget.js";
 import { assertRealisticScenarios } from "../../realistic-scenarios/index.js";
 import { loadScenarioManifest } from "../../scenarios.js";
 import type { AttemptOutcome, AttemptTask } from "../driver.js";
@@ -53,8 +54,8 @@ const SCRIPTED_MODEL_STAND_INS: readonly AttemptStandIn[] = Object.freeze(["mode
 /** The script form whose second attempt is a press of Run again (header of `runAttemptCommand`). */
 const RUN_AGAIN_FORM = "run-again";
 
-/** An attempt's own default budget, as a scripted run's Core is told it (`../../live-llm/cost-ceiling-env.ts`), so a scripted attempt is held to what a person's is. */
-const SCRIPTED_BUDGET_USD = "5";
+/** The one per-task budget, as a scripted run's Core is told it (`../../live-llm/cost-ceiling-env.ts`), so a scripted attempt is held to what a person's is. */
+const SCRIPTED_BUDGET_USD = String(LAB_TASK_BUDGET_USD);
 
 async function scriptedSide(input: AttemptCommandInput, evidence: string, log: (line: string) => void): Promise<ModelSide> {
   const key = scriptedModelKey();
@@ -239,6 +240,9 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
     const notRun = series.stoppedShort === undefined ? [] : [`Attempt ${told.length + 1} did not run: ${series.stoppedShort}.`];
     const restartWords = restarted ? [`Core restarted between the attempts: the extension connected again after ${Math.round(restarted.reconnectedAfterMs / 1000)} s, the model key read ${restarted.modelKey}, and the chat ${restarted.panel === "carried_on" ? "carried on by itself" : `was opened again (it stood at ${restarted.panelBefore})`}.`] : [];
     const notProven = continuations.filter((proof) => !proof.held).map((proof) => `That attempt ${proof.toAttempt} started from attempt ${proof.fromAttempt}'s saved work is refused: ${proof.refused.join(", ")}.`);
+    // A live task has one budget and its attempts share it: a series that spent past it does not pass, whatever the answers were.
+    const overBudget = side.live ? taskSpendOverBudget(LAB_TASK_BUDGET_USD, told.map(({ attempt }) => attempt.spend.usd)) : undefined;
+    const budgetLines = overBudget === undefined ? [] : [`Over budget: ${overBudget}.`];
     const deterministicNotes = laterAttemptNotes(series.series);
     const diagnosisOnly = command.attempts === 1;
     const report = renderAttemptReport({ ...series.series, rows }, overheads);
@@ -247,14 +251,14 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
     const replayLines = told.flatMap(({ row, replay }) => replay === null ? [] : [replay.stood ? `Replay of attempt ${row.attempt}: stood on its record, no judge asked.` : `Replay of attempt ${row.attempt}: judged, because it deviated from the accepted run: ${replay.deviation}.`]);
     await writeFile(path.join(evidence, "attempt.json"), JSON.stringify(command.attempts === 1 ? { ...modelRecord, ...told[0] } : { ...modelRecord, attempts: told, series: { ...series.series, rows }, continuations, deterministic: series.series.deterministic, stoppedShort: series.stoppedShort ?? null, reseededBetween: false, ...(command.restartBetween ? { restartedBetween: restarted ?? null } : {}) }, null, 2));
     recorded = true;
-    await writeFile(path.join(evidence, "attempt-report.txt"), `${[attemptModelHeader(modelRecord), report, ...restartWords, ...lines, ...notRun, ...notProven, ...(diagnosisOnly ? ["Diagnosis only: one attempt asked for, so no deterministic run was tried and this is never a pass."] : []), ...replayLines, ...speedLines].join("\n")}\n`);
+    await writeFile(path.join(evidence, "attempt-report.txt"), `${[attemptModelHeader(modelRecord), report, ...restartWords, ...lines, ...notRun, ...notProven, ...budgetLines, ...(diagnosisOnly ? ["Diagnosis only: one attempt asked for, so no deterministic run was tried and this is never a pass."] : []), ...replayLines, ...speedLines].join("\n")}\n`);
     // A wait for a person with none coming is a proof that did not finish, however good what it held so far.
-    const allRight = told.length === command.attempts && told.every(({ answer, attempt }) => answer.verdict === "right" && attempt.status !== "waiting_for_person") && continuations.every((proof) => proof.held);
+    const allRight = told.length === command.attempts && told.every(({ answer, attempt }) => answer.verdict === "right" && attempt.status !== "waiting_for_person") && continuations.every((proof) => proof.held) && overBudget === undefined;
     // One attempt never proves the loop: it is a diagnosis, and its status must not read as a pass.
     verdict = !allRight ? "failed" : diagnosisOnly ? "diagnosis_only" : "passed";
     if (side.live) await writePaidAttemptBundle({ runsDirectory: paths.runsDirectory, runId, startedAt, verdict, plan: side.live.describe().authorized, spentUsd: told.reduce((sum, { attempt }) => sum + attempt.spend.usd, 0), stepsDirectory });
     exitCode = allRight ? 0 : 1;
-    for (const line of [...restartWords, ...lines, ...notRun, ...notProven, ...deterministicNotes]) process.stdout.write(`[attempt] ${line}\n`);
+    for (const line of [...restartWords, ...lines, ...notRun, ...notProven, ...budgetLines, ...deterministicNotes]) process.stdout.write(`[attempt] ${line}\n`);
     const last = told.at(-1)!;
     process.stdout.write(`${JSON.stringify({ status: verdict, task: last.row.taskId, answerVerdict: last.row.answerVerdict, ended: last.attempt.status, live: last.row.live, standIns: last.row.standIns, ...(command.attempts === 1 ? {} : { attempts: told.map(({ row, attempt }) => ({ attempt: row.attempt, answerVerdict: row.answerVerdict, ended: attempt.status, path: row.path, flowId: attempt.flowId ?? null, continuation: row.attempt > 1 ? continuations[row.attempt - 2] ?? null : null, calls: row.calls, ms: row.ms })), continuations, deterministic: series.series.deterministic, deterministicNotes, reseededBetween: false, restartedBetween: command.restartBetween === true }), evidence })}\n`);
   } catch (error) {

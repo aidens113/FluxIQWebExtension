@@ -1,9 +1,6 @@
 // `--llm-max-cost-usd` may only lower the per-build ceiling the run's Core
-// resolves (`liveLlmBuildCostCeilingUsd`); a typed number above it is refused
-// rather than clamped. The plan used to take the lower of the two in silence:
-// on 2026-10-18 twelve launches typed `--llm-max-cost-usd 0.25` without the
-// variable that raises Core's ceiling, were held to Core's lower default, and
-// two builds stopped on a ceiling nobody had typed.
+// resolves (`liveLlmBuildCostCeilingUsd`: the one $0.25 per task budget, or less); a
+// typed number above it is refused rather than clamped, and nothing here can raise it.
 //
 // Read from the run's own arguments, not the parsed profile, because the
 // profile gives an unset flag the Lab's default allowance and so cannot tell
@@ -25,5 +22,5 @@ export function assertLlmMaxCostWithinCeiling(args: readonly string[], ceilingUs
   if (at < 0) return;
   const requested = Number(args[at + 1]);
   if (!Number.isFinite(requested) || requested <= ceilingUsd) return;
-  throw new RunnerFailure("fixture.invalid", `Live LLM execution refused: ${FLAG} ${requested} is above the per-build cost ceiling of $${ceilingUsd} this run's Core resolves, and would be held to $${ceilingUsd} without saying so. To raise the ceiling, set ${LAB_COST_CEILING_ENV}=${requested} in the Lab's environment or the checkout's .env/.env.local (${LAB_COST_CEILING_FLAG} can only lower it); otherwise pass ${FLAG} at or below ${ceilingUsd}, or leave it out.`);
+  throw new RunnerFailure("fixture.invalid", `Live LLM execution refused: ${FLAG} ${requested} is above the per-build cost ceiling of $${ceilingUsd} this run's Core resolves, and a live task has one limit, $0.25 per task (the user, 2026-12-04: "THE NEW LIMIT IS $0.25 per task"), which can only be lowered, never raised. Pass ${FLAG} at or below ${ceilingUsd}, or leave it out; ${LAB_COST_CEILING_ENV} and ${LAB_COST_CEILING_FLAG} lower it too.`);
 }

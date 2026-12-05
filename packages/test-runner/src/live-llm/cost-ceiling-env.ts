@@ -2,15 +2,13 @@
 // configurable variable (the user, 2026-10-01: "the $0.1 ceiling should be an
 // easily configurable variable ... even for test purposes in the lab").
 //
-// The configured amount comes from the Lab environment, then .env/.env.local.
-// With nothing configured it is, in order: what a `lab attempt` run names with
-// `--llm-max-cost-usd` (an attempt's budget is the smaller of its own and this
-// ceiling, so an attempt that names its budget has nothing else to remember; this
-// was the answer-first run's rule, and `lab attempt` is the command that drove it
-// before Core had only that mode), the $5 Claude live-test default, then Core's test
-// default, $0.10. `--llm-cost-ceiling-usd`
-// can only lower it. Core consumes it only with the explicit test scope below; normal
-// user UI defaults are separate.
+// A live task has one limit: the one per-task budget, `FLUXNODE_DEFAULT_BUDGET_USD`
+// ($0.25; the user, 2026-12-04: "THE NEW LIMIT IS $0.25 per task"), which Core's purse
+// uses too (`DEFAULT_LLM_LAB_BUDGET.maxEstimatedCostUsd` imports it, never copies it).
+// Everything here may only lower it: the Lab environment, then .env/.env.local, or with
+// neither what a `lab attempt` run names with `--llm-max-cost-usd`, and
+// `--llm-cost-ceiling-usd`. A configured amount above it is refused at launch, and there
+// is no way to raise it. Core consumes the ceiling only with the explicit test scope below.
 //
 // `FLUXIQ_TEST_ENV_FILES=none` with `FLUXIQ_PROVIDER_KEY_FILES=none` is a provider-free
 // run's way of saying no env file of this checkout is any of its business
@@ -19,8 +17,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_SCOPE_ENV, resolveAutomationStudioLlmRunCostCeilingUsd } from "fluxiq/automation";
-import { CLAUDE_LIVE_BUILD_COST_USD, DEFAULT_LLM_PROVIDER } from "@fluxiq-web-extension/test-contracts";
+import { DEFAULT_LLM_LAB_BUDGET } from "@fluxiq-web-extension/test-contracts";
 import { assertTestMayReadEnvFile } from "../env-files/index.js";
+
+/** The one limit a live task has, in US dollars: Core's own default budget. Nothing in the Lab may exceed it. */
+export const LAB_TASK_BUDGET_USD: number = DEFAULT_LLM_LAB_BUDGET.maxEstimatedCostUsd;
 
 /** The variable Core reads (`fluxiq/automation` `AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_ENV`). */
 export const LAB_COST_CEILING_ENV = "FLUXIQ_LLM_RUN_COST_CEILING_USD";
@@ -68,18 +69,23 @@ function dotenvValue(text: string, name: string): string | undefined {
   return undefined;
 }
 
+/** The refusal for an amount above the one per-task budget, naming where it came from. */
+function refuseAboveBudget(source: string): never {
+  throw new Error(`${source} is above the $${LAB_TASK_BUDGET_USD.toFixed(2)} per task limit (the user, 2026-12-04: "THE NEW LIMIT IS $0.25 per task"). A live task's exploration, repairs and judging share it; the Lab can only lower it, never raise it.`);
+}
+
 /**
- * One test-scoped ceiling for Core and the Lab plan. The environment wins over
- * checkout files; .env.local wins over .env. With neither, a `lab attempt` run that
- * names `--llm-max-cost-usd` is held to that amount, Claude live runs default
- * to $5, and other runs retain Core's test default. `--llm-cost-ceiling-usd` may
- * lower that configured amount, but may never bypass it with a higher amount.
+ * One test-scoped ceiling for Core and the Lab plan: the one per-task budget, lowered by
+ * what is configured. The environment wins over checkout files; .env.local wins over .env.
+ * With neither, a `lab attempt` run that names `--llm-max-cost-usd` is held to that amount.
+ * An amount above the budget is refused. `--llm-cost-ceiling-usd` may lower the configured
+ * amount, but may never bypass it with a higher amount.
  */
 export function labCostCeilingValue(repositoryRoot: string, args: readonly string[] = process.argv, env: NodeJS.ProcessEnv = process.env): string {
   const at = args.indexOf(LAB_COST_CEILING_FLAG);
   if (at >= 0) {
     const flagged = args[at + 1];
-    if (flagged === undefined || flagged.startsWith("--")) throw new Error(`${LAB_COST_CEILING_FLAG} needs an amount in US dollars, such as 0.10`);
+    if (flagged === undefined || flagged.startsWith("--")) throw new Error(`${LAB_COST_CEILING_FLAG} needs an amount in US dollars, such as 0.10 (it may only lower the $0.25 per task limit)`);
   }
   const set = env[LAB_COST_CEILING_ENV];
   let found = set !== undefined && set.trim() !== "" ? set : undefined;
@@ -97,12 +103,10 @@ export function labCostCeilingValue(repositoryRoot: string, args: readonly strin
     [LAB_COST_CEILING_SCOPE_ENV]: "test",
     ...(value === undefined ? {} : { [LAB_COST_CEILING_ENV]: value })
   });
-  const providerAt = args.indexOf("--llm-provider");
-  const provider = providerAt < 0 ? DEFAULT_LLM_PROVIDER : args[providerAt + 1];
-  const fallback = attemptNamedBudget(args) ?? (args.includes("--live-llm") && provider === "anthropic" ? String(CLAUDE_LIVE_BUILD_COST_USD) : undefined);
-  const configured = scoped(found ?? fallback);
+  const configured = scoped(found ?? attemptNamedBudget(args));
+  if (configured > LAB_TASK_BUDGET_USD) refuseAboveBudget(found === undefined ? `${MAX_COST_FLAG} ${configured}` : `${LAB_COST_CEILING_ENV}=${configured}`);
   if (at < 0) return String(configured);
   const requested = scoped(args[at + 1]);
-  if (requested > configured) throw new Error(`${LAB_COST_CEILING_FLAG} cannot raise the configured Lab ceiling of $${configured.toFixed(2)}. Change ${LAB_COST_CEILING_ENV} in the Lab environment or checkout env file to configure a different ceiling.`);
+  if (requested > configured) throw new Error(`${LAB_COST_CEILING_FLAG} cannot raise the Lab ceiling of $${configured.toFixed(2)}; it may only lower it. A live task's limit is the one $${LAB_TASK_BUDGET_USD.toFixed(2)} per task budget.`);
   return String(requested);
 }
