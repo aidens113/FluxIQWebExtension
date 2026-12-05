@@ -474,8 +474,8 @@ gives the machine commit headroom. Do not delay, serialize or skip lanes,
 builds or visible browser runs because free physical memory looks low; dispatch
 them and let the heavy gate queue its heavy steps. The gate is
 `node C:/Users/osrs_/FluxStuff/fxwork/.heavy-slots/heavy-slot.mjs run <label> -- <command>`:
-every brief tells its agent to run each typecheck, vitest group, build and audit
-through it, one at a time per team (2026-12-02: four teams' ungated typechecks left
+every brief tells its agent to run each vitest group and build
+through it (the changed-files typecheck and the structure audit are light and run directly, never queued), one at a time per team (2026-12-02: four teams' ungated typechecks left
 78 MB free and failed tests by timeout).
 
 Authoring worktrees live under `fxwork/` beside the checkout
