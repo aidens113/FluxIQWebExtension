@@ -65,16 +65,21 @@ test("a run flag cannot raise the checkout's $0.10 Lab ceiling", () => {
 
 test("a ceiling configured above the $0.25 per task budget is refused, never honored", () => {
   const root = checkout({ ".env": `${LAB_COST_CEILING_ENV}=0.40\n` });
+  const local = checkout({ ".env.local": `${LAB_COST_CEILING_ENV}=0.50\n` });
   try {
     assert.throws(() => labCostCeilingValue(root, ["node", "cli"], {}), /above the \$0\.25 per task limit/u);
+    assert.throws(() => labCostCeilingValue(local, ["node", "cli"], {}), /above the \$0\.25 per task limit/u);
     assert.throws(() => labCostCeilingValue(root, ["node", "cli"], { [LAB_COST_CEILING_ENV]: "0.26" }), /THE NEW LIMIT IS \$0\.25 per task/u);
-  } finally { rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(local, { recursive: true, force: true });
+  }
 });
 
 test("the default ceiling cannot be raised by a flag and invalid configured amounts cannot be masked", () => {
   const root = checkout({});
   try {
-    assert.throws(() => labCostCeilingValue(root, ["node", "cli", "--llm-cost-ceiling-usd", "0.30"], {}), /cannot raise/u);
+    assert.throws(() => labCostCeilingValue(root, ["node", "cli", "--llm-cost-ceiling-usd", "0.30"], {}), /cannot raise.*THE NEW LIMIT IS \$0\.25 per task/u);
     assert.throws(() => labCostCeilingValue(root, ["node", "cli", "--llm-cost-ceiling-usd", "0.04"], { [LAB_COST_CEILING_ENV]: "invalid" }), /FLUXIQ_LLM_RUN_COST_CEILING_USD/u);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -156,7 +156,8 @@ test("a default-Claude dry run honors the caller's model, purse, mode and fake k
   await assert.rejects(access(path.join(lab.root, "test-runs")), "a dry run wrote no run");
   const raised = await captureCli(args, { ...environment, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.04" });
   assert.equal(raised.code, 1);
-  assert.match(raised.stderr, /cannot raise the configured Lab ceiling of \$0\.04/u);
+  assert.match(raised.stderr, /cannot raise the Lab ceiling of \$0\.04/u);
+  assert.match(raised.stderr, /THE NEW LIMIT IS \$0\.25 per task/u);
   const aboveMax = [...args];
   aboveMax[aboveMax.indexOf("--llm-max-cost-usd") + 1] = "0.07";
   const refusedMax = await captureCli(aboveMax, environment);

@@ -107,6 +107,6 @@ export function labCostCeilingValue(repositoryRoot: string, args: readonly strin
   if (configured > LAB_TASK_BUDGET_USD) refuseAboveBudget(found === undefined ? `${MAX_COST_FLAG} ${configured}` : `${LAB_COST_CEILING_ENV}=${configured}`);
   if (at < 0) return String(configured);
   const requested = scoped(args[at + 1]);
-  if (requested > configured) throw new Error(`${LAB_COST_CEILING_FLAG} cannot raise the Lab ceiling of $${configured.toFixed(2)}; it may only lower it. A live task's limit is the one $${LAB_TASK_BUDGET_USD.toFixed(2)} per task budget.`);
+  if (requested > configured) throw new Error(`${LAB_COST_CEILING_FLAG} cannot raise the Lab ceiling of $${configured.toFixed(2)}; it may only lower it. A live task's limit is the one $${LAB_TASK_BUDGET_USD.toFixed(2)} per task budget (the user, 2026-12-04: "THE NEW LIMIT IS $0.25 per task").`);
   return String(requested);
 }

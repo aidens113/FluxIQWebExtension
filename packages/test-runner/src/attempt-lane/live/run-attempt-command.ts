@@ -219,9 +219,18 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
       scored.set(args[1], { outcome, row: attemptReportRow(task, outcome) });
       return outcome;
     } };
+    const taskBudgetUsd = side.live?.describe().authorized.maxTotalEstimatedCostUsd;
+    let liveSpentUsd = 0;
+    let liveAttempts = 0;
     const series = await runAttemptSeries({
       task, driver, attempts: command.attempts, between: "as_left",
-      mayGoOn: async (outcome) => attemptCanGoOn(outcome, (await attemptBalanceFailures(stepsDirectory)).length > 0),
+      mayGoOn: async (outcome) => {
+        if (taskBudgetUsd !== undefined) {
+          if (Number.isFinite(outcome.record.spend.usd) && outcome.record.spend.usd > 0) liveSpentUsd += outcome.record.spend.usd;
+          liveAttempts += 1;
+        }
+        return attemptCanGoOn(outcome, (await attemptBalanceFailures(stepsDirectory)).length > 0, taskBudgetUsd === undefined ? undefined : { budgetUsd: taskBudgetUsd, spentUsd: liveSpentUsd, attempts: liveAttempts });
+      },
       ...(command.restartBetween ? { beforeLater: async () => { restarted = await restartAttemptCore({ topology: opened.topology, control: opened.control, browser: opened.browser, projectId: opened.projectId, log }); } } : {}),
     });
     const rows = series.series.rows.map((row) => {
@@ -240,8 +249,8 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
     const notRun = series.stoppedShort === undefined ? [] : [`Attempt ${told.length + 1} did not run: ${series.stoppedShort}.`];
     const restartWords = restarted ? [`Core restarted between the attempts: the extension connected again after ${Math.round(restarted.reconnectedAfterMs / 1000)} s, the model key read ${restarted.modelKey}, and the chat ${restarted.panel === "carried_on" ? "carried on by itself" : `was opened again (it stood at ${restarted.panelBefore})`}.`] : [];
     const notProven = continuations.filter((proof) => !proof.held).map((proof) => `That attempt ${proof.toAttempt} started from attempt ${proof.fromAttempt}'s saved work is refused: ${proof.refused.join(", ")}.`);
-    // A live task has one budget and its attempts share it: a series that spent past it does not pass, whatever the answers were.
-    const overBudget = side.live ? taskSpendOverBudget(LAB_TASK_BUDGET_USD, told.map(({ attempt }) => attempt.spend.usd)) : undefined;
+    // A live task has one budget (the resolved ceiling, at most $0.25) and its attempts share it: a series that spent past it does not pass, whatever the answers were.
+    const overBudget = taskBudgetUsd !== undefined ? taskSpendOverBudget(taskBudgetUsd, told.map(({ attempt }) => attempt.spend.usd)) : undefined;
     const budgetLines = overBudget === undefined ? [] : [`Over budget: ${overBudget}.`];
     const deterministicNotes = laterAttemptNotes(series.series);
     const diagnosisOnly = command.attempts === 1;
