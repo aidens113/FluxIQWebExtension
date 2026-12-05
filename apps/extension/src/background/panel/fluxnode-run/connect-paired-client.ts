@@ -13,7 +13,7 @@ type PairedCredentials = { readonly coreApiUrl: string; readonly token: string |
  */
 export async function connectPairedFluxNodeClient(credentials: PairedCredentials): Promise<FluxNodeRunClient | undefined> {
   if (!credentials.token) return undefined;
-  const client = await FluxIQ.connect({ url: credentials.coreApiUrl || DEFAULT_CORE_API_URL, credential: { kind: "paired-client", token: credentials.token } });
+  const client = await FluxIQ.connect({ url: credentials.coreApiUrl || DEFAULT_CORE_API_URL, credential: { type: "paired-client", token: credentials.token } });
   return {
     startRun: (request) => client.startRun(request as Parameters<typeof client.startRun>[0]),
     startFlowRun: (flowId, home, request) => client.startFlowRun(flowId, home, request as Parameters<typeof client.startFlowRun>[2]),

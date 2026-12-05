@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkEnvironmentView, environmentActionInputSchema, environmentActionNodeParams, type EnvironmentNode, type EnvironmentView } from "@fluxiq/contracts/environment-nodes";
+import { checkEnvironmentView, defineEnvironment, environmentActionInputSchema, environmentActionNodeParams, type EnvironmentNode, type EnvironmentView } from "@fluxiq/contracts/environment-nodes";
 import { EnvironmentNodeIds, matchEnvironmentNode, renderEnvironmentView, type EnvironmentNodeRules } from "fluxiq/automation";
 import { WEB_ELEMENT_FINGERPRINT_WEIGHTS } from "../../element-fingerprint";
 import { webEnvironment } from "..";
@@ -34,12 +34,20 @@ test("every attribute the web scorer weighs keeps the scorer's weight", () => {
 });
 
 test("only what a person reads of a node is shown, and nothing that only tells nodes apart", () => {
-  const shown = Object.entries(webEnvironment.attributes).filter(([, declaration]) => declaration.showToModel === true).map(([name]) => name);
+  const shown = Object.entries(webEnvironment.attributes).filter(([, declaration]) => declaration.showToModel !== false).map(([name]) => name);
   for (const hidden of ["accessibleName", "label", "testId", "elementId", "role", "tag", "selector", "xpath", "href", "classNames", "attributes", "drawing", "recordKey", "dialogName"]) {
     assert.ok(Object.hasOwn(webEnvironment.attributes, hidden), hidden);
+    assert.equal(webEnvironment.attributes[hidden]?.showToModel, false, hidden);
     assert.ok(!shown.includes(hidden), hidden);
   }
   assert.deepEqual(shown.slice(0, 2), ["kind", "text"]);
+});
+
+test("an attribute that omits showToModel is shown, while showToModel: false stays hidden", () => {
+  const defaulted = defineEnvironment({ ...webEnvironment, attributes: { ...webEnvironment.attributes, badge: { weight: 2 }, hiddenTag: { showToModel: false } } });
+  const shown = Object.entries(defaulted.attributes).filter(([, declaration]) => declaration.showToModel !== false).map(([name]) => name);
+  assert.ok(shown.includes("badge"));
+  assert.ok(!shown.includes("hiddenTag"));
 });
 
 test("no state a step changes counts toward identity", () => {

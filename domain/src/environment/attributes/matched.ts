@@ -18,18 +18,18 @@ const ADDRESS_SEPARATORS = "/.?=&";
  * each time, or its control would be another control on every visit.
  */
 export const WEB_MATCHED_ATTRIBUTES: EnvironmentNodeAttributes = {
-  accessibleName: { weight: 24, compare: "text" },
-  label: { weight: 20, compare: "text" },
-  testId: { weight: 28, compare: "exact" },
-  elementId: { weight: 26, compare: "exact" },
-  role: { weight: 10, compare: "loose" },
-  tag: { weight: 7, compare: "loose" },
-  selector: { weight: 14, compare: "path", separators: PATH_SEPARATORS },
-  xpath: { weight: 11, compare: "path", separators: PATH_SEPARATORS },
-  href: { weight: 10, compare: "path", separators: ADDRESS_SEPARATORS },
-  classNames: { weight: 5, compare: "set" },
-  attributes: { weight: 6, compare: "pairs" },
-  drawing: { weight: 6, compare: "exact" },
-  recordKey: { weight: 20, compare: "exact" },
-  dialogName: { weight: 10, compare: "exact" }
+  accessibleName: { weight: 24, compare: "text", showToModel: false },
+  label: { weight: 20, compare: "text", showToModel: false },
+  testId: { weight: 28, compare: "exact", showToModel: false },
+  elementId: { weight: 26, compare: "exact", showToModel: false },
+  role: { weight: 10, compare: "loose", showToModel: false },
+  tag: { weight: 7, compare: "loose", showToModel: false },
+  selector: { weight: 14, compare: "path", separators: PATH_SEPARATORS, showToModel: false },
+  xpath: { weight: 11, compare: "path", separators: PATH_SEPARATORS, showToModel: false },
+  href: { weight: 10, compare: "path", separators: ADDRESS_SEPARATORS, showToModel: false },
+  classNames: { weight: 5, compare: "set", showToModel: false },
+  attributes: { weight: 6, compare: "pairs", showToModel: false },
+  drawing: { weight: 6, compare: "exact", showToModel: false },
+  recordKey: { weight: 20, compare: "exact", showToModel: false },
+  dialogName: { weight: 10, compare: "exact", showToModel: false }
 };
