@@ -22,12 +22,12 @@ import { webLlmGeneratedLabel } from "./generated-label";
 
 /** Core's longest record field label (`AUTOMATION_STUDIO_RECORD_SCHEMA_LIMITS.labelMaxLength`). */
 const MAX_LABEL = 200;
-/** The word the page side puts after a path to label a link's address column. */
-const LINK_SUFFIX = /\s+url$/u;
+/** Trailing attribute word the page side appends to a path column (`... url`, `... src`, `... alt`), never a bare tag after `>`. */
+const ATTRIBUTE_SUFFIX = /(?<=[^\s>])\s+[a-z][a-z0-9_-]*$/u;
 
 /** The stored label of the column `key`, whose page label is `pageLabel`: the page's words, or the key. */
 export function webLlmStoredColumnLabel(key: string, pageLabel: string): string {
   const words = screenedPageText(pageLabel);
-  if (words === undefined || isWithheldText(words) || webLlmGeneratedLabel(words.replace(LINK_SUFFIX, ""))) return key;
+  if (words === undefined || isWithheldText(words) || webLlmGeneratedLabel(words.replace(ATTRIBUTE_SUFFIX, ""))) return key;
   return words.slice(0, MAX_LABEL);
 }

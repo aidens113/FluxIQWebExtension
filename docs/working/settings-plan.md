@@ -1,9 +1,9 @@
 # Settings Plan
 
 Status: Active
-Status detail: E1 (registry and resolver, contracts 0.37.0, t1133), E2 (runtime pieces, fluxiq 0.70.0, t1135) and E3 (the self-host file, fluxiq 0.72.0, t1137, with the Lab's trace part of E9) merged by 2026-12-03; E4, E6 and E8 next. MVP cut approved by the user (no compatibility layers, no run-page settings panel). Which layers may set access settings waits on the user.
+Status detail: E1 (t1133), E2 (t1135), E3 (t1137), one-purse $0.25 default (t1146), panel per-call cost cleanup (t1149), and Lab one-$0.25-budget cleanup (t1148) merged; E4 to E10 follow after MVP critical proofs. Access-layers decision approved by user (2026-12-03).
 Created: 2026-12-01
-Last updated: 2026-12-03
+Last updated: 2026-12-05
 Owner: Senior supervisor agent
 Scope: Phase E of the FluxNode-only plan: one registry of every FluxIQ setting, one resolver over seven layers (default, self-host file, panel workspace, panel project, client, FluxNode, run), the self-host settings file, overrides on both client paths, and a record of every effective value and its layer on each run.
 Paired document: ../!FluxIQ/docs/working/settings-plan.md (Core owns the registry contract)
@@ -478,3 +478,13 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
   - `vitest-groups --groups=parallel,real-sql` over the changed fluxiq directories (one-purse, loop-budget-cached-price, keyed-provider-resolution, attempt-purse, run-budget), through the gate -> "6 passed (6)", 63 tests; "1 passed (1)", 3 tests; exit 0.
   - Core `pnpm task finish t1146` -> contract tests passed; "structure-audit: passed (474 warning(s), 1278 baselined)"; "typecheck-changed: 96 file(s) in 3 project(s), 0 error(s)". Downstream finish -> `node scripts/structure-audit.mjs` passed.
 - Not verified: `apps/web` `settings-round-trip.test.tsx` (its vitest config needs a rebuilt Core library; it reads source text, and both strings it pins were confirmed by grep); no live run yet.
+
+### 2026-12-05 - Remove unused panel per-call cost limit (t1149)
+- Owner: worker t1149 (`Panel Cost Cleanup Finisher (t1149)`); lead (verification, merge). Report: `settings-plan/reports/t1149-panel-flow-cost-limit.md`.
+- Changed: removed the dead per-call `maxEstimatedCostUsd` panel setting and its untouched resolution path across Core `packages/fluxiq` and `apps/web`; bumped `fluxiq` to 0.77.0. Merges: Core `11c3ff71d`, downstream `0871badbb`.
+- Validation: lead verified typecheck, targeted Core tests, and `structure-audit` in both repos before merging via `pnpm task finish t1149`.
+
+### 2026-12-05 - Lab one-$0.25-budget cleanup (t1148)
+- Owner: worker t1148 (`Lab Budget Finisher (t1148)`); lead (verification, merge). Report: `settings-plan/reports/t1148-lab-one-budget.md`.
+- Changed: deleted the Lab's leftover `$5` default (`CLAUDE_LIVE_BUILD_COST_USD`) and Core's `$0.10` test default, made `$0.25` the single default budget across Core and Lab, refused higher limits, and ensured multi-attempt Lab tasks share one `$0.25` purse; bumped `fluxiq` to 0.78.0. Merges: Core `3ae36b666`, downstream `2e5a84302`.
+- Validation: lead verified Core budget reader tests, Lab guard/runner tests, typechecks, and `structure-audit` in both repos before merging via `pnpm task finish t1148`.

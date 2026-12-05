@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { webLlmStoredColumnLabel } from "../stored-label";
 import { webLlmUniqueStoredLabels } from "../stored-labels";
 
 test("distinct labels are kept as they are", () => {
@@ -43,4 +44,20 @@ test("labels stay within Core's bound", () => {
   assert.equal(first?.length, 200);
   assert.ok((second?.length ?? 0) <= 200);
   assert.notEqual(first, second);
+});
+
+test("generated selector paths with trailing url, src, or alt suffixes fall back to the short column key", () => {
+  assert.equal(
+    webLlmStoredColumnLabel("image_src", "eld-card > a.bg-base-1.block > eld-image.ml-3 > img.rounded src"),
+    "image_src"
+  );
+  assert.equal(
+    webLlmStoredColumnLabel("image_alt", "eld-card > a.bg-base-1.block > eld-image.ml-3 > img.rounded alt"),
+    "image_alt"
+  );
+  assert.equal(
+    webLlmStoredColumnLabel("url", "eld-card > a.bg-base-1.block url"),
+    "url"
+  );
+  assert.equal(webLlmStoredColumnLabel("price", "Unit price"), "Unit price");
 });

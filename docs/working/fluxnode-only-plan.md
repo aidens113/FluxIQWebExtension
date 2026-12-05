@@ -1,15 +1,33 @@
 # FluxNode-Only Plan
 
 Status: Active
-Status detail: Resumed 2026-12-03, no Fable. Phases A to C done and merged (t1114); t1138 and t1131 merged; t1134, t1140, t1142 and t1143 in flight on their local branches. Read "In progress" first.
+Status detail: All open handoff branches (t1149, t1148, t1144, t1142, t1145), held security fix (t1151), fixed tool offer (t1153), web-word guard (t1155), showToModel/type API update (t1152), and Haiku live non-web proof (records/owing-list, 4/4 at $0.0050) are merged. Real-site Lab live proof on Haiku (eldorado-osrs-mining) is in final verification after fixing 11 real-world bugs across Core and WebExt; next are final simulated harness check, one full sweep, and promoting main.
 Created: 2026-11-30
-Last updated: 2026-12-03
+Last updated: 2026-12-05
 Owner: Senior supervisor agent
 Scope: Make FluxNode runs the only way any client uses FluxIQ Core: the chat UI package becomes a FluxNode wrapper every client uses, the extension's chat creates FluxNode runs, every other entry into the build and run engine goes, runtime selection picks the environment, and a structure rule keeps it that way.
 Paired document: ../!FluxIQ/docs/working/fluxnode-only-plan.md (t1114)
 Related: [environment-definition-plan.md](./environment-definition-plan.md) (phase 2 carried this before the hard rule; its path map is the starting point), [full-page-model-input-plan.md](./full-page-model-input-plan.md)
 
 ## Current State
+
+### Progress (2026-12-05): Handoff branches merged, Haiku non-web proof passed, real-site Lab in final verification
+
+- **All handoff branches and follow-ups merged to `dev`:**
+  - `t1149` (Core `11c3ff71d`, WebExt `0871badbb`): removed dead panel per-call cost limit (`fluxiq 0.77.0`).
+  - `t1148` (Core `3ae36b666`, WebExt `2e5a84302`): unified `$0.25` default budget across Core and Lab, removed `$5`/`$0.10` leftovers, shared `$0.25` purse across multi-attempt Lab tasks (`fluxiq 0.78.0`).
+  - `t1144` (Core `cd748896d`, WebExt `fcaf4feb5`): fixed completion wrap-up dead end (`complete` carries `processing`), strict `$input`/`$step` binding, deleted Core word lists, fixed 11 structure-audit items (`fluxiq 0.79.0`).
+  - `t1142` (Core `5367ba67c`, WebExt `825d98b23`): client reconnect / engine restart, lost recorded acts treated as `act_answer_lost` coverage gaps, per-recording non-secret inputs carried into offline engine (`fluxiq 0.80.0`).
+  - `t1150` (Core `7102d9edd`, WebExt `b4664c1e6`): fixed 6 live Haiku data-reading root causes (compact 5-row view previews, boolean `where` filters, `complete` summary, `nodeCatalog` parameters, live guard; `contracts 0.43.0`, `fluxiq 0.81.0`).
+  - **Live non-web data-reading proof (Haiku only, `$0.25` cap):** `records/owing-list` passed **4/4 runs** at **`$0.0050` total** (explore once + 3 deterministic 0-call replays; cache verified).
+  - `t1145` (Core `7b7abd6ff`, WebExt `43bd3345c`): Team E environment edges, SDK recordings, split `act-record/record.ts` under 800 lines (`contracts 0.44.0`, `client-gateway-websocket 0.13.0`, `fluxiq 0.82.0`).
+  - `t1153` (Core `38a6cc9c1`, WebExt `65ec5b240`): fixed tool offer (`after_mutation` tools stay in the cached offer and are gated at admission; `fluxiq 0.82.1`).
+  - `t1151` (Core `76f3bf118`, WebExt `64bd1878f`): held security fix — fail-closed `projectId` authorization on `client.start_recording` (`fluxiq 0.83.0`).
+  - `t1155` (Core `9451108f9`, WebExt `f03f59310`): cleaned remaining model-facing web words in Core and added AST no-web-words check (`fluxiq 0.83.1`).
+  - `t1152` (Core `cc8a8de9e`, WebExt `c65a372fc`): user API decisions — `showToModel` defaults to `true`, public `kind` renamed to `type`, docs updated (`contracts`/`sdk`/`fluxiq` bumped).
+- **Real-website Lab live proof (`eldorado-osrs-mining.json`, Haiku only, `$0.25` cap, full model-visibility audits on every run):**
+  - Fixed 11 real-world bugs across Core (`abfa70436`, `37990dbc1`, `b86edef90`, `b1eb0ba6b`, plus `fluxiq 0.84.3` pending commit) and WebExt (`708f68c1e`, `0394d6386`, `d55a9d831`, `1b3b9794b`, `80a0e0deb`, `2019c13a8`, plus `stored-label.ts` pending commit): DNS containment for `publicWeb`, Chrome `<all_urls>` build selection, `runtimeBundles.fallback` registration, background `chrome.runtime.onMessage` race blocking `dataset_captures`, misleading `target_unobserved` on list-read parameter refusals, `core.recall_result` `70 KB -> 140 KB` duplication, Tailwind DOM column path bloat, 5 s vs 20 s replay snapshot timeout, Anthropic misplaced `summary` lift + continuing-judge raw/fenced JSON verdict fallback, and saved-Flow `flow-run.ts` missing `runWithAutomationStudioEvidenceBuildScope` causing `capture.not_authorized` on replay `extract_list`.
+  - Next: commit `fluxiq 0.84.3` + `stored-label.ts`, run final Haiku real-site 4-attempt proof, run free simulated `--all` sanity check, run one full sweep across both repos, and fast-forward promote `main`.
 
 ### Handoff (2026-12-04, night): paused because Claude Code usage is nearly out (user)
 
