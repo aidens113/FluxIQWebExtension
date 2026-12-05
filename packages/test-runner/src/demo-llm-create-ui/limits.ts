@@ -1,4 +1,4 @@
-import { CLAUDE_LIVE_BUILD_COST_USD, DEFAULT_LLM_PROVIDER, DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_MODEL } from "@fluxiq-web-extension/test-contracts";
+import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_MODEL } from "@fluxiq-web-extension/test-contracts";
 // The bounded LLM profiles this Testing Lab is allowed to spend, and the Flow
 // Settings fields that carry them into the panel. Every number is a ceiling a
 // live run is measured against, so the profiles are frozen and the settings
@@ -12,7 +12,7 @@ import { CLAUDE_LIVE_BUILD_COST_USD, DEFAULT_LLM_PROVIDER, DEFAULT_LLM_LAB_BUDGE
 export const FIRST_LIVE_CREATION_LIMITS = Object.freeze({
   provider: DEFAULT_LLM_PROVIDER, model: DEFAULT_LLM_MODEL,
   maxInputTokens: DEFAULT_LLM_LAB_BUDGET.maxInputTokens, maxOutputTokens: DEFAULT_LLM_LAB_BUDGET.maxOutputTokens,
-  maxTotalTokens: DEFAULT_LLM_LAB_BUDGET.maxTotalTokensPerRequest, timeoutSeconds: 20, maxEstimatedCostUsd: CLAUDE_LIVE_BUILD_COST_USD, providerRetries: 0,
+  maxTotalTokens: DEFAULT_LLM_LAB_BUDGET.maxTotalTokensPerRequest, timeoutSeconds: 20, maxEstimatedCostUsd: DEFAULT_LLM_LAB_BUDGET.maxEstimatedCostUsd, providerRetries: 0,
 });
 // Building a Flow by exploring a website iterates, so, like the panel's
 // `WEBSITE_EXPLORATION_LIMITS`, this profile names no call count: Core picks
@@ -31,7 +31,7 @@ export const EVIDENCE_GUIDED_CREATION_LIMITS = Object.freeze({
   timeoutSeconds: 45,
   // The whole build's spend is Core's $0.25 ceiling on a Flow build; it was $1,
   // four builds' worth, which Core no longer allows.
-  maxEstimatedCostUsd: CLAUDE_LIVE_BUILD_COST_USD, maxTotalEstimatedCostUsd: CLAUDE_LIVE_BUILD_COST_USD, providerRetries: 0,
+  maxEstimatedCostUsd: DEFAULT_LLM_LAB_BUDGET.maxEstimatedCostUsd, maxTotalEstimatedCostUsd: DEFAULT_LLM_LAB_BUDGET.maxEstimatedCostUsd, providerRetries: 0,
 });
 // The Flow Settings an exploration Flow is given.
 // 8,000 input tokens is the exact size measured, across thirty-six live
@@ -42,7 +42,7 @@ export const EVIDENCE_GUIDED_CREATION_FLOW_SETTINGS = Object.freeze({
   provider: DEFAULT_LLM_PROVIDER, model: DEFAULT_LLM_MODEL,
   maxInputTokens: DEFAULT_LLM_LAB_BUDGET.maxInputTokens, maxOutputTokens: DEFAULT_LLM_LAB_BUDGET.maxOutputTokens,
   maxTotalTokens: DEFAULT_LLM_LAB_BUDGET.maxTotalTokensPerRequest, timeoutSeconds: 25,
-  maxEstimatedCostUsd: CLAUDE_LIVE_BUILD_COST_USD, providerRetries: 0,
+  maxEstimatedCostUsd: DEFAULT_LLM_LAB_BUDGET.maxEstimatedCostUsd, providerRetries: 0,
 });
 export type CreationSettingsLimits = typeof FIRST_LIVE_CREATION_LIMITS | typeof EVIDENCE_GUIDED_CREATION_FLOW_SETTINGS;
 

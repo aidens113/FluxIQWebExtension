@@ -156,7 +156,8 @@ test("a default-Claude dry run honors the caller's model, purse, mode and fake k
   await assert.rejects(access(path.join(lab.root, "test-runs")), "a dry run wrote no run");
   const raised = await captureCli(args, { ...environment, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.04" });
   assert.equal(raised.code, 1);
-  assert.match(raised.stderr, /cannot raise the configured Lab ceiling of \$0\.04/u);
+  assert.match(raised.stderr, /cannot raise the Lab ceiling of \$0\.04/u);
+  assert.match(raised.stderr, /THE NEW LIMIT IS \$0\.25 per task/u);
   const aboveMax = [...args];
   aboveMax[aboveMax.indexOf("--llm-max-cost-usd") + 1] = "0.07";
   const refusedMax = await captureCli(aboveMax, environment);
@@ -350,25 +351,29 @@ test("a realistic scenario passes the guard and reaches the runner's own checks"
 
 const ATTEMPT = ["attempt", REALISTIC, "--task", "catalog-first-page"];
 
-test("lab attempt's paid form dry-runs to its plan on a stand-in key: $5 with nothing configured, and no provider call", async (t) => {
+test("lab attempt's paid form dry-runs to its plan on a stand-in key: $0.25 with nothing configured, and no provider call", async (t) => {
   const lab = await stubLab(t);
   const standIn = ["stand", "in", "provider", "value"].join("-");
   const env = { ...lab.env, FLUXIQ_PROVIDER_KEY_FILES: "none", CLAUDE_API_KEY: standIn };
-  const result = await captureCli([...ATTEMPT, "--live-llm", "--llm-max-cost-usd", "5", "--dry-run"], env);
+  const result = await captureCli([...ATTEMPT, "--live-llm", "--llm-max-cost-usd", "0.25", "--dry-run"], env);
   assert.equal(result.code, 0, result.stderr);
   const printed = JSON.parse(result.stdout) as Record<string, any>;
   assert.equal(printed.status, "ready");
   assert.equal(printed.providerCallCount, 0);
   assert.equal(printed.model, "live");
   assert.equal(printed.live.coreAuthoringMode, "answer-first");
-  assert.equal(printed.live.buildCostCeilingUsd ?? printed.live.authorized.maxTotalEstimatedCostUsd, 5);
-  assert.equal(printed.live.authorized.maxTotalEstimatedCostUsd, 5);
+  assert.equal(printed.live.buildCostCeilingUsd ?? printed.live.authorized.maxTotalEstimatedCostUsd, 0.25);
+  assert.equal(printed.live.authorized.maxTotalEstimatedCostUsd, 0.25);
   assert.equal(result.stdout.includes(standIn), false, "the dry run printed the credential");
   await assert.rejects(access(path.join(lab.root, "test-runs")), "a dry run wrote no run");
-  const lower = await captureCli([...ATTEMPT, "--live-llm", "--llm-max-cost-usd", "5", "--dry-run"], { ...env, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.25" });
+  const lower = await captureCli([...ATTEMPT, "--live-llm", "--llm-max-cost-usd", "0.25", "--dry-run"], { ...env, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.1" });
   assert.equal(lower.code, 1);
-  assert.match(lower.stderr, /--llm-max-cost-usd 5 is above the per-build cost ceiling of \$0\.25/u);
-  const noKey = await captureCli([...ATTEMPT, "--live-llm", "--llm-max-cost-usd", "5", "--dry-run"], lab.env);
+  assert.match(lower.stderr, /--llm-max-cost-usd 0\.25 is above the per-build cost ceiling of \$0\.1/u);
+  const raised = await captureCli([...ATTEMPT, "--live-llm", "--llm-max-cost-usd", "5", "--dry-run"], env);
+  assert.equal(raised.code, 1, "an amount above the $0.25 per task limit is refused at launch");
+  assert.match(raised.stderr, /above the \$0\.25 per task limit/u);
+  assert.match(raised.stderr, /THE NEW LIMIT IS \$0\.25 per task/u);
+  const noKey = await captureCli([...ATTEMPT, "--live-llm", "--llm-max-cost-usd", "0.25", "--dry-run"], lab.env);
   assert.equal(noKey.code, 1, "with nothing to read a key from, the paid form is refused before anything starts");
   assert.match(noKey.stderr, /needs a provider credential/u);
 });
