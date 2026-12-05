@@ -198,3 +198,32 @@ test("a press the page truly ignored -- no state of its own, nothing lasting -- 
   assert.equal(settled.uncertain, undefined);
   assert.match(String(settled.pressedAgain), /"Load more comments" \(t22\) changed nothing/u);
 });
+
+test("a press that puts the page into a busy/loading state waits until loading clears before returning the outcome", async () => {
+  const busy = bound([...SAVED, { tag: "span", target: "t99", text: "Updating" }], { loading: { busy: true, indicators: [{ kind: "progressbar", label: "Updating" }] } });
+  const failedOverlay = bound([...SAVED, { tag: "p", target: "t98", text: "Something went wrong. We could not save this item." }, { tag: "button", target: "t97", text: "Try again" }]);
+  const h = lastingHarness([busy, failedOverlay]);
+  const settled = await webPressSettled(CLICK, bound(SAVED), busy, "t13", h.steps);
+  assert.deepEqual(h.log, ["look", "look"]);
+  assert.equal(settled.presses, 1);
+  assert.equal(settled.uncertain, undefined);
+  assert.ok(settled.after?.evidence.elements.some((element) => element.text === "Try again"));
+});
+
+test("a lasting press that shows busy and then reverts unchanged is reported as uncertain rather than landed", async () => {
+  const busy = bound([...SAVED, { tag: "span", target: "t99", text: "Updating" }], { loading: { busy: true } });
+  const h = lastingHarness([busy, ...Array.from({ length: 40 }, () => bound(SAVED))]);
+  const settled = await webPressSettled(CLICK, bound(SAVED), busy, "t13", h.steps);
+  assert.equal(h.log.includes("press"), false);
+  assert.equal(settled.presses, 1);
+  assert.match(String(settled.uncertain), /"Unsave job" \(t13\)/u);
+});
+
+test("a page that was already busy before the press does not stall waiting on loading when the page changed", async () => {
+  const alreadyBusy = bound(OPEN, { loading: { busy: true } });
+  const stillBusyChanged = bound(CLOSED, { loading: { busy: true } });
+  const h = harness([bound(CLOSED)]);
+  const settled = await webPressSettled(CLICK, alreadyBusy, stillBusyChanged, "t3", h.steps);
+  assert.deepEqual(h.log, []);
+  assert.equal(settled.after, stillBusyChanged);
+});

@@ -31,6 +31,8 @@ import { webPressUncertain } from "./uncertain";
 
 /** How long a press's effect is waited for, after each press, past the first look, and how often the page is looked at meanwhile. */
 const EFFECT_WAIT = { windowMs: 1_500, stepMs: 250 };
+/** How long a newly-started page loading/busy state after an action is waited out before reading the outcome (`run-mxb15pmn-8e4f768d`). */
+const LOADING_WAIT = { windowMs: 5_000, stepMs: 250 };
 
 /** What the caller supplies: a look at the page, the press made once more (absent where it may not be), and its clock. */
 export type WebPressSettleSteps = {
@@ -59,21 +61,44 @@ export async function webPressSettled(
   handle: string | undefined,
   steps: WebPressSettleSteps
 ): Promise<WebPressSettled> {
+  const settledAfter = await waitWhileLoading(before, after, steps);
   const unchanged = (page: WebLlmSnapshotBinding | undefined) => webPressNoEffect(node, before, page, handle) !== undefined;
-  if (!unchanged(after)) return { after, presses: 1 };
-  let page = await waitForEffect(after, unchanged, steps);
+  if (!unchanged(settledAfter)) return { after: settledAfter, presses: 1 };
+  let page = await waitForEffect(settledAfter, unchanged, steps);
   if (!unchanged(page)) return { after: page, presses: 1 };
   // Read through the wait and still drawn the same: a lasting press or a flipped state is not pressed blindly again.
   if (!webPressMayRepeat(page, handle, steps.lasting === true)) return { after: page, presses: 1, uncertain: webPressUncertain(before, handle) };
   const again = steps.pressAgain;
   const pressedAgain = again !== undefined && await again();
   if (pressedAgain) {
-    page = await steps.look();
+    page = await waitWhileLoading(before, await steps.look(), steps);
     if (unchanged(page)) page = await waitForEffect(page, unchanged, steps);
   }
   const presses = pressedAgain ? 2 : 1;
   if (!unchanged(page)) return { after: page, presses, pressedAgain: `Pressed again: the first press of ${webPressedControlWords(before, handle)} changed nothing, so it was pressed once more; what is said here is what that second press did.` };
   return { after: page, presses, noEffect: webPressNoEffect(node, before, page, handle, presses)! };
+}
+
+/** True while the page explicitly reports an in-flight busy state or pending navigation. */
+function isPageBusy(page: WebLlmSnapshotBinding | undefined): boolean {
+  const loading = page?.evidence.loading;
+  return loading?.busy === true || loading?.pendingNavigation === true;
+}
+
+/** Waits for a loading/busy state started by the action to clear so the outcome reflects the settled page, not a mid-flight spinner. */
+async function waitWhileLoading(
+  before: WebLlmSnapshotBinding | undefined,
+  after: WebLlmSnapshotBinding | undefined,
+  steps: WebPressSettleSteps
+): Promise<WebLlmSnapshotBinding | undefined> {
+  if (isPageBusy(before) || !isPageBusy(after)) return after;
+  const startedAt = steps.now();
+  let current: WebLlmSnapshotBinding | undefined = after;
+  while (isPageBusy(current) && steps.now() - startedAt < LOADING_WAIT.windowMs) {
+    await steps.sleep(LOADING_WAIT.stepMs);
+    current = await steps.look();
+  }
+  return current;
 }
 
 /** Looks again until the page changed or the window ran out; a look that could not be read ends the wait, since the page went somewhere. */
