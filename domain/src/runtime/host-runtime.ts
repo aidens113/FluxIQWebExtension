@@ -431,9 +431,11 @@ function priorTargetScope(parameters: JsonObject): WebTargetScope | undefined {
 
 /** Binds the boundary onto the running FluxIQ instance, beside the runtime service. */
 export function bindWebAutomationHostRuntime(fluxiq: FluxIQ): void {
-  fluxiq.programs.automationStudio.bindHostRuntime(createWebAutomationHostRuntime({
+  const host = createWebAutomationHostRuntime({
     dispatch: (request) => dispatchWebAutomationOutput(fluxiq, { domainId: WEB_AUTOMATION_DOMAIN_ID, ...request })
-  }, () => fluxiq.programs.clientGateway.snapshot().sessions));
+  }, () => fluxiq.programs.clientGateway.snapshot().sessions);
+  fluxiq.programs.automationStudio.bindHostRuntime(host);
+  fluxiq.runtimeBundles?.fallback.rebind({ host });
 }
 
 /** The DOM snapshot inside a dispatched action's wrapped result payload. */

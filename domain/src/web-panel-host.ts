@@ -26,6 +26,7 @@ import { webAutomationMapperPlace, webAutomationRecordOutput, type WebAutomation
 import { WEB_AUTOMATION_STATE_NAMESPACE } from "./recording/state";
 import { WEB_AUTOMATION_VIEWPORT_VISUALIZER_ID } from "./recording/web-state";
 import { webAutomationOutputPayload } from "./web-panel/output-nodes";
+import { webTraceStateDomain } from "./runtime/offline-reads/state-domain";
 import { registerWebAutomationRuntime } from "./runtime/service";
 
 const RECORDING_MAPPER_ID = "web-recording-actions";
@@ -60,10 +61,12 @@ export function registerFluxIQHost(fluxiq: FluxIQ): FluxIQ {
     recordingMappers: {
       [RECORDING_MAPPER_ID]: mapWebRecordingObservation
     }
-  }));
+  })).bindTraceStateDomain(WEB_AUTOMATION_DOMAIN_ID, webTraceStateDomain);
 
   // Capture provenance before any domain, recording, or host IO mutation.
-  fluxiq.programs.automationStudio.bindNativeNodeRuntime(nativeRuntime, readHostBuildIdentity());
+  const hostBuildIdentity = readHostBuildIdentity();
+  fluxiq.programs.automationStudio.bindNativeNodeRuntime(nativeRuntime, hostBuildIdentity);
+  fluxiq.runtimeBundles?.fallback.rebind({ domainId: WEB_AUTOMATION_DOMAIN_ID, nodes: nativeRuntime, nodesIdentity: hostBuildIdentity });
 
   if (!fluxiq.domains.maybeGet(WEB_AUTOMATION_DOMAIN_ID)) {
     fluxiq.registerDomain(webAutomationDomain);

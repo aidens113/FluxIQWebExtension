@@ -1,5 +1,6 @@
 import type { FluxIQRuntimeAdapter } from "fluxiq/runtime";
 import type { FluxIQ } from "fluxiq";
+import { WEB_AUTOMATION_DOMAIN_ID } from "../constants";
 import { createWebAutomationRuntimeAdapter } from "./adapter";
 import { bindWebAutomationHostRuntime } from "./host-runtime";
 import { bindWebAutomationLlmEvidenceRuntime } from "./llm-evidence";
@@ -10,6 +11,7 @@ export function registerWebAutomationRuntime(fluxiq: FluxIQ, requestPolicy?: Web
   registerWebAutomationRuntimeAdapter(fluxiq);
   bindAutomationStudioRuntimeService(fluxiq);
   bindWebAutomationLlmEvidenceRuntime(fluxiq);
+  fluxiq.runtimeBundles?.fallback.rebind({ domainId: WEB_AUTOMATION_DOMAIN_ID, runtime: WEB_AUTOMATION_DOMAIN_ID });
   return fluxiq;
 }
 

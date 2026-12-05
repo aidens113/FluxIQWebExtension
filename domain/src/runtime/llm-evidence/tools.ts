@@ -488,7 +488,7 @@ export function createWebAutomationLlmEvidenceRuntime(
 
 /** Bind web-only evidence tools into Core's domain-neutral global LLM harness. */
 export function bindWebAutomationLlmEvidenceRuntime(fluxiq: FluxIQ): void {
-  fluxiq.programs.automationStudio.bindLlmEvidenceRuntime(createWebAutomationLlmEvidenceRuntime({
+  const evidence = createWebAutomationLlmEvidenceRuntime({
     readDatasetCaptureRecords: async (input) => {
       const actual = automationStudioEvidenceBuildScope();
       if (actual === undefined || actual.projectId !== input.projectId) throw new Error("capture.not_authorized");
@@ -505,7 +505,9 @@ export function bindWebAutomationLlmEvidenceRuntime(fluxiq: FluxIQ): void {
       // Every command says whether its act can last, from this domain's effect floor (`../../actions/action-effect/command-lasting.ts`).
       return await fluxiq.programs.automationStudioClientGateway.executeAction(sessionId, { ...command, parameters: admitted.parameters, lasting: webAutomationCommandLasting(command.actionType, admitted.parameters) });
     },
-  }, webAutomationClearedWayOutsOf(fluxiq), webAutomationBuildStateSource(fluxiq)));
+  }, webAutomationClearedWayOutsOf(fluxiq), webAutomationBuildStateSource(fluxiq));
+  fluxiq.programs.automationStudio.bindLlmEvidenceRuntime(evidence);
+  fluxiq.runtimeBundles?.fallback.rebind({ domainId: WEB_AUTOMATION_DOMAIN_ID, evidence });
 }
 
 

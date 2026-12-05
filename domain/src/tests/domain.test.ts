@@ -218,14 +218,12 @@ test("bootstrap catalog and harness enforce domain requirements", async (t) => {
   // The catalog is every offered node, whole, with no byte budget (Core, 2026-09-30).
   const bootstrapContext = buildAutomationStudioFlowBootstrapContext({
     registry: bootstrapRegistry,
-    resolution: bootstrapResolution,
-    instructionText: bootstrapInstruction
+    resolution: bootstrapResolution
   });
   await t.test("catalog retains required actions and granted permissions", () => {
     const bootstrapWithoutHostPermissions = buildAutomationStudioFlowBootstrapContext({
       registry: bootstrapRegistry,
-      resolution: { ...bootstrapResolution, permissions: [] },
-      instructionText: bootstrapInstruction
+      resolution: { ...bootstrapResolution, permissions: [] }
     });
     assert.ok(
       bootstrapWithoutHostPermissions.nodeCatalog.length < bootstrapContext.nodeCatalog.length,
@@ -370,6 +368,8 @@ test("registered web runtime validates and exposes click capability", async () =
   try {
     const runtimeValidation = await validateWebAutomationRuntime(fluxiq);
     assert.equal(runtimeValidation.ok, true);
+    assert.equal(fluxiq.runtimeBundles.forDomain(WEB_AUTOMATION_DOMAIN_ID).runtime, WEB_AUTOMATION_DOMAIN_ID);
+    assert.equal(fluxiq.runtimeBundles.forRuntime(WEB_AUTOMATION_DOMAIN_ID), fluxiq.runtimeBundles.fallback);
     assert.equal((await fluxiq.runtime.capabilities()).some((capability) => capability.outputIds?.includes("web.dom.click")), true);
   } finally {
     try {
