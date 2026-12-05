@@ -38,7 +38,7 @@ test("exports conservative defaults and a non-overridable request ceiling", () =
   assert.equal(LLM_ABSOLUTE_MAX_TOTAL_TOKENS_PER_REQUEST, 1_000_000);
   assert.deepEqual(DEFAULT_LLM_LAB_BUDGET, {
     maxInputTokens: 872_000, maxOutputTokens: 128_000, maxTotalTokensPerRequest: 1_000_000,
-    timeoutMs: 30_000, maxRetries: 0, maxEstimatedCostUsd: 5,
+    timeoutMs: 30_000, maxRetries: 0, maxEstimatedCostUsd: 0.25,
   });
   // The reply allowance is the model's own maximum output (Core's catalog, pinned in the runner's plan tests), not a Lab cap.
   assert.equal(DEFAULT_LLM_LAB_BUDGET.maxOutputTokens, LLM_MODEL_MAX_OUTPUT_TOKENS);

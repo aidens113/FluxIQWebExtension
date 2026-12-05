@@ -46,7 +46,7 @@ test("a web run with no browser waits for the person to connect one, with no mod
       assert.ok(state.ok && state.value.result);
       return state.value.result;
     };
-    const spec = { name: "archive.newest", runtime: "web", goal: "List the newest three entries of the archive.", start: "https://archive.example/", scope: { acts: [] } };
+    const spec = { name: "archive.newest", runtime: WEB_AUTOMATION_DOMAIN_ID, goal: "List the newest three entries of the archive.", start: "https://archive.example/", scope: { acts: [] } };
     const first = await run({ spec } as unknown as Request);
     assert.equal(first.status, "waiting_for_person");
     assert.equal(first.waitingReason, "client");
