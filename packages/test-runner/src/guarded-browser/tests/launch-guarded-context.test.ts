@@ -53,3 +53,15 @@ test("a policy whose host cannot be written as a resolver rule never launches a 
   );
   assert.equal(launches, 0);
 });
+
+test("a public-web policy omits --host-resolver-rules while still installing the deterministic network guard", async () => {
+  const events: string[] = [];
+  let launched: { directory: string; options: Record<string, unknown> } | undefined;
+  await launchGuardedPersistentContext("C:/profiles/four", { headless: true, args: ["--no-first-run"] }, { ...POLICY, publicWeb: true }, async (directory, options) => {
+    launched = { directory, options: options as Record<string, unknown> };
+    events.push("launch");
+    return recordingContext(events);
+  });
+  assert.deepEqual(events, ["launch", "route", "routeWebSocket"]);
+  assert.deepEqual(launched?.options.args, ["--no-first-run", "--no-proxy-server"]);
+});

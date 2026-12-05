@@ -23,7 +23,7 @@ const RULE_SAFE_HOST = /^[a-z0-9.-]+$/u;
  * on an allowlisted host: on loopback that stays on the machine, but it is not
  * enforced.
  */
-export function networkContainmentArgs(origins: readonly (string | undefined)[]): string[] {
+export function networkContainmentArgs(origins: readonly (string | undefined)[], options?: { publicWeb?: boolean }): string[] {
   const hosts = new Set<string>(LOOPBACK_HOSTS);
   for (const origin of origins) {
     if (origin === undefined) continue;
@@ -32,6 +32,11 @@ export function networkContainmentArgs(origins: readonly (string | undefined)[])
     // is not a plain name or IPv4 address is refused rather than written.
     if (!RULE_SAFE_HOST.test(host)) throw new Error(`Cannot contain a browser to host ${JSON.stringify(host)}: it is not a plain DNS name or IPv4 address`);
     hosts.add(host);
+  }
+  if (options?.publicWeb === true) {
+    // Public-web lanes (`lab real-attempt`) must resolve arbitrary public site hostnames;
+    // `installDeterministicNetworkGuard` still enforces the local/private destination boundary.
+    return ["--no-proxy-server"];
   }
   return [
     `--host-resolver-rules=MAP * ~NOTFOUND, ${[...hosts].map(host => `EXCLUDE ${host}`).join(", ")}`,

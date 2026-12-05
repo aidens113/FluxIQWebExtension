@@ -28,7 +28,7 @@ export async function launchGuardedPersistentContext(
   policy: DeterministicNetworkPolicy,
   launch: PersistentLaunch = (directory, launchOptions) => chromium.launchPersistentContext(directory, launchOptions),
 ): Promise<{ context: BrowserContext; guard: DeterministicNetworkGuard }> {
-  const containment = networkContainmentArgs([...policy.scenarioOrigins, ...policy.fluxiqOrigins, ...(policy.gatewayOrigins ?? [])]);
+  const containment = networkContainmentArgs([...policy.scenarioOrigins, ...policy.fluxiqOrigins, ...(policy.gatewayOrigins ?? [])], { ...(policy.publicWeb === true ? { publicWeb: true } : {}) });
   await forgetCachedServiceWorkers(userDataDir);
   const context = await launch(userDataDir, { ...options, args: [...(options.args ?? []), ...containment] });
   try {
