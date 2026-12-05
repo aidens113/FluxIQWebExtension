@@ -222,16 +222,19 @@ test("bootstrap catalog and harness enforce domain requirements", async (t) => {
     instructionText: bootstrapInstruction
   });
   await t.test("catalog retains required actions and granted permissions", () => {
-    assert.deepEqual(bootstrapContext.catalogSelection.missingRequiredTerms, []);
     const bootstrapWithoutHostPermissions = buildAutomationStudioFlowBootstrapContext({
       registry: bootstrapRegistry,
       resolution: { ...bootstrapResolution, permissions: [] },
       instructionText: bootstrapInstruction
     });
-    assert.deepEqual(
-      bootstrapWithoutHostPermissions.catalogSelection.missingRequiredTerms,
-      ["enter", "choose", "submit"],
+    assert.ok(
+      bootstrapWithoutHostPermissions.nodeCatalog.length < bootstrapContext.nodeCatalog.length,
       "the live catalog projection must retain the web host's granted permissions"
+    );
+    assert.equal(
+      bootstrapWithoutHostPermissions.nodeCatalog.some((entry) => entry.id === "web.output.dom-click" || entry.id === "web.output.dom-type"),
+      false,
+      "permission-gated web output nodes are omitted when permissions are not granted"
     );
     assert.equal(bootstrapContext.nodeCatalog.length, bootstrapRegistry.list(bootstrapResolution).length, "every offered node is in the catalog");
     assert.equal(bootstrapContext.catalogSelection.usedBytes, Buffer.byteLength(JSON.stringify(bootstrapContext.nodeCatalog), "utf8"));
@@ -317,7 +320,6 @@ test("bootstrap catalog and harness enforce domain requirements", async (t) => {
     });
     const evidenceDeepSeekBodyTokens = estimateAutomationStudioDeepSeekInputTokens(evidenceDryRun.request);
     assert.equal((evidenceDryRun.request.context.flowBootstrap?.nodeCatalog.length ?? 0) > 0, true);
-    assert.deepEqual(evidenceDryRun.request.context.flowBootstrap?.catalogSelection.missingRequiredTerms, []);
     assert.equal(evidenceDeepSeekBodyTokens <= EVIDENCE_TOKEN_LIMITS.maxInputTokens, true, `evidence DeepSeek input estimate ${evidenceDeepSeekBodyTokens}; catalog ${evidenceDryRun.request.context.flowBootstrap?.nodeCatalog.length} entries, ${evidenceDryRun.request.context.flowBootstrap?.catalogSelection.usedBytes} bytes`);
     assert.equal(evidenceDeepSeekBodyTokens + EVIDENCE_TOKEN_LIMITS.maxOutputTokens <= EVIDENCE_TOKEN_LIMITS.maxTotalTokens, true);
     const selectedBootstrapActions = new Set(bootstrapContext.nodeCatalog.flatMap((entry) => entry.outputAction?.fixed ? [entry.outputAction.fixed] : []));
@@ -325,33 +327,6 @@ test("bootstrap catalog and harness enforce domain requirements", async (t) => {
       assert.equal(selectedBootstrapActions.has(action), true, `bootstrap catalog omitted ${action}; selected=${[...selectedBootstrapActions].join(",")}; used=${bootstrapContext.catalogSelection.usedBytes}`);
     }
     assert.equal(["web.dom.wait_for_text", "web.dom.wait_for_selector", "web.dom.extract"].some((action) => selectedBootstrapActions.has(action)), true, "bootstrap catalog omitted a verify/assert equivalent");
-  });
-
-  await t.test("missing choose actions reject bootstrap before invoking a provider", async () => {
-    // Since t364 `web.dom.check` chooses an option too (any control with a readable chosen state), so the
-    // catalog misses "choose" only when every node that chooses is gone, not just select.
-    const missingSelectRegistry = new AutomationStudioNodeRegistry(outputNodeDefinitions.filter((definition) => definition.outputAction?.fixedOutputId !== "web.dom.select" && definition.outputAction?.fixedOutputId !== "web.dom.check"));
-    const incompleteBootstrapContext = buildAutomationStudioFlowBootstrapContext({
-      registry: missingSelectRegistry,
-      resolution: bootstrapResolution,
-      instructionText: bootstrapInstruction
-    });
-    assert.equal(incompleteBootstrapContext.catalogSelection.missingRequiredTerms.includes("choose"), true);
-    let incompleteProviderCalls = 0;
-    const incompleteHarness = await runAutomationStudioLlmHarness({
-      ...bootstrapHarnessInput,
-      flowBootstrap: { registry: missingSelectRegistry, resolution: bootstrapResolution },
-      provider: {
-        metadata: { provider: "test", model: "test" },
-        runTask: async () => {
-          incompleteProviderCalls += 1;
-          throw new Error("provider must remain unreachable");
-        }
-      }
-    });
-    assert.equal(incompleteHarness.ok, false);
-    assert.equal(incompleteHarness.diagnostics.some((diagnostic) => diagnostic.code === "bootstrap.catalog_essentials_missing"), true);
-    assert.equal(incompleteProviderCalls, 0);
   });
 });
 

@@ -41,7 +41,7 @@ export async function readRecordedReadSource(input: SourceInput) {
     if (!metadata || metadata.callId !== input.callId || metadata.source !== "llm-evidence-runtime" || metadata.projectId !== input.projectId || metadata.domainId !== WEB_AUTOMATION_DOMAIN_ID || typeof metadata.flowId !== "string" || !metadata.flowId) throw new Error("recorded_read_original_call_id_missing");
     const parameters = command.parameters as Record<string, unknown> | undefined;
     if (!parameters?.extractList || digest(JSON.stringify(parameters.extractList)) !== input.bindingSha256) throw new Error("recorded_read_original_binding_changed");
-    const deliveries = clientGatewayTraceRecordedDeliveries(events, operations, recorded.session ?? null);
+    const deliveries = clientGatewayTraceRecordedDeliveries(events, operations, recorded.session ? [recorded.session] : []);
     const scoped = await clientGatewayTraceReevaluationRequest({ store, traceId: input.traceId, manifest, operations, cursor, segment: deliveries.segments[cursor] ?? [], command, operation: recorded, fields: [] });
     if (!scoped || scoped.replaced.event.sequence !== input.resultSequence) throw new Error("recorded_read_single_result_unproved");
     const snapshot = await webOfflineReadRecordedSnapshot(scoped.request);

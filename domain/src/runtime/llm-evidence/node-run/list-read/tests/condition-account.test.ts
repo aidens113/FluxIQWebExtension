@@ -24,6 +24,7 @@ test("says nothing for another node, a read with no conditions, or a malformed s
   const extraction = { ...SUMMARY, conditions: { applied: 12, kept: 12, rejected: [0], unfiltered: false } };
   assert.equal(webListReadConditionAccount("web.output.dom-click", { extraction }), undefined);
   assert.equal(webListReadConditionAccount(EXTRACT, { extraction: SUMMARY }), undefined);
-  assert.equal(webListReadConditionAccount(EXTRACT, { extraction: { ...extraction, conditions: { ...extraction.conditions, keptValues: [["a", "b", "c", "d"]] } } }), undefined);
+  assert.equal(webListReadConditionAccount(EXTRACT, { extraction: { ...extraction, conditions: { ...extraction.conditions, keptValues: [["a", 123 as unknown as string]] } } }), undefined);
+  assert.deepEqual(webListReadConditionAccount(EXTRACT, { extraction: { ...extraction, conditions: { ...extraction.conditions, keptValues: [["a", "b", "c", "d"]] } } }), [{ kept: 12, rejected: 0, keptValues: ["a", "b", "c", "d"] }]);
   assert.equal(webListReadConditionAccount(EXTRACT, undefined), undefined);
 });

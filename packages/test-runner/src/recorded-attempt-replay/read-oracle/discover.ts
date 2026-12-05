@@ -65,7 +65,7 @@ export async function discoverRecordedOracleRead(input: { runDir: string; source
           const metadata = command?.metadata as Record<string, unknown> | undefined;
           if (!command || metadata?.callId !== callId) continue;
           const parameters = command.parameters as Record<string, unknown> | undefined;
-          const deliveries = clientGatewayTraceRecordedDeliveries(events, operations, operation.session ?? null);
+          const deliveries = clientGatewayTraceRecordedDeliveries(events, operations, operation.session ? [operation.session] : []);
           const scoped = await clientGatewayTraceReevaluationRequest({ store, traceId: manifest.traceId, manifest, operations, cursor, segment: deliveries.segments[cursor] ?? [], command, operation, fields: [] });
           const snapshot = scoped === undefined ? undefined : await webOfflineReadRecordedSnapshot(scoped.request);
           const descriptor = snapshot === undefined ? undefined : scoped!.request.artifacts.find((artifact) => artifact.sha256 === snapshot.primary.sha256);
