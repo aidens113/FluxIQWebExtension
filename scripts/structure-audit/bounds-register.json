@@ -3603,7 +3603,7 @@
     "domain/src/runtime/host-runtime.ts": {
       "HOST_STATE_COMMAND_TIMEOUT_MS": {
         "class": "timing",
-        "reason": "The wait a state command to the browser states for itself (5 s), matching Core's default action wait; a command that does not answer fails that attempt, retried by the node rules."
+        "reason": "The wait a state command to the browser states for itself (20 s), matching Core's default action wait; a command that does not answer fails that attempt, retried by the node rules."
       }
     },
     "domain/src/runtime/llm-evidence/capture.ts": {

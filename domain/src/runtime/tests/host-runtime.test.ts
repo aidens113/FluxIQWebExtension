@@ -69,7 +69,7 @@ test("a web attempt gets a sanitized state ref sourced from web.dom.capture_snap
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0]?.outputId, "web.dom.capture_snapshot");
-  assert.equal(calls[0]?.timeoutMs, 5_000);
+  assert.equal(calls[0]?.timeoutMs, 20_000);
   assert.equal(calls[0]?.metadata.point, "before_action");
   assert.equal(calls[0]?.metadata.attemptId, "node.1.attempt.1");
   assert.equal(ref.stateSnapshotId, "web.state.1");
@@ -120,7 +120,7 @@ test("a recorded action, Core's policy node naming web.dom.click, gets a state r
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0]?.outputId, "web.dom.capture_snapshot");
-  assert.equal(calls[0]?.timeoutMs, 5_000);
+  assert.equal(calls[0]?.timeoutMs, 20_000);
   assert.equal(ref.stateRef, "web.state.1@node.1.attempt.1:before_action");
   assert.equal(ref.summary?.schemaVersion, "web-llm-page.v5");
   assert.equal(typeof ref.summary?.truncated, "boolean");
@@ -284,7 +284,7 @@ test("the route state a Router tests is the sanitized packet projected: location
   const boundary = createWebAutomationHostRuntime(seam);
   const state = await boundary.observeRouteState!({ projectId: "project.one", flowId: "flow.one" });
   assert.equal(calls[0]?.outputId, "web.dom.capture_snapshot");
-  assert.equal(calls[0]?.timeoutMs, 5_000);
+  assert.equal(calls[0]?.timeoutMs, 20_000);
   const page = (state as { page: Record<string, unknown> }).page;
   assert.equal(page.path, "/queue");
   assert.equal(page.location, "https://shop.test/queue?token=(withheld)");

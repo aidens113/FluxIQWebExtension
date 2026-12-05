@@ -159,8 +159,8 @@ const SNAPSHOT_OUTPUT_ID = "web.dom.capture_snapshot";
 const HOST_RUNTIME_SOURCE = "web-automation-host-runtime";
 /** What every snapshot this host captured is named with, so it knows its own when Core offers one back. */
 const STATE_SNAPSHOT_ID_PREFIX = "web.state.";
-/** Matches Core's default `builtin.policy.action` command timeout. */
-const HOST_STATE_COMMAND_TIMEOUT_MS = 5_000;
+/** Matches Core's default action command timeout (20 s) so live SPA transitions finish hydrating before after-action snapshots time out. */
+const HOST_STATE_COMMAND_TIMEOUT_MS = 20_000;
 
 /**
  * Derived from the action vocabulary rather than from the `web.output.` string,

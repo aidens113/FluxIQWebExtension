@@ -65,3 +65,13 @@ test("plain text inside a link or heading, and an image's attribute, are named f
   ]);
   assert.deepEqual(Object.values(names), ["link_text", "heading_text", "image_src", "text"]);
 });
+
+test("deep Tailwind/utility DOM selector paths starting with a bare custom element get readable short names", () => {
+  const names = webLlmReadableColumnNames([
+    column("eld-card_a_bg-base-1_url", "eld-card > a.bg-base-1.block.cursor-pointer url", "link: '/offer/1'", { kind: "link" }),
+    column("eld-card_a_bg-base-1_div_offer-title", "eld-card > a.bg-base-1.block.cursor-pointer > section.flex.flex-col.h-40 > div.hyphens-auto.offer-title", "text: '72 Mining Account'", { kind: "text" }),
+    column("eld-card_a_bg-base-1_img_src", "eld-card > a.bg-base-1.block.cursor-pointer > section.flex.flex-col.h-40 > eld-image.ml-3 > img.rounded src", "image: 'https://cdn.test/a.png'", { kind: "attribute", attribute: "src" }),
+    column("eld-card_a_bg-base-1_price", "eld-card > a.bg-base-1.block.cursor-pointer > section.flex.flex-col.h-40 > eld-offer-price > strong.text-lg", "price: 'CA$48.00'", { kind: "text" })
+  ]);
+  assert.deepEqual(Object.values(names), ["url", "link_text", "image_src", "price"]);
+});
