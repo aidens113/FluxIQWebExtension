@@ -21,6 +21,9 @@
 // resolves no workspace package. A value the runner would refuse is recorded
 // as given: the runner refuses it before anything is spent.
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { parseRealSiteTask } from "@fluxiq-web-extension/test-runner/real-site-task";
 import { LIVE_LLM_DEFAULT_PROVIDER, LIVE_LLM_PROVIDER_DEFAULT_MODELS } from "../provider/index.mjs";
 
 /** The mode a launch that names none runs its Core in (the product's only one). */
@@ -33,8 +36,9 @@ const LAB_DEFAULT_AUTHORING_MODE = "answer-first";
  */
 export function describeLiveLaunch(args, env) {
   if (!args.includes("--live-llm") || args.includes("--dry-run")) return null;
-  const scenarioId = scenarioOf(args) ?? "unknown-scenario";
-  const work = option(args, "--instruction-task") ?? option(args, "--task") ?? option(args, "--llm-task") ?? "unknown-task";
+  const real = args[0] === "real-attempt" ? realTaskOf(args) : null;
+  const scenarioId = real ? "real-site" : scenarioOf(args) ?? "unknown-scenario";
+  const work = real ?? option(args, "--instruction-task") ?? option(args, "--task") ?? option(args, "--llm-task") ?? "unknown-task";
   const workflow = option(args, "--workflow");
   const variant = option(args, "--variant");
   const task = [scenarioId, work, ...(workflow ? [`workflow=${workflow}`] : []), ...(variant ? [`variant=${variant}`] : [])].join("/");
@@ -64,4 +68,16 @@ function option(args, name) {
   const index = args.indexOf(name);
   const value = index === -1 ? undefined : args[index + 1];
   return value === undefined || value.startsWith("--") ? undefined : value;
+}
+
+/**
+ * `lab real-attempt --task-file FILE` is ledgered as `real-site/<taskId>`, the name the run's own record gives it
+ * (`ledgerTask` in the runner), so a rerun of a failed task on unchanged source is recognised. The file is read by
+ * the one parser the scenario guard and the runner use; a file that cannot be read or does not parse throws its own
+ * reason here, so a launch is never ledgered under a made-up name.
+ */
+function realTaskOf(args) {
+  const file = option(args, "--task-file");
+  if (file === undefined) return null;
+  return parseRealSiteTask(readFileSync(path.resolve(file), "utf8")).taskId;
 }

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { removeRunOwnedTopologyState, startTopology, type RunningTopology } from "../../../coordinator.js";
-import { chatNetworkPolicy, openChromeChatSession, sendChatMessage, startCoreRecordingProxy, type ChatBrowserSession, type ChatCheckContext, type CoreRecordingProxy, type WorkerRequest } from "../../../extension-chat-check/index.js";
+import { chatNetworkPolicy, realSiteNetworkPolicy, openChromeChatSession, sendChatMessage, startCoreRecordingProxy, type ChatBrowserSession, type ChatCheckContext, type CoreRecordingProxy, type WorkerRequest } from "../../../extension-chat-check/index.js";
 import type { ExistingFluxIQControlClient } from "../../../existing-fluxiq-control.js";
 import { RunnerFailure } from "../../../failure.js";
 import { resolveLabPaths } from "../../../lab-instance/index.js";
@@ -26,7 +26,12 @@ export type LiveAttemptSessionInput = {
   runId: string;
   seed: number;
   /** Where the scenario opens, from the fixture's origin. */
-  startPath: string;
+  startPath?: string;
+  /**
+   * `lab real-attempt`: the real site the browser opens, in place of the fixture's `startPath`, with the public web open to it
+   * (`realSiteNetworkPolicy`). The run's fixture still starts, idle, because the topology always has one.
+   */
+  realSiteUrl?: string;
   /** The Core child's own environment and arguments, which is where a scripted model's wrapper and a run's ceiling reach it. */
   environment: NodeJS.ProcessEnv;
   args: readonly string[];
@@ -47,6 +52,7 @@ export type LiveAttemptSessionInput = {
  * Everything it started goes on any failure, and with `close`.
  */
 export async function openLiveAttemptSession(input: LiveAttemptSessionInput): Promise<LiveAttemptSession> {
+  if (input.realSiteUrl === undefined && input.startPath === undefined) throw new RunnerFailure("environment.missing", "An attempt needs a fixture start path or a real site's address");
   const paths = resolveLabPaths(input.repositoryRoot, input.environment);
   const log = input.log ?? (() => undefined);
   let topology: RunningTopology | undefined;
@@ -77,7 +83,7 @@ export async function openLiveAttemptSession(input: LiveAttemptSessionInput): Pr
     proxy = await startCoreRecordingProxy(topology.fluxiqOrigin);
     const workerRequests: WorkerRequest[] = [];
     log("[attempt] opening a visible Chrome with the extension");
-    browser = await openChromeChatSession({ topology, extensionPath: paths.extensionPath, scenarioUrl: `${topology.scenarioOrigin}${input.startPath}`, workerRequests, policy: chatNetworkPolicy(topology, proxy.origin), addresses: attemptPanelAddresses(topology, proxy.origin) });
+    browser = await openChromeChatSession({ topology, extensionPath: paths.extensionPath, scenarioUrl: input.realSiteUrl ?? `${topology.scenarioOrigin}${input.startPath ?? ""}`, workerRequests, policy: (input.realSiteUrl ? realSiteNetworkPolicy : chatNetworkPolicy)(topology, proxy.origin), addresses: attemptPanelAddresses(topology, proxy.origin) });
     const page = browser.control, coreApiUrl = proxy.origin;
     await pairExtensionWithColdEpochRecovery({
       connect: async () => (await runtimeMessage(page, { type: "fluxiq.connect", settings: { gatewayUrl, coreApiUrl, autoReconnect: true, captureMutations: true, captureInputValues: true, captureSnapshots: true, ...(input.humanness === undefined ? {} : { humanness: input.humanness }) } })).status,
