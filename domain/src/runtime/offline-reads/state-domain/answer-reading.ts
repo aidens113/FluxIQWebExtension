@@ -19,23 +19,25 @@
 // that stated a state (`./press-answer-fits.ts`). Read as `succeeded`, a recorded no-op
 // stood as a landed act (t1134).
 
-import type { ClientGatewayTraceRecordedPayload, ClientGatewayTraceStateAnswerReading } from "fluxiq/client-gateway";
+import { clientGatewayActionResultIsLost, type ClientGatewayTraceRecordedPayload, type ClientGatewayTraceStateAnswerReading } from "fluxiq/client-gateway";
 import { WEB_AUTOMATION_FAILURE_CODES } from "../../failure";
 
 const TIMED_OUT_STATUS = "timed_out";
 const ALREADY_IN_STATE = "already_in_state";
 
 export function webTraceStateReadAnswer(answer: ClientGatewayTraceRecordedPayload | null): ClientGatewayTraceStateAnswerReading {
-  if (answer === null) return { outcome: "failed", position: null, rows: null, timedOut: false };
+  if (answer === null) return { outcome: "failed", position: null, rows: null, timedOut: false, lost: false };
+  const lost = clientGatewayActionResultIsLost(answer);
   const payload = recordOf(answer.payload);
   const validation = recordOf(payload?.validation);
   const failure = recordOf(answer.failure) ?? recordOf(payload?.failure);
-  const succeeded = answer.status === "succeeded" && validation?.status !== "failed";
+  const succeeded = !lost && answer.status === "succeeded" && validation?.status !== "failed";
   return {
     outcome: !succeeded ? "failed" : payload?.skipped === ALREADY_IN_STATE ? "no_effect" : "succeeded",
     position: positionOf(payload),
     rows: rowsOf(payload),
-    timedOut: answer.status === TIMED_OUT_STATUS || failure?.code === WEB_AUTOMATION_FAILURE_CODES.TIMEOUT
+    timedOut: answer.status === TIMED_OUT_STATUS || failure?.code === WEB_AUTOMATION_FAILURE_CODES.TIMEOUT,
+    lost
   };
 }
 
