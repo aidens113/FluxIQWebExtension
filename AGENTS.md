@@ -10,10 +10,18 @@ rules supplement it and take precedence where they conflict.
 - Claude Code sessions: read [CLAUDE.md](CLAUDE.md); its imports load the
   project rules and FluxIQ family lesson index. Global Claude settings own
   the MeritPrompts hooks; do not duplicate them in project configuration.
+- Gemini (Antigravity) sessions: read [GEMINI.md](GEMINI.md) for runtime
+  guidance, Antigravity subagent dispatch, and the FluxIQ family lesson index.
 
 Codex model ceiling: GPT-6.1 Sol at Max effort. Never use Astra for any
 role, fallback or review. Follow the shared Codex routing guide for worker
 models and escalation.
+
+Gemini (Antigravity) ceilings: do not use Orchestrator mode; the Gemini track
+uses Gemini 4 Neon (High) as ceiling (High/Medium/Low by tier), and the
+Antigravity Claude track uses Claude Opus 5.5 (`xhigh`) for supervisors and
+Opus 5.5 (`high`) for heavy workers, never Fable. Follow the shared Gemini
+guide for routing and escalation.
 
 ## Agent Roles
 
@@ -175,8 +183,9 @@ needs verifying, so reads are the cost: route discovery through a worker or
 Model routing follows the global MeritPrompts rules and the current
 runtime guide. Use the configured models and agent tools available in that
 runtime. Claude Code tier names and model aliases apply only to Claude Code;
-Codex uses its own supported models and tools. Keep dependent work waiting
-for the worker result and verify it before integration.
+Codex and Gemini (Antigravity) each use their own supported models and tools.
+Keep dependent work waiting for the worker result and verify it before
+integration.
 
 ## Repository Boundaries
 
