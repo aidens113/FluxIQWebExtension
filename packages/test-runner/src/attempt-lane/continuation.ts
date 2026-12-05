@@ -1,6 +1,9 @@
 import type { AttemptContinuation } from "@fluxiq-web-extension/test-contracts";
 import type { AttemptOutcome } from "./driver.js";
 
+/** What the proof reads of an attempt, which a real-site attempt (no scenario oracle, no score) has as well as a scenario's. */
+export type ContinuationSide = Pick<AttemptOutcome, "record" | "saved" | "startedFrom">;
+
 /**
  * Whether `later` began from what `earlier` saved, on one workspace. Each piece must
  * hold by itself, and each that does not is named, because a claim that a second
@@ -12,7 +15,7 @@ import type { AttemptOutcome } from "./driver.js";
  * - The later one found exactly that saved, by digest, before it began.
  * - It went down a path that uses it, and on the Flow it saved.
  */
-export function proveContinuation(earlier: AttemptOutcome, later: AttemptOutcome): AttemptContinuation {
+export function proveContinuation(earlier: ContinuationSide, later: ContinuationSide): AttemptContinuation {
   const refused: string[] = [];
   if (later.record.taskId !== earlier.record.taskId) refused.push("other_task");
   if (later.record.projectId !== earlier.record.projectId) refused.push("other_workspace");

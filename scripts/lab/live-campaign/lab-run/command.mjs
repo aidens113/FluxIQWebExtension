@@ -27,9 +27,9 @@ import { DEFAULT_PROFILES } from "./profiles.mjs";
  * An operator may still give `--llm-max-run-tokens` after `--`.
  *
  * **No cost is passed either.** The cost ceiling is per build, and it has one
- * definition: Core's `AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_USD`, read from
- * `FLUXIQ_LLM_RUN_COST_CEILING_USD` (default $0.10; set for a run with the
- * Lab's `--llm-cost-ceiling-usd`, the developer and Lab knob), which
+ * definition: the one $0.25 per task budget (Core's `FLUXNODE_DEFAULT_BUDGET_USD`),
+ * lowered by `FLUXIQ_LLM_RUN_COST_CEILING_USD` (set for a run with the
+ * Lab's `--llm-cost-ceiling-usd`, the developer and Lab knob; never above it), which
  * the Lab's plan applies to the whole build whatever its call count
  * (`liveLlmBuildCostCeilingUsd`, packages/test-runner/src/live-llm). The
  * campaign used to pass `--llm-max-cost-usd 0.25`, a copy of the ceiling then. An

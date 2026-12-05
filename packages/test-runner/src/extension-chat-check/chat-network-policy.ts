@@ -17,3 +17,11 @@ export function chatNetworkPolicy(topology: RunningTopology, coreApiOrigin: stri
     verifyScenarioOrigin: scenarioLabOriginProof(topology.scenarioOrigin, topology.allocation.controllerToken),
   };
 }
+
+/**
+ * `lab real-attempt`'s policy: the chat's own (above) and the public web, which the run's task names a site on. The
+ * run's own Core, proxy, gateway and idle fixture stay the only machine-local destinations (`DeterministicNetworkPolicy.publicWeb`).
+ */
+export function realSiteNetworkPolicy(topology: RunningTopology, coreApiOrigin: string): DeterministicNetworkPolicy {
+  return { ...chatNetworkPolicy(topology, coreApiOrigin), publicWeb: true };
+}

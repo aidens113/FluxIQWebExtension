@@ -11,7 +11,7 @@ import test from "node:test";
 import { removeRunOwnedTopologyState, startTopology, type TopologyOptions } from "../coordinator.js";
 import { DEFAULT_LLM_MODEL } from "@fluxiq-web-extension/test-contracts";
 import { AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT } from "fluxiq/automation";
-import { LAB_COST_CEILING_SCOPE_ENV } from "../live-llm/index.js";
+import { LAB_COST_CEILING_SCOPE_ENV, LAB_TASK_BUDGET_USD } from "../live-llm/index.js";
 import { PROVIDER_SECRET_ENVIRONMENT_VARIABLES } from "../environment.js";
 import { RunnerFailure } from "../failure.js";
 import { ProcessSupervisor } from "../process-supervisor.js";
@@ -239,10 +239,13 @@ test("an owned Core receives its caller's model, lower purse and mode with provi
   assert.equal(lower.FLUXIQ_LLM_RUN_COST_CEILING_USD, "0.04");
 });
 
-test("owned Core context keeps live Claude defaults and provider-free model isolation", async () => {
+test("owned Core context keeps live Claude defaults, the one $0.25 per task ceiling, and provider-free model isolation", async () => {
   const environment = { FLUXIQ_LLM_DEFAULT_MODEL: "deepseek-v4-pro", FLUXIQ_AUTHORING_MODE: "project" };
   const live = await isolatedCoreEnvironment(undefined, { args: ["--live-llm"], environment });
   assert.equal(live.FLUXIQ_LLM_DEFAULT_MODEL, DEFAULT_LLM_MODEL);
+  assert.equal(live.FLUXIQ_LLM_RUN_COST_CEILING_USD, String(LAB_TASK_BUDGET_USD));
+  assert.equal(live[LAB_COST_CEILING_SCOPE_ENV], "test");
+  await assert.rejects(isolatedCoreEnvironment(undefined, { args: ["--live-llm"], environment: { ...environment, FLUXIQ_LLM_RUN_COST_CEILING_USD: "5" } }), /above the \$0\.25 per task limit.*THE NEW LIMIT IS \$0\.25 per task/u);
   const offline = await isolatedCoreEnvironment(undefined, { args: [], environment });
   assert.equal(offline.FLUXIQ_LLM_DEFAULT_MODEL, undefined);
   assert.equal(offline.FLUXIQ_AUTHORING_MODE, AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT);

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_LLM_MODEL, llmProviderForModel, resolveScenarioWorkflow, type AttemptStandIn } from "@fluxiq-web-extension/test-contracts";
@@ -8,7 +8,8 @@ import { loadCreatedFlowRequest, resetScenarioLab, type CreatedFlowRequest } fro
 import { armScenarioVariant } from "../../lab-control/index.js";
 import { resolveLabPaths } from "../../lab-instance/index.js";
 import { countSteps, LabRunRecord } from "../../lab-runs/index.js";
-import { beginLiveLlmRun, ensureLiveLlmSecretKey, type LiveLlmRun } from "../../live-llm/index.js";
+import { ensureLiveLlmSecretKey, LAB_TASK_BUDGET_USD } from "../../live-llm/index.js";
+import { taskSpendOverBudget } from "./task-spend-over-budget.js";
 import { assertRealisticScenarios } from "../../realistic-scenarios/index.js";
 import { loadScenarioManifest } from "../../scenarios.js";
 import type { AttemptOutcome, AttemptTask } from "../driver.js";
@@ -28,7 +29,7 @@ import { attemptResultLine } from "./result-line.js";
 import { readAttemptOverhead } from "../overhead/index.js";
 import { offlineSourceFingerprint } from "../scoreboard/index.js";
 import { readRecordedArtifact, recordedModelSide, type ReplayDivergence } from "../../recorded-attempt-replay/index.js";
-import { awaitPanelAnswerTurn } from "./panel-answer-port.js";
+import { attemptRunId, liveSide, pictureOfAnswer, type ModelSide } from "./attempt-run-parts.js";
 import { writePaidAttemptBundle } from "./paid-attempt-bundle.js";
 import { writeFlowChart } from "../../flow-chart/index.js";
 import { writeUnscoredAttemptEvidence, type ScoredAttempt } from "./unscored-attempt-evidence.js";
@@ -53,25 +54,8 @@ const SCRIPTED_MODEL_STAND_INS: readonly AttemptStandIn[] = Object.freeze(["mode
 /** The script form whose second attempt is a press of Run again (header of `runAttemptCommand`). */
 const RUN_AGAIN_FORM = "run-again";
 
-/** An attempt's own default budget, as a scripted run's Core is told it (`../../live-llm/cost-ceiling-env.ts`), so a scripted attempt is held to what a person's is. */
-const SCRIPTED_BUDGET_USD = "5";
-
-/** The same name as a run's (`run-scenario.ts`), which is what the spend ledger selects a paid run's folder by. */
-function attemptRunId(now: number): string {
-  return `run-${now.toString(36)}-${randomBytes(4).toString("hex")}`;
-}
-
-/** How the run reaches a model: a scripted server and its fake key, or a real one planned and guarded as any live run is. */
-type ModelSide = {
-  environment: NodeJS.ProcessEnv;
-  args: readonly string[];
-  standIns: readonly AttemptStandIn[];
-  authorize: (session: Parameters<Parameters<typeof openLiveAttemptSession>[0]["authorize"]>[0], control: Parameters<Parameters<typeof openLiveAttemptSession>[0]["authorize"]>[1]) => Promise<void>;
-  server?: ScriptedModelServer;
-  live?: LiveLlmRun;
-  configuredModel?: string;
-  replay?: () => { divergence: ReplayDivergence | null; logicalCalls: number; externalUsd: 0; complete: boolean };
-};
+/** The one per-task budget, as a scripted run's Core is told it (`../../live-llm/cost-ceiling-env.ts`), so a scripted attempt is held to what a person's is. */
+const SCRIPTED_BUDGET_USD = String(LAB_TASK_BUDGET_USD);
 
 async function scriptedSide(input: AttemptCommandInput, evidence: string, log: (line: string) => void): Promise<ModelSide> {
   const key = scriptedModelKey();
@@ -92,41 +76,6 @@ async function scriptedSide(input: AttemptCommandInput, evidence: string, log: (
       if (installed.created) await control.reauthenticate();
     },
   };
-}
-
-async function liveSide(input: AttemptCommandInput, llm: Extract<AttemptCommand["model"], { kind: "live" }>["llm"]): Promise<ModelSide> {
-  const live = await beginLiveLlmRun({ profile: llm, repositoryRoot: input.repositoryRoot, environment: input.environment, targetMode: "isolated", costCeilingSources: { args: input.argv, environment: input.environment } });
-  live.assertChatBuildable();
-  return {
-    live, standIns: [], environment: input.environment, args: input.argv,
-    authorize: (topology, control) => live.chatBuildAuthorizer(control, topology)(),
-  };
-}
-
-/**
- * The picture of what a person sees, with the answer turn scrolled into the panel. It never decides the proof. It is
- * taken once the panel has drawn the attempt's answer turn, or has drawn none in the panel's draw window, as a person
- * reading the chat would see it; how long the turn took to draw, or that it never did, is kept in
- * `answer-turn-wait.json` (t897: read at once, every replay's turn read as none).
- */
-async function pictureOfAnswer(session: LiveAttemptSession, ended: LiveAttemptEnded, evidence: string, log: (line: string) => void): Promise<void> {
-  const file = path.join(evidence, "answer-turn.jpg");
-  const drawn = await awaitPanelAnswerTurn(session.browser, ended.outcome.attempt.attemptId);
-  await writeFile(path.join(evidence, "answer-turn-wait.json"), JSON.stringify({ drawnAfterMs: drawn.drawnAfterMs, waitedMs: drawn.waitedMs }, null, 2));
-  log(drawn.drawnAfterMs === null ? `[attempt] the panel drew no answer turn in ${Math.round(drawn.waitedMs / 1000)} s` : `[attempt] the panel drew the answer turn ${drawn.drawnAfterMs} ms after the attempt was read as ended`);
-  const page = session.browser.panel?.page ?? session.browser.control;
-  await page.evaluate(({ attemptId, viaViews }) => {
-    const current = globalThis as unknown as Window & { chrome?: { extension: { getViews(): Window[] } } };
-    const panel = viaViews ? current.chrome?.extension.getViews().find((view) => view !== (current as Window) && view.location.pathname === "/sidepanel/index.html") : current;
-    Array.from(panel?.document.querySelectorAll("li.answer-turn") ?? []).find((turn) => turn.getAttribute("data-attempt-id") === attemptId)?.scrollIntoView({ block: "start" });
-  }, { attemptId: ended.outcome.attempt.attemptId, viaViews: session.browser.panel?.page === undefined }).catch(/* best-effort: a picture never decides the run */ () => undefined);
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  const taken = await captureBrowserWindows(session.browser.browser, session.browser.profileDir);
-  if (taken.bytes) {
-    await writeFile(file, taken.bytes);
-    log(`[attempt] the picture of the answer is ${file}`);
-  } else log(`[attempt] no picture of the answer: ${taken.reason ?? "the capture gave nothing"}`);
-  await writeFile(path.join(evidence, "answer-turn.json"), JSON.stringify(drawn.dom, null, 2));
 }
 
 /** What the run keeps of each attempt as it ends: the ending, the cache share of its own steps, and the model calls it made by kind. */
@@ -270,9 +219,18 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
       scored.set(args[1], { outcome, row: attemptReportRow(task, outcome) });
       return outcome;
     } };
+    const taskBudgetUsd = side.live?.describe().authorized.maxTotalEstimatedCostUsd;
+    let liveSpentUsd = 0;
+    let liveAttempts = 0;
     const series = await runAttemptSeries({
       task, driver, attempts: command.attempts, between: "as_left",
-      mayGoOn: async (outcome) => attemptCanGoOn(outcome, (await attemptBalanceFailures(stepsDirectory)).length > 0),
+      mayGoOn: async (outcome) => {
+        if (taskBudgetUsd !== undefined) {
+          if (Number.isFinite(outcome.record.spend.usd) && outcome.record.spend.usd > 0) liveSpentUsd += outcome.record.spend.usd;
+          liveAttempts += 1;
+        }
+        return attemptCanGoOn(outcome, (await attemptBalanceFailures(stepsDirectory)).length > 0, taskBudgetUsd === undefined ? undefined : { budgetUsd: taskBudgetUsd, spentUsd: liveSpentUsd, attempts: liveAttempts });
+      },
       ...(command.restartBetween ? { beforeLater: async () => { restarted = await restartAttemptCore({ topology: opened.topology, control: opened.control, browser: opened.browser, projectId: opened.projectId, log }); } } : {}),
     });
     const rows = series.series.rows.map((row) => {
@@ -291,6 +249,9 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
     const notRun = series.stoppedShort === undefined ? [] : [`Attempt ${told.length + 1} did not run: ${series.stoppedShort}.`];
     const restartWords = restarted ? [`Core restarted between the attempts: the extension connected again after ${Math.round(restarted.reconnectedAfterMs / 1000)} s, the model key read ${restarted.modelKey}, and the chat ${restarted.panel === "carried_on" ? "carried on by itself" : `was opened again (it stood at ${restarted.panelBefore})`}.`] : [];
     const notProven = continuations.filter((proof) => !proof.held).map((proof) => `That attempt ${proof.toAttempt} started from attempt ${proof.fromAttempt}'s saved work is refused: ${proof.refused.join(", ")}.`);
+    // A live task has one budget (the resolved ceiling, at most $0.25) and its attempts share it: a series that spent past it does not pass, whatever the answers were.
+    const overBudget = taskBudgetUsd !== undefined ? taskSpendOverBudget(taskBudgetUsd, told.map(({ attempt }) => attempt.spend.usd)) : undefined;
+    const budgetLines = overBudget === undefined ? [] : [`Over budget: ${overBudget}.`];
     const deterministicNotes = laterAttemptNotes(series.series);
     const diagnosisOnly = command.attempts === 1;
     const report = renderAttemptReport({ ...series.series, rows }, overheads);
@@ -299,14 +260,14 @@ export async function runAttemptCommand(input: AttemptCommandInput): Promise<num
     const replayLines = told.flatMap(({ row, replay }) => replay === null ? [] : [replay.stood ? `Replay of attempt ${row.attempt}: stood on its record, no judge asked.` : `Replay of attempt ${row.attempt}: judged, because it deviated from the accepted run: ${replay.deviation}.`]);
     await writeFile(path.join(evidence, "attempt.json"), JSON.stringify(command.attempts === 1 ? { ...modelRecord, ...told[0] } : { ...modelRecord, attempts: told, series: { ...series.series, rows }, continuations, deterministic: series.series.deterministic, stoppedShort: series.stoppedShort ?? null, reseededBetween: false, ...(command.restartBetween ? { restartedBetween: restarted ?? null } : {}) }, null, 2));
     recorded = true;
-    await writeFile(path.join(evidence, "attempt-report.txt"), `${[attemptModelHeader(modelRecord), report, ...restartWords, ...lines, ...notRun, ...notProven, ...(diagnosisOnly ? ["Diagnosis only: one attempt asked for, so no deterministic run was tried and this is never a pass."] : []), ...replayLines, ...speedLines].join("\n")}\n`);
+    await writeFile(path.join(evidence, "attempt-report.txt"), `${[attemptModelHeader(modelRecord), report, ...restartWords, ...lines, ...notRun, ...notProven, ...budgetLines, ...(diagnosisOnly ? ["Diagnosis only: one attempt asked for, so no deterministic run was tried and this is never a pass."] : []), ...replayLines, ...speedLines].join("\n")}\n`);
     // A wait for a person with none coming is a proof that did not finish, however good what it held so far.
-    const allRight = told.length === command.attempts && told.every(({ answer, attempt }) => answer.verdict === "right" && attempt.status !== "waiting_for_person") && continuations.every((proof) => proof.held);
+    const allRight = told.length === command.attempts && told.every(({ answer, attempt }) => answer.verdict === "right" && attempt.status !== "waiting_for_person") && continuations.every((proof) => proof.held) && overBudget === undefined;
     // One attempt never proves the loop: it is a diagnosis, and its status must not read as a pass.
     verdict = !allRight ? "failed" : diagnosisOnly ? "diagnosis_only" : "passed";
     if (side.live) await writePaidAttemptBundle({ runsDirectory: paths.runsDirectory, runId, startedAt, verdict, plan: side.live.describe().authorized, spentUsd: told.reduce((sum, { attempt }) => sum + attempt.spend.usd, 0), stepsDirectory });
     exitCode = allRight ? 0 : 1;
-    for (const line of [...restartWords, ...lines, ...notRun, ...notProven, ...deterministicNotes]) process.stdout.write(`[attempt] ${line}\n`);
+    for (const line of [...restartWords, ...lines, ...notRun, ...notProven, ...budgetLines, ...deterministicNotes]) process.stdout.write(`[attempt] ${line}\n`);
     const last = told.at(-1)!;
     process.stdout.write(`${JSON.stringify({ status: verdict, task: last.row.taskId, answerVerdict: last.row.answerVerdict, ended: last.attempt.status, live: last.row.live, standIns: last.row.standIns, ...(command.attempts === 1 ? {} : { attempts: told.map(({ row, attempt }) => ({ attempt: row.attempt, answerVerdict: row.answerVerdict, ended: attempt.status, path: row.path, flowId: attempt.flowId ?? null, continuation: row.attempt > 1 ? continuations[row.attempt - 2] ?? null : null, calls: row.calls, ms: row.ms })), continuations, deterministic: series.series.deterministic, deterministicNotes, reseededBetween: false, restartedBetween: command.restartBetween === true }), evidence })}\n`);
   } catch (error) {

@@ -3,7 +3,7 @@ import test from "node:test";
 import { parseLabCommand } from "../../commands.js";
 
 const SCRIPTED = ["attempt", "company-website", "--task", "company-website-apprentices", "--scripted-model"];
-const PAID = ["attempt", "company-website", "--task", "company-website-apprentices", "--live-llm", "--llm-max-cost-usd", "5"];
+const PAID = ["attempt", "company-website", "--task", "company-website-apprentices", "--live-llm", "--llm-max-cost-usd", "0.25"];
 
 test("the scripted form names one task and no model options", () => {
   assert.deepEqual(parseLabCommand(SCRIPTED), { command: "attempt", scenarioId: "company-website", taskId: "company-website-apprentices", model: { kind: "scripted" }, attempts: 4 });
@@ -15,7 +15,7 @@ test("the paid form defaults its profile and task, and keeps the budget it names
   assert.equal(parsed.command, "attempt");
   if (parsed.command !== "attempt" || parsed.model.kind !== "live") throw new Error("not a live attempt");
   assert.equal(parsed.model.llm.task, "create-flow");
-  assert.equal(parsed.model.llm.budget.maxEstimatedCostUsd, 5);
+  assert.equal(parsed.model.llm.budget.maxEstimatedCostUsd, 0.25);
   assert.equal(parsed.model.llm.mode, "live");
   assert.equal(parseLabCommand([...PAID, "--dry-run"]).command, "attempt");
 });

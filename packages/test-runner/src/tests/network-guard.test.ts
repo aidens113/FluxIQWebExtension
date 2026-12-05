@@ -238,3 +238,12 @@ test("a worker whose scope never becomes ready is unproven, and says so as a vio
   assert.ok(!subject.calls.includes("canary-before-ready") && !subject.calls.includes("canary"), "no canary is ever sent into an unready scope");
   assert.deepEqual(guard.violations(), [{ kind: "service-worker", destination: "chrome-extension://abcdef" }]);
 });
+
+test("publicWeb opens the public web and nothing on this machine's own network; without it nothing changes", () => {
+  const real = { ...policy, publicWeb: true as const };
+  for (const url of ["https://www.eldorado.gg/osrs-accounts", "http://example.com/", "wss://chat.example.com/socket", "https://93.184.216.34/", "https://panel.example.test/api"]) assert.equal(isAllowedDeterministicDestination(url, real), true, url);
+  for (const url of ["http://127.0.0.1:9999/", "http://localhost:3000/", "http://app.localhost/", "http://10.0.0.5/", "http://192.168.1.2/", "http://172.20.0.1/", "http://169.254.169.254/latest", "http://100.64.0.1/", "http://0.0.0.0/", "http://[::1]/", "http://intranet/", "ws://127.0.0.1:9999/", "file:///c:/secrets.txt", "ftp://example.com/"]) assert.equal(isAllowedDeterministicDestination(url, real), false, url);
+  // The run's own loopback origins stay allowed as the policy lists them.
+  assert.equal(isAllowedDeterministicDestination("http://127.0.0.1:4100/scenarios/x/", real), true);
+  for (const url of ["https://www.eldorado.gg/", "wss://chat.example.com/socket"]) assert.equal(isAllowedDeterministicDestination(url, policy), false, url);
+});

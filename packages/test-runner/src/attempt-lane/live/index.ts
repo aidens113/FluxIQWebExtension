@@ -12,6 +12,8 @@ export { writePaidAttemptBundle } from "./paid-attempt-bundle.js";
 export { awaitPanelAnswerTurn, panelAnswerPort, readPanelAnswerTurn } from "./panel-answer-port.js";
 export { attemptResultLine } from "./result-line.js";
 export { attemptCanGoOn } from "./can-go-on.js";
+export { taskSpendOverBudget } from "./task-spend-over-budget.js";
 export { runAttemptCommand, type AttemptCommandInput } from "./run-attempt-command.js";
+export { runRealAttemptCommand, type RealAttemptCommandInput } from "./run-real-attempt-command.js";
 export { shownAnswerOfDom } from "./shown-answer.js";
 export { writeUnscoredAttemptEvidence } from "./unscored-attempt-evidence.js";
