@@ -10,10 +10,18 @@ rules supplement it and take precedence where they conflict.
 - Claude Code sessions: read [CLAUDE.md](CLAUDE.md); its imports load the
   project rules and FluxIQ family lesson index. Global Claude settings own
   the MeritPrompts hooks; do not duplicate them in project configuration.
+- Gemini (Antigravity) sessions: read [GEMINI.md](GEMINI.md) for runtime
+  guidance, Antigravity subagent dispatch, and the FluxIQ family lesson index.
 
 Codex model ceiling: GPT-6.1 Sol at Max effort. Never use Astra for any
 role, fallback or review. Follow the shared Codex routing guide for worker
 models and escalation.
+
+Gemini (Antigravity) ceilings: do not use Orchestrator mode; the Gemini track
+uses Gemini 4 Neon (High) as ceiling (High/Medium/Low by tier), and the
+Antigravity Claude track uses Claude Opus 5.5 (`xhigh`) for supervisors and
+Opus 5.5 (`high`) for heavy workers, never Fable. Follow the shared Gemini
+guide for routing and escalation.
 
 ## Agent Roles
 
@@ -175,8 +183,9 @@ needs verifying, so reads are the cost: route discovery through a worker or
 Model routing follows the global MeritPrompts rules and the current
 runtime guide. Use the configured models and agent tools available in that
 runtime. Claude Code tier names and model aliases apply only to Claude Code;
-Codex uses its own supported models and tools. Keep dependent work waiting
-for the worker result and verify it before integration.
+Codex and Gemini (Antigravity) each use their own supported models and tools.
+Keep dependent work waiting for the worker result and verify it before
+integration.
 
 ## Repository Boundaries
 
@@ -391,9 +400,20 @@ a very simple website"); it is an example, never FluxIQ's web extension.
 ## Validation
 
 **Full suites run at most twice a day (user, 2026-10-01).** A merge into `dev`
-is gated by narrow checks only: the typecheck of each package the change
-touches, the tests in the directories it changed, and the structure audit
-(the only gate `pnpm task finish` runs; `--full-check` adds `pnpm check`).
+is gated by narrow checks only: a typecheck of only the files the change
+touched, the tests in the directories it changed and those that consume them,
+and the structure audit (here the only gate `pnpm task finish` runs; in Core,
+`pnpm task finish` runs the contract tests, the structure audit and the
+changed-files typecheck; `--full-check` adds or runs `pnpm check`).
+**Typechecks and builds cover only changed code (user, 2026-11-19: "max 2
+typechecks per day, and extremely targeted ones the rest of the time";
+2026-12-04: "MAKE THEM SMALLER OT ONLY ENCOMPASS CHANGED CODE").** The targeted
+typecheck is `node C:/Users/osrs_/FluxStuff/!FluxIQ/scripts/typecheck-changed.mjs
+--cwd <tree>` (Core's script; it works on either repository's tree and checks
+only the changed files, reading what they import for its types). No brief asks
+for a package typecheck (`tsc --noEmit` on a package, `pnpm check`,
+`*:check`) or a full package build; a library is built only when a run cannot
+start without it, through the build cache.
 The full suites — `pnpm check`, `pnpm test`, `pnpm build`, Core's whole vitest
 run — run as a sweep on `dev` at most twice a day, in the background, and
 whatever they find is fixed forward. Never run a 15-30 minute suite before each
@@ -463,8 +483,8 @@ gives the machine commit headroom. Do not delay, serialize or skip lanes,
 builds or visible browser runs because free physical memory looks low; dispatch
 them and let the heavy gate queue its heavy steps. The gate is
 `node C:/Users/osrs_/FluxStuff/fxwork/.heavy-slots/heavy-slot.mjs run <label> -- <command>`:
-every brief tells its agent to run each typecheck, vitest group, build and audit
-through it, one at a time per team (2026-12-02: four teams' ungated typechecks left
+every brief tells its agent to run each vitest group and build
+through it (the changed-files typecheck and the structure audit are light and run directly, never queued), one at a time per team (2026-12-02: four teams' ungated typechecks left
 78 MB free and failed tests by timeout).
 
 Authoring worktrees live under `fxwork/` beside the checkout
@@ -560,13 +580,24 @@ profiles, or run artifacts. Never use `--no-verify`.
 
 ## Automated Testing Facility Boundary
 
-**Live model provider (user, 2026-10-30).** All live model-backed tests use
-Anthropic Claude. The Lab reads `CLAUDE_API_KEY` from the repository's
-`.env.local` (or its explicitly supplied environment); never print or commit
-the value, and never silently fall back to DeepSeek. Keep scenarios and
-acceptance criteria unchanged for comparison, and record the exact Claude
-model, verdict, provider calls, billed cost and runtime. Provider-free tests
-remain provider-free. Existing supervision and paid-launch rules still apply.
+**Live model provider (user, 2026-10-30; updated 2026-12-05).** All live
+model-backed tests use Anthropic Claude — **Haiku only** (user, 2026-12-05:
+"to be clear about testing, only use haiku from now on. You can experiment with
+thought lvls"). Do not run live tests on Sonnet or Opus; experimenting with
+thinking/effort levels on Haiku is allowed. The Lab reads `CLAUDE_API_KEY` from
+the repository's `.env.local` (or its explicitly supplied environment); never
+print or commit the value, and never silently fall back to DeepSeek. Keep
+scenarios and acceptance criteria unchanged for comparison, and record the exact
+Claude model, thinking level, verdict, provider calls, billed cost and runtime.
+**Audit what the model saw on every live run (user, 2026-12-05):** "when live
+testing its VERY important taht you audit exactly what the model would have seen
+when trying to complete a task so we can figure out any holes in the harness that
+make it hard for model to perform well". After every live run, inspect the exact
+requests, prompts, offered tools, environment views, and error/result payloads
+the model actually received at each decision, and report any harness, framing,
+prompt, or missing-context holes before running more.
+Provider-free tests remain provider-free. Existing supervision and paid-launch
+rules still apply.
 **$0.25 per task, and no credits spent on runs that teach nothing (user,
 2026-12-04):** "THE NEW LIMIT IS $0.25 per task. I dont want you burning all my
 fucking credits on fluxnode tests that result in nothing valualbe. FIX THE ROOT

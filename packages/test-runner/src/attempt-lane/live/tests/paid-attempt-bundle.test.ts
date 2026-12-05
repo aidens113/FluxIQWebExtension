@@ -19,12 +19,12 @@ async function world(t: test.TestContext): Promise<{ runs: string; steps: string
 
 test("the ledger reads a paid attempt's verdict, spend and ceiling, with no balance failure", async (t) => {
   const { runs, steps, runId, startedAt, now } = await world(t);
-  await writePaidAttemptBundle({ runsDirectory: runs, runId, startedAt, verdict: "passed", plan: { maxTotalEstimatedCostUsd: 5 }, spentUsd: 1.25, stepsDirectory: steps });
+  await writePaidAttemptBundle({ runsDirectory: runs, runId, startedAt, verdict: "passed", plan: { maxTotalEstimatedCostUsd: 0.25 }, spentUsd: 0.12, stepsDirectory: steps });
   const [read] = await readRunOutcomes(runs, { sinceMs: now, knownRunIds: new Set() });
   assert.equal(read?.runId, runId);
   assert.equal(read?.verdict, "passed");
-  assert.equal(read?.totalEstimatedCostUsd, 1.25);
-  assert.equal(read?.buildCeilingUsd, 5);
+  assert.equal(read?.totalEstimatedCostUsd, 0.12);
+  assert.equal(read?.buildCeilingUsd, 0.25);
   assert.equal(read?.balanceFailure, null);
 });
 
@@ -33,7 +33,7 @@ test("an empty balance in the step log reaches the ledger, so later live runs st
   await mkdir(path.join(steps, "0003-decide"), { recursive: true });
   await writeFile(path.join(steps, "0003-decide", "meta.json"), JSON.stringify({ finishedAt: startedAt, provider: "anthropic", model: "claude-sonnet-5-5", httpStatus: 400, status: "failed", error: { code: "llm.provider_balance_exhausted" } }));
   await mkdir(path.join(steps, "0004-still-writing"), { recursive: true });
-  await writePaidAttemptBundle({ runsDirectory: runs, runId, startedAt, verdict: "failed", plan: { maxTotalEstimatedCostUsd: 5 }, spentUsd: 0.1, stepsDirectory: steps });
+  await writePaidAttemptBundle({ runsDirectory: runs, runId, startedAt, verdict: "failed", plan: { maxTotalEstimatedCostUsd: 0.25 }, spentUsd: 0.1, stepsDirectory: steps });
   const [read] = await readRunOutcomes(runs, { sinceMs: now, knownRunIds: new Set() });
   assert.equal(read?.balanceFailure?.code, "llm.provider_balance_exhausted");
 });

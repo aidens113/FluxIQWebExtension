@@ -1,5 +1,5 @@
 import { isLlmModel, llmProviderForModel, type AttemptStandIn } from "@fluxiq-web-extension/test-contracts";
-import { ensureLiveLlmSecretKey } from "../live-llm/index.js";
+import { ensureLiveLlmSecretKey, LAB_TASK_BUDGET_USD } from "../live-llm/index.js";
 import { scriptedModelChildEnvironment, scriptedModelKey } from "../attempt-lane/scripted-model/index.js";
 import type { openLiveAttemptSession } from "../attempt-lane/live/attempt/index.js";
 import { readRecordedArtifact } from "./read-artifact.js";
@@ -23,7 +23,7 @@ export async function recordedModelSide(input: { artifact: string; taskId: strin
     configuredModel: model,
     standIns: ["model", "spend"] as readonly AttemptStandIn[],
     environment: scriptedModelChildEnvironment(input.environment, server.origin),
-    args: ["--llm-max-cost-usd", "5", "--llm-model", model],
+    args: ["--llm-max-cost-usd", String(LAB_TASK_BUDGET_USD), "--llm-model", model],
     authorize: async (topology: Parameters<Parameters<typeof openLiveAttemptSession>[0]["authorize"]>[0], control: Parameters<Parameters<typeof openLiveAttemptSession>[0]["authorize"]>[1]) => {
       if (!topology.authorizationPassword) throw new Error("The isolated Core published no account password to install the fixture key");
       const installed = await ensureLiveLlmSecretKey(control, { secretValue: key, authorizationPassword: topology.authorizationPassword, ...(topology.authorizationPin ? { authorizationPin: topology.authorizationPin } : {}), model, provider: llmProviderForModel(model) });
