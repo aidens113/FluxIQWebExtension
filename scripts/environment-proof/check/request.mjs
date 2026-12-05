@@ -85,7 +85,7 @@ function hiddenWords(environment, view) {
     else if (typeof value === "object" && value !== null) Object.values(value).forEach(take);
   };
   const visit = (node) => {
-    for (const [name, value] of Object.entries(node.attributes)) if (environment.attributes[name]?.showToModel !== true) take(value);
+    for (const [name, value] of Object.entries(node.attributes)) if (!Object.hasOwn(environment.attributes, name) || environment.attributes[name]?.showToModel === false) take(value);
     node.children?.forEach(visit);
   };
   view.nodes.forEach(visit);

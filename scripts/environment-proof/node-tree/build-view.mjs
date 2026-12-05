@@ -36,7 +36,7 @@ export function buildView(capture, rules) {
   const records = new Set([...lists].flatMap(([parent, groups]) => groups.flatMap((group) => parent.children.slice(group.start, group.start + group.width * group.count))));
   const columns = tableColumns(tree);
   const pageUrl = capture.metadata.finalUrl;
-  const shown = new Set(Object.entries(rules.environment.attributes).filter(([, declaration]) => declaration.showToModel === true).map(([name]) => name));
+  const shown = new Set(Object.entries(rules.environment.attributes).filter(([, declaration]) => declaration.showToModel !== false).map(([name]) => name));
   let frames = 0;
 
   const attributesOf = (element, frame, facts) => {
