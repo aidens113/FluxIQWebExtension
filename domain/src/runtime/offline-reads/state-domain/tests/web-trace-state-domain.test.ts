@@ -69,13 +69,16 @@ test("keeps the target forms when they name another element", () => {
 
 test("reads an answer: outcome, position, rows and whether it gave up waiting", () => {
   const answer = (status: string, payload: Record<string, unknown> = {}, failure?: Record<string, unknown>) => ({ status, payload, ...(failure ? { failure } : {}) });
-  assert.deepEqual(webTraceStateReadAnswer(null), { outcome: "failed", position: null, rows: null, timedOut: false });
-  assert.deepEqual(webTraceStateReadAnswer(answer("succeeded", { url: "https://shop.example/a?q=1#x", validation: { status: "passed" } })), { outcome: "succeeded", position: "https://shop.example/a?q=1#x", rows: null, timedOut: false });
+  assert.deepEqual(webTraceStateReadAnswer(null), { outcome: "failed", position: null, rows: null, timedOut: false, lost: false });
+  assert.deepEqual(webTraceStateReadAnswer(answer("succeeded", { url: "https://shop.example/a?q=1#x", validation: { status: "passed" } })), { outcome: "succeeded", position: "https://shop.example/a?q=1#x", rows: null, timedOut: false, lost: false });
   assert.equal(webTraceStateReadAnswer(answer("succeeded", { url: "https://shop.example/a#" })).position, "https://shop.example/a");
   assert.equal(webTraceStateReadAnswer(answer("succeeded", { snapshot: { url: "https://shop.example/b" } })).position, "https://shop.example/b");
   assert.equal(webTraceStateReadAnswer(answer("succeeded", { validation: { status: "failed" } })).outcome, "failed");
-  assert.deepEqual(webTraceStateReadAnswer(answer("timed_out")), { outcome: "failed", position: null, rows: null, timedOut: true });
-  assert.equal(webTraceStateReadAnswer(answer("failed", {}, { code: "web.action.timeout" })).timedOut, true);
+  assert.deepEqual(webTraceStateReadAnswer(answer("timed_out")), { outcome: "failed", position: null, rows: null, timedOut: true, lost: true });
+  assert.deepEqual(webTraceStateReadAnswer(answer("interrupted")), { outcome: "failed", position: null, rows: null, timedOut: false, lost: true });
+  assert.deepEqual(webTraceStateReadAnswer(answer("unknown")), { outcome: "failed", position: null, rows: null, timedOut: false, lost: true });
+  assert.deepEqual(webTraceStateReadAnswer(answer("failed", { status: "interrupted" })), { outcome: "failed", position: null, rows: null, timedOut: false, lost: true });
+  assert.deepEqual(webTraceStateReadAnswer(answer("failed", {}, { code: "web.action.timeout" })), { outcome: "failed", position: null, rows: null, timedOut: true, lost: false });
   const rows = webTraceStateReadAnswer(answer("succeeded", { extracted: [{ b: "2", a: "1" }, { a: "1", b: "2" }] })).rows;
   assert.equal(rows?.[0], rows?.[1]);
   assert.deepEqual(webTraceStateReadAnswer(answer("succeeded", { extracted: "one value" })).rows, ['"one value"']);
