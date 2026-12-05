@@ -28,7 +28,7 @@ const PANEL_PATH = "sidepanel/index.html";
  */
 export async function openChromeChatSession(input: { topology: RunningTopology; extensionPath: string; scenarioUrl: string; workerRequests: WorkerRequest[]; policy: DeterministicNetworkPolicy; addresses?: ExtensionAddresses }): Promise<ChatBrowserSession> {
   process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
-  const { context, browserVersion } = await launchBrowser(input.topology, input.extensionPath);
+  const { context, browserVersion } = await launchBrowser(input.topology, input.extensionPath, { ...(input.policy.publicWeb === true ? { publicWeb: true } : {}) });
   let guard: DeterministicNetworkGuard;
   try {
     guard = await installDeterministicNetworkGuard(context, input.policy);

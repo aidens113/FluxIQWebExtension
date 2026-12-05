@@ -28,9 +28,10 @@ import { forgetCachedServiceWorkers, networkContainmentArgs } from "../../guarde
  * workspace's profile runs this build's background worker rather than the one
  * it ran before (`forgetCachedServiceWorkers`).
  */
-export async function launchBrowser(topology: RunningTopology, extensionPath: string): Promise<{ context: BrowserContext; browserVersion: string; headless: boolean }> {
+export async function launchBrowser(topology: RunningTopology, extensionPath: string, options?: { publicWeb?: boolean }): Promise<{ context: BrowserContext; browserVersion: string; headless: boolean }> {
   const headless = false;
   await forgetCachedServiceWorkers(topology.allocation.browserProfileDir);
-  const context = await chromium.launchPersistentContext(topology.allocation.browserProfileDir, { headless, env: withoutProviderSecrets(process.env), locale: "en-US", timezoneId: "UTC", viewport: { width: 1280, height: 720 }, colorScheme: "light", args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, "--no-first-run", "--disable-default-apps", "--window-size=1700,1000", ...networkContainmentArgs([topology.scenarioOrigin, topology.fluxiqOrigin, topology.gatewayUrl])] });
+  const containment = networkContainmentArgs([topology.scenarioOrigin, topology.fluxiqOrigin, topology.gatewayUrl], { ...(options?.publicWeb === true ? { publicWeb: true } : {}) });
+  const context = await chromium.launchPersistentContext(topology.allocation.browserProfileDir, { headless, env: withoutProviderSecrets(process.env), locale: "en-US", timezoneId: "UTC", viewport: { width: 1280, height: 720 }, colorScheme: "light", args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, "--no-first-run", "--disable-default-apps", "--window-size=1700,1000", ...containment] });
   return { context, browserVersion: context.browser()?.version() ?? "chromium", headless };
 }
