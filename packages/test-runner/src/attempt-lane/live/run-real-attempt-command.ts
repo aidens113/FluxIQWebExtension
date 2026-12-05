@@ -19,6 +19,7 @@ import { attemptModelRecord } from "./model-record.js";
 import { savedOf, startedFromOf } from "./live-driver.js";
 import { writePaidAttemptBundle } from "./paid-attempt-bundle.js";
 import { renderRealSiteReview, type RealSiteReviewAttempt } from "./real-site-review.js";
+import { taskSpendOverBudget } from "./task-spend-over-budget.js";
 
 export type RealAttemptCommandInput = {
   command: Extract<LabCommand, { command: "real-attempt" }>;
@@ -94,6 +95,9 @@ export async function runRealAttemptCommand(input: RealAttemptCommandInput): Pro
     });
     const opened = session;
     const known = new Set<string>();
+    const taskBudgetUsd = live.describe().authorized.maxTotalEstimatedCostUsd;
+    let spentSoFarUsd = 0;
+    let finishedAttempts = 0;
     const { outcomes, stoppedShort } = await attemptsInOrder<Kept>({
       attempts: command.attempts,
       run: async (ordinal) => {
@@ -133,17 +137,24 @@ export async function runRealAttemptCommand(input: RealAttemptCommandInput): Pro
         return entry;
       },
       mayGoOn: async (entry) => {
+        if (Number.isFinite(entry.record.spend.usd) && entry.record.spend.usd > 0) spentSoFarUsd += entry.record.spend.usd;
+        finishedAttempts += 1;
         if ((await attemptBalanceFailures(stepsDirectory)).length > 0) return "the model service's balance ran out, and no paid work goes on past that";
         if (entry.record.status === "waiting_for_person") return "the attempt is waiting for a person, with none coming";
         if (entry.record.status === "stopped_by_person") return "a person stopped the attempt";
+        if (Math.round((taskBudgetUsd - spentSoFarUsd) * 1e6) <= 0 && !entry.saved?.flowId) {
+          return `the task's $${taskBudgetUsd.toFixed(2)} budget is spent ($${spentSoFarUsd.toFixed(4)} across ${finishedAttempts} attempt${finishedAttempts === 1 ? "" : "s"}) and no saved Flow was left to replay without a model`;
+        }
         return undefined;
       },
     });
     if (stoppedShort !== undefined) notes.push(`Attempt ${outcomes.length + 1} did not run: ${stoppedShort}.`);
     const proofs = outcomes.slice(1).map((later, index) => proveContinuation(outcomes[index]!, later));
     for (const proof of proofs.filter((entry) => !entry.held)) notes.push(`Attempt ${proof.toAttempt} did not start from attempt ${proof.fromAttempt}'s saved work: ${proof.refused.join(", ")}.`);
+    const overBudget = taskSpendOverBudget(taskBudgetUsd, outcomes.map((entry) => entry.record.spend.usd));
+    if (overBudget !== undefined) notes.push(`Over budget: ${overBudget}.`);
     const ended = outcomes.length === command.attempts && outcomes.every((entry) => entry.record.status === "achieved");
-    verdict = ended && proofs.every((entry) => entry.held) ? NEEDS_REVIEW : "failed";
+    verdict = ended && proofs.every((entry) => entry.held) && overBudget === undefined ? NEEDS_REVIEW : "failed";
     exitCode = verdict === NEEDS_REVIEW ? 0 : 1;
     await writeReview();
     await writePaidAttemptBundle({ runsDirectory: paths.runsDirectory, runId, startedAt, verdict, plan: live.describe().authorized, spentUsd: outcomes.reduce((sum, entry) => sum + entry.record.spend.usd, 0), stepsDirectory });

@@ -10,8 +10,6 @@ export type LlmModel = (typeof llmProviderModels)[LlmProvider][number];
 /** User preference, 2026-10-30: all live tests default to Claude, Haiku since 2026-11-20 ("No model ladder"). No credential fallback. */
 export const DEFAULT_LLM_PROVIDER: LlmProvider = "anthropic";
 export const DEFAULT_LLM_MODEL: LlmModel = "claude-haiku-5-5";
-/** User's Claude live-test allowance, 2026-10-30; a whole build, not each call. */
-export const CLAUDE_LIVE_BUILD_COST_USD = 5;
 export const llmModels = [...llmProviderModels.anthropic, ...llmProviderModels.deepseek] as const;
 
 export function isLlmProvider(value: unknown): value is LlmProvider {
