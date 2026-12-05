@@ -82,8 +82,11 @@ export async function openLiveAttemptSession(input: LiveAttemptSessionInput): Pr
     if (!control || !projectId || !gatewayUrl) throw new RunnerFailure("environment.missing", "The isolated Core started without a signed-in control, a project or a gateway");
     proxy = await startCoreRecordingProxy(topology.fluxiqOrigin);
     const workerRequests: WorkerRequest[] = [];
+    // `dist/e2e-chromium` restricts host_permissions and content_scripts to 127.0.0.1/localhost so local fixture lanes stay off the web;
+    // `lab real-attempt` visits a real site and needs the regular Chrome build (`dist/chrome`, `<all_urls>`).
+    const extensionPath = input.realSiteUrl ? path.join(path.dirname(paths.extensionPath), "chrome") : paths.extensionPath;
     log("[attempt] opening a visible Chrome with the extension");
-    browser = await openChromeChatSession({ topology, extensionPath: paths.extensionPath, scenarioUrl: input.realSiteUrl ?? `${topology.scenarioOrigin}${input.startPath ?? ""}`, workerRequests, policy: (input.realSiteUrl ? realSiteNetworkPolicy : chatNetworkPolicy)(topology, proxy.origin), addresses: attemptPanelAddresses(topology, proxy.origin) });
+    browser = await openChromeChatSession({ topology, extensionPath, scenarioUrl: input.realSiteUrl ?? `${topology.scenarioOrigin}${input.startPath ?? ""}`, workerRequests, policy: (input.realSiteUrl ? realSiteNetworkPolicy : chatNetworkPolicy)(topology, proxy.origin), addresses: attemptPanelAddresses(topology, proxy.origin) });
     const page = browser.control, coreApiUrl = proxy.origin;
     await pairExtensionWithColdEpochRecovery({
       connect: async () => (await runtimeMessage(page, { type: "fluxiq.connect", settings: { gatewayUrl, coreApiUrl, autoReconnect: true, captureMutations: true, captureInputValues: true, captureSnapshots: true, ...(input.humanness === undefined ? {} : { humanness: input.humanness }) } })).status,

@@ -383,7 +383,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
       const refused = webNextPageListNamed(webNodeFailureRefusal(result, lastingAct, { actionType: node.actionType, parameters: ran }), written);
       throw current
         ? await pageRefusal(run.gateway, run.sessionId, run.request, current, refused, run.request.signal, failure, actionability)
-        : new RecoverableToolRejection(refused.code, webStartLocationRefusal(run.request.startLocation ?? ""), undefined, refused.personNeeded, failure, actionability);
+        : new RecoverableToolRejection(refused.code, webMovesThePage(node) ? refused.detail : webStartLocationRefusal(run.request.startLocation ?? ""), undefined, refused.personNeeded, failure, actionability);
     }
     await webNodeListReadGuard(run, { actionType: node.actionType, written, ran, payload: result.payload as JsonValue | undefined, current, failure, actionability }); // A read whose list does not stand on the page it read is refused naming it and where it was made, none of its rows kept (t1022).
     const captureData = await webNodeReadCaptureData(run, node.actionType, result.payload as JsonValue | undefined);

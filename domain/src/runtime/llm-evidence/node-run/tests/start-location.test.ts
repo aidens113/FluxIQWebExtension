@@ -135,6 +135,25 @@ test("the state digest answers nothing from nowhere, rather than failing the ste
   assert.equal(typeof after, "string");
 });
 
+test("a failed opening navigate keeps its own refusal detail instead of masking it as start_location_not_reached", async () => {
+  const runtime = createWebAutomationLlmEvidenceRuntime({
+    eligibleSessionIds: () => ["session.one"],
+    executeAction: async (_sessionId, command) => {
+      if (command.actionType === "web.browser.navigate") {
+        return { status: "failed", error: "Cannot access contents of url.", failure: { category: "blocked_by_capability_or_policy", code: "web.browser.permission_denied", stage: "execution", retryable: false, effect: "unacted" } };
+      }
+      return { status: "failed", error: "Browser and extension pages cannot be automated." };
+    }
+  });
+  const refused = await runtime.executeTool({
+    ...PROJECT, callId: "call.nav.fail", toolId: WEB_LLM_RUN_NODE_TOOL_ID, startLocation: START,
+    value: { node: NAVIGATE, parameters: { url: START }, consequences: [] }
+  });
+  assert.equal(refused.resultCode, "web.action.rejected.not_permitted_here");
+  assert.notEqual(((refused.evidence as JsonObject).detail as JsonObject | undefined)?.reason, "start_location_not_reached");
+  assert.equal(((refused.evidence as JsonObject).detail as JsonObject | undefined)?.reason, "page_not_scriptable");
+});
+
 /**
  * The blank tab, and the site it can reach.
  *
