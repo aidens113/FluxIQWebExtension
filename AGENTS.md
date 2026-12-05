@@ -391,9 +391,20 @@ a very simple website"); it is an example, never FluxIQ's web extension.
 ## Validation
 
 **Full suites run at most twice a day (user, 2026-10-01).** A merge into `dev`
-is gated by narrow checks only: the typecheck of each package the change
-touches, the tests in the directories it changed, and the structure audit
-(the only gate `pnpm task finish` runs; `--full-check` adds `pnpm check`).
+is gated by narrow checks only: a typecheck of only the files the change
+touched, the tests in the directories it changed and those that consume them,
+and the structure audit (here the only gate `pnpm task finish` runs; in Core,
+`pnpm task finish` runs the contract tests, the structure audit and the
+changed-files typecheck; `--full-check` adds or runs `pnpm check`).
+**Typechecks and builds cover only changed code (user, 2026-11-19: "max 2
+typechecks per day, and extremely targeted ones the rest of the time";
+2026-12-04: "MAKE THEM SMALLER OT ONLY ENCOMPASS CHANGED CODE").** The targeted
+typecheck is `node C:/Users/osrs_/FluxStuff/!FluxIQ/scripts/typecheck-changed.mjs
+--cwd <tree>` (Core's script; it works on either repository's tree and checks
+only the changed files, reading what they import for its types). No brief asks
+for a package typecheck (`tsc --noEmit` on a package, `pnpm check`,
+`*:check`) or a full package build; a library is built only when a run cannot
+start without it, through the build cache.
 The full suites — `pnpm check`, `pnpm test`, `pnpm build`, Core's whole vitest
 run — run as a sweep on `dev` at most twice a day, in the background, and
 whatever they find is fixed forward. Never run a 15-30 minute suite before each
