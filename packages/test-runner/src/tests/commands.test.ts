@@ -361,3 +361,22 @@ test("recorded-read has explicit scenario and file boundaries and no live mode",
   assert.deepEqual(parseLabCommand(["recorded-read", "everything-store", "--task", "everything-store-plus-earbuds-under-50", "--input", "test-runs/o/in.json", "--out", "test-runs/o/out.json"]), { command: "recorded-read", scenarioId: "everything-store", inputFile: "test-runs/o/in.json", outputFile: "test-runs/o/out.json", taskId: "everything-store-plus-earbuds-under-50" });
   assert.throws(() => parseLabCommand(["recorded-read", "everything-store", "--task", "Not A Task", "--input", "x", "--out", "y"]), /requires SCENARIO/u);
 });
+
+test("real-attempt takes a task file and a live model, and nothing of a fixture's", () => {
+  const live = ["--live-llm", "--llm-model", "claude-sonnet-5-5", "--llm-max-cost-usd", "5"];
+  const parsed = parseLabCommand(["real-attempt", "--task-file", "packages/test-runner/real-site-tasks/eldorado-osrs-mining.json", ...live, "--dry-run"]);
+  if (parsed.command !== "real-attempt") throw new Error("wrong command");
+  assert.equal(parsed.taskFile, "packages/test-runner/real-site-tasks/eldorado-osrs-mining.json");
+  assert.equal(parsed.attempts, 4);
+  assert.equal(parsed.dryRun, true);
+  assert.equal(parsed.llm.task, "create-flow");
+  const two = parseLabCommand(["real-attempt", "--task-file", "t.json", "--attempts", "2", ...live]);
+  if (two.command !== "real-attempt") throw new Error("wrong command");
+  assert.equal(two.attempts, 2);
+  assert.equal(two.dryRun, undefined);
+  assert.throws(() => parseLabCommand(["real-attempt", ...live]), /requires --task-file/u);
+  assert.throws(() => parseLabCommand(["real-attempt", "--task-file", "t.json"]), /always live/u);
+  assert.throws(() => parseLabCommand(["real-attempt", "--task-file", "t.json", "--scripted-model", ...live]), /Unknown option/u);
+  assert.throws(() => parseLabCommand(["real-attempt", "--task-file", "t.json", "--task", "x", ...live]), /Unknown option/u);
+  assert.throws(() => parseLabCommand(["real-attempt", "--task-file", "t.json", "--attempts", "0", ...live]), /whole number/u);
+});

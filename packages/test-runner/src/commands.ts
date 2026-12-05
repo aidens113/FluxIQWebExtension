@@ -34,6 +34,7 @@ export type LabCommand =
   // `tracing: false` (`--no-tracing`) starts Core with client gateway tracing off, for the off-versus-on overhead measurement; absent, it is on as for every Lab Core.
   | { command: "replay"; scenarioId: string; workspace: string; flowId: string; projectId?: string; instructionTaskId?: string; variantId?: string; seed?: number; tracing?: false }
   // One attempt at a task from the real extension chat, scored on its answer: `lab attempt` (`attempt-lane/live/`). `model` is a scripted server (provider-free) or a live provider run.
+  | { command: "real-attempt"; taskFile: string; llm: LlmExecutionProfile; attempts: number; dryRun?: true }
   | { command: "attempt"; scenarioId: string; taskId: string; model: { kind: "scripted" } | { kind: "recorded"; artifact: string } | { kind: "live"; llm: LlmExecutionProfile }; attempts: number; restartBetween?: true; humanness?: number; dryRun?: true }
   // With `--task`, the task's recorded reads judged by its oracle through today's reader and Core's data stage (`recorded-attempt-replay/read-oracle/`, t990).
   | { command: "recorded-read"; scenarioId: string; inputFile: string; outputFile: string; taskId?: string }
@@ -158,6 +159,7 @@ export function parseLabCommand(argv: string[]): LabCommand {
     return { command, scenarioId, workspace: requireSafePersistentWorkspaceName(workspaceValue, "--workspace"), flowId, ...(projectId === undefined ? {} : { projectId }), ...(taskId === undefined ? {} : { instructionTaskId: taskId }), ...optionalVariant(rest), ...optionalSeed(rest), ...(noTracing ? { tracing: false as const } : {}) };
   }
   if (command === "attempt") return parseAttemptCommand(args);
+  if (command === "real-attempt") return parseRealAttemptCommand(args);
   if (command === "inspect") return { command, runId: positional(args, 0, "run ID") };
   if (command === "flow-chart") {
     rejectUnknownOptions(args, ["--out"]);
@@ -436,4 +438,26 @@ function permittedConsequencesOption(args: string[]): { permittedConsequences?: 
   if (unknown.length) throw new Error(`--llm-permit names an unknown consequence class: ${unknown.join(", ")}; use ${known.join(", ")}`);
   if (new Set(classes).size !== classes.length) throw new Error("--llm-permit names a consequence class more than once");
   return { permittedConsequences: classes as LlmActionConsequence[] };
+}
+
+/**
+ * `lab real-attempt --task-file FILE --live-llm ...`: `lab attempt`'s run on a real site (`attempt-lane/live/run-real-attempt-command.ts`).
+ * It is always live and takes the options a live `lab attempt` does, less the fixture's (`--task`, a scripted or recorded model,
+ * `--restart-between`, `--humanness`). The file's own shape is checked by the runner and by the launcher's scenario guard.
+ */
+function parseRealAttemptCommand(args: string[]): Extract<LabCommand, { command: "real-attempt" }> {
+  rejectUnknownOptions(args, ["--task-file", "--attempts", "--dry-run", ...llmOptionNames]);
+  const taskFile = option(args, "--task-file");
+  if (taskFile === undefined) throw new Error("lab real-attempt requires --task-file with the path of a real-site task file (packages/test-runner/real-site-tasks/*.json)");
+  const attemptsGiven = option(args, "--attempts");
+  if (attemptsGiven !== undefined && !/^[1-9][0-9]{0,2}$/u.test(attemptsGiven)) throw new Error("lab real-attempt --attempts takes a whole number from 1 to 999 (default 4)");
+  const { dryRun, rest: withoutDryRun } = dryRunOption(args);
+  if (!withoutDryRun.includes("--live-llm")) throw new Error("lab real-attempt is always live: it takes --live-llm (and --llm-model, --llm-max-cost-usd)");
+  const attemptsAt = withoutDryRun.indexOf("--attempts");
+  const withoutAttempts = attemptsAt < 0 ? withoutDryRun : [...withoutDryRun.slice(0, attemptsAt), ...withoutDryRun.slice(attemptsAt + 2)];
+  const fileAt = withoutAttempts.indexOf("--task-file");
+  const rest = [...withoutAttempts.slice(0, fileAt), ...withoutAttempts.slice(fileAt + 2)];
+  const llm = llmOptions([...rest, ...(rest.includes("--llm-profile") ? [] : ["--llm-profile", "lab-attempt"]), ...(rest.includes("--llm-task") ? [] : ["--llm-task", "create-flow"])])!;
+  if (llm.task !== "create-flow") throw new Error("lab real-attempt starts from the extension's chat, which builds: --llm-task must be create-flow");
+  return { command: "real-attempt", taskFile, llm, attempts: attemptsGiven === undefined ? DEFAULT_ATTEMPTS : Number(attemptsGiven), ...(dryRun ? { dryRun: true as const } : {}) };
 }

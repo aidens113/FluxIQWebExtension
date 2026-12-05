@@ -60,8 +60,10 @@ Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, w
   - E5: a test in `packages/fluxiq` that each registry default equals the runtime constant it replaced (20000, 10 minutes, 5000, 60000, [250, 1000, 2000], 0.5 were copied by hand); `budgetCeilingUsd` is accepted as a FluxNode option and does nothing until E5 moves its reader.
   - `fluxnode/overrides/refusals.ts` keeps its own list of override keys: a new key goes there too, until a phase derives it from the registry.
   - Pointer entries (`models.keys`, `models.keyChoice`, `iam.policies` at default and workspace; `tenancy.isolation` at default and server) are the worker's reading, accepted.
+- **One purse merged (t1146, 2026-12-04; report `settings-plan/reports/t1146-one-purse.md`):** the user's "THE NEW LIMIT IS $0.25 per task" is the one default budget, `FLUXNODE_DEFAULT_BUDGET_USD` 0.25 in the registry. A run's purse is its budget, lowered only by a Flow limit a person chose and the Lab's test ceiling; the model setup names no money (Core's keyed setup, `runtime/llm/keyed-provider-resolution.ts`, which the harness uses too). The decisions-left count prices a coming decision at what it costs with the cache, while the purse still refuses one it cannot pay uncached.
+  - Left for t1148: the Lab's own $5 default (`CLAUDE_LIVE_BUILD_COST_USD`) and Core's $0.10 test default still exist; neither raises a purse above $0.25, but the Lab's plan and spend reports print them. The panel's per-call `llmExecutionSettings.maxEstimatedCostUsd` and a Flow's unchosen stored limit hold nothing any more.
 - **Next:**
-  1. The access question is with the user (Open Questions 1).
+  1. The access question was answered (2026-12-03, Open Questions 1).
   2. E4 (the FluxNode service), E6 (the SDK) and E8 (server-only settings) in parallel: they touch disjoint files. E4 waits for t1131 and t1138, which own the FluxNode service now.
   3. E5 (the engine readers) follows E4.
   4. E7 (the panel) follows E4.
@@ -76,7 +78,7 @@ Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, w
 | --- | --- | --- | --- |
 | `retries` | `C/fluxnode/spec/options.ts` (3 to 100, floor 3, `FLUXNODE_MIN_RETRIES`) | `F/framework/automation-service/service/fluxnode/overrides-frame.ts` (as `nodeAttempts`), then `F/engine/automation/retry-policy.ts` (default 4 attempts, waits 250, 1000, 2000 ms) | FluxNode spec, run |
 | `judge` | `C/fluxnode/spec/options.ts` (`auto`, `always`, `off`; default `auto`) | `F/framework/automation-service/service/fluxnode/caller-options.ts` | FluxNode, run |
-| `budgetUsd` | `C/fluxnode/spec/options.ts` (`FLUXNODE_DEFAULT_BUDGET_USD` 5); duplicated in `F/runtime/answer-first/attempt-purse/default-budget.ts` | `F/runtime/answer-first/attempt-purse/budget-usd.ts`: min of the caller's value or $5, the Lab ceiling, and the Flow's chosen limit | FluxNode, run; Flow (as a ceiling); env (as a ceiling) |
+| `budgetUsd` | Since t1146 (2026-12-04): `C/settings/registry/option-values/default-budget-usd.ts` (`FLUXNODE_DEFAULT_BUDGET_USD` 0.25, the user's "$0.25 per task"), the one default; the answer-first copy and the hidden $0.25 model-setup ceiling are deleted | `F/runtime/answer-first/attempt-purse/budget-usd.ts`: min of the caller's value or $0.25, the Lab test ceiling, and the Flow's chosen limit | FluxNode, run; Flow (as a ceiling); env (as a ceiling, test scope only) |
 | Flow cost limit | Flow metadata `adaptationPolicySettings.maxEstimatedCostUsdPerRun` (stored default 0.25, honoured only when marked chosen) | `F/runtime/answer-first/attempt-purse/explicit-limit.ts`, `F/framework/automation-service/service/flow-settings/cost-limit-choice.ts` | panel (per Flow) |
 | Per-call cost | Flow metadata `llmExecutionSettings.maxEstimatedCostUsd` | `F/runtime/llm/flow-execution-limits/resolution-within-flow-settings.ts` (only lowers) | panel (per Flow) |
 | Lab ceiling | `F/flows/authoring/model/run-cost-ceiling/run-cost-ceiling-env.ts` (`FLUXIQ_LLM_RUN_COST_CEILING_USD`, only with `_SCOPE=test`, default 0.10, max 10) | `budget-usd.ts`, `F/framework/automation-service/service/flow-bootstrap-commands/creation-purse.ts`, `F/runtime/agents/budget/purse.ts`, `F/runtime/flow-authoring/bootstrap/creation-spend/record.ts` | env |
@@ -127,7 +129,7 @@ Related: [fluxnode-only-plan.md](./fluxnode-only-plan.md) (phase E is binding, w
 
 | Layer | Today |
 | --- | --- |
-| Core default | Constants beside their readers (the table above); `FLUXNODE_DEFAULT_BUDGET_USD` and `AUTOMATION_STUDIO_ANSWER_FIRST_DEFAULT_BUDGET_USD` say $5 twice. |
+| Core default | Constants beside their readers (the table above); `FLUXNODE_DEFAULT_BUDGET_USD` and `AUTOMATION_STUDIO_ANSWER_FIRST_DEFAULT_BUDGET_USD` said $5 twice (one $0.25 default since t1146). |
 | Environment | `process.env` read at import time (`AUTOMATION_STUDIO_LLM_DEFAULT_MODEL`, 15 non-test users) or at the call site (the Lab ceiling, deployment settings). |
 | File | No settings file. Other files are not settings files: `.fluxiq/config.json` (the storage-layout marker, `F/framework/storage-layout.ts`), `config/fluxiq.config.json` (the v1 path record, `F/framework/index.ts`), the SDK's project `fluxiq.config.json` (profile and endpoint only, `S/keys/project-config.ts`), `fluxiq-cloud.config.json` (`K/config/`, which has a JSON Schema and plain per-field errors, the model to follow), and the commerce file. |
 | Server (code) | `GlobalProgramRuntimeOptions.offlineSettings`, bound per service by `F/framework/automation-service/service/offline-settings/binding.ts`. No host passes it. |
@@ -466,3 +468,13 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
   - Core `node scripts/structure-audit.mjs` -> "passed (459 warning(s), 1325 baselined)".
   - Downstream: `node --test dist/tests/environment.test.js dist/tests/coordinator-existing.test.js` (test-runner, built) -> 21 pass, 0 fail; `node --test scripts/lab/live-guards/tests/rules.test.mjs` -> 9 pass, 0 fail; `node scripts/structure-audit.mjs` -> its one violation was this document's index row, regenerated with `--rule working-docs --update`.
 - Not verified: a real `next start`, a cloud deployment, a Lab run.
+
+### 2026-12-04 - One purse per run, $0.25 by default (t1146)
+- Owner: worker t1146-one-purse (worker-heavy); lead (the decisions-left count added to the brief, integration, verification). Brief and report: `settings-plan/{briefs,reports}/t1146-one-purse.md`.
+- Why: the first live FluxNode run (records/owing-list, fluxnode-only-plan ledger) had a $5 budget but a hidden $0.25 ceiling from the model setup, and a decisions-left count priced every decision uncached, so the wrap-up began at decision 2 and the run ended with nothing.
+- Changed: Core `runtime/answer-first/attempt-purse/**`, `runtime/llm/{session-key-provider,keyed-provider-resolution,loop-budget}.ts`, `flows/authoring/model/**` (run-cost-ceiling reduced to the Lab's test ceiling), `contracts/src/settings/registry/option-values/default-budget-usd.ts`, `scripts/any-environment/lib/live-model.mjs`, `apps/web/.../settings/flow-settings-model.ts` and its round-trip test; fluxiq 0.76.0, contracts 0.42.0. Merges: Core e88ec9429, downstream 044362c5c.
+- Validation: lead, in the task's trees with `dev` merged in.
+  - `node C:/Users/osrs_/FluxStuff/!FluxIQ/scripts/typecheck-changed.mjs --cwd <t1146 Core tree>` -> "96 file(s) in 3 project(s), 0 error(s)".
+  - `vitest-groups --groups=parallel,real-sql` over the changed fluxiq directories (one-purse, loop-budget-cached-price, keyed-provider-resolution, attempt-purse, run-budget), through the gate -> "6 passed (6)", 63 tests; "1 passed (1)", 3 tests; exit 0.
+  - Core `pnpm task finish t1146` -> contract tests passed; "structure-audit: passed (474 warning(s), 1278 baselined)"; "typecheck-changed: 96 file(s) in 3 project(s), 0 error(s)". Downstream finish -> `node scripts/structure-audit.mjs` passed.
+- Not verified: `apps/web` `settings-round-trip.test.tsx` (its vitest config needs a rebuilt Core library; it reads source text, and both strings it pins were confirmed by grep); no live run yet.

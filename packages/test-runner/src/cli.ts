@@ -4,7 +4,7 @@ import { runOfflinePreflight, classifyPreflight } from "./attempt-lane/preflight
 import { offlineSourceFingerprint } from "./attempt-lane/scoreboard/index.js";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { runAttemptCommand } from "./attempt-lane/live/index.js";
+import { runAttemptCommand, runRealAttemptCommand } from "./attempt-lane/live/index.js";
 import { providerFreeEnvironment } from "./attempt-lane/scripted-model/index.js";
 import { executeAuthCommand } from "./auth-cli.js";
 import { WebPanelAuthSessionCache } from "./auth-session.js";
@@ -85,6 +85,7 @@ export async function runCli(argv: string[], given: NodeJS.ProcessEnv = process.
       process.stdout.write(`${JSON.stringify(result)}\n`); return result.verdict === "passed" ? 0 : 1;
     }
     if (command.command === "attempt") return await runAttemptCommand({ command, repositoryRoot, fluxiqRepositoryRoot, environment: resolvedEnvironment, argv });
+    if (command.command === "real-attempt") return await runRealAttemptCommand({ command, repositoryRoot, fluxiqRepositoryRoot, environment: resolvedEnvironment, argv });
     if (command.command === "fluxnode-host") {
       const proof = await runFluxNodeHostProof(command, { repositoryRoot, fluxiqRepositoryRoot, environment: resolvedEnvironment });
       process.stdout.write(`${JSON.stringify(proof)}\n`);
