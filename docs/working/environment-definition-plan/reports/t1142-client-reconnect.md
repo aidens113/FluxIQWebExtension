@@ -1,190 +1,263 @@
-# t1142: a client that leaves and comes back mid-run is one client (t1142b), and recordings the offline engine can run (t1142c)
+# t1142: a client that leaves and comes back mid-run is one client (t1142b to t1142d)
 
-t1142b's design and proof are unchanged and stay in this tree's history: the line of sessions, the tap claiming at
-`session_ready`, unseen calls, "not covered at that point", and the dispatcher's `no_client` fix. This report is
-t1142c, brief `briefs/t1142c-defects-recordings.md`.
+t1142b's and t1142c's designs and proofs stay in this tree's history (the line of sessions, the tap claiming at
+`session_ready`, unseen calls, the dispatcher's `no_client` fix, closing the engine is not a Stop, one recording per
+attempt across a restart). This report is t1142d, brief `briefs/t1142d-restart-and-finish.md`, rewritten over round 1's.
 
 ## Outcome
 
 Partial.
 
-- **Fixed and proven by a test that fails without the fix:** Rule 5's recording half (one recording per attempt across an
-  engine restart, a budget-out, or a Stop and carry on), WF-10, WF-14 (in Core's own tests), WF-2, WF-5, WF-13 and
-  WD-7. Also a race found on the way: a Stop that lands while the model provider is starting a call was never heard.
-- **Gone before this work**, no change needed: WF-11, and WD-5's refusal (`ambiguous_context`, fixed by t1142b). The two
-  `lost-answer-not-twice` rows still marked "WD-5" are relabelled to their real cause, t1134 round 3.
-- **Not met: `run.mjs --all --model simulated` reports 7 failed** (331 rows: 280 passed, 7 failed, 44 pending):
-  - Six are the `engine-restart-during-run` rows, which this work made reachable. Before it, the run could not be found
-    again after a restart, and those rows were marked pending on WF-10 and WF-14. Now the run is found, carries the
-    same attempt on, and makes no act twice. The resumed run then ends `stopped` for two causes named below, neither
-    one the restart itself.
-  - One is `situation recording`: `environment_client.client_id_required`, from the environment client's new
-    `clientId` rule (t1145's area). It is not mine.
-- **Not started: the lead's mid-task request.** Merging Core dev (carrying t1140's 34ab90955) and making the offline trial
-  restore secret input values. The hook refuses every git command that changes history or the index for a worker, so
-  I cannot merge. The secret-inputs code is not in this tree. See Open questions 1.
+- **Done, each with a test that fails with its fix taken out:** item 1 (secret inputs in the offline trial), item 2
+  (a clean tree: the 14 type errors and the 5 real-sql failures, each traced to its commit and fixed at the cause),
+  item 3 (the orderly-stop row), item 4 (the killed row's look move, Core's words kept free of web words), item 6 (a
+  follower of a killed engine's run hears its ending).
+- **`engine-restart-during-run`: 12 rows, 12 passed, 0 failed.** Two further causes were found and fixed on the way:
+  the stand-in never ran for an attempt the task remembered no steps of, and a reading that moves by itself was
+  refused for ever after one `environment.node.changed`.
+- **Item 5, partly done.** The draft fix landed: the refund whose answer never came is now a step of the Flow. A second
+  cause was also fixed: a FluxNode's outputs counted only landed acts, so a run whose one act may have landed had no
+  outputs, and its completion was turned down for ever. Run 1 now passes its completion check, and run 2 replays and
+  passes. Runs 1 and 5 still end `stopped`, for a third cause that is not in the draft: the offline state engine serves
+  a recorded lost answer as the act's failure (Open questions 1). Those two rows are marked pending on that cause, with
+  its true reason, in place of "t1134 round 3".
+- **Typecheck.** The lead withdrew the package-wide tsc in the middle of the task. The changed-files typecheck reports
+  0 errors over 82 files.
+- **`secret-input-on-resume`:** 7 rows, 5 passed, 0 failed, 2 pending on WD-6 (another team's defect).
+- **`run.mjs --all --model simulated`:** 337 rows, 290 passed, 3 failed, 44 pending. All 3 failures were the
+  engine-restart killed row. Its cause is in the harness's look move (item 5 below, "A second cause"), and that is now
+  fixed and unit-tested. The situation was **not** rerun after the fix: the lead's wrap-up came while the rebuild and
+  the rerun were queued for a heavy slot, so I stopped them.
+- **Both structure audits pass**: Core after three fixes the audit asked for (Addendum), and downstream.
 
 ## What changed and why
 
-Core tree `C:/Users/osrs_/FluxStuff/fxwork/t1142/!FluxIQ`. Paths are under `packages/fluxiq/src/framework/automation-service/service/`
-unless they say otherwise.
+Core tree `C:/Users/osrs_/FluxStuff/fxwork/t1142/!FluxIQ`. `S` is
+`packages/fluxiq/src/framework/automation-service/service`.
 
-1. **Closing the engine is not a Stop (WF-10).** Before, `fluxNodes.close()` stopped each run as a program's Stop does:
-   the run ended `stopped` with no handle, and `run-dev.ts` closes runs first.
-   - `fluxnode/fluxnode-run.ts`: a third way to stop, `interrupt(reason)` (first wins; `byClose`). A program's Stop and
-     a person's Stop are unchanged.
-   - `fluxnode/run-registry.ts`: `close(interruptAttempts)` first aborts the attempts' closing signal, then interrupts
-     the runs (non-pipeline runs first), and waits for them. `add()` on a closed registry interrupts, never stops.
-   - `fluxnode/create-fluxnode-service.ts`: `close` passes `closeAutomationStudioTaskAttempts(service)`, so each
-     attempt stops where it stands and is kept unended.
-   - `fluxnode/run-fluxnode.ts`: an interrupted run does not cancel its acts ("until landed"). A run whose attempt
-     threw under the closing signal is interrupted, not failed.
-   - `fluxnode/result-of.ts`: a run interrupted by close (and not stopped by a person) answers `waiting_for_person`,
-     with `FLUXNODE_INTERRUPTED` and its resume handle.
-   - `fluxnode/pipeline/run-fluxnode-pipeline.ts`: a pipeline interrupted by close answers the same way.
-2. **The resume carries the same attempt (WF-14, Rule 5).** Before, a run restored with no result had no `attemptId`,
-   so its resume started a new attempt with a second recording.
-   - `answer-first/interrupted/opened-attempt.ts` and `answer-first/attempt/run-attempt.ts`: once the attempt's row is
-     first kept, the run is told its attempt id (`run.attemptKept`).
-   - `fluxnode/run-store/{record,snapshot,restore}.ts`: the record keeps `attemptId`. A restored run that never ended
-     names it in its interrupted result, so `resume` carries that attempt on.
-3. **Carried-on recordings (WF-5, WF-13).** `flow-recordings/carried-on.ts`: whether the attempt "had begun" before it
-   was carried on is now whether it had sent anything to its client (an act, `core.run_node`, or any tool outside
-   `core.*`). Before, it counted any step, so a resume after a budget-out with nothing sent had its one recording
-   marked as lacking its start (`cut`). Stopped runs' recordings stay `part` and are not offered to the offline engine.
-4. **A task that asks for no rows is not held to rows it read (WD-7).**
-   - `client-gateway/trace-state/{types,recording,verdict,engine}.ts` (paths under `packages/fluxiq/src/`): a recording
-     says whether its task asked for rows (`asksRows`). Where it did not, the last read is not its result, and the
-     verdict asserts no `same_rows`.
-   - `offline-trial/state/run.ts`, `answer-first/offline-engine/{engine,check}.ts`: `asksRows` comes from
-     `processingDeclaration().task !== null`.
-5. **A Stop that lands while the provider starts a call** (`packages/fluxiq/src/runtime/models/retry/call.ts`). The
-   abort listener was attached after `provider.runTask(...)` was called. An abort raised synchronously inside it was
-   never heard, and the call hung (it was the `runs_first` restart test's timeout). The listener is now attached first.
-6. **Tests** (each fails without its fix):
-   - `trace-state/tests/verdict.test.ts`: a task that asked for no rows (2 tests).
-   - `fluxnode/run-store/tests/run-store.test.ts`: a run Core stopped under names its attempt.
-   - `fluxnode/tests/no-client/tests/resumed-recordings.test.ts`: a budget run out before anything was sent keeps one
-     `whole` recording, and offline passes.
-   - `fluxnode/run-control/tests/parked-runs.test.ts`: close now answers waiting with handle and attempt.
-   - `runtime/models/retry/tests/call.test.ts`: a Stop while the provider starts.
-   - `framework/environments/offline/tests/engine-restart.test.ts`: `orderly`, `runs_first` and `killed`. Each waits with
-     `FLUXNODE_INTERRUPTED`, a handle and an attempt id. Its resume achieves on the same attempt, pays once
-     (`tap, pay, tap`), and keeps one recording: `whole` when stopped in order, `cut` when killed.
-   - `.../offline/tests/reconnecting-kiosk-lane.ts`: `restart(how)`. `killed` copies the instance's files before the close
-     and puts them back after it (leaving out SQLite's `-shm` index, as a crash does). It also gives the claim files
-     (`*.owner`) an ended process id, since the killed engine and the new one share one test process.
-7. **Harness** (Core `scripts/any-environment/`):
-   - Pending markers removed for WF-10 and WF-14 (`situations/engine-restart-during-run.mjs`), WF-5
-     (`budget-spent.mjs`), WF-2 (`no-client-at-start.mjs`), WF-13 (`stop.mjs`), WF-11 (`client-gone-mid-run.mjs`) and
-     WD-7 (`worlds/orders/tasks.mjs`).
-   - `situations/lost-answer-not-twice.mjs`: rows 2 and 5 relabelled from "defect WD-5" to "t1134 round 3", with the
-     observed cause.
-8. **Docs.** Core `docs/architecture/environments.md`: the bullet "The engine itself restarting" now describes the
-   waiting run, the same attempt, one recording, and `cut` after a kill. The kill claim is now tested.
+1. **Secret inputs in the offline trial (item 1).** `S/offline-trial/state/run.ts` binds the run's secret inputs into
+   the offline trial, as a live run does. The comment in `S/answer-first/offline-engine/check.ts` is updated. Test:
+   `S/offline-trial/state/tests/secret-inputs.test.ts`.
+2. **The 14 type errors (item 2).** These are tests of this branch that met dev's 5dea02f7a (`ClientGatewayActionCommand.lasting` is
+   now required) and a66279986 (`admission.sessionRef` became `sessions`).
+   `client-gateway/trace-matcher/tests/session-line.test.ts` now passes `lasting: false`.
+   `runtime/recording/gateway-trace/attempt-recording/tests/joined-copy.test.ts` reads `admission.sessions`.
+3. **The 5 real-sql failures (item 2), three causes:**
+   - *Four `client-reconnect` tests.* Merge 6ddb6769d brought t1138's round watch, whose `executeTool` called
+     `checkpoint()` before each call. That ended the round, and made the run wait for a person, whenever the client was away for
+     a moment. 131975c8a's dispatcher, by contrast, waits for the client to come back (the `environment.no_client`
+     not-ready retry). Fix: `S/answer-first/client-wait/round-watch.ts` no longer refuses a call before making it.
+     Only a call that comes back to no client connected ends the round. Tests in `client-wait/tests/client-wait.test.ts`:
+     "leaves a call made with none connected to meet that itself, and ends when it comes back to none" and "goes on where
+     the client its call was made without came back while the call waited for it". `fluxnode/tests/no-client/tests/no-client.test.ts`
+     now expects `liveSteps: 4`: the late call reaches the domain and comes back to no client, and it is still never put to
+     the client nor its refusal to the model.
+   - *The flaky "during a lasting act whose answer is lost".* `framework/environments/evidence/run-node/live-call.ts`
+     rendered the act's answer from `store.latest(oldSession) ?? before`. That is the pre-act view once the old session
+     is forgotten. It now renders the view of the session the client came back on, found with
+     `environmentClientSession`. `framework/environments/tests/fake-client.ts` gained `comeBack()`. Test: the new describe
+     in `run-node/tests/call-effect.test.ts`.
+   - *`resumed-recordings` "is kept for what it is…".* 131975c8a made a synthesized `answer_never_came` count as the
+     call's answer in recorded-calls, so t1138's `unansweredActs` no longer saw a lost act. Fix:
+     `S/flow-recordings/carried-on.ts` also holds an act whose answer reads `timedOut` as unanswered. Test:
+     `flow-recordings/tests/carried-on.test.ts`, "an act whose wait ran out before the wait for a person".
+4. **The orderly-stop row (item 3), two causes.**
+   - *The stand-in.* `S/answer-first/carry-on/left-at.ts` treats a carried-on attempt that has no saved step saying it
+     ran as one whose progress is unknown (`progressUnknown`). Round 1's fix covered only origins whose `ran` was
+     unset. The harness showed that an attempt Core closed or killed under it has no remembered steps at all:
+     `task-memory ... attempts[1].steps: []`. Its stop is now its first saved step. `S/answer-first/flow-run/stand-in.ts`
+     then pairs the steps done by hand with the end of the saved Flow (`tailPairs`). Before this, the Flow was
+     switch, wait, read, switch, wait. The trailing wait failed offline with `argument_mismatch`, and the attempt was
+     repaired in a loop (1,500 steps). Tests: `carry-on/tests/left-at.test.ts` and `flow-run/tests/stand-in.test.ts`.
+   - *A moving reading.* `framework/environments/evidence/run-node/changed-refusal.ts`: the `environment.node.changed`
+     refusal shows the view as it now stands and invites one identical resend (`diagnostics.resend: "accepted_once"`,
+     t650's mechanism). Before, the tank's temperature had moved one degree between the view and the call, and Core's
+     repeat guard refused the same call unrun for ever. Test: `run-node/tests/targets.test.ts`.
+5. **The killed row's look move (item 4).**
+   - Core's words: `runtime/answer-first/act-record/gate/act-gate.ts` (`LOOK_FIRST_SAID`) and `act-record/record.ts`
+     (`MODEL_RULE`) now say "Read where its effect would show, with a call that only reads".
+   - The harness's simulated model: `scripts/any-environment/lib/decisions.mjs` has the `step(id, decide, look, shows)`
+     move, and `worlds/hub/tasks.mjs` gives the warm-tank "on" step `readTheHub` with its check.
+   - **A second cause, found in the `--all` run.** There the kill landed while "on" was in flight, so Core answered
+     `attempt.act_effect_unknown`. The plan looked, and the look showed the boost on, but the plan read the look's
+     view from the call's own answer. Core leaves only a `core.view_reference` there and shows the view itself in
+     `core.current_view` (`runtime/llm/decision-context/current-view.ts`). So the check read `"[object Object]"`, and
+     the plan ended with "not made again", which made the row `stopped`. The standalone runs had passed only because
+     there the kill came after "on" was answered.
+     - Fix: `lib/request.mjs` gains `viewAnsweredBy(request, answer)`, which reads a call's view where the request
+       carries it.
+     - `lib/decisions.mjs` reads the look through `viewAnsweredBy`. It also counts the step done in every later
+       request once a later step's call follows the look, since the look's view is no longer in the request then.
+     - Test: `scripts/any-environment/lib/tests/look-move.test.mjs` has 3 tests. With the old `decisions.mjs`, 2
+       failed and 1 passed. With the fix, 3 of 3 passed.
+6. **An unanswered lasting act in the draft (item 5).**
+   - New `runtime/llm/evidence-loop/draft/effect.ts`, exported through the barrels and used in `evidence-loop.ts`: a
+     mutate call answered `outcome_uncertain` and not said to have applied is a step of the Flow (`proposes: true`,
+     with no word on whether it applied). Before, it was `did_not_work`. Test: `evidence-loop/draft/tests/effect.test.ts`.
+   - Core's structure audit then failed: the new file made `evidence-loop/` 26 files, and three shared `draft-`. So
+     `draft-change.ts`, `draft-shown.ts` and the new one moved, unchanged but for their import paths, into
+     `evidence-loop/draft/` (`change.ts`, `shown.ts`, `effect.ts`, with a barrel). Their tests moved to `draft/tests/`
+     (`shown.test.ts`, `effect.test.ts`). `trace.ts` imports through `./draft/index.ts`. The path mentions in comments
+     were updated in `decision-context/shown.ts`, `decision-context/tests/recorded-windows.test.ts` and
+     `decision-handlers/amendment.ts`.
+   - `S/fluxnode/outputs/shaped-outputs.ts`: the outputs list every act that stood, landed or may have, each with its
+     `state`, as `done_on_site` in the contracts already counts them. Test: `fluxnode/outputs/tests/stood-acts.test.ts`.
+   - `scripts/any-environment/situations/lost-answer-not-twice.mjs`: the "t1134 round 3" marks are gone. Run 2 is
+     unmarked. Runs 1 and 5 are pending on `offline lost answer`, whose reason is written beside them.
+7. **A follower hears the ending (item 6).**
+   - `S/fluxnode/fluxnode-run.ts` gained `keptEventsAfter`, `recorded` and `listenKept`. The count of events on the
+     record is `onRecord`; it was first named `keptCount`, which the audit's bounds rule read as a bound.
+   - `S/fluxnode/run-registry.ts`: `persist` calls `recorded` as part of the save's own promise. My first version had
+     a second `.then(..., () => undefined)`, which the audit's swallowed-failure rule refused. A failed write is now
+     reported once, by the existing `finalizationFailed`, and readers wait for a later write.
+   - `S/fluxnode/events/event-stream.ts` tells an event only once the run's record holding it is written, so an engine
+     back after a kill numbers the ending after everything a follower read.
+   - Test: `fluxnode/tests/run-registry/tests/run-registry-told-when-kept.test.ts`. The SDK's `follow-run.ts` is unchanged.
+8. **Docs.** In `docs/architecture/environments.md`, the section "A client that leaves and comes back is one client"
+   now covers:
+   - the answer view where the client came back;
+   - the round ending only on a call that comes back to no client;
+   - a lost lasting answer as a step of unknown effect, listed in the outputs as one that may have landed;
+   - the moving-reading resend;
+   - a timed-out lost answer held as unanswered;
+   - the stand-in from the end back;
+   - events told once written.
 
 ## Commands run and observed results
 
-All heavy steps ran through `heavy-slot.mjs`.
+Every heavy step went through `heavy-slot.mjs run <label> --need-gb <n> -- ...`, one at a time. The logs are in
+`C:/Users/osrs_/AppData/Local/Temp/claude/s/563693504118/scratchpad/t1142d/`.
 
-- **tsc**, `node --max-old-space-size=8192 ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json`
-  (packages/fluxiq): exit 2 with 14 errors, all in two files I did not touch, and the same before my work:
-  - `client-gateway/trace-matcher/tests/session-line.test.ts`: 13 × TS2345;
-  - `runtime/recording/gateway-trace/attempt-recording/tests/joined-copy.test.ts`: 1 × TS2551.
+**Typecheck**
+- Package tsc, before the lead withdrew it: `node --max-old-space-size=8192 ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json`.
+  - Round 1: 14 errors.
+  - `tsc2`: exit 0.
+  - `tsc3`, after the resend change: exit 0, 0 errors.
+  - No package tsc ran after the lead's message.
+- `node C:/Users/osrs_/FluxStuff/!FluxIQ/scripts/typecheck-changed.mjs --cwd C:/Users/osrs_/FluxStuff/fxwork/t1142/!FluxIQ`, run directly:
+  "typecheck-changed: 82 file(s) in 1 project(s), 0 error(s), 44.2 s".
 
-  Both came with merge `6ddb6769d`.
-- **vitest groups** over the changed directories: `node ../../scripts/vitest-groups.mjs --groups=parallel,real-sql
-  src/client-gateway/trace-state src/framework/automation-service/service/{answer-first,flow-recordings,fluxnode,offline-trial}
-  src/framework/environments/offline src/runtime/models/retry`.
-  - parallel: `Tests 1 failed | 1424 passed (1425)`. The failure is
-    `answer-first/attempt-store/tests/store.test.ts` "t1131 finding 16" at its 15 s limit. Rerun alone: `Tests 7 passed
-    (7)`, finding 16 in 2894 ms. It is load, not my change.
-  - real-sql: `Tests 5 failed | 830 passed (835)`. These five are the same five that fail with HEAD's sources (baseline
-    `base1.log`, my sources set aside): client-reconnect "before the run's first act", "between two acts", "during a
-    lasting act whose answer is lost", "more than once in one run", and resumed-recordings "is kept for what it is where
-    an act went out and its answer never came".
-- **The restart test after the last change**: `engine-restart.test.ts` real-sql gave `Tests 4 passed (4)`.
-  - Earlier, `killed` failed in three ways that led to the lane above: `whole` instead of `cut` (the lane's "kill" had
-    closed in order), "Another live or unverified engine owns this execution" (shared test process id), and EBUSY on
-    `global.sqlite-shm`.
-  - `runtime/models/retry`: `Tests 66 passed (66)`.
-- **Harness before and after**, `repro.sh <tag> <items>` (each item runs `run.mjs --situation <name>` or `--world orders
-  --task hold-and-back --runs 4`):
+**Changed-directory vitest groups** (`node ../../scripts/vitest-groups.mjs --groups=parallel,real-sql <dirs>`)
+- Batch A: carry-on, client-wait, flow-run, offline-engine, flow-recordings, fluxnode, fluxnode/events,
+  fluxnode/outputs, offline-trial/state.
+  - Parallel: 36 files, 214 tests passed.
+  - Real-sql: 1 failed, 54 passed (345 tests), `no-client` `liveSteps` 4 against 3; cause above.
+- Batch B: `no-client.test.ts`, environments run-node, environments, environments offline, act-record and act-record
+  gate, runtime/llm, runtime/llm/evidence-loop, trace-matcher, attempt-recording.
+  - Parallel: 117 files, 1753 tests passed.
+  - Real-sql: 6 files, 32 tests passed. These include `no-client` after its update and `client-reconnect` 5 of 5.
+- Batch A's other real-sql files passed in that same run, including `resumed-recordings`.
 
-  | Item | Before | After |
-  | --- | --- | --- |
-  | no-client-at-start | 7 passed | 7 passed (WF-2 marker gone) |
-  | budget-spent | 8 passed (marked) | 8 passed |
-  | stop | 11 passed (marked) | 11 passed |
-  | engine-restart-during-run | 6 passed, 5 pending (WF-10, WF-14) | 6 passed, 6 failed |
-  | lost-answer-not-twice | 11 passed, 3 pending | 11 passed, 3 pending (relabelled) |
-  | client-gone-mid-run | 6 passed, 1 pending (WF-12) | the same |
-  | orders hold-and-back | 3 passed, 1 pending (WD-7) | 4 passed |
-- **The whole harness**, `node scripts/any-environment/run.mjs --all --model simulated`: `331 row(s): 280 passed, 7
-  failed, 44 pending`. The six restart rows and `situation recording` fail, as in Outcome.
-- **Structure audit**, `node --max-old-space-size=8192 scripts/structure-audit.mjs` (Core root), run last:
-  `structure-audit: passed (476 warning(s), 1279 baselined)`. Nothing downstream changed but this report, so the
-  downstream audit was not run.
+**Without-fix proofs** (each fix swapped out, the test run, the fix restored and checked by grep)
+- Draft-effect ×2, client-wait ×2, carried-on ×1, call-effect came-back ×1: 6 failed, 46 passed.
+- `left-at` without the empty-origins rule: 1 failed, 5 passed.
+- `stood-acts` without counting may-have-landed: 2 failed, 1 passed.
+- Told-when-kept and secret-inputs: failed without their fixes (earlier in this task).
+- `targets.test.ts`: passed with the fix, 8 of 8. Its new assertion is on the `diagnostics` field itself, so it cannot
+  pass without the fix. That case was not run separately.
+
+**Builds**
+- `node scripts/build-cache/cli.mjs contracts:build sdk:build fluxiq:build client-gateway-websocket:build`.
+- Exit 0 each time (build2, build3, build4), done because the harness runs against `dist`. The last was before
+  the lost-answer rerun. Only test files and harness scripts changed after it.
+
+**Situations**
+- `engine-restart-during-run`: "12 row(s): 12 passed, 0 failed, 0 pending". The killed row met
+  `environment.node.changed` once and went on with the resend. Each resumed run's offline check ran a 4-step Flow.
+- `lost-answer-not-twice`, before the outputs fix: "14 row(s): 12 passed, 0 failed, 2 pending".
+- `lost-answer-not-twice`, after it, with the marks removed: "14 row(s): 12 passed, 2 failed, 0 pending".
+  - Run 1: verdict "confirmed by check"; then offline `failed 1` (`orders.refund failed client_gateway.answer_lost`), a
+    repair, `attempt.act_effect_unknown`, and five refused repeats, so `stopped`.
+  - Run 2 passed as a replay.
+  - The two failing rows are now marked pending, as above.
 
 ## Not verified
 
-- **The restart rows reaching `achieved` in the harness.** What happens in each case:
-  - **Stopped in order (row 2).** The resumed attempt finds the boost switch already done, goes on and completes. Its
-    draft Flow is `switch, wait_until, schedule, switch, wait_until`, and the whole-Flow check fails step 5
-    (`hub.wait_until` `argument_mismatch`: the boost is off, so the tank never warms). Repair goes round to 67 calls
-    and 15 acts until the simulated model is stuck, and the harness stops it.
-    - So the draft built from an attempt carried across a restart puts a wait after the last act. I did not read the
-      drafting code, so the cause is not confirmed. My change made this path reachable; the draft is not my code.
-    - Run folder: `scripts/any-environment/runs/t1142c-after-engine-restart-during-run/situation.engine-restart-during-run/run-2-engine-stopped-mid-run-resumed`.
-  - **Killed (row 3).** Core answers the boost switch with `attempt.act_look_first` ("This act may already have
-    happened"), which is right after a kill: the client did it, and Core never stored the answer. The harness's
-    simulated model has a look only for the second switch, so it is stuck, and the harness stops the run.
-    - The simulated model needs a move for an act that may have landed: look, then count the step as done when its
-      effect shows.
-    - Core's instruction text says "Check the page where its effect would show": a web word in Core (not my file).
-- **A program following a run whose engine was killed** is never told the run's ending. Seen in the in-process kill:
-  the follower had read events up to 30, and the restored run told `26:cost 27:ended`. A follower skips events at or
-  below the last it read (SDK `follow-run.ts`). The server ends an empty stream for an ended run
-  (`fluxnode/events/event-stream.ts`), and the SDK reconnects for ever by design.
-  - The cause is that the run's record is saved after each event is told, and saves are combined
-    (`run-store/project-store.ts`), so after a crash the restored numbering can fall below what a program read.
-  - In the lane, part of the gap came from the old engine telling events while its files were being copied. In the
-    harness's real process kill, the program did hear its ending (`waiting_for_person`), so how often a real kill hits
-    this is not measured.
-  - The test aborts its first program call in the killed case, with a comment naming this.
-- `client-reconnect.test.ts` (4) and one `resumed-recordings` test fail before and after my work. I did not trace
-  them; they look like the merged client-wait behaviour (runs end `waiting_for_person`, and the offline engine is not
-  run).
-- No browser, no live model, no downstream tests, no full Core suite.
+- Any live model or browser run (none allowed).
+- The changed-directory groups were not rerun after the situation file and the `no-client` test changed; the batch-B
+  run covered `no-client` after its change.
+- That the moving-reading resend always converges: one resend is admitted per refused key. A reading that moves again
+  between the view and the resend is refused again under a new key; seen once, in one harness run.
 
 ## Open questions or contradictions found
 
-1. **The lead's request to merge Core dev and restore secret inputs in the offline trial** cannot be done by a worker:
-   the hook refuses `git merge` (and refused `git branch`).
-   - 34ab90955 is not an ancestor of `task/t1142-client-reconnect` or of local `dev`.
-   - Four of my uncommitted files are also changed by the incoming commits (`git diff --name-only HEAD...34ab90955`):
-     `answer-first/offline-engine/check.ts`, `scripts/any-environment/situations/{lost-answer-not-twice,stop}.mjs` and
-     `worlds/orders/tasks.mjs`.
-   - Once the lead commits this work and merges, the offline trial (`offline-trial/state/run.ts`, which takes the
-     recording) should take the same memory-only copy that `check.ts` makes from `runtime/recording/gateway-trace/secret-inputs/`.
-2. **`docs/fluxnodes/guides/runs-and-people.md:99` says an engine shutdown leaves no handle.** That is now false. The
-   file is t1145's (`docs/fluxnodes/`), so I did not edit it.
-3. **Who owns the two restart findings?** The draft from a carried-on attempt (a trailing wait) and the follower that
-   never hears a restored ending each need their own task. Fixing the follower means changing when a program is told
-   an event: told only once it is saved, or an `ended` the program always hears. That touches the run, the registry,
-   `events/event-stream.ts` and the SDK's `follow-run.ts`.
-4. **`situation recording` fails on `environment_client.client_id_required`.** The script builds its client without a
-   `clientId`; whoever added that rule (t1145) should update the script.
-5. A keep-time guard for a recording with no session view was not added: no path reproduces one. The only remaining
-   source is an unreadable claimed view, in `views/client-session.ts` (t1144's).
+1. **The offline engine reads a recorded lost answer as the act's failure.** This is what keeps `lost-answer-not-twice`
+   runs 1 and 5 from passing.
+   - The client that comes back says the refund was interrupted, which the gateway reads as `unknown`
+     (`client-gateway/service/action-result-reading.ts`: "A lost answer is `interrupted`, `unknown` or `timed_out`").
+   - The environment trace-state reading marks only `timed_out` (`framework/environments/offline/trace-state/answer-reading.ts`,
+     `timedOut: answer.status === "timed_out"`). The walker therefore serves the recorded entry as
+     `act_recorded_failure` (`client-gateway/trace-state/walker.ts`, `unlandedAct`). The Flow fails on its own
+     recording, is repaired, and the run stops.
+   - Recommended fix: let the domain reading say that an answer is lost (`interrupted`, `unknown` or `timed_out`). The
+     walker would then answer a recorded act whose answer was lost with a gap that stops coverage there, as
+     `client_view_not_recorded` does. That means adding it to `gap-codes.ts`, its twin in
+     `flows/authoring/model/offline-trial/vocabulary.ts` (the drift test), `offline-trial/state/covered-gaps.ts`, and
+     words in `answer-first/offline-engine/recording-result.ts`.
+   - `flow-recordings/carried-on.ts` should use the same notion as well: it too checks `timedOut` only.
+   - This changes the state engine's domain contract (`ClientGatewayTraceStateAnswerReading`), so I left it for the
+     lead's call rather than start it at the end of this brief.
+2. **D4, a reading that moves by itself** (h1 report). The resend fixes the loop this situation met; it is not D4's
+   whole fix. A node is refused whenever any attribute it showed the model has changed, its unweighted `value`
+   included, and a live model is slower than a reading that moves each second. Whether a state attribute should be
+   held to the view at all is a design question. It cannot simply be exempted, because a toggle's state does matter
+   for a relative press. `warm-tank` stays `notLive`.
+3. **The round watch's change of design.** Since t1142, no call is refused before it is made because the client is
+   away. This reconciles t1138's checkpoint with 131975c8a's not-ready retry. A call made with no client counts as a
+   live step (`no-client.test.ts`).
+4. **Stale lines in t1145's area (not touched):**
+   - `docs/fluxnodes/guides/runs-and-people.md:99`, as the brief says;
+   - `docs/fluxnodes/guides/defining-an-environment.md:292`, "the result holds the lasting acts that landed". It now
+     holds those that may have landed too.
+5. **Web words left in Core's act-record words** ("On the site", "Pressed a control that changed the page"), in
+   `act-record/words.ts`, carried-acts and their kin. They are for the phase 0 audit. I removed only those in the
+   item 4 strings.
 
-```text
-Outcome: Partial
-Changed: (Core) docs/architecture/environments.md; packages/fluxiq/src/client-gateway/trace-state/{engine,recording,types,verdict}.ts, tests/verdict.test.ts; .../service/answer-first/{attempt/run-attempt,interrupted/opened-attempt,offline-engine/check,offline-engine/engine}.ts; .../service/flow-recordings/carried-on.ts; .../service/fluxnode/{create-fluxnode-service,fluxnode-run,pipeline/run-fluxnode-pipeline,result-of,run-fluxnode,run-registry}.ts, run-store/{record,restore,snapshot}.ts, run-store/tests/run-store.test.ts, run-control/tests/parked-runs.test.ts, tests/no-client/tests/resumed-recordings.test.ts; .../service/offline-trial/state/run.ts; framework/environments/offline/tests/{engine-restart.test,reconnecting-kiosk-lane}.ts; runtime/models/retry/call.ts, tests/call.test.ts; scripts/any-environment/situations/{budget-spent,client-gone-mid-run,engine-restart-during-run,lost-answer-not-twice,no-client-at-start,stop}.mjs, worlds/orders/tasks.mjs. (Downstream) this report.
-Validation: `vitest-groups --groups=parallel,real-sql <changed dirs>` -> parallel 1424/1425 (the 1 passes alone: 7/7), real-sql 830/835 (the same 5 fail at baseline); `engine-restart.test.ts` -> 4/4; `tsc` -> only the 14 errors already there; `run.mjs --all --model simulated` -> 280 passed, 7 failed, 44 pending; `structure-audit.mjs` -> passed (476 warnings, 1279 baselined)
-Not verified: restart rows reaching achieved (draft from a carried-on attempt ends with a wait; the simulated model has no move for a may-have-landed act); a program following a killed engine's run never hears its ending; the lead's secret-input merge (workers cannot merge)
-Report: C:/Users/osrs_/FluxStuff/fxwork/t1142/!FluxIQWebExtension/docs/working/environment-definition-plan/reports/t1142-client-reconnect.md
-Notes: Closing is no longer a Stop: runs wait with handle and attempt, and resume on the same attempt with one recording (whole, or cut after a kill).
-Fixed a hang in runtime/models/retry/call.ts: a Stop raised while the provider starts a call was never heard.
-Lead to merge Core dev (34ab90955; check.ts and 3 harness files overlap), then brief the offline-trial secret-input wiring.
-```
+## Addendum: the last checks
+
+All logs are in `C:/Users/osrs_/AppData/Local/Temp/claude/s/563693504118/scratchpad/t1142d/`.
+
+- **Build5** (`contracts:build sdk:build fluxiq:build client-gateway-websocket:build`, through the gate): exit 0. It was
+  needed because the harness refused the secret situation: "fluxiq was built from other source than is here now".
+- **`secret-input-on-resume`** (`sit-secret2.log`): "7 row(s): 5 passed, 0 failed, 2 pending". Runs 3 and 4 are
+  pending on defect WD-6.
+- **`run.mjs --all --model simulated --out scripts/any-environment/runs/t1142d-all`** (`all.log`, exit 1):
+  "337 row(s): 290 passed, 3 failed, 44 pending".
+  - **The 3 failed rows** are engine-restart-during-run "3 engine killed mid-run": the resumed run achieves; the
+    lasting acts were made once; the answer says it achieved. Cause and fix are in item 5, "A second cause". This was a
+    harness defect, not Core's: Core answered `attempt.act_effect_unknown`, the look showed the boost on, and the
+    harness could not read the view behind Core's `core.view_reference`. The client's `acts.jsonl` showed the boost
+    switched on once.
+  - **Pending, by reason** (44 in all): WD-1 3, WD-2 4, WD-3 3, WD-6 6, WE-1 1, WE-2 1, WE-3 3, WE-4 3, WF-3 1,
+    WF-6 10, WF-7 3, WF-8 2, WF-9 1, WF-12 1, and "offline lost answer" 2, which are `lost-answer-not-twice` runs 1
+    and 5 (Open questions 1). The log shows each row twice, once as it ran and once in the closing table, and these
+    are the halved counts. 34 rows marked pending passed. The `recording` situation's rows were pass or pending on
+    WE-1 or WE-2; none failed.
+- **Harness unit test** `node --test scripts/any-environment/lib/tests/look-move.test.mjs`: 3 of 3 passed. With the
+  old `decisions.mjs` swapped in, 2 failed and 1 passed.
+- **Core structure audit** (`node --max-old-space-size=8192 scripts/structure-audit.mjs`, run directly as the lead
+  said):
+  - First run (`audit-core.log`): 4 violations, all from this task's own new code: `bounds-register` (`keptCount`),
+    `directory-files` (`evidence-loop/` at 26 files), `naming` (three `draft-` files), and `swallowed-failure`
+    (`run-registry.ts:209`).
+  - Second run (`audit-core2.log`): 1 violation, `imports`: `trace.ts` reached into `./draft/*.ts`.
+  - Third run (`audit-core3.log`): "structure-audit: passed (479 warning(s), 1277 baselined)", exit 0.
+- **Downstream structure audit** (`audit-down.log`, in `fxwork/t1142/!FluxIQWebExtension`): "structure-audit: passed
+  (243 warning(s), 524 baselined)", exit 0.
+- **Changed-files typecheck** (`tc-changed3.log`, after the moves): "90 file(s) in 1 project(s), 0 error(s), 39.6 s".
+  It ran before the last edit, which changed `trace.ts`'s two `import type` lines into one barrel import; that edit
+  was not typechecked.
+- **Changed-folder vitest groups C** (`groupsC.log`, through the gate; evidence-loop/draft, evidence-loop,
+  decision-context, decision-handlers, runtime/llm/tests, fluxnode/tests), after the moves and the `run-registry` change:
+  - parallel: 96 files, 1016 tests passed;
+  - real-sql: 36 files, 229 tests passed.
+
+**Not done at wrap-up** (the lead's message: usage nearly out)
+- Build6, and the `engine-restart-during-run` rerun with the harness fix. Both were queued for a heavy slot and
+  stopped, and no process was left. The rerun is the proof that the killed row passes when the kill lands mid-act. Run:
+  `node scripts/build-cache/cli.mjs contracts:build sdk:build fluxiq:build client-gateway-websocket:build`, then
+  `node scripts/any-environment/run.mjs --situation engine-restart-during-run --model simulated`.
+- `lost-answer-not-twice` was not rerun after runs 1 and 5 were marked pending. `--all` ran it with those marks: 12
+  passed, 2 pending, 0 failed.
+- The new harness test folder `scripts/any-environment/lib/tests/` is not in Core's `pnpm check` `node --test` list
+  (`package.json` is not mine to change). Run it by hand, as above.
