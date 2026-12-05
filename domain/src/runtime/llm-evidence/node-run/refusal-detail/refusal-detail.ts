@@ -41,5 +41,19 @@ export const webNodeRefusalDetail = {
       missing: undefined,
       requestId: undefined
     });
+  },
+  /**
+   * Refusal detail for a list read whose handle already resolved cleanly, but whose other parameters
+   * (such as `recordOutput` or retired `paginate`) would be refused by Flow dispatch (`../list-read/flow-refused.ts`).
+   * Keeps the target and handle-shape hints out so the model fixes the named parameter instead of abandoning a valid list handle.
+   */
+  listRead(issueCodes: readonly string[]) {
+    return rejectionDetail({
+      reason: "parameter_not_readable",
+      target: undefined,
+      instead: [...issueCodes],
+      missing: undefined,
+      requestId: undefined
+    });
   }
 };

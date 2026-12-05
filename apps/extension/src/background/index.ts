@@ -21,6 +21,7 @@ import { requestsChoice } from "./capture-policy/index";
 import { readBuildIdentity, handleReportProblem, localProblemLogStore, ProblemLog, ProblemNoticer, type ReportProblemDeps } from "./diagnostics";
 import { browserReconnectAlarms, RECONNECT_ALARM_NAME, ReconnectWatchdog } from "./reconnect-watchdog";
 import { handleAutomationRelay, type AutomationRelayDeps } from "./automation-relay";
+import { isDedicatedRuntimeMessage } from "./dedicated-runtime-message";
 
 let connection: FluxIQConnection | undefined;
 // One connection is built at a time. Without this, two events that wake the
@@ -148,6 +149,7 @@ chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
 });
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (isDedicatedRuntimeMessage(message)) return false;
   void handleRuntimeMessage(message, sender)
     .then(sendResponse)
     .catch((error: unknown) => {

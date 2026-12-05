@@ -665,7 +665,16 @@ test("intermediate reads permit read dedupe separately, while unsupported answer
     value: { node: EXTRACT, parameters: { extractList: { handle }, recordOutput: { ...recordOutput, process: { limit: 1 } } }, consequences: [] } });
   assert.equal(reads, 2, "unsupported answer processing still refuses before dispatch");
   assert.equal(refused.effectApplied, false);
+  assert.equal((refused.evidence as JsonObject).code, "invalid_input");
   assert.match(JSON.stringify(refused.evidence), /record_output\.intermediate_process_unsupported/u);
+  assert.doesNotMatch(JSON.stringify(refused.evidence), /extractList: \{"handle": "tN"\}/u);
+  const badRecordOutput = await runtime.executeTool({ ...PROJECT, callId: "read.4", toolId: WEB_LLM_RUN_NODE_TOOL_ID, permission: READ_PERMITTED,
+    value: { node: EXTRACT, parameters: { extractList: { handle }, recordOutput: "not_an_object" }, consequences: [] } });
+  assert.equal(reads, 2, "non-object recordOutput refuses as invalid_input without blaming the handle");
+  assert.equal(badRecordOutput.effectApplied, false);
+  assert.equal((badRecordOutput.evidence as JsonObject).code, "invalid_input");
+  assert.match(JSON.stringify(badRecordOutput.evidence), /record_output\.not_object/u);
+  assert.doesNotMatch(JSON.stringify(badRecordOutput.evidence), /target_unobserved/u);
 });
 
 test("an incomplete-text list refusal reaches the builder with executable disclosure recovery", async () => {

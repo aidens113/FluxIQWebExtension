@@ -270,7 +270,7 @@ export async function runWebOutputNode(run: WebNodeRun): Promise<WebLlmEvidenceT
     const handle = webPlanFirstTargetHandle(written);
     const ran = webLabelledIdentity(resolved.status === "resolved" ? resolved.parameters : written, current?.evidence, handle);
     const refusedRead = webListReadFlowRefused(node.actionType, ran); // Told where it is written, not when its loop finds no rows (`./list-read/flow-refused.ts`).
-    if (refusedRead) return refusal(current, "target_unobserved", webNodeRefusalDetail.handle(written, refusedRead), record);
+    if (refusedRead) return refusal(current, "invalid_input", webNodeRefusalDetail.listRead(refusedRead), record);
     // A press on a control the look just taken shows covered is sent when the
     // runtime's own defence clears every cover over it: the extension's click
     // refuses it at its gate, presses the cover's way out and presses again, as
