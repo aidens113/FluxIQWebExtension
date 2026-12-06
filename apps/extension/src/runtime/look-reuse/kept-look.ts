@@ -92,6 +92,15 @@ function sameMarks(left: FrameMarks, right: FrameMarks): boolean {
   });
 }
 
+function isSettledLook(result: BrowserActionResult): boolean {
+  if (result.view?.settled === false) return false;
+  const loading = result.snapshot?.evidence?.loading;
+  if (!loading) return true;
+  if (loading.busy || loading.pendingNavigation) return false;
+  if (loading.documentState !== undefined && loading.documentState !== "complete") return false;
+  return loading.busyRegions.length === 0 && loading.indicators.length === 0;
+}
+
 /** The worker's last look at each tab, answered again while the page has not moved. */
 export const keptLooks = {
   /**
@@ -106,12 +115,12 @@ export const keptLooks = {
     const epoch = access.epoch(tabId);
     const before = await marksOf(tabId, access);
     const standing = kept.get(tabId);
-    if (before && standing && standing.key === key && standing.epoch === epoch && sameMarks(standing.marks, before)) {
+    if (before && standing && standing.key === key && standing.epoch === epoch && sameMarks(standing.marks, before) && isSettledLook(standing.result)) {
       return { result: { ...standing.result, commandId: action.commandId, startedAt, finishedAt: Date.now() }, reused: true };
     }
     kept.delete(tabId);
     const result = await take();
-    if (result.status !== "succeeded" || !before) return { result, reused: false };
+    if (result.status !== "succeeded" || !isSettledLook(result) || !before) return { result, reused: false };
     const after = await marksOf(tabId, access);
     // Kept only when nothing moved while it was taken, and no navigation began.
     if (after && sameMarks(before, after) && access.epoch(tabId) === epoch) kept.set(tabId, { key, epoch, marks: before, result });

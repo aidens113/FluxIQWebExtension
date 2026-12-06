@@ -394,7 +394,14 @@ export function sameBaseClassTemplate(anchor: Element, candidate: Element): bool
   if (anchorClasses.length === 0 || candidateClasses.length === 0) return false;
   const anchorSet = new Set(anchorClasses);
   const candidateSet = new Set(candidateClasses);
-  return anchorClasses.every((name) => candidateSet.has(name)) || candidateClasses.every((name) => anchorSet.has(name));
+  if (anchorClasses.every((name) => candidateSet.has(name)) || candidateClasses.every((name) => anchorSet.has(name))) return true;
+  const shared = anchorClasses.filter((name) => candidateSet.has(name));
+  if (shared.length === 0) return false;
+  return hasLinkOrImage(anchor) && hasLinkOrImage(candidate) && sharesRecordStructure(anchor, candidate);
+}
+
+function hasLinkOrImage(element: Element): boolean {
+  return element.querySelector("a[href], img") !== null;
 }
 
 function compatibleTestIds(left: string | undefined, right: string | undefined): boolean {

@@ -49,5 +49,13 @@ export function placeFromAddress(control: Element | null | undefined, documentUr
     const place = cleanPlace(kind, value);
     if (place !== undefined) return place;
   }
+  if (link.origin === here.origin) {
+    for (const [name, linkValue] of link.searchParams) {
+      const kind = PARAMETER_KINDS.get(name.toLowerCase());
+      if (kind !== "page" || here.searchParams.has(name)) continue;
+      const nextPlace = cleanPlace("page", linkValue);
+      if (nextPlace?.kind === "page" && nextPlace.value === 2) return { kind: "page", value: 1 };
+    }
+  }
   return undefined;
 }

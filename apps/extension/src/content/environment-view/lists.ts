@@ -1,4 +1,4 @@
-import { detectPagination } from "../extraction";
+import { detectPagination, paginationControls } from "../extraction";
 import { textOutsideSensitiveControls } from "../sensitive-text";
 import { writtenRole } from "./roles";
 
@@ -10,6 +10,7 @@ const CONTROL_ROLES = new Set(["button", "combobox", "checkbox", "radio", "switc
 const STRUCTURE_TAGS = new Set(["article", "h1", "h2", "h3", "h4", "h5", "h6", "p", "img", "td"]);
 const RECORD_CONTAINER_TAGS = new Set(["li", "tr", "article"]);
 const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "article"]);
+const FACET_ROLES = new Set(["checkbox", "radio", "switch", "search", "searchbox", "combobox", "slider", "spinbutton"]);
 const TABLE_SECTIONS = new Set(["thead", "tbody", "tfoot"]);
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -19,6 +20,7 @@ export type ListAnalysis = {
   readonly records: ReadonlySet<Element>;
   readonly tableColumns: ReadonlyMap<Element, string>;
   readonly paginatedLists: ReadonlySet<Element>;
+  readonly nextPageControls: ReadonlySet<Element>;
 };
 
 /** Detects repeating data lists/records and table column headers for one DOM capture. */
@@ -27,8 +29,9 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
   const records = new Set<Element>();
   const tableColumns = new Map<Element, string>();
   const paginatedLists = new Set<Element>();
+  const nextPageControls = new Set<Element>();
   const listRuns = new Map<Element, readonly Element[]>();
-  if (!root) return { lists, records, tableColumns, paginatedLists };
+  if (!root) return { lists, records, tableColumns, paginatedLists, nextPageControls };
 
   const visit = (parent: Element, inNav: boolean): void => {
     const tag = parent.tagName.toLowerCase();
@@ -48,9 +51,15 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
 
   visit(root, false);
   for (const [container, members] of listRuns) {
-    if (hasPaginationAround(members, container)) paginatedLists.add(container);
+    const controls = paginationControls(members, container);
+    if (controls.length > 0) {
+      paginatedLists.add(container);
+      for (const control of controls) nextPageControls.add(control);
+    } else if (hasPaginationAround(members, container)) {
+      paginatedLists.add(container);
+    }
   }
-  return { lists, records, tableColumns, paginatedLists };
+  return { lists, records, tableColumns, paginatedLists, nextPageControls };
 }
 
 /** True when `element` should emit a record container node (F2) wrapping multiple parts. */
@@ -87,6 +96,14 @@ function detectSiblingRuns(
     for (let width = 1; width <= 4; width += 1) {
       if (start + width > children.length) continue;
       if (!recordFlags.slice(start, start + width).some(Boolean)) continue;
+      let chromeAnchor = false;
+      for (let offset = 0; offset < width; offset += 1) {
+        if (isChromeOrControlSlot(children[start + offset]!, childrenOf)) {
+          chromeAnchor = true;
+          break;
+        }
+      }
+      if (chromeAnchor) continue;
       let count = 1;
       let shapeMatchesAll = true;
       while (start + (count + 1) * width <= children.length) {
@@ -94,19 +111,17 @@ function detectSiblingRuns(
         for (let offset = 0; offset < width; offset += 1) {
           const left = start + offset;
           const right = start + count * width + offset;
+          if (isChromeOrControlSlot(children[left]!, childrenOf) || isChromeOrControlSlot(children[right]!, childrenOf)) {
+            matches = false;
+            break;
+          }
           const sameShape = signatures[left] === signatures[right];
           const sameClass = classSigs[left] !== undefined && classSigs[left] === classSigs[right];
           if (!sameShape && !sameClass) {
             matches = false;
             break;
           }
-          if (!sameShape) {
-            shapeMatchesAll = false;
-            if (isChromeOrControlSlot(children[left]!, childrenOf) || isChromeOrControlSlot(children[right]!, childrenOf)) {
-              matches = false;
-              break;
-            }
-          }
+          if (!sameShape) shapeMatchesAll = false;
         }
         if (!matches) break;
         count += 1;
@@ -144,6 +159,58 @@ function detectSiblingRuns(
     }
     start = runEnd;
   }
+
+  // Group structured data-record siblings separated by ad/promo slots (e.g. YouTube
+  // videos #1-#4 separated by ytd-ad-slot-renderer before contiguous videos #5-#20).
+  appendNonContiguousRuns(parent, children, signatures, recordFlags, childrenOf, lists, records, listRuns);
+}
+
+function appendNonContiguousRuns(
+  parent: Element,
+  children: readonly Element[],
+  signatures: readonly string[],
+  recordFlags: readonly boolean[],
+  childrenOf: (el: Element) => readonly Element[],
+  lists: Set<Element>,
+  records: Set<Element>,
+  listRuns: Map<Element, readonly Element[]>
+): void {
+  const clusters: Array<{ anchorIdx: number; members: Element[] }> = [];
+  for (let idx = 0; idx < children.length; idx += 1) {
+    const node = children[idx]!;
+    if (!recordFlags[idx] || isChromeOrControlSlot(node, childrenOf)) continue;
+    const match = clusters.find((cluster) =>
+      signatures[cluster.anchorIdx] === signatures[idx] || compatibleElementClass(children[cluster.anchorIdx]!, node)
+    );
+    if (match) match.members.push(node);
+    else clusters.push({ anchorIdx: idx, members: [node] });
+  }
+  for (const cluster of clusters) {
+    if (cluster.members.length < 3) continue;
+    const sample = cluster.members[0]!;
+    const tag = sample.tagName.toLowerCase();
+    const role = writtenRole(sample);
+    const explicit = RECORD_CONTAINER_TAGS.has(tag) || (role !== undefined && EXPLICIT_RECORD_ROLES.has(role));
+    if (!explicit && cluster.members.length < 6 && childrenOf(sample).length < 2) continue;
+    lists.add(parent);
+    for (const member of cluster.members) records.add(member);
+    if (!listRuns.has(parent) || cluster.members.length > (listRuns.get(parent)?.length ?? 0)) {
+      listRuns.set(parent, cluster.members);
+    }
+  }
+}
+
+function compatibleElementClass(anchor: Element, candidate: Element): boolean {
+  if (anchor.tagName !== candidate.tagName) return false;
+  if (writtenRole(anchor) !== writtenRole(candidate)) return false;
+  const left = [...anchor.classList];
+  const right = [...candidate.classList];
+  if (left.length === 0 || right.length === 0) return false;
+  const leftSet = new Set(left);
+  const rightSet = new Set(right);
+  if (left.every((name) => rightSet.has(name)) || right.every((name) => leftSet.has(name))) return true;
+  if (!left.some((name) => rightSet.has(name))) return false;
+  return hasContentLinkOrMedia(anchor) && hasContentLinkOrMedia(candidate);
 }
 
 function isChromeOrControlSlot(element: Element, childrenOf: (el: Element) => readonly Element[]): boolean {
@@ -152,12 +219,42 @@ function isChromeOrControlSlot(element: Element, childrenOf: (el: Element) => re
   if (CONTROL_TAGS.has(tag) || tag === "form" || (role !== undefined && (CONTROL_ROLES.has(role) || NAV_ROLES.has(role)))) {
     return true;
   }
+  if (hasFacetFilterControls(element, childrenOf) && !hasContentLinkOrMedia(element)) {
+    return true;
+  }
   const children = childrenOf(element);
   return children.some((child) => {
     const childTag = child.tagName.toLowerCase();
     const childRole = writtenRole(child);
     return childTag === "input" || childTag === "form" || childRole === "search" || childRole === "searchbox";
   }) && !isDataRecord(element, childrenOf);
+}
+
+function hasFacetFilterControls(element: Element, childrenOf: (el: Element) => readonly Element[]): boolean {
+  const pending: Element[] = [...childrenOf(element)];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    const tag = node.tagName.toLowerCase();
+    const role = writtenRole(node);
+    if (tag === "form" || tag === "input" || tag === "select" || tag === "textarea") return true;
+    if (role !== undefined && FACET_ROLES.has(role)) return true;
+    if (node.hasAttribute("aria-expanded")) return true;
+    pending.push(...childrenOf(node));
+  }
+  return false;
+}
+
+function hasContentLinkOrMedia(element: Element): boolean {
+  const pending: Element[] = Array.from(element.children);
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    const tag = node.tagName.toLowerCase();
+    const role = writtenRole(node);
+    if (tag === "img") return true;
+    if (tag === "a" && node.hasAttribute("href") && (role === undefined || !FACET_ROLES.has(role))) return true;
+    pending.push(...Array.from(node.children));
+  }
+  return false;
 }
 
 function hasPaginationAround(run: readonly Element[], container: Element): boolean {
@@ -204,6 +301,20 @@ function classSignature(element: Element): string | undefined {
   return sorted.length > 0 ? `${element.tagName.toLowerCase()}.${sorted.join(".")}` : undefined;
 }
 
+function isExplicitRecord(element: Element): boolean {
+  const tag = element.tagName.toLowerCase();
+  if (RECORD_CONTAINER_TAGS.has(tag)) return true;
+  const role = writtenRole(element);
+  return role !== undefined && EXPLICIT_RECORD_ROLES.has(role);
+}
+
+function hasExplicitRecordAncestor(element: Element): boolean {
+  for (let current = element.parentElement; current; current = current.parentElement) {
+    if (isExplicitRecord(current)) return true;
+  }
+  return false;
+}
+
 function isDataRecord(element: Element, childrenOf: (el: Element) => readonly Element[]): boolean {
   const tag = element.tagName.toLowerCase();
   const role = writtenRole(element);
@@ -212,6 +323,7 @@ function isDataRecord(element: Element, childrenOf: (el: Element) => readonly El
   let textChars = 0;
   let structures = 0;
   let hasInput = false;
+  let hasContentLink = false;
   let outsideControlChars = 0;
 
   const walk = (el: Element, insideControl: boolean): void => {
@@ -232,12 +344,18 @@ function isDataRecord(element: Element, childrenOf: (el: Element) => readonly El
       if (childTag === "input" || childTag === "select" || childTag === "textarea") hasInput = true;
       if (STRUCTURE_TAGS.has(childTag)) structures += 1;
       const control = insideControl || CONTROL_TAGS.has(childTag) || (childRole !== undefined && CONTROL_ROLES.has(childRole));
+      if (!control && childTag === "a" && childEl.hasAttribute("href")) hasContentLink = true;
       walk(childEl, control);
     }
   };
 
   walk(element, false);
   if (hasInput && structures === 0) return false;
+  // Plain inline metadata rows (e.g. `div.css-cardLine` / `p.css-cardLine` holding only `<span>` text
+  // inside a `<li>` product card) are card properties, never nested list records.
+  if (hasExplicitRecordAncestor(element) && !isExplicitRecord(element) && structures === 0 && !hasContentLink) {
+    return false;
+  }
   return outsideControlChars > 0 && textLeaves >= 2 && textChars >= 12 && (structures > 0 || (tag !== "a" && tag !== "span"));
 }
 

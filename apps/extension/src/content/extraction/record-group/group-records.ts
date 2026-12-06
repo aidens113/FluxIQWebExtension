@@ -51,6 +51,9 @@ const CONTROL_TAGS = new Set(["A", "BUTTON"]);
 const HEADING_OR_CONTROL_ROLES = new Set(["button", "link", "heading"]);
 /** The elements that are a record's columns, never a record (`../infer-list.ts`). */
 const FIELD_CELL_TAGS = new Set(["TD", "TH"]);
+const RECORD_ITEM_TAGS = new Set(["LI", "TR", "ARTICLE"]);
+const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "article"]);
+const RECORD_SUBSTRUCTURE_SELECTOR = "a[href], img, article, li, tr, h1, h2, h3, h4, h5, h6";
 
 const TEXT_NODE = 3;
 
@@ -88,15 +91,31 @@ function hasOwnOrChildContent(element: Element): boolean {
 function groupRecords(item: Element, signatureOf: (element: Element) => string): readonly Element[] | undefined {
   const records = widestRunInside(item, signatureOf);
   if (records === undefined) return undefined;
+  // Inner metadata soup (`<div class="css-cardLine"><span>...</span></div>`) or
+  // rating-star glyphs are card fields, never an inner list of records.
+  if (records.filter(hasRecordSubstructure).length * 2 <= records.length) return undefined;
   const holder = records[0]?.parentElement ?? null;
   // Section wrappers (`<ytd-item-section-renderer> > #contents`) may hold an ad slot or
   // banner beside the card list inside the inner `#contents` wrapper while the section itself
-  // has no outer record fields beyond headings/controls.
+  // has no outer record fields beyond headings/controls. Still inspect any non-record prose
+  // inside `holder` (e.g. a card's subtitle) so a card's detail block is never exempted.
   if (holder !== null && holder !== item && records.length >= MIN_ITEMS_PER_RUN) {
     const covered = records.reduce((total, element) => total + elementCount(element), 0);
-    if (covered * 2 > elementCount(holder) && onlyHeadingAndControlsOutside(item, new Set([holder]))) return records;
+    if (covered * 2 > elementCount(holder)) {
+      const recordPeers = Array.from(holder.children).filter(
+        (child) => !records.includes(child) && (isHeadingOrControl(child) || hasRecordSubstructure(child))
+      );
+      if (onlyHeadingAndControlsOutside(item, new Set([...records, ...recordPeers]))) return records;
+    }
   }
   return onlyHeadingAndControlsOutside(item, new Set(records)) ? records : undefined;
+}
+
+function hasRecordSubstructure(element: Element): boolean {
+  if (RECORD_ITEM_TAGS.has(element.tagName.toUpperCase())) return true;
+  const role = element.getAttribute("role")?.trim().toLowerCase();
+  if (role !== undefined && EXPLICIT_RECORD_ROLES.has(role)) return true;
+  return element.querySelector(RECORD_SUBSTRUCTURE_SELECTOR) !== null;
 }
 
 /** The run of records inside `item` that covers the most of it, or `undefined` when it holds none. */

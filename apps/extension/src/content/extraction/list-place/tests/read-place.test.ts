@@ -144,3 +144,27 @@ test("row-owned Earlier controls and a form's Back/Next do not turn a whole stat
   const body = el("body", {}, [el("main", {}, [list, stepper])]);
   assert.deepEqual(placeOn(body, rows, BASE, { noncontinuing: true }), { kind: "offset", value: 0 });
 });
+
+function hnReadPlace(url: string, moreHref: string) {
+  const rows = Array.from({ length: 3 }, (_, index) => el("tr", { class: "athing" }, [el("td", {}, `${index + 1}.`)]));
+  const more = el("a", { class: "morelink", href: moreHref, rel: "next" }, "More");
+  const body = el("body", {}, [el("table", {}, [el("tbody", {}, [...rows, el("tr", {}, [el("td", {}, [more])])])])]);
+  const stood = page(body);
+  stood.document.URL = url;
+  Object.defineProperty(more, "baseURI", { value: url, configurable: true });
+  try {
+    return readPlace({ item: "tr.athing", run: asElements(rows), listContinues: "next_page", itemsAtStart: asElements(rows), whole: true, firstReturned: undefined });
+  } finally {
+    stood.restore();
+  }
+}
+
+test("Hacker News Page 1 without a query parameter infers page=1 when its next link advances to ?p=2", () => {
+  assert.deepEqual(hnReadPlace("https://news.ycombinator.com/", "news?p=2"), { kind: "page", value: 1 });
+  assert.deepEqual(hnReadPlace("https://news.ycombinator.com/news?p=2", "news?p=3"), { kind: "page", value: 2 });
+  // An invalid explicit ?p=0 on the current URL must not fall back to page=1 even if next points to ?p=2.
+  assert.equal(hnReadPlace("https://news.ycombinator.com/news?p=0", "news?p=2"), undefined);
+  // An omitted ?p= whose next link skips straight to ?p=3 or goes cross-origin is not assumed page=1.
+  assert.equal(hnReadPlace("https://news.ycombinator.com/", "news?p=3"), undefined);
+  assert.equal(hnReadPlace("https://news.ycombinator.com/", "https://other.example/news?p=2"), undefined);
+});

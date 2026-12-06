@@ -2,7 +2,7 @@
 
 const EMOTION_OR_SC_HASH = /^(?:css|sc)-[a-z0-9]{4,}$/iu;
 const STYLED_COMPONENT_PREFIXED = /^([a-z][a-z0-9_-]*?)(?:__|-)sc-[a-z0-9-]+$/iu;
-const PRIMER_COMPONENT_CLASS = /^prc-([a-z][a-z0-9]*)-([a-z][a-z0-9]*)-([a-z0-9]{4,})$/iu;
+const PRIMER_COMPONENT_CLASS = /^prc-([a-z][a-z0-9]*)-([a-z][a-z0-9]*)-([a-z0-9-]{4,})$/iu;
 const CSS_MODULE_TRIPLE = /^(.+?)___[a-z0-9_-]+$/iu;
 const CSS_MODULE_DOUBLE = /^(.+?)__([a-z0-9_-]{4,})$/iu;
 const TRAILING_HASH_TOKEN = /^(.+?)[-_]([a-z0-9]{5,})$/iu;

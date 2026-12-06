@@ -222,3 +222,26 @@ test("saved HN-style tbody list container matches across live front-page story u
   };
   assert.equal(matchEnvironmentNode(rules, staleSavedWithRecordKey, [staleLiveWithRecordKey]).status, "none");
 });
+
+test("Auction [nvjvr] and HN [nvowd] next controls advertise next_page alongside list so Core allows next_page({ list, control })", () => {
+  const view = page([
+    { ref: "0:nk2x4", attributes: { kind: "list", role: "list", tag: "ul", selector: "#results-list" }, actions: ["read_list", "next_page"] },
+    { ref: "0:nvjvr", attributes: { kind: "link", text: "›", accessibleName: "Go to next search page", link: "/sch/i.html?_pgn=2", tag: "a" }, actions: ["click", "next_page"] },
+    { ref: "0:tbody", attributes: { kind: "list", role: "rowgroup", tag: "tbody", selector: "#hnmain tbody" }, actions: ["read_list", "next_page"] },
+    { ref: "0:nvowd", attributes: { kind: "link", text: "More", link: "/news?p=2", tag: "a" }, actions: ["click", "next_page"] }
+  ], { url: "https://news.ycombinator.com/" });
+  assert.deepEqual(checkEnvironmentView(webEnvironment, view), { ok: true });
+  const nodeParams = [...environmentActionNodeParams(webEnvironment.actions.next_page)];
+  assert.deepEqual(nodeParams, ["list", "control"]);
+  const byRef = new Map(view.nodes.map((node) => [node.ref, node]));
+  for (const call of [
+    { list: "0:nk2x4", control: "0:nvjvr" },
+    { list: "0:tbody", control: "0:nvowd" }
+  ]) {
+    for (const param of nodeParams) {
+      const ref = call[param as keyof typeof call];
+      const node = byRef.get(ref);
+      assert.ok(node?.actions?.includes("next_page"), `${param}=${ref} missing next_page offer`);
+    }
+  }
+});

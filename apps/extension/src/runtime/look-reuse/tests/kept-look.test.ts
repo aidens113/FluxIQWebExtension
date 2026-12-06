@@ -139,3 +139,54 @@ test("web-automation read actions preserve a kept look and mutating web-automati
   keptLooks.forget(1, { commandId: "c-1", actionType: "web-automation.click", target: { ref: "0:c" } });
   assert.equal((await keptLooks.look(1, look("c"), false, access(state), capture(state))).reused, false);
 });
+
+test("an unsettled or still-loading snapshot is never kept, and a settled one afterwards is kept", async () => {
+  const unsettledVariants: Array<Partial<BrowserActionResult>> = [
+    { view: { settled: false, nodes: [] } },
+    { snapshot: { evidence: { loading: { documentState: "loading", busy: false, busyRegions: [], indicators: [], pendingNavigation: false } } } as unknown as BrowserActionResult["snapshot"] },
+    { snapshot: { evidence: { loading: { documentState: "complete", busy: true, busyRegions: [], indicators: [{ kind: "spinner" }], pendingNavigation: false } } } as unknown as BrowserActionResult["snapshot"] },
+    { snapshot: { evidence: { loading: { documentState: "complete", busy: false, busyRegions: [], indicators: [], pendingNavigation: true } } } as unknown as BrowserActionResult["snapshot"] }
+  ];
+  for (const variant of unsettledVariants) {
+    keptLooks.forget(undefined);
+    const state = page();
+    const takeUnsettled = async (): Promise<BrowserActionResult> => {
+      state.captures += 1;
+      return {
+        commandId: `u-${state.captures}`,
+        actionType: "web.dom.capture_snapshot",
+        status: "succeeded",
+        validation: { status: "passed" },
+        startedAt: 1,
+        finishedAt: 2,
+        ...variant
+      } as BrowserActionResult;
+    };
+    const first = await keptLooks.look(1, look("u1"), false, access(state), takeUnsettled);
+    const second = await keptLooks.look(1, look("u2"), false, access(state), takeUnsettled);
+    assert.equal(first.reused, false);
+    assert.equal(second.reused, false, "still-loading snapshot must never freeze in keptLooks");
+    assert.equal(state.captures, 2);
+  }
+
+  // Once the page settles, capture is kept and reused normally.
+  keptLooks.forget(undefined);
+  const state = page();
+  const settledCapture = async (): Promise<BrowserActionResult> => {
+    state.captures += 1;
+    return {
+      commandId: `s-${state.captures}`,
+      actionType: "web.dom.capture_snapshot",
+      status: "succeeded",
+      validation: { status: "passed" },
+      view: { settled: true, nodes: [] },
+      snapshot: { evidence: { loading: { documentState: "complete", busy: false, busyRegions: [], indicators: [], pendingNavigation: false } } },
+      startedAt: 1,
+      finishedAt: 2
+    } as unknown as BrowserActionResult;
+  };
+  await keptLooks.look(1, look("s1"), false, access(state), settledCapture);
+  const reused = await keptLooks.look(1, look("s2"), false, access(state), settledCapture);
+  assert.equal(reused.reused, true);
+  assert.equal(state.captures, 1);
+});
