@@ -501,6 +501,7 @@ export class ServerCommandChannel {
         await this.noteDispatch(commandId, tabId, frameId);
       },
       captureEnvironmentView: (tabId) => captureMergedEnvironmentView({ sendToTab, allTabFrames: observedTabFrames }, tabId),
+      onUnsettledView: (tabId) => this.deps.page.noteUnsettledView(tabId),
       // The look takes in every frame (t200), merged exactly as a recorded
       // event's snapshot is, around the top frame's own capture.
       // A search's look asks every child frame for its hidden elements too.

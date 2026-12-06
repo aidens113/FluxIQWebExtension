@@ -15,8 +15,8 @@
 // whether the list arrived (`content/extraction/page-advance/`). A reply lost
 // before any mark pressed nothing, so the step goes out again from the start.
 
-import { webAutomationNextPageAnswerValue } from "@fluxiq-web-extension/domain/client";
-import type { WebAutomationNextPageBy } from "./protocol";
+import { webAutomationNextPageAnswerValue, webAutomationNextPageRequestValue } from "@fluxiq-web-extension/domain/client";
+import type { WebAutomationNextPageBy, WebAutomationNextPageRequest } from "./protocol";
 
 /** The message a page sends with each checkpoint; the worker and the content script must spell it identically. */
 export const EXTRACTION_CHECKPOINT_MESSAGE = "fluxiq.extraction.checkpoint";
@@ -229,6 +229,7 @@ export const PAGE_MOVE_MARK_MESSAGE = "fluxiq.nextPage.mark";
  */
 export type PageMoveMark = {
   by: WebAutomationNextPageBy;
+  request?: WebAutomationNextPageRequest | undefined;
   refusals?: ExtractionCheckpointRefusals | undefined;
   /** How the press was made above humanness 0 (absent at 0), so a document it loaded records it as the press's own did. */
   press?: PageMovePress | undefined;
@@ -266,15 +267,22 @@ export type PageMoveMarkMessage = {
  */
 export function readPageMoveMark(value: unknown): PageMoveMark | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
-  const { by, refusals, press, ...rest } = value as Record<string, unknown>;
+  const { by, request, refusals, press, ...rest } = value as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
   const moved = webAutomationNextPageAnswerValue({ outcome: "moved", by });
   if (moved?.outcome !== "moved") return undefined;
+  const parsedRequest = request === undefined ? undefined : webAutomationNextPageRequestValue(request);
+  if (request !== undefined && parsedRequest === undefined) return undefined;
   const refusalCounts = refusals === undefined ? undefined : refusalCountsValue(refusals);
   if (refusals !== undefined && refusalCounts === undefined) return undefined;
   const pressed = press === undefined ? undefined : pageMovePressValue(press);
   if (press !== undefined && pressed === undefined) return undefined;
-  return { by: moved.by, ...(refusalCounts === undefined ? {} : { refusals: refusalCounts }), ...(pressed === undefined ? {} : { press: pressed }) };
+  return {
+    by: moved.by,
+    ...(parsedRequest === undefined ? {} : { request: parsedRequest }),
+    ...(refusalCounts === undefined ? {} : { refusals: refusalCounts }),
+    ...(pressed === undefined ? {} : { press: pressed })
+  };
 }
 
 /** `value` as a mark's `press`, or `undefined` when it is not exactly one. */

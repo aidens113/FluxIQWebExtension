@@ -274,3 +274,31 @@ test("a reply lost to the press tells the next page loading while the new docume
   assert.deepEqual(record.told, [{ kind: "page_loading", reason: "navigation" }]);
   assert.equal(record.ended.length, 1);
 });
+
+test("cross-document next_page mark forwards derived request onto action.nextPage so the landed last page needs no Document 1 refs", async () => {
+  const refCommand: BrowserActionCommand = {
+    commandId: "c-next-last",
+    actionType: "web-automation.next_page",
+    tabId: TAB_ID,
+    frameId: 0,
+    timeoutMs: 30_000,
+    parameters: { list: "0:10", control: "0:295" }
+  };
+  const derivedRequest = { item: "ul.results > li", pagination: { mode: "next" as const, next: "a[aria-label='Go to next search page']" } };
+  const mark: PageMoveMark = { by: "following", request: derivedRequest };
+  const landedView = { settled: true, context: { url: "https://shop.test/sch?pg=3" }, nodes: [{ ref: "0:1", attributes: { tag: "li" } }] };
+  const stub = installChromeStub([
+    { marks: [{ mark }], outcome: { lost: CHANNEL_CLOSED } },
+    { outcome: { reply: { ...MOVED, commandId: "c-next-last", actionType: "web-automation.next_page", view: landedView } } }
+  ]);
+  try {
+    const result = await sendNextPageAcrossDocuments(refCommand, TAB_ID, { type: "executeAction", action: refCommand }, 0, { send: sendTabMessage, makeReady: async () => undefined });
+    assert.equal(stub.sent.length, 2);
+    const secondAction = stub.sent[1]!["action"] as BrowserActionCommand;
+    assert.deepEqual(secondAction.nextPage, derivedRequest);
+    assert.equal(result.status, "succeeded");
+    assert.deepEqual(result.view, landedView);
+  } finally {
+    uninstall();
+  }
+});

@@ -22,7 +22,8 @@ test("an incomplete field refuses the entire list instead of being swallowed as 
     await assert.rejects(extractList({ item: "p", fields: { description: { kind: "text" } } }, {
       resume: { records: [], pagesRead: 0, scrolls: 0, missingFields: [], itemsSeen: 0 }
     }), (error: unknown) => {
-      assert.equal((error as { failure: { code: string } }).failure.code, "web.validation.output_not_observed");
+      assert.equal((error as { failure: { code: string; retryable: boolean } }).failure.code, "web.validation.text_incomplete");
+      assert.equal((error as { failure: { code: string; retryable: boolean } }).failure.retryable, false);
       assert.match((error as Error).message, /incomplete_text/u);
       return true;
     });
@@ -51,7 +52,8 @@ async function readComments(longIsNew: boolean, where: WebAutomationExtractListR
 }
 
 function refusedIncomplete(error: unknown): boolean {
-  assert.equal((error as { failure: { code: string } }).failure.code, "web.validation.output_not_observed");
+  assert.equal((error as { failure: { code: string; retryable: boolean } }).failure.code, "web.validation.text_incomplete");
+  assert.equal((error as { failure: { code: string; retryable: boolean } }).failure.retryable, false);
   assert.match((error as Error).message, /incomplete_text/u);
   return true;
 }

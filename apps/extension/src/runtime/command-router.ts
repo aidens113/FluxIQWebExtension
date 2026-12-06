@@ -32,6 +32,8 @@ export type ExtensionRuntimeCommandRouterOptions = {
   noteDispatch?(commandId: string, tabId: number, frameId: number): Promise<void>;
   /** Captures a fresh merged `EnvironmentView` across all frames of `tabId`. */
   captureEnvironmentView?(tabId: number): Promise<EnvironmentView | undefined>;
+  /** Schedules a settled follow-up `web-automation.view` push after an action returns `settled: false`. */
+  onUnsettledView?(tabId: number, view: EnvironmentView): void;
 };
 
 export class ExtensionRuntimeCommandRouter {
@@ -72,6 +74,9 @@ export class ExtensionRuntimeCommandRouter {
     try {
       const { result, tabId, frameId } = await runBrowserActionCommand(request);
       await this.options.sendActionResult(result, tabId, frameId);
+      if (tabId !== undefined && result.view?.settled === false) {
+        this.options.onUnsettledView?.(tabId, result.view);
+      }
     } catch (error) {
       // FluxIQ's own page, refused by the gate or by the document itself, anywhere in the run: a refusal, not a fault.
       if (error instanceof OwnPageRefusal) await this.options.sendActionResult(ownPageRefusedResult(action, Date.now(), "a tab FluxIQ may automate", error));

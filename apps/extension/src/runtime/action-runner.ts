@@ -84,6 +84,8 @@ export type BrowserActionRunRequest = {
   progress?: ActionProgressPort | undefined;
   /** Captures a fresh merged `EnvironmentView` across frames for `web-automation.*` worker and child-frame actions. */
   captureEnvironmentView?: ((tabId: number) => Promise<EnvironmentView | undefined>) | undefined;
+  /** Called when an action result ships an unsettled (`settled: false`) `EnvironmentView` so the background worker can push a settled follow-up. */
+  onUnsettledView?: ((tabId: number, view: EnvironmentView) => void) | undefined;
 };
 
 export type BrowserActionRunResult = {
@@ -102,6 +104,14 @@ const LANDED_TAB_ACCESS: LandedTabAccess = { send: sendToTab, settle: waitForTab
 const LOOK_REUSE_ACCESS: LookReuseAccess = { frames: allTabFrames, send: (tabId, message, frameId) => sendToTab(tabId, message, frameId), epoch: (tabId) => tabNavigationEpochs.of(tabId) };
 
 export async function runBrowserActionCommand(request: BrowserActionRunRequest): Promise<BrowserActionRunResult> {
+  const runResult = await executeBrowserActionCommand(request);
+  if (runResult.tabId !== undefined && runResult.result.view?.settled === false) {
+    request.onUnsettledView?.(runResult.tabId, runResult.result.view);
+  }
+  return runResult;
+}
+
+async function executeBrowserActionCommand(request: BrowserActionRunRequest): Promise<BrowserActionRunResult> {
   let action = request.action;
 
   // Tab and download act on the browser, not on a document. They run before any

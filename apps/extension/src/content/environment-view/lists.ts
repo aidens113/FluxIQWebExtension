@@ -14,6 +14,8 @@ const FACET_ROLES = new Set(["checkbox", "radio", "switch", "search", "searchbox
 const TABLE_SECTIONS = new Set(["thead", "tbody", "tfoot"]);
 const INACTIVE_TEXT_TAGS = new Set(["script", "style", "noscript", "template"]);
 const FRAMEWORK_WRAPPER_CLASSES = new Set(["style-scope", "ng-star-inserted", "ng-scope", "ng-binding", "ember-view"]);
+const EXPLICIT_LIST_CONTAINER_TAGS = new Set(["ul", "ol", "dl", "table", "tbody"]);
+const EXPLICIT_LIST_CONTAINER_ROLES = new Set(["list", "feed", "grid", "listbox"]);
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
@@ -94,6 +96,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
   };
 
   visit(root, false);
+  suppressWrapperLists(lists, records, listRuns);
   const paginationCache = createPaginationScanCache();
   for (const [container, members] of listRuns) {
     const { paginated, controls } = analyzeListPagination(members, container, paginationCache);
@@ -219,6 +222,7 @@ function appendNonContiguousRuns(
   records: Set<Element>,
   listRuns: Map<Element, readonly Element[]>
 ): void {
+  const insideCard = hasDetectedRecordAncestor(parent, records) && !isExplicitListContainer(parent);
   type Cluster = { anchorIdx: number; members: Element[] };
   const clusters: Cluster[] = [];
   const bySignature = new Map<string, Cluster>();
@@ -232,7 +236,7 @@ function appendNonContiguousRuns(
     const tagRole = classes.length > 0 ? `${node.tagName}\0${writtenRole(node) ?? ""}` : undefined;
 
     let match = bySignature.get(sig);
-    if (!match && tagRole !== undefined) {
+    if (!match && tagRole !== undefined && !insideCard) {
       const bucket = byTagRole.get(tagRole);
       if (bucket) {
         match = bucket.find((cluster) => compatibleSignificantClass(children[cluster.anchorIdx]!, node, cache));
@@ -270,12 +274,91 @@ function appendNonContiguousRuns(
 function significantClasses(element: Element, cache: ListAnalysisCache): readonly string[] {
   const cached = cache.sigClasses.get(element);
   if (cached !== undefined) return cached;
+  const hostTags = ancestorCustomTagSet(element);
   const filtered: string[] = [];
   for (const name of element.classList) {
-    if (name && !FRAMEWORK_WRAPPER_CLASSES.has(name)) filtered.push(name);
+    if (!name || FRAMEWORK_WRAPPER_CLASSES.has(name)) continue;
+    if (name.includes("-") && hostTags.has(name.toLowerCase())) continue;
+    filtered.push(name);
   }
   cache.sigClasses.set(element, filtered);
   return filtered;
+}
+
+function ancestorCustomTagSet(element: Element): ReadonlySet<string> {
+  const tags = new Set<string>();
+  for (let current: Element | null = element; current; current = current.parentElement) {
+    const tag = current.tagName.toLowerCase();
+    if (tag.includes("-")) tags.add(tag);
+  }
+  return tags;
+}
+
+function isExplicitListContainer(element: Element): boolean {
+  const tag = element.tagName.toLowerCase();
+  if (EXPLICIT_LIST_CONTAINER_TAGS.has(tag)) return true;
+  const role = writtenRole(element);
+  return role !== undefined && EXPLICIT_LIST_CONTAINER_ROLES.has(role);
+}
+
+function hasDetectedRecordAncestor(element: Element, records: ReadonlySet<Element>): boolean {
+  for (let current = element.parentElement; current; current = current.parentElement) {
+    if (records.has(current)) return true;
+  }
+  return false;
+}
+
+function suppressWrapperLists(
+  lists: Set<Element>,
+  records: Set<Element>,
+  listRuns: Map<Element, readonly Element[]>
+): void {
+  const suppressed = new Set<Element>();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [outer, outerMembers] of listRuns) {
+      if (suppressed.has(outer)) continue;
+      const outerTag = outer.tagName.toLowerCase();
+      if (outerTag === "table" || outerTag === "tbody") continue;
+      const descendants = [...listRuns.entries()].filter(
+        ([inner]) => inner !== outer && !suppressed.has(inner) && outer.contains(inner)
+      );
+      if (descendants.length === 0) continue;
+      let wrappedMembers = 0;
+      let largestInnerSize = 0;
+      for (const member of outerMembers) {
+        const innerInsideMember = descendants.filter(([inner]) => member.contains(inner));
+        if (innerInsideMember.length > 0) {
+          wrappedMembers += 1;
+          for (const [, innerMembers] of innerInsideMember) {
+            if (innerMembers.length > largestInnerSize) largestInnerSize = innerMembers.length;
+          }
+        }
+      }
+      if (wrappedMembers === 0) continue;
+      const explicitList = isExplicitListContainer(outer);
+      const dominatesWrapper = !explicitList
+        && largestInnerSize > outerMembers.length
+        && (wrappedMembers * 2 >= outerMembers.length || largestInnerSize >= outerMembers.length * 3);
+      if (dominatesWrapper) {
+        suppressed.add(outer);
+        changed = true;
+      }
+    }
+  }
+  if (suppressed.size === 0) return;
+  for (const outer of suppressed) {
+    lists.delete(outer);
+    listRuns.delete(outer);
+  }
+  const survivingMembers = new Set<Element>();
+  for (const members of listRuns.values()) {
+    for (const member of members) survivingMembers.add(member);
+  }
+  for (const rec of [...records]) {
+    if (!survivingMembers.has(rec)) records.delete(rec);
+  }
 }
 
 function significantClassSet(element: Element, cache: ListAnalysisCache): ReadonlySet<string> {

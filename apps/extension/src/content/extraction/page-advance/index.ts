@@ -8,7 +8,7 @@
 // which keeps its exports for the read until the read stops paging (S7).
 
 export { movePage } from "./move-page";
-export { pageMoveFor } from "./continued-move";
+export { hasResumedPageMove, pageMoveFor } from "./continued-move";
 export { loaderSettlement } from "./loader-progress";
 export { PageMovePersonCheck } from "./person-check";
 export type { PageMove, PageMoveOptions, PageMoveOutcome } from "./move-outcome";

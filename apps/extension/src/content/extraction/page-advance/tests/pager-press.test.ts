@@ -111,7 +111,14 @@ test("across documents: the marks a pressing document sends carry its press once
       const move = pageMoveFor({ token: "token.one" });
       const answer = await move({ item: STORE_ITEM }, { timeoutMs: 20_000, press: loggingPress(log) });
       assert.equal(answer.outcome, "moved");
-      assert.deepEqual(sent, [{ by: "next" }, { by: "next", press: { aimed: true, misclick: { x: 3, y: 4 } } }], "the worker keeps the last mark, which carries the aim");
+      assert.deepEqual(
+        sent,
+        [
+          { by: "next", request: { item: STORE_ITEM } },
+          { by: "next", request: { item: STORE_ITEM }, press: { aimed: true, misclick: { x: 3, y: 4 } } }
+        ],
+        "the worker keeps the last mark, which carries the aim"
+      );
     });
   } finally {
     shown.restore();
@@ -147,7 +154,7 @@ test("across documents: a refused landing's reload mark keeps the press its mark
     await withMarkStub(async (sent) => {
       const move = pageMoveFor({ token: "token.one", resume: { by: "next", press: { aimed: true, misclick: { x: 3, y: 4 } } } });
       await move({ item: STORE_ITEM }, { timeoutMs: 60_000, press: loggingPress([]), host: host(503) });
-      assert.deepEqual(sent, [{ by: "next", refusals: { retries: 1, rateLimits: 0 }, press: { aimed: true, misclick: { x: 3, y: 4 } } }]);
+      assert.deepEqual(sent, [{ by: "next", refusals: { retries: 1, rateLimits: 0 }, request: { item: STORE_ITEM }, press: { aimed: true, misclick: { x: 3, y: 4 } } }]);
     });
   } finally {
     shown.restore();

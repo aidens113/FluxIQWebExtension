@@ -9,8 +9,9 @@ test("positive in-field expansion controls refuse partial text with generic repa
   for (const caption of ["See more", "Read more", "Show more text", "View full description"]) {
     const field = dom.el("p", {}, "A partial description… ", dom.el("div", { role: "button" }, caption));
     assert.throws(() => assertTextDisclosed(field, "description"), (error: unknown) => {
-      const failure = (error as { failure: { code: string; actual: string } }).failure;
-      assert.equal(failure.code, "web.validation.output_not_observed");
+      const failure = (error as { failure: { code: string; retryable: boolean; actual: string } }).failure;
+      assert.equal(failure.code, "web.validation.text_incomplete");
+      assert.equal(failure.retryable, false);
       assert.match(failure.actual, /^incomplete_text: field description contains unexpanded text/u);
       // The read presses a kept row's own control by default (t752 C2), so a refusal
       // means that press could not open it: the repair is narrowing the read, never
@@ -58,8 +59,9 @@ test("incomplete_text refusal includes accessible disclosure control target and 
 
   for (const explicitActions of [false, true]) {
     assert.throws(() => assertTextDisclosed(body2, "body", explicitActions), (error: unknown) => {
-      const failure = (error as { failure: { code: string; actual: string } }).failure;
-      assert.equal(failure.code, "web.validation.output_not_observed");
+      const failure = (error as { failure: { code: string; retryable: boolean; actual: string } }).failure;
+      assert.equal(failure.code, "web.validation.text_incomplete");
+      assert.equal(failure.retryable, false);
       assert.match(failure.actual, /button "See more" in item #2 \("Hannah Okafor"\)/u);
       assert.doesNotMatch(failure.actual, /Partial description/u);
       if (explicitActions) {

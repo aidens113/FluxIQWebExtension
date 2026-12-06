@@ -191,3 +191,82 @@ test("own panel tab having Chrome focus still captures and sends settled web-aut
   await page.sendBrowserState();
   assert.deepEqual(capturedFor, [12, 12]);
 });
+
+test("noteUnsettledView pushes a settled follow-up web-automation.view on tabs.onUpdated complete even while another tab is active", async (t) => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  const wikiUrl = "https://en.wikipedia.org/wiki/Apollo_11";
+  const otherTab: TabDescriptor = { tabId: 99, url: "https://other.test/", active: true, status: "complete" };
+  let wikiView = { settled: false, context: { url: wikiUrl, loading: "loading" }, nodes: [{ ref: "0:h1", attributes: { tag: "h1", text: "Apollo 11" } }] };
+  const deps: ActivePageDeps = {
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "idle",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => otherTab,
+    allTabs: async () => [otherTab, { tabId: 12, url: wikiUrl, active: false, status: "loading" }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async (tabId) => (tabId === 12 ? wikiView : { settled: true, context: { url: "https://other.test/" }, nodes: [] }),
+    settledViewPollMs: 50,
+    settledViewQuietMs: 50
+  };
+  const page = new ActivePage(deps);
+  t.after(() => page.dispose());
+
+  page.noteUnsettledView(12);
+  wikiView = { settled: true, context: { url: wikiUrl, loading: "" }, nodes: [{ ref: "0:h1", attributes: { tag: "h1", text: "Apollo 11" } }] };
+  await page.handleTabUpdate(tab({ id: 12, active: false, url: wikiUrl, status: "complete" }));
+
+  const settledViews = sent
+    .filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view")
+    .map((m) => (m.payload.state as Record<string, unknown> | undefined)?.view as { settled?: boolean; context?: { url?: string } } | undefined)
+    .filter((v) => v?.context?.url === wikiUrl && v?.settled === true);
+  assert.equal(settledViews.length, 1);
+});
+
+test("noteUnsettledView promotes and pushes a quiet painted DOM when subresources keep readyState loading", async (t) => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  const wikiUrl = "https://en.wikipedia.org/wiki/Moon";
+  const paintedView = {
+    settled: false,
+    context: { url: wikiUrl, title: "Moon - Wikipedia", loading: "loading" },
+    nodes: [{ ref: "0:n1", attributes: { tag: "h1", text: "Moon" } }]
+  };
+  const deps: ActivePageDeps = {
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "idle",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => undefined,
+    allTabs: async () => [{ tabId: 15, url: wikiUrl, active: true, status: "loading" }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async () => paintedView,
+    settledViewPollMs: 5,
+    settledViewQuietMs: 10
+  };
+  const page = new ActivePage(deps);
+  t.after(() => page.dispose());
+
+  page.noteUnsettledView(15);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  const viewUpdates = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
+  assert.equal(viewUpdates.length, 1);
+  const pushedView = (viewUpdates[0]!.payload.state as Record<string, unknown>).view as { settled: boolean; context?: Record<string, string> };
+  assert.equal(pushedView.settled, true);
+  assert.equal(pushedView.context?.loading, undefined);
+  assert.equal(pushedView.context?.title, "Moon - Wikipedia");
+});

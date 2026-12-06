@@ -551,7 +551,7 @@ type FieldName = { selector: string; label: string };
 type ElementName = FieldName & { path: boolean };
 
 /** How deep inside an item a field may sit. Past this the path is longer than it is worth reading. */
-const MAX_PATH_STEPS = 8;
+const MAX_PATH_STEPS = 12;
 
 /**
  * A selector that finds exactly this element inside the item: its test id, its
