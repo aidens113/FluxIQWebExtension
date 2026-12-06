@@ -22,6 +22,7 @@ const EXTRACTION_HANDLE = new RegExp(WEB_LLM_EXTRACTION_HANDLE_PATTERN, "u");
 const ELEMENT_SLOTS = ["selector", "target", "element"];
 const KEPT_ELEMENT_SLOT = "target";
 const EXTRACTION_SLOT = "extractList";
+const EXTRACT_READ_SHORTHAND_MODES = new Set(["text", "value", "html"]);
 
 /**
  * The call's parameters with every bare handle put into the shape the resolver
@@ -34,6 +35,8 @@ const EXTRACTION_SLOT = "extractList";
  */
 export function webNodeWithHandleShape(parameters: JsonObject): JsonObject {
   const out: JsonObject = { ...parameters };
+  if (out.ensureState === null) delete out.ensureState;
+  if (typeof out.extract === "string" && EXTRACT_READ_SHORTHAND_MODES.has(out.extract)) out.extract = { mode: out.extract };
   const extraction = out[EXTRACTION_SLOT];
   if (typeof extraction === "string" && EXTRACTION_HANDLE.test(extraction)) out[EXTRACTION_SLOT] = { handle: extraction };
   for (const slot of ELEMENT_SLOTS) {
