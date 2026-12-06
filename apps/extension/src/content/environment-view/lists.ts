@@ -1,9 +1,11 @@
+import { detectPagination } from "../extraction";
 import { textOutsideSensitiveControls } from "../sensitive-text";
 import { writtenRole } from "./roles";
 
-const NAV_ROLES = new Set(["navigation", "toolbar", "menu", "menubar", "tablist"]);
+const NAV_ROLES = new Set(["navigation", "toolbar", "menu", "menubar", "tablist", "banner", "search"]);
 const NAV_TAGS = new Set(["nav", "header", "footer"]);
 const CONTROL_TAGS = new Set(["button", "input", "select", "option", "textarea", "label"]);
+const CONTROL_LIST_HOST_TAGS = new Set(["a", ...CONTROL_TAGS]);
 const CONTROL_ROLES = new Set(["button", "combobox", "checkbox", "radio", "switch", "textbox", "slider", "spinbutton"]);
 const STRUCTURE_TAGS = new Set(["article", "h1", "h2", "h3", "h4", "h5", "h6", "p", "img", "td"]);
 const RECORD_CONTAINER_TAGS = new Set(["li", "tr", "article"]);
@@ -16,6 +18,7 @@ export type ListAnalysis = {
   readonly lists: ReadonlySet<Element>;
   readonly records: ReadonlySet<Element>;
   readonly tableColumns: ReadonlyMap<Element, string>;
+  readonly paginatedLists: ReadonlySet<Element>;
 };
 
 /** Detects repeating data lists/records and table column headers for one DOM capture. */
@@ -23,25 +26,31 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
   const lists = new Set<Element>();
   const records = new Set<Element>();
   const tableColumns = new Map<Element, string>();
-  if (!root) return { lists, records, tableColumns };
+  const paginatedLists = new Set<Element>();
+  const listRuns = new Map<Element, readonly Element[]>();
+  if (!root) return { lists, records, tableColumns, paginatedLists };
 
   const visit = (parent: Element, inNav: boolean): void => {
     const tag = parent.tagName.toLowerCase();
     const role = writtenRole(parent);
     const blocked = inNav || NAV_TAGS.has(tag) || (role !== undefined && NAV_ROLES.has(role));
+    const isControlHost = CONTROL_LIST_HOST_TAGS.has(tag) || (role !== undefined && CONTROL_ROLES.has(role));
     const children = childrenOf(parent);
 
     if (tag === "table") collectTableColumns(parent, childrenOf, tableColumns);
 
-    if (!blocked && children.length >= 3) {
-      detectSiblingRuns(parent, children, childrenOf, lists, records);
+    if (!blocked && !isControlHost && children.length >= 3) {
+      detectSiblingRuns(parent, children, childrenOf, lists, records, listRuns);
     }
 
     for (const child of children) visit(child, blocked);
   };
 
   visit(root, false);
-  return { lists, records, tableColumns };
+  for (const [container, members] of listRuns) {
+    if (hasPaginationAround(members, container)) paginatedLists.add(container);
+  }
+  return { lists, records, tableColumns, paginatedLists };
 }
 
 /** True when `element` should emit a record container node (F2) wrapping multiple parts. */
@@ -65,7 +74,8 @@ function detectSiblingRuns(
   children: readonly Element[],
   childrenOf: (el: Element) => readonly Element[],
   lists: Set<Element>,
-  records: Set<Element>
+  records: Set<Element>,
+  listRuns: Map<Element, readonly Element[]>
 ): void {
   const signatures = children.map((node) => shapeSignature(node, childrenOf, 0));
   const classSigs = children.map((node) => classSignature(node));
@@ -78,6 +88,7 @@ function detectSiblingRuns(
       if (start + width > children.length) continue;
       if (!recordFlags.slice(start, start + width).some(Boolean)) continue;
       let count = 1;
+      let shapeMatchesAll = true;
       while (start + (count + 1) * width <= children.length) {
         let matches = true;
         for (let offset = 0; offset < width; offset += 1) {
@@ -89,9 +100,23 @@ function detectSiblingRuns(
             matches = false;
             break;
           }
+          if (!sameShape) {
+            shapeMatchesAll = false;
+            if (isChromeOrControlSlot(children[left]!, childrenOf) || isChromeOrControlSlot(children[right]!, childrenOf)) {
+              matches = false;
+              break;
+            }
+          }
         }
         if (!matches) break;
         count += 1;
+      }
+      if (!shapeMatchesAll) {
+        let recordMembers = 0;
+        for (let index = start; index < start + count * width; index += 1) {
+          if (recordFlags[index]) recordMembers += 1;
+        }
+        if (recordMembers * 2 < count * width) continue;
       }
       const threshold = width === 1 && isStructuredRun(children, start, count, childrenOf) ? 3 : 6;
       if (count >= threshold && (!best || count * width > best.count * best.width)) {
@@ -105,13 +130,40 @@ function detectSiblingRuns(
     }
 
     lists.add(parent);
+    const runMembers: Element[] = [];
     const runEnd = best.start + best.width * best.count;
     for (let index = best.start; index < runEnd; index += 1) {
       const member = children[index];
-      if (member) records.add(member);
+      if (member) {
+        records.add(member);
+        runMembers.push(member);
+      }
+    }
+    if (!listRuns.has(parent) || runMembers.length > (listRuns.get(parent)?.length ?? 0)) {
+      listRuns.set(parent, runMembers);
     }
     start = runEnd;
   }
+}
+
+function isChromeOrControlSlot(element: Element, childrenOf: (el: Element) => readonly Element[]): boolean {
+  const tag = element.tagName.toLowerCase();
+  const role = writtenRole(element);
+  if (CONTROL_TAGS.has(tag) || tag === "form" || (role !== undefined && (CONTROL_ROLES.has(role) || NAV_ROLES.has(role)))) {
+    return true;
+  }
+  const children = childrenOf(element);
+  return children.some((child) => {
+    const childTag = child.tagName.toLowerCase();
+    const childRole = writtenRole(child);
+    return childTag === "input" || childTag === "form" || childRole === "search" || childRole === "searchbox";
+  }) && !isDataRecord(element, childrenOf);
+}
+
+function hasPaginationAround(run: readonly Element[], container: Element): boolean {
+  if (run.length === 0) return false;
+  if (typeof (container as { querySelectorAll?: unknown }).querySelectorAll !== "function") return false;
+  return detectPagination(run, container) !== undefined;
 }
 
 function isStructuredRun(

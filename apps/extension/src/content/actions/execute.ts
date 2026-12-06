@@ -160,7 +160,10 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
   // A page that moved its address in place since the last action is let finish
   // its redraw first (task speed S10, `action-runtime/page-work/`): the wait the
   // worker made before, now made here, before the action's own clock starts.
-  await addressSettled();
+  const verb = contentVerbName(action.actionType);
+  if (verb !== "wait_for_text" && verb !== "wait_for_selector") {
+    await addressSettled();
+  }
   const startedAt = Date.now();
   // What the document says of its own navigation while the action runs, for the
   // worker's landing check (task speed S10, `action-runtime/navigation-watch.ts`).

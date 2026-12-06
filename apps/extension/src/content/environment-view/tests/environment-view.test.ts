@@ -362,3 +362,101 @@ test("HN-style list container omits volatile recordKey/accessibleName and classi
     assert.notEqual(list2.attributes.selector, selector1);
   });
 });
+
+test("YouTube masthead role=banner and a#thumbnail are not flagged as lists, while Auction pagination advertises next_page", () => {
+  const doc = createTestDocument("https://shop.test/search", "Search");
+  const mastheadContainer = doc.el("div", { id: "container", class: "style-scope ytd-masthead" }, [
+    doc.el("div", { id: "start", class: "style-scope ytd-masthead" }, [doc.el("a", { href: "/" }, ["Home"]), doc.el("span", {}, ["YouTube Navigation"])]),
+    doc.el("div", { id: "center", class: "style-scope ytd-masthead" }, [doc.el("input", { type: "search", placeholder: "Search" }, [])]),
+    doc.el("div", { id: "end", class: "style-scope ytd-masthead" }, [doc.el("button", { type: "button" }, ["Sign in"])])
+  ]);
+  const masthead = doc.el("ytd-masthead", { id: "masthead", role: "banner" }, [mastheadContainer]);
+
+  const thumbLink = doc.el("a", { id: "thumbnail", href: "/watch?v=1" }, [
+    doc.el("img", { alt: "Video thumbnail cover", src: "thumb.jpg" }, []),
+    doc.el("div", { class: "badge" }, ["12:34"]),
+    doc.el("div", { class: "badge" }, ["4K"]),
+    doc.el("div", { class: "badge" }, ["CC"])
+  ]);
+
+  const items = Array.from({ length: 4 }, (_, index) =>
+    doc.el("li", { class: "s-card" }, [
+      doc.el("a", { href: `/itm/${index + 1}` }, [`Item Title Long ${index + 1}`]),
+      doc.el("span", {}, [`$${10 + index}.00`])
+    ])
+  );
+  const river = doc.el("ul", { id: "srp-river-results" }, items);
+  const pager = doc.el("nav", { "aria-label": "Results pagination" }, [
+    doc.el("a", { href: "?_pgn=2", "aria-label": "Go to next search page" }, ["›"])
+  ]);
+  doc.body.appendChild(masthead);
+  doc.body.appendChild(doc.el("main", {}, [thumbLink, river, pager]));
+
+  withTestDom(doc, () => {
+    const view = captureEnvironmentView();
+    const listNodes = findAll(view.nodes, (n) => (n.actions ?? []).includes("read_list"));
+    assert.equal(listNodes.length, 1);
+    assert.equal(listNodes[0]!.attributes.elementId, "srp-river-results");
+    assert.ok(listNodes[0]!.actions?.includes("next_page"), JSON.stringify(listNodes[0]!.actions));
+  });
+});
+
+test("Bigbox div grid gets role=list and non-volatile structural label disambiguators distinct from child cards and sibling section rails", () => {
+  const makeCard = (doc: ReturnType<typeof createTestDocument>, idx: number) =>
+    doc.el("div", { class: "css-card" }, [
+      doc.el("a", { href: `/p/${idx}` }, [`Bigbox Product ${idx}`]),
+      doc.el("span", {}, [`$${20 + idx}.00`])
+    ]);
+
+  // Case A: div search grid (`main > div > section > div:nth-of-type(3)`) vs child div card.
+  const gridDoc = createTestDocument("https://bigbox.test/s?q=laptop", "Search");
+  const grid = gridDoc.el("div", { class: "css-1u1q07w" }, [makeCard(gridDoc, 1), makeCard(gridDoc, 2), makeCard(gridDoc, 3)]);
+  gridDoc.body.appendChild(
+    gridDoc.el("main", {}, [
+      gridDoc.el("div", {}, [
+        gridDoc.el("section", {}, [
+          gridDoc.el("div", {}, ["Breadcrumb"]),
+          gridDoc.el("div", {}, ["Filters"]),
+          grid
+        ])
+      ])
+    ])
+  );
+  withTestDom(gridDoc, () => {
+    const view = captureEnvironmentView();
+    const gridNode = findAll(view.nodes, (n) => (n.actions ?? []).includes("read_list"))[0]!;
+    assert.equal(gridNode.attributes.role, "list");
+    assert.equal(typeof gridNode.attributes.label, "string");
+    assert.doesNotMatch(String(gridNode.attributes.label), /Bigbox Product/u);
+    assert.ok(String(gridNode.attributes.label).includes("section1div3"));
+  });
+
+  // Case B: homepage two <ul role="list" class="css-1ysgock"> rails in section[2] vs section[3] without headings.
+  const railDoc = createTestDocument("https://bigbox.test/", "Home");
+  const makeRail = (prefix: string) =>
+    railDoc.el("ul", { role: "list", class: "css-1ysgock" }, [
+      railDoc.el("li", {}, [railDoc.el("a", { href: `/${prefix}/1` }, [`${prefix} First Deal`]), railDoc.el("span", {}, ["$10"])]),
+      railDoc.el("li", {}, [railDoc.el("a", { href: `/${prefix}/2` }, [`${prefix} Second Deal`]), railDoc.el("span", {}, ["$12"])]),
+      railDoc.el("li", {}, [railDoc.el("a", { href: `/${prefix}/3` }, [`${prefix} Third Deal`]), railDoc.el("span", {}, ["$14"])])
+    ]);
+  railDoc.body.appendChild(
+    railDoc.el("main", {}, [
+      railDoc.el("div", {}, [
+        railDoc.el("section", {}, ["Hero"]),
+        railDoc.el("section", {}, [makeRail("top")]),
+        railDoc.el("section", {}, [makeRail("flash")])
+      ])
+    ])
+  );
+  withTestDom(railDoc, () => {
+    const view = captureEnvironmentView();
+    const rails = findAll(view.nodes, (n) => (n.actions ?? []).includes("read_list"));
+    assert.equal(rails.length, 2);
+    assert.notEqual(rails[0]!.attributes.label, rails[1]!.attributes.label);
+    assert.ok(String(rails[0]!.attributes.label).includes("section2ul1"));
+    assert.ok(String(rails[1]!.attributes.label).includes("section3ul1"));
+    for (const rail of rails) {
+      assert.doesNotMatch(String(rail.attributes.label), /First Deal|Second Deal/u);
+    }
+  });
+});

@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { WEB_AUTOMATION_INPUT_IDS } from "@fluxiq-web-extension/domain/client";
 import type { ActivityEntry, ConnectionState, RecordingState, TabDescriptor } from "../../../shared/protocol";
 import { ActivePage, type ActivePageDeps } from "../active-page";
 import type { KnownActiveTab } from "../tab-recorder";
@@ -150,4 +151,43 @@ test("a finished action's tab and URL replace the last tab event, and a missing 
   h.page.noteActionResult(undefined, "");
   assert.equal(h.page.tabId(), 3);
   assert.equal(h.page.url(), "https://shop.test/done");
+});
+
+test("own panel tab having Chrome focus still captures and sends settled web-automation.view for the background automation tab", async () => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  const wikiUrl = "https://en.wikipedia.org/wiki/Apollo_11";
+  const panelTab: TabDescriptor = { tabId: 99, url: "http://127.0.0.1:3000/projects/p1", active: true };
+  const wikiTab: TabDescriptor = { tabId: 12, url: wikiUrl, active: false, status: "complete" };
+  const capturedFor: number[] = [];
+  const deps: ActivePageDeps = {
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "idle",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => panelTab,
+    allTabs: async () => [wikiTab],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async (tabId) => {
+      capturedFor.push(tabId);
+      return { settled: true, context: { url: wikiUrl }, nodes: [] };
+    }
+  };
+  const page = new ActivePage(deps);
+  await page.handleTabUpdate(tab({ id: 12, active: false, url: wikiUrl, status: "complete" }));
+  assert.deepEqual(capturedFor, [12]);
+  const viewUpdates = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
+  assert.equal(viewUpdates.length, 1);
+  const stateUpdates = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === WEB_AUTOMATION_INPUT_IDS.browserState);
+  assert.equal(stateUpdates.length, 2);
+  assert.equal(stateUpdates[1]!.payload.activeContextId, undefined);
+
+  await page.sendBrowserState();
+  assert.deepEqual(capturedFor, [12, 12]);
 });

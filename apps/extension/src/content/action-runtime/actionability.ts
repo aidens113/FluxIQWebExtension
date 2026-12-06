@@ -65,7 +65,6 @@
 // one of these leaves the gate's own point, the centre, in use. At humanness 0
 // nothing here is called.
 
-import { describeElementAsEnvironmentNode } from "../environment-view";
 import { deepElementFromPoint } from "../selector";
 import { composedClosest, composedContains } from "../shadow-dom";
 import { coveringLayerSentence, overlaysAt, probePoints } from "./interference";
@@ -130,23 +129,9 @@ export function checkActionability(element: Element): ActionabilityReport {
 
   if (!hit) return reject("covered", `nothing is painted at ${describePoint(centre)}`, centre);
   // What covers the target, said so the reader can deal with it: the layer the
-  // hit landed in, its ref, and the controls on it (`interference/covering-layer.ts`).
-  const hitRef = elementRefIfDescribable(hit);
-  const covered = `the point ${describePoint(centre)} landed on ${elementLabel(hit)}${hitRef ? ` (ref ${hitRef})` : ""}, which covers the target`;
+  // hit landed in and the controls on it (`interference/covering-layer.ts`), never leaking internal client refs.
+  const covered = `the point ${describePoint(centre)} landed on ${elementLabel(hit)}, which covers the target`;
   return reject("covered", layer ? `${covered}; ${layer}` : covered, centre);
-}
-
-function elementRefIfDescribable(element: Element): string | undefined {
-  const doc = (element as { ownerDocument?: { querySelectorAll?: unknown; body?: unknown } }).ownerDocument;
-  if (
-    typeof (element as { getAttributeNames?: unknown }).getAttributeNames !== "function"
-    || typeof (element as { children?: unknown }).children !== "object"
-    || typeof doc?.querySelectorAll !== "function"
-    || doc.body == null
-  ) {
-    return undefined;
-  }
-  return describeElementAsEnvironmentNode(element).ref;
 }
 
 /**

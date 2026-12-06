@@ -212,3 +212,44 @@ test("scoring invariants hold across the fixtures: exact scores 1.0, renumbered 
   const wantedScore = scoreEnvironmentNode(rules, nodeOf("saved", renumbered.saved), renumbered.candidates[1]!);
   assert.ok(wantedScore.normalizedScore > decoyScore.normalizedScore, `wanted (${wantedScore.normalizedScore}) must beat decoy (${decoyScore.normalizedScore})`);
 });
+
+test("Core matchEnvironmentNode resolves Bigbox div grid vs child div card and peer section ul rails without target_ambiguous", () => {
+  const gridSaved = nodeOf("main.s4", {
+    tag: "div",
+    role: "list",
+    label: "main1div1section1div3 section1div3 section1 div3",
+    selector: "main > div > section > div:nth-of-type(3)",
+    xpath: "/html[1]/body[1]/div[1]/main[1]/div[1]/section[1]/div[3]",
+    classNames: ["css-1u1q07w"]
+  });
+  const childCard = nodeOf("0:119", {
+    tag: "div",
+    selector: "main > div > section > div:nth-of-type(3) > div:nth-of-type(3)",
+    xpath: "/html[1]/body[1]/div[1]/main[1]/div[1]/section[1]/div[3]/div[3]",
+    classNames: ["css-card"]
+  });
+  const gridMatch = matchEnvironmentNode(rules, gridSaved, [gridSaved, childCard]);
+  assert.equal(gridMatch.status, "matched", JSON.stringify(gridMatch));
+  if (gridMatch.status === "matched") assert.equal(gridMatch.node.ref, "main.s4");
+
+  const rail2 = nodeOf("rail-2", {
+    tag: "ul",
+    role: "list",
+    label: "main1div1section2ul1 section2ul1 section2 ul1",
+    selector: "main > div > section:nth-of-type(2) > ul",
+    xpath: "/html[1]/body[1]/div[1]/main[1]/div[1]/section[2]/ul[1]",
+    classNames: ["css-1ysgock"]
+  });
+  const rail3 = nodeOf("rail-3", {
+    tag: "ul",
+    role: "list",
+    label: "main1div1section3ul1 section3ul1 section3 ul1",
+    selector: "main > div > section:nth-of-type(3) > ul",
+    xpath: "/html[1]/body[1]/div[1]/main[1]/div[1]/section[3]/ul[1]",
+    classNames: ["css-1ysgock"]
+  });
+  const m2 = matchEnvironmentNode(rules, rail2, [rail2, rail3]);
+  const m3 = matchEnvironmentNode(rules, rail3, [rail2, rail3]);
+  assert.equal(m2.status, "matched", JSON.stringify(m2));
+  assert.equal(m3.status, "matched", JSON.stringify(m3));
+});

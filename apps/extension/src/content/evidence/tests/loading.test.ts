@@ -179,6 +179,12 @@ test("inactive opacity-0 ancestors, 1px sr-only clipped spinners, collapsed over
     const busyEvidence = withDom([visibleSkeleton], () => loadingEvidence());
     assert.equal(busyEvidence.busy, true);
     assert.equal(busyEvidence.indicators.length, 1);
+
+    const offscreenStatus = new FakeElement("div", { role: "status" }, "Loading...");
+    offscreenStatus.box = { width: 120, height: 24, top: 0, bottom: 24, left: -9999, right: -9879 };
+    const offscreenEvidence = withDom([offscreenStatus], () => loadingEvidence());
+    assert.equal(offscreenEvidence.busy, false);
+    assert.equal(offscreenEvidence.indicators.length, 0);
   } finally {
     if (savedWindow) Object.defineProperty(globals, "window", savedWindow);
     else delete globals.window;

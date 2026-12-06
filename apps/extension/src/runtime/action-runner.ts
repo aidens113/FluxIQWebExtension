@@ -206,6 +206,8 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
     // whose action never reached the page also says nothing was done
     // (`page-delivery.ts`), so Core may make it again.
     const frameMerge = await prepareFrameSnapshots(action, tabId, addressed, startedAt, request.mergeFrameSnapshots);
+    const epochBefore = tabNavigationEpochs.of(tabId);
+    const documentBefore = tabNavigationEpochs.documentOf(tabId);
     const delivery = trackActionDelivery(sendToTab);
     let inFrame: BrowserActionRunResult;
     try {
@@ -218,8 +220,18 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
       return withTarget(undeliveredActionFailure(action, error), tabId, frameId);
     }
     const lookedUp = await lookAcrossFrames(action, inFrame, addressed, startedAt, frameMerge);
-    if (needsMergedEnvironmentView(action, lookedUp)) {
-      const merged = await attachEnvironmentView(lookedUp.result, lookedUp.tabId ?? tabId, request, true);
+    const resolvedTabId = lookedUp.tabId ?? tabId;
+    const navigated = lookedUp.result.status === "succeeded" && (
+      tabNavigationEpochs.documentOf(resolvedTabId) !== documentBefore
+      || tabNavigationEpochs.of(resolvedTabId) !== epochBefore
+      || lookedUp.result.navigation?.began === true
+    );
+    if (needsMergedEnvironmentView(action, lookedUp, navigated)) {
+      if (navigated) {
+        await reportedWait(request.progress, "page_loading", "loading", () => waitForTabReady(resolvedTabId));
+        await ensureContentScript(resolvedTabId).catch(/* best-effort: content script may already exist on the landed page */ () => undefined);
+      }
+      const merged = await attachEnvironmentView(lookedUp.result, resolvedTabId, request, true);
       return { ...lookedUp, result: merged };
     }
     return lookedUp;
@@ -697,11 +709,12 @@ async function runEnvironmentDownloadAction(action: BrowserActionCommand, reques
   return withTarget(result, resolvedTab, undefined);
 }
 
-function needsMergedEnvironmentView(action: BrowserActionCommand, run: BrowserActionRunResult): boolean {
+function needsMergedEnvironmentView(action: BrowserActionCommand, run: BrowserActionRunResult, navigated = false): boolean {
   if (!isWebAutomationEnvironmentActionType(action.actionType)) return false;
   if (action.actionType === "web-automation.read" || action.actionType === "web-automation.read_list") return false;
   if (run.result.view === undefined) return true;
   if (run.result.status !== "succeeded") return false;
+  if (navigated) return true;
   return run.frameId !== undefined && run.frameId !== TOP_FRAME_ID;
 }
 

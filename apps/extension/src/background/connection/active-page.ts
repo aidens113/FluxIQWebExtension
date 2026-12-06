@@ -56,6 +56,7 @@ export class ActivePage {
   private currentTabId: number | undefined;
   private currentUrl: string | undefined;
   private currentUnsupported: UnsupportedPageState | undefined;
+  private lastAutomationTab: TabDescriptor | undefined;
 
   constructor(private readonly deps: ActivePageDeps) {}
 
@@ -84,6 +85,9 @@ export class ActivePage {
   noteActionResult(tabId: number | undefined, url: string | undefined): void {
     if (tabId !== undefined) this.currentTabId = tabId;
     if (url) this.currentUrl = url;
+    if (tabId !== undefined && !unsupportedPageForUrl(url)) {
+      this.lastAutomationTab = { tabId, ...(url ? { url } : {}) };
+    }
   }
 
   async refresh(): Promise<void> {
@@ -91,17 +95,27 @@ export class ActivePage {
     this.currentTabId = tab?.tabId;
     this.currentUrl = tab?.url;
     this.currentUnsupported = unsupportedPageForUrl(tab?.url);
+    if (tab !== undefined && !isOwnPageTab(tab) && !unsupportedPageForUrl(tab.url)) {
+      this.lastAutomationTab = tab;
+    }
     this.deps.emitStatus();
   }
 
   // FluxIQ's own pages are never reported (`../tab-gate/`): with the panel in
   // front, Core hears of no active tab rather than of the panel's address.
+  // When an own panel tab has Chrome focus, keep capturing `web-automation.view`
+  // from the live automation tab so page-load `complete` and heartbeats still settle Core.
   async sendBrowserState(): Promise<void> {
     const active = await this.deps.activeTab();
+    const tabs = await this.deps.allTabs();
     const reported = active === undefined || isOwnPageTab(active) ? undefined : active;
-    await this.deps.send("client.state_update", browserStateFromTabs(reported, await this.deps.allTabs(), this.deps.recordingState()));
-    if (reported !== undefined && !unsupportedPageForUrl(reported.url) && this.deps.captureEnvironmentView !== undefined) {
-      const view = await this.deps.captureEnvironmentView(reported.tabId);
+    if (reported !== undefined && !unsupportedPageForUrl(reported.url)) {
+      this.lastAutomationTab = reported;
+    }
+    await this.deps.send("client.state_update", browserStateFromTabs(reported, tabs, this.deps.recordingState()));
+    const viewTarget = this.viewTargetTab(active, reported, tabs);
+    if (viewTarget !== undefined && this.deps.captureEnvironmentView !== undefined) {
+      const view = await this.deps.captureEnvironmentView(viewTarget.tabId);
       if (view !== undefined) {
         await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(view));
       }
@@ -121,6 +135,9 @@ export class ActivePage {
     // The panel's own tab is tracked above -- an action aimed at it is then
     // refused out loud -- but never recorded, attached or reported.
     if (isOwnPageTab(tab)) return;
+    if (tab.active || this.lastAutomationTab === undefined || this.lastAutomationTab.tabId === tab.id) {
+      this.lastAutomationTab = unsupportedPageForUrl(tab.url) ? undefined : describeActiveTabLike(tab);
+    }
     // After the state above, so the evidence captured beside a recorded switch
     // reads the page switched to; before attaching, so the switch is sent ahead
     // of anything that page records.
@@ -147,6 +164,7 @@ export class ActivePage {
   }
 
   handleTabRemoved(tabId: number): Promise<void> {
+    if (this.lastAutomationTab?.tabId === tabId) this.lastAutomationTab = undefined;
     return this.deps.noteTabRemoved(tabId, this.knownActiveTab()).catch(() => undefined);
   }
 
@@ -158,8 +176,32 @@ export class ActivePage {
     await this.deps.updateTab({ ...tab, active: true });
   }
 
+  private viewTargetTab(
+    active: TabDescriptor | undefined,
+    reported: TabDescriptor | undefined,
+    tabs: readonly TabDescriptor[]
+  ): TabDescriptor | undefined {
+    if (reported !== undefined) {
+      return unsupportedPageForUrl(reported.url) ? undefined : reported;
+    }
+    if (active === undefined || (!isOwnPageTab(active) && !isOwnExtensionPage(active.url))) return undefined;
+    const trackedId = this.lastAutomationTab?.tabId;
+    if (trackedId !== undefined) {
+      const match = tabs.find((tab) => tab.tabId === trackedId && !isOwnPageTab(tab));
+      if (match !== undefined) return unsupportedPageForUrl(match.url) ? undefined : match;
+      if (this.lastAutomationTab && !unsupportedPageForUrl(this.lastAutomationTab.url)) return this.lastAutomationTab;
+    }
+    return tabs.find((tab) => !isOwnPageTab(tab) && !unsupportedPageForUrl(tab.url));
+  }
+
   // The page in front, when it is one a recording can be in.
   private knownActiveTab(): KnownActiveTab | undefined {
     return this.currentTabId === undefined || this.currentUnsupported ? undefined : { tabId: this.currentTabId, url: this.currentUrl };
   }
+}
+
+function isOwnExtensionPage(url: string | undefined): boolean {
+  const getURL = (globalThis as { chrome?: { runtime?: { getURL?: (path: string) => string } } }).chrome?.runtime?.getURL;
+  const base = typeof getURL === "function" ? getURL("") : undefined;
+  return typeof base === "string" && base.length > 0 && typeof url === "string" && url.startsWith(base);
 }

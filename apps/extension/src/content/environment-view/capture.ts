@@ -1,5 +1,5 @@
 import type { EnvironmentNode, EnvironmentNodeAttributeMap, EnvironmentView } from "@fluxiq/contracts/environment-nodes";
-import { loadingEvidence } from "../evidence/loading";
+import { loadingEvidence } from "../evidence";
 import { renderedElements } from "../rendered-elements";
 import { withSelectorMemo } from "../selector";
 import { composedParent } from "../shadow-dom";
@@ -99,7 +99,8 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
         const effectiveControl = control || hiddenControl;
         const pressesField = !isHidden && isMissingForLabel(element, renderedSet);
         const isList = !isHidden && listInfo.lists.has(element);
-        const actions = elementActions(element, { control: effectiveControl, list: isList, pressesField });
+        const hasNextPage = isList && listInfo.paginatedLists.has(element);
+        const actions = elementActions(element, { control: effectiveControl, list: isList, pressesField, hasNextPage });
 
         const carriedLabelWords = !isHidden && (tag === "input" || tag === "select" || tag === "textarea")
           ? carriers.text.get(element)

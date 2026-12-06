@@ -643,4 +643,22 @@ test("watchActionTransition awaits askPageQuiet for same-document SPA moves and 
   );
   leaveWatch.stop();
   assert.deepEqual(leaveResult, { settled: false, leaving: true });
+
+  // Non-navigating click opening a lazy modal keeps page-work busy across animation frames:
+  // watchActionTransition must wait via askPageQuiet rather than settling immediately after 2 frames.
+  busy = true;
+  const modalWatch = watchActionTransition(fakeWindow);
+  const modalPromise = modalWatch.settle(
+    { commandId: "github-modal", actionType: "web-automation.click", timeoutMs: 3_000 },
+    Date.now() - 20
+  );
+  let settledEarly = false;
+  void modalPromise.then(() => { settledEarly = true; });
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(settledEarly, false, "must stay unsettled while page work is busy opening modal");
+  busy = false;
+  (fakeWindow as unknown as { dispatchEvent(event: Event): boolean }).dispatchEvent(new CustomEvent(PAGE_WORK_DRAINED_EVENT));
+  const modalResult = await modalPromise;
+  modalWatch.stop();
+  assert.deepEqual(modalResult, { settled: true, leaving: false });
 });

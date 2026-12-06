@@ -1,4 +1,4 @@
-import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, request as httpRequest, type ClientRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
 /** One program call the extension made through the proxy, as it was sent and as Core answered it. */
@@ -46,33 +46,96 @@ const HOP_BY_HOP = new Set(["connection", "keep-alive", "transfer-encoding", "up
 export async function startCoreRecordingProxy(coreOrigin: string): Promise<CoreRecordingProxy> {
   const target = new URL(coreOrigin);
   const recorded: ObservedCoreCall[] = [];
-  const server = createServer((incoming, outgoing) => { void forward(incoming, outgoing); });
+  const activeUpstreams = new Set<ClientRequest>();
+  let closed = false;
+  const server = createServer((incoming, outgoing) => {
+    void forward(incoming, outgoing).catch(/* best-effort: socket closed cleanly during proxy shutdown */ () => {
+      if (!outgoing.destroyed) outgoing.destroy();
+    });
+  });
 
   async function forward(incoming: IncomingMessage, outgoing: ServerResponse): Promise<void> {
+    if (closed) {
+      outgoing.destroy();
+      return;
+    }
     const body = await readAll(incoming);
+    if (closed || !incoming.complete) {
+      if (!outgoing.destroyed) outgoing.destroy();
+      return;
+    }
     const path = (incoming.url ?? "/").split("?")[0]!;
     const endpoint = PROGRAM_ROUTE.exec(path)?.[1] ?? null;
-    const upstream = httpRequest({ hostname: target.hostname, port: target.port, method: incoming.method, path: incoming.url, headers: forwardedHeaders(incoming.headers, target.host) }, response => {
-      void (async () => {
-        const answer = await readAll(response);
-        outgoing.writeHead(response.statusCode ?? 502, passedHeaders(response.headers));
-        outgoing.end(answer);
-        if (endpoint !== null) {
-          recorded.push({
-            at: Date.now(),
-            method: incoming.method ?? "GET",
-            path,
-            endpoint,
-            bearer: /^Bearer\s+\S/u.test(String(incoming.headers.authorization ?? "")),
-            request: parsed(body),
-            status: response.statusCode ?? 0,
-            response: parsed(answer),
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = (): void => {
+        if (settled) return;
+        settled = true;
+        activeUpstreams.delete(upstream);
+        resolve();
+      };
+      const upstream = httpRequest(
+        { hostname: target.hostname, port: target.port, method: incoming.method, path: incoming.url, headers: forwardedHeaders(incoming.headers, target.host) },
+        (response) => {
+          response.on("error", () => {
+            if (!outgoing.destroyed) outgoing.destroy();
+            finish();
           });
+          void (async () => {
+            try {
+              const answer = await readAll(response);
+              if (closed || outgoing.destroyed) {
+                if (!outgoing.destroyed) outgoing.destroy();
+                finish();
+                return;
+              }
+              outgoing.writeHead(response.statusCode ?? 502, passedHeaders(response.headers));
+              outgoing.end(answer);
+              if (endpoint !== null) {
+                recorded.push({
+                  at: Date.now(),
+                  method: incoming.method ?? "GET",
+                  path,
+                  endpoint,
+                  bearer: /^Bearer\s+\S/u.test(String(incoming.headers.authorization ?? "")),
+                  request: parsed(body),
+                  status: response.statusCode ?? 0,
+                  response: parsed(answer)
+                });
+              }
+            } catch {
+              /* best-effort: upstream or client socket closed mid-reply during shutdown */
+              if (!outgoing.destroyed) outgoing.destroy();
+            } finally {
+              finish();
+            }
+          })();
         }
-      })();
+      );
+      activeUpstreams.add(upstream);
+      const onClientAbort = (): void => {
+        if (!outgoing.writableFinished) {
+          upstream.destroy();
+          finish();
+        }
+      };
+      outgoing.once("close", onClientAbort);
+      upstream.once("close", () => {
+        outgoing.removeListener("close", onClientAbort);
+        finish();
+      });
+      upstream.on("error", () => {
+        outgoing.removeListener("close", onClientAbort);
+        if (!closed && !outgoing.destroyed && !outgoing.headersSent) {
+          outgoing.writeHead(502);
+          outgoing.end();
+        } else if (!outgoing.destroyed) {
+          outgoing.destroy();
+        }
+        finish();
+      });
+      upstream.end(body);
     });
-    upstream.on("error", () => { if (!outgoing.headersSent) outgoing.writeHead(502); outgoing.end(); });
-    upstream.end(body);
   }
 
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", () => resolve()); });
@@ -80,7 +143,14 @@ export async function startCoreRecordingProxy(coreOrigin: string): Promise<CoreR
   return {
     origin: `http://127.0.0.1:${port}`,
     calls: () => [...recorded],
-    close: () => new Promise<void>(resolve => { server.closeAllConnections?.(); server.close(() => resolve()); }),
+    close: () =>
+      new Promise<void>((resolve) => {
+        closed = true;
+        for (const upstream of activeUpstreams) upstream.destroy();
+        activeUpstreams.clear();
+        server.closeAllConnections?.();
+        server.close(() => resolve());
+      }),
   };
 }
 

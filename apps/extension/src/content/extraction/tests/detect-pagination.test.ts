@@ -378,3 +378,21 @@ test("Later and Older move a dated list on; Earlier, Newer and Back do not", () 
   for (const label of ["Later", "Later ›", "Older posts", "older"]) assert.equal(paginationKindForLabel(label, undefined), "next", label);
   for (const label of ["Earlier", "‹ Newer", "Back", "Later today, maybe tomorrow"]) assert.equal(paginationKindForLabel(label, undefined), undefined, label);
 });
+
+test("nextControlOnPage and standalone detectPagination recognize Go to next search page and arrow › inside pagination nav", () => {
+  const { list, cards } = results();
+  const nextArrow = pageEl("a", { class: "pageArrow", href: "?_pgn=2", "aria-label": "Go to next search page" }, "›");
+  const nav = pageEl("nav", { class: "pagination", "aria-label": "Results pagination" }, [
+    pageEl("span", { "aria-disabled": "true" }, "‹"),
+    nextArrow
+  ]);
+  const stood = page(pageEl("body", {}, [pageEl("main", {}, [list, nav])]));
+  try {
+    const proposal = proposedOn(cards, list);
+    assert.equal(proposal?.mode, "next", JSON.stringify(proposal));
+    const chosen = nextControlOnPage(null, pageElements(cards));
+    assert.equal(chosen?.control, nextArrow as unknown as Element);
+  } finally {
+    stood.restore();
+  }
+});

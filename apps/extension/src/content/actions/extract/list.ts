@@ -88,7 +88,7 @@ export async function extractListAction(action: BrowserActionCommand, deps: Cont
       readPreview: preview
     };
     if (outcome.compatibilityIssue !== undefined) return deps.success(action, startedAt, "This saved read needs an explicit selection declaration.", { status: "failed", expected: "an unambiguous authored read selection", actual: outcome.compatibilityIssue }, evidence);
-    if (capture && (outcome.captureFailed || datasetCaptures.length === 0 || datasetCaptures.some((receipt) => receipt.state !== "complete"))) {
+    if (capture && (outcome.captureFailed || datasetCaptures.length === 0 || datasetCaptures.some((receipt) => receipt.state !== "complete" && receipt.state !== "incomplete"))) {
       return deps.success(action, startedAt, "Original capture is incomplete.", { status: "failed", expected: "complete durable original capture", actual: "source capture did not complete" }, evidence);
     }
 
@@ -111,11 +111,12 @@ export async function extractListAction(action: BrowserActionCommand, deps: Cont
           actual: `${readSummary(outcome, request.paginate)}; the time ran out before the list ended`
         }, { ...evidence, data: data as unknown as JsonValue });
       }
+      const validation = validationFor(outcome, { minItems, onPage }, expected, request.paginate);
       return deps.success(
         action,
         startedAt,
-        "List extracted.",
-        validationFor(outcome, { minItems, onPage }, expected, request.paginate),
+        extractionMessageFor(validation),
+        validation,
         { ...evidence, data: data as unknown as JsonValue }
       );
     }
@@ -136,17 +137,24 @@ export async function extractListAction(action: BrowserActionCommand, deps: Cont
         actual: `${readSummary(outcome, request.paginate)}; the time ran out before the list ended`
       }, { ...evidence, recordsCapture, data: data as unknown as JsonValue });
     }
-    if (rows.state !== "complete") return deps.success(action, startedAt, "Logical row capture is incomplete.", { status: "failed", expected: "complete durable logical rows", actual: rows.state }, evidence);
+    if (rows.state !== "complete" && rows.state !== "incomplete") return deps.success(action, startedAt, "Logical row capture is incomplete.", { status: "failed", expected: "complete durable logical rows", actual: rows.state }, evidence);
+    const validation = validationFor(outcome, { minItems, onPage }, expected, request.paginate);
     return deps.success(
       action,
       startedAt,
-      "List extracted.",
-      validationFor(outcome, { minItems, onPage }, expected, request.paginate),
+      extractionMessageFor(validation),
+      validation,
       { ...evidence, recordsCapture, data: data as unknown as JsonValue }
     );
   } catch (error) {
     return deps.failure(action, error, startedAt, datasetCaptures.length ? { datasetCaptures } : undefined);
   } finally { source?.close(); }
+}
+
+/** User-facing summary aligned with validation status so failed 0-item extractions never report "List extracted.". */
+function extractionMessageFor(validation: ReturnType<typeof validationFor>): string {
+  if (validation.status !== "failed") return "List extracted.";
+  return validation.actual ? `List extraction did not satisfy expectation: ${validation.actual}.` : "No matching list items were extracted.";
 }
 
 /** The request's minimum, or 1 when it names none: a list that matched nothing is not a success unless the author said so. */

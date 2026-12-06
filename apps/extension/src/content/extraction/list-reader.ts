@@ -452,7 +452,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       const receipt = await options.readCapture.hierarchy(roots, masks);
       captures.push(receipt);
       sourceWatch.check("phase");
-      if (receipt.state !== "complete") { captureFailed = true;
+      if (receipt.state !== "complete" && receipt.state !== "incomplete") { captureFailed = true;
           return outcome({ timedOut: false }); }
       compatibilityIssue = webAutomationExtractListSelectionIssue(request);
       if (compatibilityIssue !== undefined) return outcome({ timedOut: false });

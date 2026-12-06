@@ -29,10 +29,12 @@ const COMBINING_MARKS = /\p{M}+/gu;
  * The key for a field picked under `label`, distinct from every key in `taken`.
  *
  * The label is lower-cased and its accents dropped. Each run of characters a
- * key cannot hold becomes one `_`, with none left at either end, and the result
- * is cut to 100 characters, or is `field` when nothing is left. A prototype name
- * gets `_field` appended. A key already in `taken` gets the first free suffix:
- * `price`, then `price_2`, then `price_3`.
+ * key cannot hold becomes one `_`, with none left at either end. Multi-word
+ * keys exceeding 100 characters drop redundant generic wrappers from the middle
+ * and keep the trailing distinguishing tokens (rather than cutting off the end),
+ * or return `field` when nothing is left. A prototype name gets `_field`
+ * appended. A key already in `taken` gets the first free suffix: `price`,
+ * then `price_2`, then `price_3`.
  */
 export function webAutomationExtractionFieldKey(label: string, taken: ReadonlySet<string>): string {
   const words = label
@@ -41,7 +43,7 @@ export function webAutomationExtractionFieldKey(label: string, taken: ReadonlySe
     .replace(COMBINING_MARKS, "")
     .split(OUTSIDE_KEY_CHARACTERS)
     .filter((word) => word.length > 0);
-  let key = words.join("_").slice(0, MAX_KEY_LENGTH) || FALLBACK_KEY;
+  let key = compactKeyWords(words);
   if (!isWebAutomationExtractFieldKey(key)) key = `${key}${RESERVED_KEY_SUFFIX}`;
   if (!taken.has(key)) return key;
   for (let ordinal = 2; ; ordinal += 1) {
@@ -49,4 +51,35 @@ export function webAutomationExtractionFieldKey(label: string, taken: ReadonlySe
     const candidate = `${key.slice(0, MAX_KEY_LENGTH - suffix.length)}${suffix}`;
     if (!taken.has(candidate)) return candidate;
   }
+}
+
+const GENERIC_PATH_WRAPPERS = new Set(["div", "span"]);
+
+function compactKeyWords(words: readonly string[]): string {
+  if (words.length === 0) return FALLBACK_KEY;
+  const full = words.join("_");
+  if (full.length <= MAX_KEY_LENGTH) return full;
+  if (words.length === 1) return full.slice(0, MAX_KEY_LENGTH);
+
+  // Drop inner generic wrapper tags (`div`/`span`) before sacrificing any distinguishing tail segments.
+  const withoutMiddleWrappers = words.filter(
+    (word, index) => index === 0 || index === words.length - 1 || !GENERIC_PATH_WRAPPERS.has(word)
+  );
+  const narrowed = withoutMiddleWrappers.length >= 2 ? withoutMiddleWrappers : words;
+  const narrowedJoined = narrowed.join("_");
+  if (narrowedJoined.length <= MAX_KEY_LENGTH) return narrowedJoined;
+
+  const tail: string[] = [];
+  let tailLength = 0;
+  for (let index = narrowed.length - 1; index >= 0; index -= 1) {
+    const word = narrowed[index]!;
+    const added = tail.length === 0 ? word.length : word.length + 1;
+    if (tailLength + added > MAX_KEY_LENGTH) {
+      if (tail.length === 0) return word.slice(-MAX_KEY_LENGTH);
+      break;
+    }
+    tail.unshift(word);
+    tailLength += added;
+  }
+  return tail.join("_");
 }

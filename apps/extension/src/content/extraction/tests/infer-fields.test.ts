@@ -641,3 +641,27 @@ test("github search results keep inline em highlights intact inside positional l
   assert.equal(readRecord(repos[0]!, { [titleGroup.key]: titleGroup.spec })[titleGroup.key], "org/playwright-1");
   assert.equal(readRecord(repos[0]!, { [descGroup.key]: descGroup.spec })[descGroup.key], "Playwright is a framework for Web Testing.");
 });
+
+test("generated CSS-module, Primer, styled-components, and Emotion hashes are stripped from field labels/keys while selectors stay distinct and readable", () => {
+  const cards = [1, 2, 3].map((index) =>
+    dom.el("div", { class: "ResultRow__bjr5xh" },
+      dom.el("div", { class: "SearchResults__container___gj2q1" },
+        dom.el("div", { class: "prc-Stack-Stack-9m6DI" },
+          dom.el("a", { class: "prc-Link-Link-9zwdx", href: `/org/repo-${index}` }, `org/repo-${index}`),
+          dom.el("div", { class: "css-0bayf6v" }, `${4 + (index % 2)}.${index}`),
+          dom.el("div", { class: "css-1abc2de Box-sc-g0xbh4-0" }, `$${19 + index}.99`))))
+  );
+  const fields = inferFields(cards[0]!, cards);
+  const labels = fields.map((f) => f.label);
+  const keys = fields.map((f) => f.key);
+  for (const text of [...labels, ...keys]) {
+    assert.doesNotMatch(text, /9m6DI|9zwdx|bjr5xh|gj2q1|0bayf6v|1abc2de|g0xbh4/u);
+  }
+  assert.equal(new Set(keys).size, fields.length);
+  const titleField = fields.find((f) => f.spec.kind === "text" && f.label.includes("Link") && !f.label.endsWith("url"));
+  const ratingField = fields.find((f) => f.spec.kind === "text" && read(cards[0]!, f) === "5.1");
+  const priceField = fields.find((f) => f.spec.kind === "text" && read(cards[0]!, f) === "$20.99");
+  assert.ok(titleField && ratingField && priceField, JSON.stringify(fields.map((f) => [f.label, f.key, f.spec.selector])));
+  assert.notEqual(ratingField.label, priceField.label);
+  assert.equal(read(cards[1]!, priceField), "$21.99");
+});
