@@ -17,6 +17,10 @@ import { sendClickCheckingLanding as sendWithAccess } from "../click-landing";
 import type { LandedTabAccess } from "../landed-check-wait";
 import { ACT_MARK_MESSAGE } from "../../shared/act-mark-message";
 import { watchActMark, type ActMarkWatch } from "../act-mark";
+import { WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/client";
+import { runBrowserActionCommand } from "../action-runner";
+import { forgetAutomationTab } from "../automation-tab";
+import { FRAME_REPLY, installChromeStub } from "./runner-chrome-stub";
 
 /** Every page these rows land on answers that it is no robot check; the rows about checks name their own access. */
 const NO_CHECK: LandedTabAccess = {
@@ -635,4 +639,139 @@ test("a page that went by itself to a check only a person can answer hands it to
   assert.equal(result.failure?.effect, "unacted");
   assert.equal(result.validation.status, "failed");
   assert.match(result.validation.status === "failed" ? result.validation.actual : "", /went to a robot check by itself before the click was made/u);
+});
+
+test("web-automation.click and web-automation.type(submit:true) settle and strip stale pre-navigation views on commit and failed check landings", async (t) => {
+  const preNavView = { settled: false, context: { url: ORIGIN }, nodes: [] };
+  const browser = installBrowser(t, { "doc-search": 200, "doc-captcha": 200 });
+  let settled = 0;
+  const searchAccess: LandedTabAccess = {
+    send: <T>() => Promise.resolve({ challenge: null } as T),
+    settle: async () => { settled += 1; }
+  };
+
+  const envClick: BrowserActionCommand = {
+    commandId: "env-click-search",
+    actionType: "web-automation.click",
+    target: { ref: "0:btn" },
+    parameters: { target: "0:btn" },
+    tabId: TAB_ID
+  };
+  const clickLanded = await sendWithAccess(envClick, TAB_ID, async () => {
+    void later(40).then(() => land(browser, `${ORIGIN}/search?q=requests`, "doc-search"));
+    return { ...REPLY, actionType: "web-automation.click", navigation: { began: true }, view: preNavView };
+  }, searchAccess);
+  assert.equal(clickLanded.status, "succeeded");
+  assert.equal(settled, 1);
+  assert.equal(clickLanded.view, undefined);
+
+  const envTypeSubmit: BrowserActionCommand = {
+    commandId: "env-type-submit",
+    actionType: "web-automation.type",
+    target: { ref: "0:box" },
+    parameters: { target: "0:box", text: "keyboard", submit: true },
+    tabId: TAB_ID
+  };
+  const typeCaptcha = await sendWithAccess(envTypeSubmit, TAB_ID, async () => {
+    void later(40).then(() => land(browser, `${ORIGIN}/challenge`, "doc-captcha"));
+    return { ...REPLY, actionType: "web-automation.type", navigation: { began: true }, view: preNavView };
+  }, {
+    send: <T>() => Promise.resolve({ challenge: "captcha", robotCheck: "person_only" } as T),
+    settle: async () => { settled += 1; }
+  });
+  assert.equal(typeCaptcha.status, "failed");
+  assert.equal(typeCaptcha.failure?.code, "web.intervention.required");
+  assert.equal(typeCaptcha.view, undefined);
+});
+
+test("web-automation.type(submit:true) watches onHistoryStateUpdated for SPA transitions, settles, and strips stale pre-SPA views", async (t) => {
+  installBrowser(t);
+  const historyListeners = new Set<(details: Record<string, unknown>) => void>();
+  const webNavigation = (globalThis as { chrome: { webNavigation: Record<string, unknown> } }).chrome.webNavigation;
+  webNavigation.onHistoryStateUpdated = {
+    addListener: (listener: (details: Record<string, unknown>) => void) => void historyListeners.add(listener),
+    removeListener: (listener: (details: Record<string, unknown>) => void) => void historyListeners.delete(listener)
+  };
+  let settled = 0;
+  const spaReply: BrowserActionResult = {
+    ...REPLY,
+    actionType: "web-automation.type",
+    view: { settled: false, context: { url: ORIGIN }, nodes: [] }
+  };
+  const typeSubmit: BrowserActionCommand = {
+    commandId: "env-yt-submit",
+    actionType: "web-automation.type",
+    target: { ref: "0:search" },
+    parameters: { target: "0:search", text: "mechanical keyboard", submit: true },
+    tabId: TAB_ID
+  };
+  const result = await sendWithAccess(typeSubmit, TAB_ID, async () => {
+    void later(30).then(() => {
+      for (const listener of [...historyListeners]) {
+        listener({ tabId: TAB_ID, frameId: 0, url: `${ORIGIN}/results?search_query=mechanical+keyboard`, documentId: "doc-spa" });
+      }
+    });
+    return spaReply;
+  }, {
+    send: <T>() => Promise.resolve({ challenge: null } as T),
+    settle: async () => { settled += 1; }
+  });
+  assert.equal(result.status, "succeeded");
+  assert.equal(settled, 1);
+  assert.equal(result.view, undefined);
+  assert.equal(historyListeners.size, 0);
+});
+
+test("web-automation.click never leaves settled: true when navigation began without committing", async (t) => {
+  installBrowser(t);
+  const envClick: BrowserActionCommand = {
+    commandId: "env-click-uncommitted",
+    actionType: "web-automation.click",
+    target: { ref: "0:more" },
+    parameters: { target: "0:more" },
+    tabId: TAB_ID
+  };
+  const result = await sendClickCheckingLanding(envClick, TAB_ID, async () => ({
+    ...REPLY,
+    actionType: "web-automation.click",
+    navigation: { began: true },
+    view: { settled: true, context: { url: ORIGIN }, nodes: [] }
+  }));
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.view?.settled, false);
+});
+
+test("runBrowserActionCommand replaces stale pre-navigation views on 200 and failed CAPTCHA landings", async () => {
+  const preNav = { settled: false, context: { url: "https://pypi.org/" }, nodes: [] };
+  const resultsView = { settled: true, context: { url: "https://pypi.org/search/?q=requests" }, nodes: [{ ref: "0:r", attributes: { text: "requests" } }] };
+  const captchaView = { settled: true, context: { url: "https://pypi.org/challenge" }, nodes: [{ ref: "0:c", attributes: { text: "Client Challenge" } }] };
+
+  installChromeStub([0], [], [], [], { status: 200, url: "https://pypi.org/search/?q=requests" }, [{ challenge: null }], { ...FRAME_REPLY, actionType: "web-automation.type", navigation: { began: true }, view: preNav });
+  try {
+    const run = await runBrowserActionCommand({
+      action: { commandId: "e-type", actionType: "web-automation.type", target: { ref: "0:q" }, parameters: { target: "0:q", text: "requests", submit: true }, tabId: TAB_ID },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => resultsView
+    });
+    assert.equal(run.result.status, "succeeded");
+    assert.deepEqual(run.result.view, resultsView);
+  } finally {
+    forgetAutomationTab();
+    delete (globalThis as { chrome?: unknown }).chrome;
+  }
+
+  installChromeStub([0], [], [], [], { status: 200, url: "https://pypi.org/search/?q=requests" }, [{ challenge: "captcha", robotCheck: "person_only" }], { ...FRAME_REPLY, actionType: "web-automation.click", navigation: { began: true }, view: preNav });
+  try {
+    const run = await runBrowserActionCommand({
+      action: { commandId: "e-cap", actionType: "web-automation.click", target: { ref: "0:s" }, parameters: { target: "0:s" }, tabId: TAB_ID },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => captchaView
+    });
+    assert.equal(run.result.status, "failed");
+    assert.equal(run.result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED);
+    assert.deepEqual(run.result.view, captchaView);
+  } finally {
+    forgetAutomationTab();
+    delete (globalThis as { chrome?: unknown }).chrome;
+  }
 });

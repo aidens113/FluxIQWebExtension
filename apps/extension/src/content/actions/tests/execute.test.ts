@@ -50,6 +50,8 @@ import {
   webAutomationFailureRecord
 } from "@fluxiq-web-extension/domain/client";
 import { executeContentAction } from "../execute";
+import { watchActionTransition } from "../transition-settle";
+import { PAGE_WORK_BUSY_EVENT, PAGE_WORK_DRAINED_EVENT, PAGE_WORK_WATCHED_EVENT } from "../../../shared/scheduled-work-event";
 import { actionReadCapture } from "../extract/tests/read-capture";
 import type { ContentActionDependencies } from "../types";
 import type { BrowserActionCommand, BrowserActionResult } from "../../types";
@@ -534,4 +536,111 @@ test("web-automation actions attach captured EnvironmentView and unsupported act
   assert.equal(unsupported.status, "failed");
   assert.equal(unsupported.failure?.code, WEB_AUTOMATION_FAILURE_CODES.UNSUPPORTED_TYPE);
   assert.equal(unsupported.failure?.effect, "unacted");
+});
+
+test("web-automation.click initiating link navigation or beforeunload marks captured view settled: false", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  const page = travelPage();
+  const capturedOptions: unknown[] = [];
+  const base = travelClickDependencies(page, "chip");
+  const result = await settledOnMockClock(t, withPage(page.body, async () => {
+    const deps = dependencies({
+      ...base,
+      captureView: (options) => {
+        capturedOptions.push(options);
+        return { settled: options?.settled ?? true, nodes: [], layers: [], lists: [], covered: false } as unknown as ReturnType<NonNullable<ContentActionDependencies["captureView"]>>;
+      },
+      success: (action, startedAt, _message, _validation, evidence) => ({
+        commandId: action.commandId,
+        actionType: action.actionType,
+        status: "succeeded",
+        message: "Element clicked.",
+        validation: { status: "passed", expected: "navigation starts", actual: "link click navigation was initiated" },
+        snapshot: evidence?.snapshot,
+        startedAt,
+        finishedAt: startedAt + 1
+      })
+    });
+    return await executeContentAction(
+      { commandId: "cmd-more", actionType: "web-automation.click", selector: "tb-currency-picker", timeoutMs: 400 },
+      deps
+    );
+  }, page.view));
+  assert.equal(result.status, "succeeded");
+  assert.deepEqual(capturedOptions, [{ settled: false }]);
+  assert.equal((result as { view?: { settled?: boolean } }).view?.settled, false);
+});
+
+test("watchActionTransition awaits askPageQuiet for same-document SPA moves and returns settled: false when leaving", async (t) => {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevDoc = scope.document;
+  const prevWindow = scope.window;
+  const prevObserver = scope.MutationObserver;
+  let busy = true;
+  scope.document = { body: {} };
+  scope.MutationObserver = class {
+    observe(): void {}
+    disconnect(): void {}
+  };
+  t.after(() => {
+    if (prevDoc === undefined) delete scope.document;
+    else scope.document = prevDoc;
+    if (prevWindow === undefined) delete scope.window;
+    else scope.window = prevWindow;
+    if (prevObserver === undefined) delete scope.MutationObserver;
+    else scope.MutationObserver = prevObserver;
+  });
+
+  const navListeners = new Map<string, Set<(event: unknown) => void>>();
+  const add = (type: string, cb: (event: unknown) => void) => {
+    const set = navListeners.get(type) ?? new Set();
+    set.add(cb);
+    navListeners.set(type, set);
+  };
+  const del = (type: string, cb: (event: unknown) => void) => { navListeners.get(type)?.delete(cb); };
+  const fakeWindow = {
+    location: { href: "https://www.youtube.com/" },
+    navigation: {
+      addEventListener: add,
+      removeEventListener: del
+    },
+    addEventListener: add,
+    removeEventListener: del,
+    dispatchEvent: (event: Event): boolean => {
+      if (event.type === PAGE_WORK_WATCHED_EVENT) return false;
+      if (event.type === PAGE_WORK_BUSY_EVENT) return !busy;
+      for (const listener of navListeners.get(event.type) ?? []) listener(event);
+      return true;
+    },
+    requestAnimationFrame: (cb: () => void) => setTimeout(cb, 16)
+  } as unknown as Window;
+  scope.window = fakeWindow;
+
+  const spaWatch = watchActionTransition(fakeWindow);
+  for (const listener of navListeners.get("navigate") ?? []) {
+    listener({ destination: { sameDocument: true } });
+  }
+  (fakeWindow as unknown as { location: { href: string } }).location.href = "https://www.youtube.com/results?search_query=keyboards";
+  const settlePromise = spaWatch.settle(
+    { commandId: "spa-submit", actionType: "web-automation.type", submit: true, timeoutMs: 3_000 },
+    Date.now() - 50
+  );
+  // Drain page-work after 40ms so askPageQuiet finishes waiting cleanly instead of settling prematurely.
+  await new Promise((r) => setTimeout(r, 40));
+  busy = false;
+  (fakeWindow as unknown as { dispatchEvent(event: Event): boolean }).dispatchEvent(new CustomEvent(PAGE_WORK_DRAINED_EVENT));
+  const spaResult = await settlePromise;
+  spaWatch.stop();
+  assert.deepEqual(spaResult, { settled: true, leaving: false });
+
+  const leaveWatch = watchActionTransition(fakeWindow);
+  for (const listener of navListeners.get("navigate") ?? []) {
+    listener({ destination: { sameDocument: false } });
+  }
+  const leaveResult = await leaveWatch.settle(
+    { commandId: "cross-doc", actionType: "web-automation.click", timeoutMs: 3_000 },
+    Date.now()
+  );
+  leaveWatch.stop();
+  assert.deepEqual(leaveResult, { settled: false, leaving: true });
 });

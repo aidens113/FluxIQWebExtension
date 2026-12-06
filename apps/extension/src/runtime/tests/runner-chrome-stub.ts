@@ -73,7 +73,8 @@ export function installChromeStub(
   uninjectable: number[] = [],
   refusals: string[] = [],
   landing?: { status: number; url: string },
-  challenges: unknown[] = [{ challenge: null }]
+  challenges: unknown[] = [{ challenge: null }],
+  executeActionReply?: BrowserActionResult
 ): ChromeCalls {
   // Every stub is a page of its own: no look kept from another test's stands on it.
   keptLooks.forget(undefined);
@@ -135,7 +136,7 @@ export function installChromeStub(
           delete runtime.lastError;
           return;
         }
-        callback?.(FRAME_REPLY);
+        callback?.(executeActionReply ?? FRAME_REPLY);
       }
     },
     scripting: {

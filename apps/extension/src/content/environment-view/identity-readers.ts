@@ -3,6 +3,7 @@ import { elementAttributes } from "../descriptor-attributes";
 import { setApartClasses } from "../evidence/set-apart";
 import {
   accessibleNameFor,
+  associatedLabel,
   authoredNameAttribute,
   dialogName,
   elementDrawing,
@@ -28,6 +29,7 @@ export type IdentityFacts = {
   readonly labelOverride?: string | undefined;
   readonly sensitive: boolean;
   readonly shownText?: string | undefined;
+  readonly isList?: boolean | undefined;
 };
 
 /** Computes all `webEnvironment` matched (`showToModel: false`) identity attributes for `element`. */
@@ -42,13 +44,14 @@ export function identityAttributes(
   const role = writtenRole(element) ?? implicitRole(element);
   if (role) out.role = role;
 
-  const accessibleName = accessibleNameFor(element);
+  const isList = facts.isList === true;
+  const accessibleName = isList ? authoredListName(element) : accessibleNameFor(element);
   if (accessibleName) out.accessibleName = accessibleName;
 
   const label = facts.sensitive ? undefined : (labelText(element) ?? facts.labelOverride);
   if (label) out.label = label;
 
-  const stableName = facts.sensitive
+  const stableName = facts.sensitive || (isList && !authoredNameAttribute(element))
     ? undefined
     : stableNameFor(element, facts.shownText ?? accessibleName);
   if (stableName) out.stableName = stableName;
@@ -76,7 +79,7 @@ export function identityAttributes(
   const drawing = elementDrawing(element);
   if (drawing) out.drawing = drawing;
 
-  const recKey = formattedRecordKey(element);
+  const recKey = formattedRecordKey(element, !isList);
   if (recKey) out.recordKey = recKey;
 
   const dlgName = dialogName(element);
@@ -147,13 +150,13 @@ function nonStateClasses(element: Element): string[] {
   return [...new Set(tokens)];
 }
 
-function formattedRecordKey(element: Element): string | undefined {
+function formattedRecordKey(element: Element, allowText: boolean): string | undefined {
   const record = recordIdentity(element);
   if (!record) return undefined;
   if (record.key) {
     return record.keyAttribute ? `${record.keyAttribute}:${record.key}` : record.key;
   }
-  return record.text;
+  return allowText ? record.text : undefined;
 }
 
 function safeHtmlAttributes(element: Element, sensitive: boolean): Record<string, string> | undefined {
@@ -184,6 +187,28 @@ function collectTextRuns(element: Element): string[] | undefined {
   };
   for (const child of element.childNodes) visit(child);
   return runs;
+}
+
+function authoredListName(element: Element): string | undefined {
+  const labelledBy = listLabelledByName(element);
+  if (labelledBy) return labelledBy;
+  const authored = normalizedText(authoredNameAttribute(element));
+  if (authored) return authored;
+  return associatedLabel(element) ?? normalizedText(element.getAttribute("placeholder"));
+}
+
+function listLabelledByName(element: Element): string | undefined {
+  const doc = element.ownerDocument ?? (typeof document !== "undefined" ? document : undefined);
+  if (!doc || typeof doc.getElementById !== "function") return undefined;
+  const ids = (element.getAttribute("aria-labelledby") ?? "").split(/\s+/u).filter(Boolean);
+  if (ids.length === 0) return undefined;
+  const parts: string[] = [];
+  for (const id of ids) {
+    const target = doc.getElementById(id);
+    const text = target && target !== element ? normalizedText(target.textContent) : undefined;
+    if (text) parts.push(text);
+  }
+  return normalizedText(parts.join(" "));
 }
 
 function xpathString(value: string): string {

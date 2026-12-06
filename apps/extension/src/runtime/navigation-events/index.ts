@@ -6,3 +6,4 @@ export { refreshDeclaredSoon } from "./declared-refresh";
 export { tabNavigationEpochs } from "./epochs";
 export { pageWorkSettled } from "./page-work";
 export { declaredRefreshDelayMs } from "./refresh-delay";
+export { watchTopFrameNavigation, type TopFrameCommit, type TopFrameNavigationWatch } from "./top-frame-watch";

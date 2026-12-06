@@ -141,3 +141,84 @@ test("a scope of sites allows its own pages and refuses the rest, a page with no
   assert.equal(allows?.(at("https://example.test/"), { apps: ["notepad.exe"], acts: [] }), false);
   assert.equal(allows?.(at("https://other.test/"), { acts: ["send"] }), true);
 });
+
+test("webEnvironment.result normalizes prose timeout errors to closed codes", () => {
+  const timedOutProse = webEnvironment.result({
+    status: "failed",
+    payload: {},
+    message: "Timed out waiting for text: packages",
+    error: "Timed out waiting for text: packages"
+  });
+  assert.equal(timedOutProse.status, "failed");
+  assert.equal(timedOutProse.error, "web.action.timeout");
+  assert.equal(timedOutProse.message, "Timed out waiting for text: packages");
+
+  const timedOutStatus = webEnvironment.result({
+    status: "timed_out",
+    payload: {},
+    message: "Timed out waiting for text: results",
+    error: "Timed out waiting for text: results"
+  });
+  assert.equal(timedOutStatus.error, "web.action.timeout");
+
+  const closedCode = webEnvironment.result({
+    status: "failed",
+    payload: {},
+    message: "Not found",
+    error: "web.target.not_found"
+  });
+  assert.equal(closedCode.error, "web.target.not_found");
+});
+
+test("saved HN-style tbody list container matches across live front-page story updates and row shifts", () => {
+  const saved: EnvironmentNode = {
+    ref: "0:42",
+    attributes: {
+      kind: "list",
+      tag: "tbody",
+      role: "rowgroup",
+      selector: "#hnmain > tbody > tr:nth-of-type(3) > td > table > tbody",
+      xpath: "//*[@id=\"hnmain\"]/tbody[1]/tr[3]/td[1]/table[1]/tbody[1]"
+    },
+    actions: ["read_list"]
+  };
+  const headerLinksList: EnvironmentNode = {
+    ref: "0:2",
+    attributes: {
+      kind: "list",
+      tag: "ul",
+      role: "list",
+      selector: "#hnmain > tbody > tr:nth-of-type(1) ul",
+      xpath: "//*[@id=\"hnmain\"]/tbody[1]/tr[1]/td[1]/ul[1]"
+    },
+    actions: ["read_list"]
+  };
+  const liveStoryTbody: EnvironmentNode = {
+    ref: "0:88",
+    attributes: {
+      kind: "list",
+      tag: "tbody",
+      role: "rowgroup",
+      selector: "#hnmain > tbody > tr:nth-of-type(4) > td > table > tbody",
+      xpath: "//*[@id=\"hnmain\"]/tbody[1]/tr[4]/td[1]/table[1]/tbody[1]"
+    },
+    actions: ["read_list"]
+  };
+  const matched = matchEnvironmentNode(rules, saved, [headerLinksList, liveStoryTbody]);
+  assert.equal(matched.status, "matched");
+  if (matched.status === "matched") {
+    assert.equal(matched.node.ref, "0:88");
+  }
+
+  // Contrast: before Fix #5, enclosingRecord stamped live story text as `recordKey`
+  // (`compare: "exact"`), causing Core to reject the live tbody when stories changed.
+  const staleSavedWithRecordKey: EnvironmentNode = {
+    ...saved,
+    attributes: { ...saved.attributes, recordKey: "1. Old HN Story 152 points by user1" }
+  };
+  const staleLiveWithRecordKey: EnvironmentNode = {
+    ...liveStoryTbody,
+    attributes: { ...liveStoryTbody.attributes, recordKey: "1. New HN Story 12 points by user9" }
+  };
+  assert.equal(matchEnvironmentNode(rules, staleSavedWithRecordKey, [staleLiveWithRecordKey]).status, "none");
+});

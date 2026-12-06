@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { detectStructure } from "../detect-structure";
 import { readField } from "../field";
-import { compatibleTemplateRuns, inferListFromElement, isRecordItemTag } from "../infer-list";
+import { compatibleTemplateRuns, inferListFromElement, inwardListProposal, isRecordItemTag, outranksProposal } from "../infer-list";
 import { largestRunsFirst } from "../largest-runs";
 import { el, page } from "./selector-page";
 
@@ -171,6 +171,35 @@ test("amazon-style AdHolder sponsored cards merge with organic search cards whil
     assert.equal(groups.length, 2);
     assert.equal(groups[0]!.length, 1);
     assert.equal(groups[1]!.length, 3);
+  } finally {
+    stood.restore();
+  }
+});
+
+test("youtube-style heterogeneous #contents with 5 ytd-ad-slot-renderer starting at #0 and 20 ytd-video-renderer picks the 20 organic videos", () => {
+  const ads = Array.from({ length: 5 }, (_, index) => el("ytd-ad-slot-renderer", {}, [
+    el("span", { class: "badge" }, "Sponsored"),
+    el("a", { class: "ad-link", href: `https://ads.example/${index}` }, `Ad slot ${index}`)
+  ]));
+  const videos = Array.from({ length: 20 }, (_, index) => el("ytd-video-renderer", {}, [
+    el("a", { id: "video-title", href: `/watch?v=organic-${index}` }, `Organic Video ${index + 1}`),
+    el("span", { class: "channel" }, `Channel ${index + 1}`),
+    el("span", { class: "views" }, `${index + 1}0K views`)
+  ]));
+  const contents = el("div", { id: "contents" }, [
+    ads[0]!, videos[0]!, videos[1]!, ads[1]!, videos[2]!, videos[3]!, ads[2]!,
+    ...videos.slice(4, 10), ads[3]!, ...videos.slice(10, 15), ads[4]!, ...videos.slice(15)
+  ]);
+  const stood = page(el("body", {}, [el("ytd-section-list-renderer", {}, [contents])]));
+  try {
+    const adProposal = inferListFromElement(ads[0] as unknown as Element);
+    const inward = inwardListProposal(contents as unknown as Element);
+    assert.ok(adProposal);
+    assert.ok(inward);
+    assert.equal(adProposal.itemCount, 5);
+    assert.equal(inward.itemCount, 20);
+    assert.match(inward.item, /ytd-video-renderer/u);
+    assert.equal(outranksProposal(inward, adProposal), true);
   } finally {
     stood.restore();
   }

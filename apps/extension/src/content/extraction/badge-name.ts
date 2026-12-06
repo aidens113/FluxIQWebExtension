@@ -28,6 +28,7 @@
 // `<svg>`'s own `<title>` child. An element the page hid from assistive
 // technology (`aria-hidden="true"`) has no accessible name and is not a badge.
 
+import { fieldElement } from "./field-element";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
 
 /** How a badge states its name: an attribute of the element, or the `<title>` child of an `<svg>`. */
@@ -71,7 +72,7 @@ export function constantBadgeName(run: readonly Element[], selector: string, att
   // The selector is one detection built and has already run in every item to
   // measure coverage, so a throw here is a fault, not a badge without a name.
   for (const item of run) {
-    const element = item.querySelector(selector);
+    const element = fieldElement(item, selector);
     if (element === null) continue;
     if (isWithinSensitiveControl(element)) return undefined;
     const stated = collapsed(attribute === undefined ? textOutsideSensitiveControls(element) : element.getAttribute(attribute) ?? "");

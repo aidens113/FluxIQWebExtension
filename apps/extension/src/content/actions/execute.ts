@@ -97,6 +97,7 @@ import { observePageIdentity, reportPageChange } from "./page-identity";
 import { watchActionNavigation } from "../action-runtime/navigation-watch";
 import { actedClock } from "../action-runtime/acted-at";
 import { settleAddressMove } from "../action-runtime/page-work";
+import { watchActionTransition } from "./transition-settle";
 import { captureSnapshotAction } from "./capture-snapshot";
 import { waitForSelectorAction } from "./wait-for-selector";
 import { waitForTextAction } from "./wait-for-text";
@@ -164,6 +165,7 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
   // What the document says of its own navigation while the action runs, for the
   // worker's landing check (task speed S10, `action-runtime/navigation-watch.ts`).
   const navigation = watchActionNavigation();
+  const transition = tracksNavigationTransition(action) ? watchActionTransition() : undefined;
   // When the action first acts on the page, for the step's decision-to-press (task speed S10, `action-runtime/acted-at/`),
   // and the worker's act mark sent just before it (t968, `action-runtime/act-mark/`).
   actedClock.begin(onFirstAct);
@@ -172,6 +174,7 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
   // What the defence pressed between attempts, for the result's own record of it.
   const cleared: WebAutomationClearedLayer[] = [];
   let ran: Awaited<ReturnType<typeof runWithRecovery>>;
+  let transitionState: { settled: boolean; leaving: boolean } = { settled: true, leaving: false };
   try {
     ran = await runWithRecovery(
       action,
@@ -213,8 +216,12 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
       // A back-off long enough to notice is told to the worker, and on to Core, as a retry (t1099).
       deps.progress
     );
+    if (transition !== undefined && ran.result.status === "succeeded") {
+      transitionState = await transition.settle(action, startedAt);
+    }
   } finally {
     navigation.stop();
+    transition?.stop();
   }
   const answered = measuredShown(recordRecovery(ran.result, ran.account, cleared));
   // A key sent with no target of its own goes to the focused control, whose form says where it submits.
@@ -222,21 +229,43 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
   if (seen) answered.navigation = seen;
   const actedAt = actedClock.read();
   if (actedAt !== undefined) answered.actedAt = actedAt;
-  return attachViewIfWanted(action, answered, deps);
+  const transitioning = seen?.began === true
+    || seen?.opened === true
+    || transitionState.leaving
+    || !transitionState.settled
+    || initiatedLinkNavigation(answered);
+  return attachViewIfWanted(action, answered, deps, transitioning);
 }
 
 /** Attaches a freshly captured `EnvironmentView` on view-returning actions (and failures) when `deps.captureView` is provided. */
 function attachViewIfWanted(
   action: BrowserActionCommand,
   result: BrowserActionResult,
-  deps: ContentActionDependencies
+  deps: ContentActionDependencies,
+  transitioning: boolean
 ): BrowserActionResult {
   if (!action.actionType.startsWith("web-automation.")) return result;
   const existing = (result as { view?: EnvironmentView | undefined }).view;
   if (existing !== undefined || typeof deps.captureView !== "function") return result;
   if (result.status === "succeeded" && isDataReturnVerb(contentVerbName(action.actionType))) return result;
-  const options = contentVerbName(action.actionType) === "capture_snapshot" ? snapshotCaptureOptionsFor(action) : undefined;
+  const options = contentVerbName(action.actionType) === "capture_snapshot"
+    ? snapshotCaptureOptionsFor(action)
+    : transitioning
+      ? { settled: false }
+      : undefined;
   return { ...result, view: deps.captureView(options) } as BrowserActionResult;
+}
+
+function tracksNavigationTransition(action: BrowserActionCommand): boolean {
+  const verb = contentVerbName(action.actionType);
+  return verb === "click" || verb === "type" || verb === "keypress";
+}
+
+function initiatedLinkNavigation(result: BrowserActionResult): boolean {
+  return result.status === "succeeded"
+    && contentVerbName(result.actionType) === "click"
+    && result.validation?.status === "passed"
+    && result.validation.actual.includes("was initiated");
 }
 
 function isDataReturnVerb(verb: string): boolean {

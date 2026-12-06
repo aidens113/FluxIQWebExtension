@@ -17,7 +17,7 @@ export const WEB_ENVIRONMENT_SCRIPT_GUIDANCE: WebScriptGuidance = {
       "Set checkboxes, radios, and switches with `web-automation.check` (`checked: true` or `false`); avoid `web-automation.click` on toggle controls.",
       "Set field values with `web-automation.type` (`submit: true` only when submitting the control's form), empty fields with `web-automation.clear`, and activate controls with `web-automation.click`.",
       "Use `web-automation.read` to inspect exact control text, value, or link, `web-automation.read_list` (`list: \"n...\"`) to collect all declared columns of a shown list, and `web-automation.next_page` to move through paged lists.",
-      "Declare accurate `consequences` on `web-automation.click`, `web-automation.keypress`, `web-automation.dialog`, and `web-automation.type` with `submit: true`."
+      "Declare accurate `consequences` on `web-automation.click`, `web-automation.keypress`, `web-automation.dialog`, and `web-automation.type` with `submit: true` (submitting search or filter controls is read-only and takes `[]`, never `send_or_publish`)."
     ]
   }
 };

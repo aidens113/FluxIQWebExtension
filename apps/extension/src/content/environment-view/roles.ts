@@ -8,6 +8,8 @@ const CONTROL_ROLES = new Set([
   "searchbox", "slider", "spinbutton", "listbox", "treeitem"
 ]);
 const BUTTON_TYPES = new Set(["submit", "button", "reset", "image"]);
+const SEARCH_FIELD_NAMES = new Set(["q", "search", "search_query", "query"]);
+const SEARCH_TEXT_CUE = /^\s*search\b/iu;
 const FIELD_ROLES = new Set(["textbox", "searchbox", "spinbutton"]);
 const NON_TEXT_INPUT_TYPES = new Set(["checkbox", "radio", "range", "file", ...BUTTON_TYPES]);
 const CHECK_KINDS = new Set(["checkbox", "radio", "switch"]);
@@ -141,7 +143,17 @@ function inputKind(element: Element): string {
   if (type === "checkbox" || type === "radio") return role === "switch" ? "switch" : type;
   if (BUTTON_TYPES.has(type)) return "button";
   const name = element.getAttribute("name")?.trim().toLowerCase();
-  if (type === "search" || name === "q" || name === "search") return "field[search]";
+  const placeholder = element.getAttribute("placeholder");
+  const ariaLabel = element.getAttribute("aria-label");
+  if (
+    type === "search"
+    || role === "searchbox"
+    || (name !== undefined && SEARCH_FIELD_NAMES.has(name))
+    || (placeholder !== null && SEARCH_TEXT_CUE.test(placeholder))
+    || (ariaLabel !== null && SEARCH_TEXT_CUE.test(ariaLabel))
+  ) {
+    return "field[search]";
+  }
   return type === "text" ? "field" : `field:${type}`;
 }
 

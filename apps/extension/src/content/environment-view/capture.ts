@@ -156,7 +156,8 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           href: address.href,
           labelOverride: carriedLabelWords,
           sensitive,
-          shownText: typeof shown.text === "string" ? shown.text : undefined
+          shownText: typeof shown.text === "string" ? shown.text : undefined,
+          isList
         });
 
         const layerFlags = !isHidden ? layerFlagsFor(element, effectiveControl, victimsByBlocker) : undefined;

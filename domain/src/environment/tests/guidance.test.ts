@@ -39,6 +39,8 @@ test("system instructions pass Core validation and stay clean, abstract, and siz
 
   const combinedExamples = (webEnvironment.guidance.examples ?? []).join("\n");
   assertAbstractAndClean(combinedExamples, "guidance examples");
+  assert.match(checked.text, /field\[search\].*consequences: \[\].*send_or_publish/u);
+  assert.match(webEnvironment.actions.type.description, /search.*consequences: \[\].*send_or_publish/iu);
   assert.ok(checked.text.length + combinedExamples.length <= 1400, `instructions (${checked.text.length}) + examples (${combinedExamples.length}) stay well within Core's 4000-char system prompt limit`);
 });
 

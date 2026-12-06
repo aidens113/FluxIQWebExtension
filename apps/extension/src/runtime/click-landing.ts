@@ -145,13 +145,17 @@ import type { ActMarkWatch } from "./act-mark";
 import { noteRateLimitedLanding, type RateLimitedLanding } from "./rate-limited-landing";
 import { readRequestedState, type RequestedStateReading } from "./requested-state";
 import { servedStatus, type ServedStatus } from "./served-status";
-import { reportedWait, type ActionProgressPort } from "../shared/action-progress";
+import { watchTopFrameNavigation, type TopFrameCommit, type TopFrameNavigationWatch } from "./navigation-events";
+import { reportedWait } from "../shared/action-progress";
 
 /** The id the browser always gives a tab's main frame. */
 const TOP_FRAME_ID = 0;
 
 /** How long a click that has started no top-frame navigation is given to start one. */
 const NAVIGATION_START_GRACE_MS = 300;
+
+/** How long a press whose own document saw navigation start or an unsettled transition waits for the browser event. */
+const NAVIGATION_BEGAN_GRACE_MS = 1_000;
 
 /** How long a started navigation is given to commit or end before the click is returned as it was. */
 const NAVIGATION_END_TIMEOUT_MS = 10_000;
@@ -173,8 +177,7 @@ type LandingKind = "press" | "state";
 /** What a record calls the act: every press is "click", as it always was. */
 type ActNoun = "click" | "check" | "choice";
 
-/** A top-frame commit: where the tab landed, and the document that landed there. */
-type Commit = { url: string; documentId: string | undefined };
+type Commit = TopFrameCommit;
 
 /** A landing the server refused: its status, and its path without query or fragment. */
 type RefusedLanding = { status: number; path: string };
@@ -203,17 +206,7 @@ type LandingVerdict =
   | { kind: "check_cleared"; wait: LandedCheckWait }
   | { kind: "stood" };
 
-type NavigationWatch = {
-  startedAt: number;
-  /** Whether the browser has reported a top-frame navigation of the tab since the watch began. */
-  started(): boolean;
-  /**
-   * The top frame's commit, or undefined when none started within `startWindowMs`
-   * (the grace, unless the page said none began) or the navigation ended without one.
-   */
-  landing(startWindowMs?: number, progress?: ActionProgressPort): Promise<Commit | undefined>;
-  stop(): void;
-};
+type NavigationWatch = TopFrameNavigationWatch;
 
 /** How long a committed landing's top frame is asked, again and again, before an unread answer is let stand. */
 const LANDING_READ_MS = 2_500;
@@ -245,7 +238,7 @@ export async function sendClickCheckingLanding(
   const kind = landingKind(action, frameId);
   if (kind === undefined) return await send();
   if (kind === "state") return await sendStateCheckingLanding(action, tabId, send, access, pace);
-  const watch = watchTopFrameNavigation(tabId);
+  const watch = watchTopFrameNavigation(tabId, NAVIGATION_END_TIMEOUT_MS);
   const opened = watchOpenedTab(tabId);
   try {
     // Read before the click, since a click that navigates takes it away: a
@@ -278,8 +271,8 @@ export async function sendClickCheckingLanding(
     // saw no navigation begin, answered after the press's answer windows, with
     // none reported by the browser either, waits for none (task speed S10).
     // A page that called `window.open` is given the grace for its tab, which ends when the tab appears.
-    const startWindowMs = pageSawNoNavigation(reply, watch) ? 0 : NAVIGATION_START_GRACE_MS;
-    const openWindowMs = startWindowMs === 0 && reply.navigation?.opened !== true ? 0 : NAVIGATION_START_GRACE_MS;
+    const startWindowMs = startGraceMs(reply, watch, pressed.url);
+    const openWindowMs = pageSawNoNavigation(reply, watch, pressed.url) && reply.navigation?.opened !== true ? 0 : NAVIGATION_START_GRACE_MS;
     const [verdict, openedTabId] = await Promise.all([
       judgeLanding(action, tabId, watch, access, pressed, "click", startWindowMs),
       opened.settle(openWindowMs)
@@ -287,12 +280,7 @@ export async function sendClickCheckingLanding(
     if (verdict === undefined && openedTabId !== undefined) {
       return await driveOpenedTab(action, reply, { sourceTabId: tabId, openedTabId, startedAt: watch.startedAt }, access, pressed);
     }
-    if (verdict === undefined || verdict.kind === "stood") return reply;
-    if (verdict.kind === "failed") {
-      const failed = failedClick(reply, verdict.outcome);
-      return verdict.wait ? clickAfterClearedCheck(failed, verdict.wait) : failed;
-    }
-    return clickAfterClearedCheck(reply, verdict.wait);
+    return await finalizeReplyAfterWatch(reply, tabId, access, verdict, watch.historyMoved(pressed.url));
   } finally {
     watch.stop();
     opened.stop();
@@ -316,8 +304,8 @@ async function sendStateCheckingLanding(
   access: LandedTabAccess,
   pace: OriginPace | undefined
 ): Promise<BrowserActionResult> {
-  const noun: ActNoun = action.actionType === "web.dom.select" ? "choice" : "check";
-  const watch = watchTopFrameNavigation(tabId);
+  const noun: ActNoun = action.actionType === "web.dom.select" || action.actionType === "web-automation.select" ? "choice" : "check";
+  const watch = watchTopFrameNavigation(tabId, NAVIGATION_END_TIMEOUT_MS);
   try {
     const pressed: PressedPage = { url: await readTabUrl(tabId), pace };
     let reply: BrowserActionResult;
@@ -342,14 +330,9 @@ async function sendStateCheckingLanding(
     // `run-mwaknxf9-7549d126`: a sort answered from the old page, which then
     // committed onto a robot check). A navigation that commits is judged as a
     // press's is; a reply whose own document saw none begin waits for none.
-    const startWindowMs = pageSawNoNavigation(reply, watch) ? 0 : NAVIGATION_START_GRACE_MS;
+    const startWindowMs = startGraceMs(reply, watch, pressed.url);
     const verdict = await judgeLanding(action, tabId, watch, access, pressed, noun, startWindowMs);
-    if (verdict === undefined || verdict.kind === "stood") return reply;
-    if (verdict.kind === "failed") {
-      const failed = failedClick(reply, verdict.outcome);
-      return verdict.wait ? clickAfterClearedCheck(failed, verdict.wait) : failed;
-    }
-    return clickAfterClearedCheck(reply, verdict.wait);
+    return await finalizeReplyAfterWatch(reply, tabId, access, verdict, watch.historyMoved(pressed.url));
   } finally {
     watch.stop();
   }
@@ -366,12 +349,34 @@ export function pressJudgedByLanding(action: BrowserActionCommand, frameId: numb
  * in the top frame, since only the top frame's navigation is watched and the
  * state is read from the top document.
  */
+function actionSubmitFlag(action: BrowserActionCommand): boolean {
+  return action.submit === true || action.parameters?.submit === true;
+}
+
+function actionKeyName(action: BrowserActionCommand): string | undefined {
+  const paramKey = action.parameters?.key;
+  return action.key ?? (typeof paramKey === "string" ? paramKey : undefined) ?? action.text;
+}
+
 function landingKind(action: BrowserActionCommand, frameId: number): LandingKind | undefined {
-  if (action.actionType === "web.dom.click") return "press";
-  if (action.actionType === "web.dom.type") return action.submit === true ? "press" : undefined;
-  if (action.actionType === "web.dom.keypress") return (action.key ?? action.text) === "Enter" ? "press" : undefined;
-  if (action.actionType === "web.dom.check" || action.actionType === "web.dom.select") return frameId === TOP_FRAME_ID ? "state" : undefined;
-  return undefined;
+  switch (action.actionType) {
+    case "web.dom.click":
+    case "web-automation.click":
+      return "press";
+    case "web.dom.type":
+    case "web-automation.type":
+      return actionSubmitFlag(action) ? "press" : undefined;
+    case "web.dom.keypress":
+    case "web-automation.keypress":
+      return actionKeyName(action) === "Enter" ? "press" : undefined;
+    case "web.dom.check":
+    case "web-automation.check":
+    case "web.dom.select":
+    case "web-automation.select":
+      return frameId === TOP_FRAME_ID ? "state" : undefined;
+    default:
+      return undefined;
+  }
 }
 
 /** The tab a click was pressed in, the tab it opened, and when the click began. */
@@ -399,20 +404,20 @@ async function driveOpenedTab(
   const path = landedPath(landed ?? "");
   const first = await readCommittedLanding(tabs.openedTabId, access.send);
   const settled = await settleLandedReading(first, tabs.openedTabId, access, checkWaitBudgetMs(action, tabs.startedAt));
-  if (settled.reading?.kind === "robot_check") return failedClick(reply, checkLandingOutcome(path, settled.checkWait, "click"));
+  if (settled.reading?.kind === "robot_check") return failedClick(withoutStaleView(reply), checkLandingOutcome(path, settled.checkWait, "click"));
   const served = await servedStatus(tabs.openedTabId, undefined);
   const rateLimited = noteRateLimitedLanding(landed, settled.reading, served, pressed.pace);
   if (rateLimited !== undefined) {
     const back = await closeOpenedTab(tabs, pressed.url);
-    return failedClick(reply, rateLimitedLandingOutcome(path, rateLimited, back, "click"));
+    return failedClick(withoutStaleView(reply), rateLimitedLandingOutcome(path, rateLimited, back, "click"));
   }
-  if ("status" in served && served.status >= FIRST_ERROR_STATUS) return failedClick(reply, refusedLandingOutcome({ status: served.status, path }, "click"));
+  if ("status" in served && served.status >= FIRST_ERROR_STATUS) return failedClick(withoutStaleView(reply), refusedLandingOutcome({ status: served.status, path }, "click"));
   const title = await readTabTitle(tabs.openedTabId);
   const page = { ...(landed !== undefined ? { url: landed } : {}), ...(title ? { title } : {}) };
   const validation = reply.validation;
   const opened = `its page opened in a new tab (${path}), which the run now drives`;
   const stood: BrowserActionResult = {
-    ...reply,
+    ...withoutStaleView(reply),
     ...page,
     message: `${reply.message ?? "Element clicked."} Its page opened in a new tab, which the run now drives.`,
     ...(validation.status === "passed" ? { validation: boundWorkerValidation({ ...validation, actual: `${validation.actual}; ${opened}` }) } : {}),
@@ -496,75 +501,47 @@ async function readCommittedLanding(tabId: number, send: FrameSender): Promise<L
  * that says nothing -- no Navigation API, a control that opens elsewhere, an
  * older content script -- keeps the grace.
  */
-function pageSawNoNavigation(reply: BrowserActionResult, watch: NavigationWatch): boolean {
-  return reply.navigation?.began === false && !watch.started();
+function pageSawNoNavigation(reply: BrowserActionResult, watch: NavigationWatch, fromUrl?: string): boolean {
+  return reply.navigation?.began === false
+    && reply.view?.settled !== false
+    && !watch.started()
+    && !watch.historyMoved(fromUrl);
 }
 
-function watchTopFrameNavigation(tabId: number): NavigationWatch {
-  const startedAt = Date.now();
-  let started = false;
-  /** Navigations begun and not yet ended by an error; a page may replace one with another before it commits. */
-  let inFlight = 0;
-  let commit: Commit | undefined;
-  let wake: (() => void) | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+function startGraceMs(reply: BrowserActionResult, watch: NavigationWatch, fromUrl?: string): number {
+  if (pageSawNoNavigation(reply, watch, fromUrl)) return 0;
+  if (reply.navigation?.began === true || reply.view?.settled === false) return NAVIGATION_BEGAN_GRACE_MS;
+  return NAVIGATION_START_GRACE_MS;
+}
 
-  const isOurTopFrame = (details: { tabId: number; frameId: number }): boolean =>
-    details.tabId === tabId && details.frameId === TOP_FRAME_ID;
-  const onBeforeNavigate = (details: chrome.webNavigation.WebNavigationParentedCallbackDetails): void => {
-    if (!isOurTopFrame(details)) return;
-    started = true;
-    inFlight += 1;
-    wake?.();
-  };
-  const onCommitted = (details: chrome.webNavigation.WebNavigationTransitionCallbackDetails): void => {
-    if (!isOurTopFrame(details) || commit !== undefined) return;
-    started = true;
-    commit = { url: details.url, documentId: details.documentId };
-    wake?.();
-  };
-  const onErrorOccurred = (details: chrome.webNavigation.WebNavigationFramedErrorCallbackDetails): void => {
-    if (!isOurTopFrame(details)) return;
-    inFlight = Math.max(0, inFlight - 1);
-    wake?.();
-  };
-  chrome.webNavigation.onBeforeNavigate.addListener(onBeforeNavigate);
-  chrome.webNavigation.onCommitted.addListener(onCommitted);
-  chrome.webNavigation.onErrorOccurred.addListener(onErrorOccurred);
+function withoutStaleView(reply: BrowserActionResult): BrowserActionResult {
+  if (reply.view === undefined) return reply;
+  const { view: _stale, ...rest } = reply;
+  return rest;
+}
 
-  function until(holds: () => boolean, timeoutMs: number): Promise<void> {
-    if (holds()) return Promise.resolve();
-    return new Promise((resolve) => {
-      const finish = (): void => {
-        clearTimeout(timer);
-        timer = undefined;
-        wake = undefined;
-        resolve();
-      };
-      timer = setTimeout(finish, timeoutMs);
-      wake = () => {
-        if (holds()) finish();
-      };
-    });
-  }
-
-  return {
-    startedAt,
-    started: () => started,
-    async landing(startWindowMs = NAVIGATION_START_GRACE_MS, progress?: ActionProgressPort) {
-      await until(() => started, startWindowMs);
-      if (!started) return undefined;
-      // A navigation the act started, on its way to commit: told as the next page loading (t1099).
-      await reportedWait(progress, "page_loading", "navigation", () => until(() => commit !== undefined || inFlight === 0, NAVIGATION_END_TIMEOUT_MS));
-      return commit;
-    },
-    stop() {
-      clearTimeout(timer);
-      chrome.webNavigation.onBeforeNavigate.removeListener(onBeforeNavigate);
-      chrome.webNavigation.onCommitted.removeListener(onCommitted);
-      chrome.webNavigation.onErrorOccurred.removeListener(onErrorOccurred);
+async function finalizeReplyAfterWatch(
+  reply: BrowserActionResult,
+  tabId: number,
+  access: LandedTabAccess,
+  verdict: LandingVerdict | undefined,
+  historyMoved: boolean
+): Promise<BrowserActionResult> {
+  if (verdict === undefined && !historyMoved) {
+    if ((reply.navigation?.began === true || reply.navigation?.opened === true) && reply.view?.settled === true) {
+      return { ...reply, view: { ...reply.view, settled: false } };
     }
-  };
+    return reply;
+  }
+  if (verdict?.kind === "failed") {
+    const failed = failedClick(withoutStaleView(reply), verdict.outcome);
+    return verdict.wait ? clickAfterClearedCheck(failed, verdict.wait) : failed;
+  }
+  if (reply.view !== undefined) {
+    await access.settle(tabId);
+  }
+  const base = withoutStaleView(reply);
+  return verdict?.kind === "check_cleared" ? clickAfterClearedCheck(base, verdict.wait) : base;
 }
 
 function refusedLanding(served: ServedStatus, commit: Commit): RefusedLanding | undefined {
@@ -580,7 +557,7 @@ function refusedLanding(served: ServedStatus, commit: Commit): RefusedLanding | 
  * return: missing evidence never becomes a failure.
  */
 async function returnToPressedPage(tabId: number, pressedUrl: string | undefined): Promise<PressedPageReturn> {
-  const watch = watchTopFrameNavigation(tabId);
+  const watch = watchTopFrameNavigation(tabId, NAVIGATION_END_TIMEOUT_MS);
   try {
     try {
       await goBackInTab(tabId);
@@ -588,7 +565,7 @@ async function returnToPressedPage(tabId: number, pressedUrl: string | undefined
       const detail = error instanceof Error ? error.message.trim() : "";
       return { kind: "not_returned", why: detail ? `the browser would not go back (${detail})` : "the browser would not go back", stayed: true };
     }
-    const commit = await watch.landing();
+    const commit = await watch.landing(NAVIGATION_START_GRACE_MS);
     if (commit === undefined) return { kind: "not_returned", why: "going back committed no page", stayed: true };
     const path = landedPath(commit.url);
     if (pressedUrl !== undefined && withoutFragment(commit.url) !== withoutFragment(pressedUrl)) {
