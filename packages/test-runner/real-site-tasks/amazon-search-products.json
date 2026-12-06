@@ -1,0 +1,12 @@
+{
+  "taskId": "amazon-search-products",
+  "instruction": "On Amazon, search for 'stainless steel electric kettle' and return up to 5 products from the first page of search results that are priced under $60, showing each product's title and price.",
+  "startUrl": "https://www.amazon.com/",
+  "expect": [
+    "The answer lists products from Amazon's first page of search results for 'stainless steel electric kettle'.",
+    "Every listed product has a visible price strictly under $60 and includes its title and price.",
+    "No invented products or prices are included; if fewer than 5 results under $60 appear on page 1, the answer states that plainly.",
+    "The site is only read: no sign-in, add to cart, checkout, or other lasting act."
+  ],
+  "readOnly": true
+}

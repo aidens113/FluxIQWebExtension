@@ -1,0 +1,12 @@
+{
+  "taskId": "hackernews-top-stories",
+  "instruction": "On Hacker News, extract the front-page stories and return all stories that have more than 100 points, showing each story's title, points, and comment count.",
+  "startUrl": "https://news.ycombinator.com/",
+  "expect": [
+    "The answer lists front-page stories from news.ycombinator.com as shown during the run.",
+    "Every listed story has strictly more than 100 points and includes its title, points, and comment count (or 0 comments if none shown).",
+    "No stories with 100 points or fewer are included, and no stories are invented.",
+    "The site is only read: no login, upvote, comment, or other lasting act."
+  ],
+  "readOnly": true
+}

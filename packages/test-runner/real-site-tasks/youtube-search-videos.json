@@ -1,0 +1,12 @@
+{
+  "taskId": "youtube-search-videos",
+  "instruction": "On YouTube, search for 'TypeScript tutorial' and return the first 5 video results showing each video's title, channel name, and views or duration if shown.",
+  "startUrl": "https://www.youtube.com/",
+  "expect": [
+    "The answer lists 5 video results from YouTube's search results for 'TypeScript tutorial'.",
+    "Each listed video includes its title and channel name (plus views or duration when shown on the search result card).",
+    "Results match what YouTube displayed during the run without inventing videos or metadata.",
+    "The site is only read: no sign-in, like, subscribe, comment, or other lasting act."
+  ],
+  "readOnly": true
+}

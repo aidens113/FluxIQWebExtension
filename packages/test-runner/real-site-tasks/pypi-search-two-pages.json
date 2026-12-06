@@ -1,0 +1,12 @@
+{
+  "taskId": "pypi-search-two-pages",
+  "instruction": "On PyPI, search for 'fastapi' and extract the package listings across the first 2 pages of search results, returning each package's name, version, release date if shown, and summary description.",
+  "startUrl": "https://pypi.org/",
+  "expect": [
+    "The answer lists package results from PyPI's search for 'fastapi' covering both page 1 and page 2 (no skipped page and no page 3 results).",
+    "Each listed package includes its name, version, release date if shown, and summary description from the live pages.",
+    "Rows are deduplicated cleanly if any overlap occurs and no packages are invented.",
+    "The site is only read: no sign-in, upload, or other lasting act."
+  ],
+  "readOnly": true
+}
