@@ -1,7 +1,7 @@
 # Settings Plan
 
 Status: Active
-Status detail: E1 (t1133), E2 (t1135), E3 (t1137), E6 (t1158), one-purse $0.25 default (t1146), panel per-call cost cleanup (t1149), and Lab one-$0.25-budget cleanup (t1148) merged; E4 (t1157) and E8 (t1159) running in parallel, E5/E7/E9/E10 follow. Access-layers decision approved by user (2026-12-03).
+Status detail: E1 (t1133), E2 (t1135), E3 (t1137), E4 (t1157), E6 (t1158), E8 (t1159), one-purse $0.25 default (t1146), panel per-call cost cleanup (t1149), and Lab one-$0.25-budget cleanup (t1148) merged; E5 and E7 starting in parallel, E9/E10 follow. Access-layers decision approved by user (2026-12-03).
 Created: 2026-12-01
 Last updated: 2026-12-05
 Owner: Senior supervisor agent
@@ -493,3 +493,14 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
 - Owner: worker t1158 (`Settings Plan E6 SDK Worker (t1158)`); lead (independent verification, merge, build). Report: `settings-plan/reports/t1158-e6.md`.
 - Changed: Core `packages/sdk/src/connection/{checked-client-settings,connect-options}.ts`, `node/connect-options.ts`, `client/{build-run-request,run-types,split-run-overrides,start-run-body}.ts`, `define/{overrides-input,types}.ts`, `cli/{help-text,inspect-command,runs-command}.ts`, and tests; bumped `@fluxiq/sdk` to `0.12.0`. Core merge: `5a916d207`.
 - Validation: lead independently verified in `fxwork/t1158/!FluxIQ`: `node scripts/typecheck-changed.mjs --cwd ...` -> `18 file(s) in 1 project(s), 0 error(s)`; `node scripts/structure-audit.mjs --changed` -> `passed (477 warning(s), 1134 baselined)`; `pnpm.cmd --filter @fluxiq/sdk exec vitest run` -> `29 passed (29), 163 passed | 2 skipped (165)`; `@fluxiq/sdk` built and cached (`425 files`).
+
+### 2026-12-05 - E8: Server-only settings on file/server layer (t1159)
+- Owner: worker t1159 (`Settings Plan E8 Server Settings Worker (t1159)`); lead (independent verification, merge). Report: `settings-plan/reports/t1159-e8.md`.
+- Changed: Core `packages/fluxiq/src/platform/{server-settings,profile}/**`, `framework/index.ts`, `runtime/llm/step-log/directory.ts`, deleted `runtime/recording/gateway-trace/{environment,from-environment}.ts`, `flows/authoring/model/authoring-mode/**`, regenerated `schemas/fluxiq.settings.schema.json`, `apps/web/src/lib/{model-provider-admission,workspaces}/**`, `apps/web/src/server/{provisioning-listener,environments}/**`, and tests; bumped `fluxiq` to `0.85.0`. Core merge: `550d99423`.
+- Validation: lead independently verified in `fxwork/t1159/!FluxIQ`: `typecheck-changed` -> `0 error(s)`; `structure-audit --changed` -> `passed (476 warning(s), 1134 baselined)`; `packages/fluxiq` `vitest-groups --groups=parallel,real-sql` -> `36 passed (36), 202 tests` + real-sql passed; `apps/web` `vitest-groups --groups=parallel,real-sql` -> `41 passed (41), 324 tests` + `11 passed (11), 58 tests`.
+
+### 2026-12-05 - E4: FluxNode service 7-layer settings resolution and provenance (t1157)
+- Owner: worker-heavy t1157 (`Settings Plan E4 Worker (t1157)`); lead (independent verification, merge). Report: `settings-plan/reports/t1157-e4.md`.
+- Changed: Core `packages/fluxiq/src/framework/automation-service/service/fluxnode/{caller-options,fluxnode-run,overrides-frame,result-of,run-fluxnode,target-of}.ts`, `fluxnode/{offline,pipeline,run-context,run-store}/**`, `answer-first/{attempt,attempt-store,caller}/**` (`fluxNodeRunId` linkage), `flow-bootstrap-commands/contracts.ts`, and tests (`fluxnode/tests/run-settings/**`); bumped `fluxiq` to `0.86.0`.
+- Validation: lead independently verified in `fxwork/t1157/!FluxIQ`: `typecheck-changed` -> `27 file(s), 0 error(s)`; `structure-audit --changed` -> `passed (477 warning(s), 1134 baselined)`; `vitest-groups --groups=parallel,real-sql` -> `24 passed (24), 158 tests` + `4 passed (4), 12 tests` (including 7-layer provenance, `offline.settings` derivation, pipeline provenance, and `fluxNodeRunId` attempt linkage).
+- Follow-up: Requirement 3a (`checkSettingsAtLayer` named refusal on spec/run-request parsing in `packages/contracts/**` + `server/fluxnode-api/**`) stays noted for a small contracts+API pass.
