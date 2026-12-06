@@ -16,7 +16,7 @@ const TEST_WEB_ENV = {
   actions: Object.fromEntries([
     "click", "hover", "type", "clear", "select", "check", "upload",
     "keypress", "scroll", "read", "read_list", "next_page", "navigate",
-    "tab", "dialog", "download", "wait_for_text"
+    "back", "tab", "dialog", "download", "wait_for_text"
   ].map((name) => [name, { description: name }]))
 } as unknown as Environment;
 

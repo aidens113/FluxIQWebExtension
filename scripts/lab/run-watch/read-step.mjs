@@ -70,9 +70,12 @@ async function readFacts(stepsDirectory, name) {
   event.callId = typeof call.callId === "string" ? call.callId : event.callId;
   event.callKey = `${toolId}:${createHash("sha1").update(JSON.stringify(call.input ?? null)).digest("hex").slice(0, 12)}`;
   event.initial = event.callId?.startsWith("initial.") === true;
+  const result = await readJson(path.join(directory, "result.json"));
+  const resultOk = result === null || typeof result !== "object" || (result.ok !== false && result.effectApplied !== false);
+  const metaEffectApplied = meta.effectApplied !== false;
   if (RUN_TOOLS.has(toolId ?? "")) {
     event.node = typeof call.input?.node === "string" ? call.input.node : null;
-    event.act = !event.initial && isActNode(event.node);
+    event.act = !event.initial && isActNode(event.node) && resultOk && metaEffectApplied;
     // `held` is the draft's acts given as context: they do not run, so a navigate inside it is only
     // where the draft starts. It names the start URL; whether the page really lands there is read from
     // the step's own location below.
@@ -80,7 +83,6 @@ async function readFacts(stepsDirectory, name) {
     const url = navigations.map((node) => node.parameters?.url).find((value) => typeof value === "string");
     if (url !== undefined) event.startUrl = url;
   }
-  const result = await readJson(path.join(directory, "result.json"));
   if (result !== null && typeof result === "object") {
     if (typeof result.page?.location === "string") event.location = result.page.location;
     const rows = result.rowCount ?? result.rows?.length ?? result.items?.length;

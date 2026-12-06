@@ -68,12 +68,10 @@ export function domFactPage(): FactPage {
  * focused element: the resolver's last strategy is not a claim about it.
  */
 function resolve(target: WebAutomationFactTarget): ReturnType<FactPage["resolve"]> {
-  const ref = (target as { ref?: unknown }).ref;
-  if (typeof ref === "string" && ref.length > 0) {
-    const resolved = resolveEnvironmentRef(ref);
-    return resolved && resolved.isConnected !== false
-      ? { outcome: "found", element: { element: resolved } }
-      : { outcome: "not_found" };
+  if (typeof target.ref === "string" && target.ref.length > 0) {
+    const resolved = resolveEnvironmentRef(target.ref);
+    if (resolved && resolved.isConnected !== false) return { outcome: "found", element: { element: resolved } };
+    if (!target.selector) return { outcome: "not_found" };
   }
   const found = target.selector ? firstMatchInScope(target.selector, target.shadowHosts) : undefined;
   return found ? { outcome: "found", element: { element: found } } : { outcome: "not_found" };

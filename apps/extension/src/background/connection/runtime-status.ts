@@ -76,6 +76,7 @@ export class RuntimeStatusTracker {
 
 export function runtimeActionLabel(actionType: string): string {
   if (actionType === "web.browser.navigate" || actionType === "web-automation.navigate") return "Navigate";
+  if (actionType === "web-automation.back") return "Back";
   if (actionType === "web.dom.click" || actionType === "web-automation.click") return "Click";
   if (actionType === "web.dom.hover" || actionType === "web-automation.hover") return "Hover";
   if (actionType === "web.dom.type" || actionType === "web-automation.type") return "Type";
@@ -100,7 +101,7 @@ export function runtimeActionLabel(actionType: string): string {
 }
 
 export function runtimeResultTarget(result: BrowserActionResult): string | undefined {
-  if (result.actionType === "web.browser.navigate" || result.actionType === "web-automation.navigate") return result.url ?? result.title;
+  if (result.actionType === "web.browser.navigate" || result.actionType === "web-automation.navigate" || result.actionType === "web-automation.back") return result.url ?? result.title;
   return result.element?.name ?? result.element?.selector ?? result.element?.text;
 }
 

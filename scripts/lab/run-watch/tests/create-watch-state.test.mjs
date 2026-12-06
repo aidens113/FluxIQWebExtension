@@ -112,8 +112,8 @@ test("a run that keeps acting and finding new pages stays quiet", () => {
 });
 
 test("an act is any node that changes the page; reads, snapshots and waits are not", () => {
-  for (const node of ["web.output.dom-click", "web.output.dom-type", "web.output.dom-select", "web.output.browser-navigate", "web.output.dom-scroll", "web.output.dom-keypress", "web.output.dom-upload", "web.output.dom-next_page"]) assert.equal(isActNode(node), true, node);
-  for (const node of ["web.output.dom-capture_snapshot", "web.output.dom-extract_list", "web.output.dom-extract", "web.output.dom-wait_for_text", "builtin.control.merge"]) assert.equal(isActNode(node), false, node);
+  for (const node of ["web.output.dom-click", "web.output.dom-type", "web.output.dom-select", "web.output.browser-navigate", "web.output.dom-scroll", "web.output.dom-keypress", "web.output.dom-upload", "web.output.dom-next_page", "web-automation.back"]) assert.equal(isActNode(node), true, node);
+  for (const node of ["web.output.dom-capture_snapshot", "web.output.dom-extract_list", "web.output.dom-extract", "web.output.dom-wait_for_text", "builtin.control.merge", "web-automation.read_list", "read_list", "web-automation.read"]) assert.equal(isActNode(node), false, node);
 });
 
 test("3 consecutive answer_first.judged_no rejections with unchanged rows raise judged_no_unchanged; changed rows reset the count", () => {

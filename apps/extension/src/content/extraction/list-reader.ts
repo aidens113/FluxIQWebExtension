@@ -18,8 +18,8 @@ import { assertDisclosed, contentKey, fieldReaders, rememberRejected, isRendered
 import { awaitListComplete, awaitPageComplete } from "./list-wait";
 import { carriedConditionCounts, carriedCount, readCheckpoint } from "./continued-read";
 import { listRowOrderFor, type ListExtractionOrderReport } from "./order-rows";
-import { readPlace, type ExtractionPlace } from "./list-place";
-import { listContinuesPast, type ListContinues } from "./read-coverage";
+import { activeFilterPlaceValue, readPlace, type ExtractionPlace } from "./list-place";
+import { hasOverlayCoveringItems, listContinuesPast, type ListContinues } from "./read-coverage";
 import { readDisclosing } from "./text-disclosure";
 import { awaitListPresent, awaitPageRendered, type ListPresence, type ListWait } from "./page-render";
 import {
@@ -158,6 +158,10 @@ export type ListExtractionOutcome = {
   listContinues?: ListContinues | undefined;
   /** Where the page's pager says the read was (`list-place/`). */
   place?: ExtractionPlace | undefined;
+  /** Active client-side filter/tab token when visible tabs or pressed filter buttons scope the list. */
+  activeTab?: string | undefined;
+  /** Whether an overlay (modal/consent dialog/backdrop) currently covers list items. */
+  coveredByOverlay?: boolean | undefined;
   /** Rows whose own text-disclosure control this document's read pressed, present only once one was (`text-disclosure/`). */
   disclosedRows?: number | undefined;
 };
@@ -260,6 +264,8 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
   let paginationStop: PaginationStop | undefined;
   let listContinues: ListContinues | undefined;
   let place: ExtractionPlace | undefined;
+  let activeTab: string | undefined;
+  let coveredByOverlay = false;
   let itemsAtStart: Element[] = []; // the list before the read revealed more of it, and the first item returned (`list-place/`)
   let firstReturned: number | undefined;
   let stillGrowing = false; // whether a read of one page ran out of reveals while its list still grew (`list-wait.ts`)
@@ -351,6 +357,8 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       ...(repeats === undefined ? {} : { earlierPageRepeats: repeats }),
       ...(listContinues === undefined ? {} : { listContinues }),
       ...(place === undefined ? {} : { place }),
+      ...(activeTab === undefined ? {} : { activeTab }),
+      ...(coveredByOverlay ? { coveredByOverlay: true } : {}),
       ...(disclosedRows > 0 ? { disclosedRows } : {})
     };
   };
@@ -598,10 +606,12 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
   }
 
   // A read of one page says whether its list visibly goes on past what it read (`read-coverage/`).
+  const currentRun = Array.from(document.querySelectorAll(item));
+  activeTab = activeFilterPlaceValue(currentRun);
+  coveredByOverlay = hasOverlayCoveringItems(currentRun);
   if (paginate === undefined) {
-    const run = Array.from(document.querySelectorAll(item));
-    listContinues = listContinuesPast(run, stillGrowing);
-    place = readPlace({ item, run, listContinues: listContinues?.kind, itemsAtStart, firstReturned, whole: !resume && order?.sorts !== true });
+    listContinues = listContinuesPast(currentRun, stillGrowing);
+    place = readPlace({ item, run: currentRun, listContinues: listContinues?.kind, itemsAtStart, firstReturned, whole: !resume && order?.sorts !== true });
   }
   sourceWatch?.check("phase");
   return outcome({ timedOut });

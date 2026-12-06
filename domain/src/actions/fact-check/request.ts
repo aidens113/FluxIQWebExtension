@@ -34,6 +34,7 @@ export type WebAutomationFactCountComparison = "=" | "!=" | ">" | ">=" | "<" | "
  * shadow root.
  */
 export type WebAutomationFactTarget = {
+  ref?: string | undefined;
   selector?: string | undefined;
   element?: WebAutomationElementFingerprint | undefined;
   shadowHosts?: string[] | undefined;

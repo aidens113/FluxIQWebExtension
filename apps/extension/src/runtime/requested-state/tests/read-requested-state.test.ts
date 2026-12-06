@@ -9,7 +9,7 @@ import { test } from "node:test";
 import type { BrowserActionCommand } from "../../../shared/protocol";
 import { FACT_CHECK_MESSAGE } from "../../../shared/fact-check-message";
 import type { LandedTabAccess } from "../../landed-check-wait";
-import { readRequestedState } from "../read-requested-state";
+import { forgetTabEnvironmentTargets, readRequestedState, rememberTabEnvironmentTargets } from "../index";
 
 const TAB_ID = 41;
 const SELECTOR = "input[type=\"checkbox\"][value=\"customer_rating:4 & up\"]";
@@ -134,4 +134,72 @@ test("the element description carried only in the raw options is the target's de
   const { access, asked } = page([{ result: "true" }]);
   await readRequestedState({ commandId: "c-check", actionType: "web.dom.check", options: { element: { selector: SELECTOR, text: "4 & up" } } }, TAB_ID, access, 50);
   assert.deepEqual(((asked[0]?.message.request as { queries: Array<{ target: unknown }> }).queries[0])?.target, { element: { selector: SELECTOR, text: "4 & up" } });
+});
+
+test("web-automation.check reads target ref and checked state from canonical fields or parameters", async () => {
+  const { access, asked } = page([{ result: "true", evidence: { element: ELEMENT } }]);
+  const command: BrowserActionCommand = {
+    commandId: "c-env-check",
+    actionType: "web-automation.check",
+    target: { ref: "e12" },
+    parameters: { target: "e12", checked: true }
+  };
+  const reading = await readRequestedState(command, TAB_ID, access, 50);
+  assert.deepEqual(reading, { kind: "landed", actual: "on the page it landed on the control is checked" });
+  assert.deepEqual((asked[0]?.message.request as { queries: unknown[] }).queries[0], {
+    kind: "checked",
+    target: { ref: "e12" },
+    expected: true
+  });
+
+  const fromParamOnly = page([{ result: "true", evidence: { element: ELEMENT } }]);
+  const uncheck = await readRequestedState({
+    commandId: "c-env-uncheck",
+    actionType: "web-automation.check",
+    parameters: { target: "e19", checked: false }
+  }, TAB_ID, fromParamOnly.access, 50);
+  assert.deepEqual(uncheck, { kind: "landed", actual: "on the page it landed on the control is unchecked" });
+  assert.deepEqual((fromParamOnly.asked[0]?.message.request as { queries: unknown[] }).queries[0], {
+    kind: "checked",
+    target: { ref: "e19" },
+    expected: false
+  });
+});
+
+test("web-automation.select reads parameters.target and parameters.option", async () => {
+  const { access, asked } = page([{ result: "true", evidence: { element: { tagName: "select" } } }]);
+  const command: BrowserActionCommand = {
+    commandId: "c-env-select",
+    actionType: "web-automation.select",
+    parameters: { target: "e44", option: "Price: low to high" }
+  };
+  const reading = await readRequestedState(command, TAB_ID, access, 50);
+  assert.deepEqual(reading, { kind: "landed", actual: "on the page it landed on the select holds the requested option" });
+  assert.deepEqual((asked[0]?.message.request as { queries: unknown[] }).queries[0], {
+    kind: "value",
+    target: { ref: "e44" },
+    comparison: "equals",
+    expected: "Price: low to high"
+  });
+});
+
+test("web-automation.check enriches ref targets with selector remembered from the tab's prior EnvironmentView", async (t) => {
+  rememberTabEnvironmentTargets(TAB_ID, {
+    settled: true,
+    nodes: [{ ref: "0:77", attributes: { tag: "input", type: "checkbox", selector: SELECTOR }, actions: ["check"] }]
+  });
+  t.after(() => forgetTabEnvironmentTargets(TAB_ID));
+  const { access, asked } = page([{ result: "true", evidence: { element: ELEMENT } }]);
+  const reading = await readRequestedState({
+    commandId: "c-env-reload-check",
+    actionType: "web-automation.check",
+    target: { ref: "0:77" },
+    parameters: { target: "0:77", checked: true }
+  }, TAB_ID, access, 50);
+  assert.equal(reading.kind, "landed");
+  assert.deepEqual((asked[0]?.message.request as { queries: unknown[] }).queries[0], {
+    kind: "checked",
+    target: { ref: "0:77", selector: SELECTOR },
+    expected: true
+  });
 });

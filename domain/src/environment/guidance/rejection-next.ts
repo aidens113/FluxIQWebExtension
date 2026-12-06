@@ -44,8 +44,12 @@ export function webEnvironmentRejectionNext(context: WebRejectionContext): strin
     return "Read the latest view lines and pass an exact shown [n...] control id without brackets.";
   }
 
+  if (action === "web-automation.read" || action === "read") {
+    return "Pass either target (a shown [n...] id) or fields ([{ name, target?, fallback? }]) to web-automation.read, never neither or both.";
+  }
+
   if (action === "web-automation.navigate" || action === "navigate" || NAVIGATE_RE.test(reason)) {
-    return "Pass an in-scope http or https address shown on the current page, or activate a shown link control instead.";
+    return "Pass an in-scope http or https address shown on the current page or previously visited in this session, or activate a shown link control instead.";
   }
 
   if (action === "web-automation.wait_for_text" || action === "wait_for_text") {

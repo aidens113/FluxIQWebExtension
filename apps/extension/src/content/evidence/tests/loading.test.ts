@@ -215,3 +215,27 @@ test("interactive quiet painted DOM clears pendingNavigation while empty DOM or 
   assert.equal(spinnerEvidence.pendingNavigation, false);
   assert.equal(spinnerEvidence.busy, true);
 });
+
+test("determinate role=progressbar and <progress value=...> are ignored while indeterminate progressbars and aria-busy=true stay busy", () => {
+  const languagesBar = new FakeElement("span", { role: "progressbar", "aria-valuenow": "84.5", "aria-valuemin": "0", "aria-valuemax": "100" });
+  const meterProgress = new FakeElement("progress", { value: "60", max: "100" });
+  const determinateEvidence = withDom([languagesBar, meterProgress], () => loadingEvidence());
+  assert.equal(determinateEvidence.busy, false);
+  assert.deepEqual(determinateEvidence.indicators, []);
+
+  const indeterminateRole = new FakeElement("div", { role: "progressbar", "aria-valuetext": "Loading" });
+  const indeterminateRoleEvidence = withDom([indeterminateRole], () => loadingEvidence());
+  assert.equal(indeterminateRoleEvidence.busy, true);
+  assert.equal(indeterminateRoleEvidence.indicators[0]?.kind, "progressbar");
+
+  const indeterminateProgress = new FakeElement("progress", { max: "100" });
+  const indeterminateProgressEvidence = withDom([indeterminateProgress], () => loadingEvidence());
+  assert.equal(indeterminateProgressEvidence.busy, true);
+  assert.equal(indeterminateProgressEvidence.indicators[0]?.kind, "progressbar");
+
+  const busyRegion = new FakeElement("section", { "aria-busy": "true" });
+  const busyEvidence = withDom([languagesBar, busyRegion], () => loadingEvidence());
+  assert.equal(busyEvidence.busy, true);
+  assert.equal(busyEvidence.busyRegions.length, 1);
+  assert.deepEqual(busyEvidence.indicators, []);
+});

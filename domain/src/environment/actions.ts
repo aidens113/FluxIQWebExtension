@@ -44,8 +44,18 @@ export const webEnvironmentActions = {
     params: z.object({ direction: z.enum(["up", "down", "into_view"]), target: environmentNodeId().optional() })
   },
   read: {
-    description: "Read what a control says or holds.",
-    params: z.object(onControl),
+    description:
+      "Read what one control holds (`target`), or extract multiple shown fields into one table row (`fields: [{ name, target?, fallback? }]`).",
+    params: z.object({
+      target: environmentNodeId().optional(),
+      fields: z.array(
+        z.object({
+          name: z.string(),
+          target: environmentNodeId().optional(),
+          fallback: z.string().optional()
+        })
+      ).optional()
+    }),
     returns: "data",
     offeredOn: "shown",
     reads: ["text", "value", "link"]
@@ -58,6 +68,7 @@ export const webEnvironmentActions = {
     params: z.object({ list: environmentNodeId(), control: environmentNodeId().optional() })
   },
   navigate: { description: "Go to a web address.", params: z.object({ url: z.string(), new_tab: z.boolean().optional() }) },
+  back: { description: "Go back to the previous page in browser history.", params: z.object({}) },
   tab: {
     description: "Open, switch to or close a browser tab. A switch names the tab by its address's path.",
     params: z.object({ operation: z.enum(["open", "switch", "close"]), url: z.string().optional() })

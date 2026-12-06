@@ -23,7 +23,7 @@ import { keptLooks, type LookReuseAccess } from "./look-reuse";
 import { tabNavigationEpochs } from "./navigation-events";
 import { runBrowserDownloadAction } from "./browser-download";
 import { runBrowserTabAction } from "./browser-tab";
-import { pressJudgedByLanding, sendClickCheckingLanding } from "./click-landing";
+import { NAVIGATION_END_TIMEOUT_MS, pressJudgedByLanding, sendClickCheckingLanding } from "./click-landing";
 import { watchActMark } from "./act-mark";
 import { closesOpenedTabs, frameIdForAction, frameUrlPathForAction, opensNewTab, tabIdForAction, tabRequestForAction } from "./command-options";
 import { fluxiqOpenedTabs } from "./fluxiq-opened-tabs";
@@ -35,7 +35,8 @@ import type { LandedTabAccess } from "./landed-check-wait";
 import { lookAcrossFrames, prepareFrameSnapshots, type MergeFrameSnapshots } from "./look-across-frames";
 import { judgeLookCheck } from "./look-check";
 import { metNavigatingPage } from "./navigating-page";
-import { navigationAddress, navigationTargetTab, verifyNavigationLanding } from "./navigation";
+import { navigationAddress, navigationTargetTab, recordTabVisitedUrl, runBackAction, verifyNavigationLanding, withTabVisitedContext } from "./navigation";
+import { rememberTabEnvironmentTargets } from "./requested-state";
 import { unsupportedAutomationPageReason } from "./unsupported-page";
 import { ownPageRefusedResult } from "./own-page";
 import { parsedUrl } from "../shared/parsed-url";
@@ -197,11 +198,25 @@ async function executeBrowserActionCommand(request: BrowserActionRunRequest): Pr
     return withTarget(unsupportedPageFailure(action, startedAt, unsupportedReason), tabId, frameId);
   }
 
+  if (action.actionType === "web-automation.back") {
+    const backUnsupported = await unsupportedPageReasonFor(action, request, tabId, true);
+    if (backUnsupported !== undefined) return withTarget(unsupportedPageFailure(action, startedAt, backUnsupported), tabId, TOP_FRAME_ID);
+    setAutomationTab(tabId);
+    await request.attachTabForRecording(tabId);
+    let backResult = await runBackAction(action, startedAt, tabId, { frames: allTabFrames, send: sendToTab, progress: request.progress }, NAVIGATION_END_TIMEOUT_MS);
+    if (backResult.status === "succeeded") {
+      await ensureContentScript(tabId).catch(/* best-effort: content script may already exist on the landed page */ () => undefined);
+      backResult = await attachEnvironmentView(backResult, tabId, request);
+    }
+    return withTarget(backResult, tabId, TOP_FRAME_ID);
+  }
+
   if (isNavigation && action.url) {
     setAutomationTab(tabId);
     await request.attachTabForRecording(tabId);
     let result = await verifyNavigationLanding(action, startedAt, tabId, action.url, drive, { frames: allTabFrames, send: sendToTab }, request.pace);
     if (navigationPace) result = withPaceNote(result, navigationPace);
+    if (result.url) recordTabVisitedUrl(tabId, result.url);
     if (action.actionType === "web-automation.navigate") {
       if (result.failure?.category === "user_intervention_required") result = { ...result, personNeeded: true };
       if (result.status === "succeeded") result = await attachEnvironmentView(result, tabId, request);
@@ -255,7 +270,9 @@ async function executeBrowserActionCommand(request: BrowserActionRunRequest): Pr
       const merged = await attachEnvironmentView(lookedUp.result, resolvedTabId, request, true);
       return { ...lookedUp, result: merged };
     }
-    return lookedUp;
+    return lookedUp.result.view
+      ? { ...lookedUp, result: { ...lookedUp.result, view: finalizeTabView(resolvedTabId, lookedUp.result.view) } }
+      : lookedUp;
   };
   // A whole-tab look the page has not moved since the last one is that look (task speed S4, `look-reuse/`).
   let taken: BrowserActionRunResult | undefined;
@@ -762,15 +779,19 @@ async function attachEnvironmentView(
   request: BrowserActionRunRequest,
   replace = false
 ): Promise<BrowserActionResult> {
-  if ((!replace && result.view !== undefined) || tabId === undefined || request.captureEnvironmentView === undefined) return result;
+  if (!replace && result.view !== undefined) {
+    return tabId !== undefined ? { ...result, view: finalizeTabView(tabId, result.view) } : result;
+  }
+  if (tabId === undefined || request.captureEnvironmentView === undefined) return result;
   const view = await request.captureEnvironmentView(tabId);
-  return view !== undefined ? { ...result, view } : result;
+  return view !== undefined ? { ...result, view: finalizeTabView(tabId, view) } : result;
+}
+
+function finalizeTabView(tabId: number, view: EnvironmentView): EnvironmentView {
+  rememberTabEnvironmentTargets(tabId, view);
+  return withTabVisitedContext(tabId, view) ?? view;
 }
 
 function withTarget(result: BrowserActionResult, tabId?: number, frameId?: number): BrowserActionRunResult {
-  return {
-    result,
-    ...(tabId !== undefined ? { tabId } : {}),
-    ...(frameId !== undefined ? { frameId } : {})
-  };
+  return { result, ...(tabId !== undefined ? { tabId } : {}), ...(frameId !== undefined ? { frameId } : {}) };
 }

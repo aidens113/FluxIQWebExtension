@@ -76,16 +76,18 @@ function claimValue(value: unknown): WebAutomationFactQuery | undefined {
   return undefined;
 }
 
-/** A target naming at least a selector or an element description; anything else names nothing to ask. */
+/** A target naming a ref, a selector or an element description; anything else names nothing to ask. */
 function targetValue(value: unknown): WebAutomationFactTarget | undefined {
   const record = objectValue(value);
   if (!record) return undefined;
+  const ref = typeof record.ref === "string" && record.ref.trim() ? record.ref.trim() : undefined;
   const selector = typeof record.selector === "string" && record.selector.trim() ? record.selector : undefined;
   const element = objectValue(record.element);
   const described = element && Object.keys(element).length ? element as WebAutomationElementFingerprint : undefined;
-  if (!selector && !described) return undefined;
+  if (!ref && !selector && !described) return undefined;
   const hosts = Array.isArray(record.shadowHosts) ? record.shadowHosts.filter((host): host is string => typeof host === "string" && host.length > 0) : [];
   return {
+    ...(ref ? { ref } : {}),
     ...(selector ? { selector } : {}),
     ...(described ? { element: described } : {}),
     ...(hosts.length ? { shadowHosts: hosts } : {})

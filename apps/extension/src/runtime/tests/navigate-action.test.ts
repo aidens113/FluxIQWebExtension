@@ -594,3 +594,67 @@ test("web-automation.type navigating to a new document re-captures settled desti
     (globalThis as { chrome?: unknown }).chrome = previous;
   }
 });
+
+test("web-automation.back goes back in history, preserves session visited URLs on EnvironmentView, and fails when history cannot move", async () => {
+  forgetAutomationTab();
+  const previous = (globalThis as { chrome?: unknown }).chrome;
+  type Listener = (details: Record<string, unknown>) => void;
+  const listeners = { before: new Set<Listener>(), committed: new Set<Listener>(), error: new Set<Listener>(), history: new Set<Listener>() };
+  const ev = (set: Set<Listener>) => ({ addListener: (l: Listener) => void set.add(l), removeListener: (l: Listener) => void set.delete(l) });
+  const historyStack = ["https://arxiv.org/search/?query=agents", "https://arxiv.org/abs/2501.00001"];
+  let historyIndex = 1;
+  (globalThis as { chrome?: unknown }).chrome = {
+    runtime: {},
+    tabs: {
+      get: async (tabId: number) => ({ id: tabId, url: historyStack[historyIndex], title: historyIndex === 0 ? "Search" : "Paper", status: "complete" }),
+      goBack: async (tabId: number) => {
+        if (historyIndex > 0) {
+          historyIndex -= 1;
+          for (const l of listeners.before) l({ tabId, frameId: 0, url: historyStack[historyIndex] });
+          for (const l of listeners.committed) l({ tabId, frameId: 0, url: historyStack[historyIndex], documentId: `doc-${historyIndex}` });
+        }
+      },
+      onUpdated: { addListener: () => undefined, removeListener: () => undefined },
+      sendMessage: (_tabId: number, message: unknown, third?: unknown, fourth?: unknown) => {
+        const cb = (typeof third === "function" ? third : fourth) as ((r: unknown) => void) | undefined;
+        const kind = (message as { type?: string }).type;
+        if (kind === "fluxiq.pageChallenge") cb?.({ challenge: null });
+        else if (kind === "fluxiq.ping") cb?.({ ok: true, active: true, version: 2 });
+        else cb?.({ ok: true });
+      }
+    },
+    scripting: { executeScript: async () => [{ frameId: 0, result: 200 }] },
+    webNavigation: {
+      getAllFrames: (_details: { tabId: number }, cb: (f: unknown[]) => void) => cb([{ frameId: 0 }]),
+      onBeforeNavigate: ev(listeners.before),
+      onCommitted: ev(listeners.committed),
+      onErrorOccurred: ev(listeners.error),
+      onHistoryStateUpdated: ev(listeners.history)
+    }
+  };
+  try {
+    const backRun = await runBrowserActionCommand({
+      action: { commandId: "cmd-back-1", actionType: "web-automation.back", parameters: {}, tabId: 41 },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => ({
+        settled: true,
+        context: { url: historyStack[historyIndex] ?? "" },
+        nodes: [{ ref: "0:list", attributes: { kind: "list" }, actions: ["read_list"] }]
+      })
+    });
+    assert.equal(backRun.result.status, "succeeded");
+    assert.equal(backRun.result.url, "https://arxiv.org/search/?query=agents");
+    assert.ok(backRun.result.view?.context?.visited?.includes("https://arxiv.org/abs/2501.00001"));
+
+    // At index 0 with no earlier history entry, goBack leaves URL unchanged and reports ACTION_FAILED.
+    const noBackRun = await runBrowserActionCommand({
+      action: { commandId: "cmd-back-2", actionType: "web-automation.back", parameters: {}, tabId: 41 },
+      attachTabForRecording: async () => undefined
+    });
+    assert.equal(noBackRun.result.status, "failed");
+    assert.equal(noBackRun.result.failure?.code, "web.action.failed");
+  } finally {
+    forgetAutomationTab();
+    (globalThis as { chrome?: unknown }).chrome = previous;
+  }
+});

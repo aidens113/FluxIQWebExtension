@@ -158,7 +158,7 @@ const NAVIGATION_START_GRACE_MS = 300;
 const NAVIGATION_BEGAN_GRACE_MS = 1_000;
 
 /** How long a started navigation is given to commit or end before the click is returned as it was. */
-const NAVIGATION_END_TIMEOUT_MS = 10_000;
+export const NAVIGATION_END_TIMEOUT_MS = 10_000;
 
 /** The lowest HTTP status that means the server refused the page. */
 const FIRST_ERROR_STATUS = 400;

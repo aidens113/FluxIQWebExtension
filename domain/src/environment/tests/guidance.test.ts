@@ -69,6 +69,7 @@ test("rejection next-step guidance maps every refusal cause accurately with [n..
     [{ action: "web-automation.click", rejectionReason: "Node n9 is not shown in view" }, /\[n\.\.\.\].*without brackets/u],
     [{ action: "web-automation.select", availableOptions: ["Option A", "Option B"] }, /web-automation\.select.*"Option A"/u],
     [{ action: "web-automation.read_list", rejectionReason: "unknown column" }, /web-automation\.read_list/u],
+    [{ action: "web-automation.read", rejectionReason: "missing fields" }, /web-automation\.read/u],
     [{ action: "web-automation.navigate", rejectionReason: "address outside scope" }, /http or https address shown/u],
     [{ action: "web-automation.wait_for_text" }, /web-automation\.wait_for_text/u],
     [{ errorCode: "permission_denied", rejectionReason: "missing consequence declaration" }, /consequences.*web-automation\.click/u],

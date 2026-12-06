@@ -125,3 +125,54 @@ test("scope.atStart matches origin, normalized pathname, and query params only",
   assert.equal(atStart({ settled: true, context: { url: "about:blank" }, nodes: [] }, "https://example.test/list"), false);
   assert.equal(atStart({ settled: true, nodes: [] }, "https://example.test/list"), false);
 });
+
+test("check allows navigate to revisit URLs recorded in view.context.visited and validates multi-field read", () => {
+  const check = webEnvironment.check!;
+  const detailView: EnvironmentView = {
+    settled: true,
+    context: {
+      url: "https://example.test/items/42",
+      visited: "https://example.test/search?q=cameras&page=2\nhttps://example.test/"
+    },
+    nodes: [
+      { ref: "0:title", attributes: { kind: "heading", text: "Rangefinder 42" }, actions: ["read"] },
+      { ref: "0:note", attributes: { kind: "text", text: "In stock" }, actions: ["read"] }
+    ]
+  };
+  assert.equal(
+    check(makeCall("navigate", { url: "https://example.test/search?q=cameras&page=2" }), detailView),
+    true
+  );
+  assert.equal(
+    typeof check(makeCall("navigate", { url: "https://other.test/unseen" }), detailView),
+    "string"
+  );
+
+  assert.equal(check(makeCall("read", { target: "0:title" }, { target: { kind: "heading" } }), detailView), true);
+  assert.equal(
+    check(
+      makeCall("read", {
+        fields: [
+          { name: "title", target: "0:title" },
+          { name: "note", target: "0:note", fallback: "N/A" },
+          { name: "source", fallback: "detail" }
+        ]
+      }),
+      detailView
+    ),
+    true
+  );
+  assert.equal(typeof check(makeCall("read", {}), detailView), "string");
+  assert.equal(
+    typeof check(makeCall("read", { target: "0:title", fields: [{ name: "title", target: "0:title" }] }), detailView),
+    "string"
+  );
+  assert.equal(
+    typeof check(makeCall("read", { fields: [{ name: "title" }] }), detailView),
+    "string"
+  );
+  assert.equal(
+    typeof check(makeCall("read", { fields: [{ name: "title", fallback: "a" }, { name: "title", fallback: "b" }] }), detailView),
+    "string"
+  );
+});

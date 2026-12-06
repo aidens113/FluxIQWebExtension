@@ -102,9 +102,11 @@ test("every action's parameters are ones a model tool can take, and each action 
     assert.doesNotMatch(action.description, /\u2014/u, name);
   }
   assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.click)], ["target"]);
+  assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.read)], ["target", "fields.*.target"]);
   assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.next_page)], ["list", "control"]);
   assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.keypress)], ["target"]);
   assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.navigate)], []);
+  assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.back)], []);
   assert.deepEqual(Object.keys(webEnvironment.actions), [...WEB_ENVIRONMENT_ACTION_NAMES]);
   for (const [name, action] of Object.entries(webEnvironment.actions)) {
     const consequences = "consequences" in action ? action.consequences : undefined;

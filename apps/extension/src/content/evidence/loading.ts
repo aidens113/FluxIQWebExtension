@@ -117,9 +117,18 @@ function loadingIndicators(): LoadingIndicator[] {
  * routinely carry `aria-hidden="true"`, so they use `isVisuallyPainted`.
  */
 function indicatorKind(element: Element): LoadingIndicator["kind"] | undefined {
-  if (element.matches(PROGRESS_SELECTOR) && isPainted(element)) return "progressbar";
+  if (element.matches(PROGRESS_SELECTOR) && isPainted(element)) return isIndeterminateProgressbar(element) ? "progressbar" : undefined;
   if (element.matches(STATUS_SELECTOR) && isPainted(element) && LOADING_WORDS.test(textOutsideSensitiveControls(element))) return "status";
   return element.matches(SPINNER_SELECTOR) && isVisuallyPaintedInViewport(element) ? "spinner" : undefined;
+}
+
+/** Determinate progress bars (finite `aria-valuenow` or `value`) show completed progress, not loading. */
+function isIndeterminateProgressbar(element: Element): boolean {
+  const ariaValueNow = element.getAttribute("aria-valuenow")?.trim();
+  if (ariaValueNow !== undefined && ariaValueNow !== "" && Number.isFinite(Number(ariaValueNow))) return false;
+  const valueAttr = element.getAttribute("value")?.trim();
+  if (valueAttr !== undefined && valueAttr !== "" && Number.isFinite(Number(valueAttr))) return false;
+  return true;
 }
 
 function indicator(element: Element, kind: LoadingIndicator["kind"]): LoadingIndicator {
