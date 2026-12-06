@@ -28,6 +28,7 @@ export { webPressChosenState, type WebPressChosenState } from "./chosen-state";
 export { webNodeNoticedDetail, webNodePageNotice, type WebNodeNoticedDetail } from "./notice";
 export { webNodePageChangeStatement, type WebNodePageChangeLine, type WebPressMade } from "./change";
 export { webNodePageChanges } from "./page-changes";
+export { webPressErrorLayer } from "./error-layer";
 export { webPressNoEffect } from "./no-effect";
 export { webPressSettled, type WebPressSettled, type WebPressSettleSteps } from "./settled";
 export { webPressedControlWords } from "./press-words";

@@ -24,6 +24,7 @@
 
 import type { WebLlmSnapshotBinding } from "../../sanitize";
 import type { WebRunnableNode } from "../catalog";
+import { webPressErrorLayer } from "./error-layer";
 import { webPressNoEffect } from "./no-effect";
 import { webPressedControlWords } from "./press-words";
 import { webPressMayRepeat } from "./repeat-press";
@@ -62,6 +63,8 @@ export async function webPressSettled(
   steps: WebPressSettleSteps
 ): Promise<WebPressSettled> {
   const settledAfter = await waitWhileLoading(before, after, steps);
+  const errorLayer = webPressErrorLayer(node, before, settledAfter, handle);
+  if (errorLayer !== undefined) return { after: settledAfter, presses: 1, noEffect: errorLayer };
   const unchanged = (page: WebLlmSnapshotBinding | undefined) => webPressNoEffect(node, before, page, handle) !== undefined;
   if (!unchanged(settledAfter)) return { after: settledAfter, presses: 1 };
   let page = await waitForEffect(settledAfter, unchanged, steps);
