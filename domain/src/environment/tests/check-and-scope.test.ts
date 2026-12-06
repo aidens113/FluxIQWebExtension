@@ -79,6 +79,25 @@ test("check enforces select against target.options and refuses missing or unlist
   assert.equal(typeof check(makeCall("select", { target: "n1", option: 123 as unknown as string }, { target: { options: ["Alpha", "Beta"] } }), view), "string");
 });
 
+test("check refuses next_page on disabled pagination control or settled list offering no next_page", () => {
+  const check = webEnvironment.check!;
+  const view: EnvironmentView = {
+    settled: true,
+    context: { url: "https://example.test/team" },
+    nodes: [
+      { ref: "n1", attributes: { kind: "list", tag: "div" }, actions: ["read_list"] },
+      { ref: "n2", attributes: { kind: "list", tag: "div" }, actions: ["read_list", "next_page"] },
+      { ref: "n3", attributes: { kind: "button", tag: "button", disabled: true }, actions: ["click", "next_page"] },
+      { ref: "n4", attributes: { kind: "button", tag: "button" }, actions: ["click", "next_page"] }
+    ]
+  };
+
+  assert.equal(typeof check(makeCall("next_page", { list: "n1" }, { list: { kind: "list" } }), view), "string");
+  assert.equal(typeof check(makeCall("next_page", { list: "n2", control: "n3" }, { list: { kind: "list" }, control: { disabled: true } }), view), "string");
+  assert.equal(check(makeCall("next_page", { list: "n2" }, { list: { kind: "list" } }), view), true);
+  assert.equal(check(makeCall("next_page", { list: "n2", control: "n4" }, { list: { kind: "list" }, control: { kind: "button" } }), view), true);
+});
+
 test("scope.atStart matches origin, normalized pathname, and query params only", () => {
   const atStart = webEnvironment.scope!.atStart!;
 

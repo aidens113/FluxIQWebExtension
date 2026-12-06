@@ -52,6 +52,10 @@ export function webEnvironmentRejectionNext(context: WebRejectionContext): strin
     return "Check whether the expected text is already on the current page before calling web-automation.wait_for_text.";
   }
 
+  if (action === "web-automation.next_page" || action === "next_page") {
+    return "Check whether the list offers next_page with an enabled control on the current view before paging further.";
+  }
+
   if (CONSEQUENCE_RE.test(reason) || CONSEQUENCE_RE.test(code) || code.includes("permission")) {
     return "Declare accurate consequences for web-automation.click, web-automation.keypress, web-automation.dialog, or web-automation.type with submit true (use [] for read-only search or filter submissions, never send_or_publish).";
   }

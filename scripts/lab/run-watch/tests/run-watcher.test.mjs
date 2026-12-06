@@ -128,3 +128,32 @@ test("lab watch parses a replay, a follow and an evidence folder, and refuses an
   assert.deepEqual(parseWatchArguments(["--steps", "a/steps", "--evidence", "out"]), { mode: "watch", stepsDirectory: "a/steps", evidenceDirectory: "out" });
   for (const bad of [[], ["--from-steps"], ["--from-steps", "--evidence"], ["--from-steps", "a", "--steps", "b"], ["--nope", "x"]]) assert.match(parseWatchArguments(bad).error, /usage|needs|unknown|one of/u, bad.join(" "));
 });
+
+test("replaySteps raises judged_no_unchanged and identical_offline_failure from real step folders on disk", async () => {
+  const root = await temp();
+  try {
+    const evidence = path.join(root, "run-disk");
+    const steps = path.join(evidence, "steps");
+    const rows = [{ name: "Towels", price: "$8.97" }];
+    for (const s of [1, 2, 3]) {
+      await step(steps, s, "answer", {
+        meta: { decision: "unusable", verdict: "refused", resultCode: "answer_first.judged_no", toolId: null },
+        result: { resultCode: "answer_first.judged_no", feedback: [{ value: { resultHolds: { rowsInOrder: rows } } }], progress: { draftRevisionBefore: 1, draftRevisionAfter: 1 } }
+      });
+    }
+    await step(steps, 4, "flow", { meta: { status: "failed", resultCode: "argument_mismatch", nodeId: "main.s1", toolId: "web-automation.click" } });
+    await step(steps, 5, "flow", { meta: { status: "failed", resultCode: "environment.target_not_found", nodeId: "main.s4", toolId: "web-automation.read_list" } });
+    await step(steps, 6, "answer", {
+      meta: { decision: "unusable", verdict: "refused", resultCode: "answer_first.offline_failed_unchanged", toolId: null },
+      result: { resultCode: "answer_first.offline_failed_unchanged", progress: { draftRevisionBefore: 1, draftRevisionAfter: 1 } }
+    });
+    await step(steps, 7, "flow", { meta: { status: "failed", resultCode: "argument_mismatch", nodeId: "main.s1", toolId: "web-automation.click" } });
+    await step(steps, 8, "flow", { meta: { status: "failed", resultCode: "environment.target_not_found", nodeId: "main.s4", toolId: "web-automation.read_list" } });
+    await step(steps, 9, "tool", { toolId: "core.show_more" });
+
+    const { alerts } = await replaySteps({ stepsDirectory: steps, evidenceDirectory: evidence });
+    assert.deepEqual(alerts.map((a) => a.pattern), ["judged_no_unchanged", "identical_offline_failure"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

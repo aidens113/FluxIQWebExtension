@@ -42,7 +42,7 @@ import { projectAccessEnded, projectFocusRefusal, type ProjectAccessEnded, type 
 import type { ActivePage } from "./active-page";
 import type { ActiveRecording } from "./active-recording/index";
 import type { ContentAttachment } from "./content-attachment";
-import { captureMergedTabSnapshot, prepareMergedTabSnapshot, type DomSnapshotPayload } from "./dom-snapshot";
+import { captureMergedTabSnapshot, prepareMergedTabSnapshot, type DomSnapshotPayload, type TabSnapshotTransport } from "./dom-snapshot";
 import { captureMergedEnvironmentView } from "./environment-view/index";
 import type { EventSequence } from "./event-sequence";
 import type { GatewayMessageSender, GatewaySession } from "./gateway-session";
@@ -120,11 +120,14 @@ export type ServerCommandChannelDeps = {
   readonly onProjectFocusRefused?: (refusal: ProjectFocusRefusal) => void;
   /** Hears Core say the person lost the session's project (`projects/access-ended.ts`); the connection stays up. */
   readonly onProjectAccessEnded?: (notice: ProjectAccessEnded) => Promise<void> | void;
+  /** Shared tab snapshot transport so background frame-capture tracking (`WeakMap`) shares keys with `ActivePage`. */
+  readonly transport?: TabSnapshotTransport | undefined;
 };
 
 export class ServerCommandChannel {
   private readonly reconciliation: ClientGatewayCommandReconciliation;
   private readonly hostLeases: ClientGatewayHostLeaseLedger;
+  private readonly transport: TabSnapshotTransport;
   /** The session this channel holds: the one the latest server message came on, until its socket closes. Commands are tagged with it. */
   private heldSession: string | undefined;
   /** The commands Core asked to trace, noted off the raw message before the command runs. */
@@ -136,6 +139,7 @@ export class ServerCommandChannel {
   constructor(private readonly deps: ServerCommandChannelDeps) {
     this.reconciliation = deps.reconciliation ?? ownReconciliation(deps);
     this.hostLeases = deps.hostLeases ?? sessionHostLeaseLedger();
+    this.transport = deps.transport ?? { sendToTab, allTabFrames: observedTabFrames };
     deps.gateway.on?.("close", () => {
       this.captures.disconnect();
       // A close of a socket this connect already replaced arrives while the new one is connected; it ends nothing.
@@ -500,14 +504,16 @@ export class ServerCommandChannel {
       noteDispatch: async (commandId, tabId, frameId) => {
         await this.noteDispatch(commandId, tabId, frameId);
       },
-      captureEnvironmentView: (tabId) => captureMergedEnvironmentView({ sendToTab, allTabFrames: observedTabFrames }, tabId),
+      captureEnvironmentView: (tabId) => captureMergedEnvironmentView(this.transport, tabId, {
+        onLateView: (view) => void this.deps.page.noteObservedEnvironmentView?.(tabId, view)
+      }),
       onUnsettledView: (tabId) => this.deps.page.noteUnsettledView(tabId),
       // The look takes in every frame (t200), merged exactly as a recorded
       // event's snapshot is, around the top frame's own capture.
       // A search's look asks every child frame for its hidden elements too.
       mergeFrameSnapshots: Object.assign(async (tabId: number, topSnapshot: DomSnapshot, waitMs: number | undefined, capture: SnapshotCaptureOptions) =>
         await captureMergedTabSnapshot(
-          { sendToTab, allTabFrames: observedTabFrames },
+          this.transport,
           tabId,
           topSnapshot as DomSnapshotPayload,
           TOP_FRAME_ID,
@@ -515,7 +521,7 @@ export class ServerCommandChannel {
         ) as DomSnapshot | undefined, {
           prepare: async (tabId: number, waitMs: number | undefined) => {
             // The original top capture is sent only after this read settles.
-            const compose = await prepareMergedTabSnapshot({ sendToTab, allTabFrames: observedTabFrames }, tabId, waitMs);
+            const compose = await prepareMergedTabSnapshot(this.transport, tabId, waitMs);
             return async (_tabId: number, topSnapshot: DomSnapshot, remainingWaitMs: number | undefined, capture: SnapshotCaptureOptions) =>
               await compose(topSnapshot as DomSnapshotPayload, TOP_FRAME_ID, {
                 ...(remainingWaitMs === undefined ? {} : { waitMs: remainingWaitMs }),
@@ -545,6 +551,9 @@ export class ServerCommandChannel {
     const mapped = gatewayActionResultFromBrowserResult(result, { tabId, frameId });
     const gatewayResult = trace === undefined ? mapped : withTraceMetadata(mapped, trace);
     await this.deps.send("client.action_result", gatewayResult);
+    if (tabId !== undefined && result.view !== undefined) {
+      await this.deps.page.noteObservedEnvironmentView?.(tabId, result.view);
+    }
     // Sent or queued: the record is cleared, and a repeat of this id is answered with this result.
     await this.reconciliation.settled(gatewayResult as ClientGatewayActionResult).catch((error: unknown) => this.inFlightRecordFailed(error));
     await this.sendRuntimeConfirmation(result, tabId, frameId);

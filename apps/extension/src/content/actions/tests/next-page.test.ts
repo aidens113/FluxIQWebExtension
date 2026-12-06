@@ -251,3 +251,50 @@ test("a resumed cross-document next_page skips unloaded list/control refs and su
   assert.equal(result.status, "succeeded");
   assert.deepEqual(result.nextPage, { outcome: "moved", by: "following", page: 3 });
 });
+
+test("web-automation.next_page returns non-retryable unacted refusal when a list has ended so Core never retries no_effect for 20s", async () => {
+  const envCommand: BrowserActionCommand = {
+    commandId: "cmd-env-ended",
+    actionType: "web-automation.next_page",
+    timeoutMs: 30_000,
+    nextPage: { item: "div.grid > article" }
+  };
+  const { result } = await run({ outcome: "ended", stop: "scrolled_to_end" }, envCommand);
+  assert.equal(result.status, "failed");
+  assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.REFUSED_BY_PAGE);
+  assert.equal(result.failure?.retryable, false);
+  assert.equal(result.failure?.effect, "unacted");
+  assert.deepEqual(result.nextPage, { outcome: "ended", stop: "scrolled_to_end" });
+  assert.equal(wire(result).route, undefined);
+});
+
+test("web-automation.next_page on a disabled control ref refuses cleanly as control_disabled without retrying", async () => {
+  const control = { getAttribute: (name: string) => (name === "aria-disabled" ? "true" : null) } as unknown as Element;
+  const envCommand: BrowserActionCommand = {
+    commandId: "cmd-env-disabled",
+    actionType: "web-automation.next_page",
+    timeoutMs: 30_000,
+    parameters: { control: "0:more" }
+  };
+  let nextPageCalled = 0;
+  const deps = {
+    resolveTarget: () => { throw new Error("unexpected resolveTarget"); },
+    resolveRef: () => ({ element: control, resolution: { strategy: "ref" as const } }),
+    checkActionability: () => ({ actionable: false as const, code: WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE, detail: "control is disabled" }),
+    nextPage: () => {
+      nextPageCalled += 1;
+      return Promise.resolve({ outcome: "ended", stop: "control_disabled" } satisfies PageMoveOutcome);
+    },
+    success: (action: BrowserActionCommand, startedAt: number, message: string, validation: BrowserActionValidation): BrowserActionResult =>
+      ({ commandId: action.commandId, actionType: action.actionType, status: "succeeded", message, validation, startedAt, finishedAt: startedAt + 1 }),
+    failure
+  } as unknown as ContentActionDependencies;
+
+  const result = await executeContentAction(envCommand, deps);
+  assert.equal(nextPageCalled, 0);
+  assert.equal(result.status, "failed");
+  assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.REFUSED_BY_PAGE);
+  assert.equal(result.failure?.retryable, false);
+  assert.equal(result.failure?.effect, "unacted");
+  assert.deepEqual(result.nextPage, { outcome: "ended", stop: "control_disabled" });
+});

@@ -628,3 +628,107 @@ test("outer ytd-section-list-renderer wrapper and card-internal wrappers are sup
     assert.notEqual(listNodes[0]!.attributes.label, listNodes[1]!.attributes.label);
   });
 });
+
+test("closed <select> options whose checkVisibility() returns false still populate selected value and options list", () => {
+  const doc = createTestDocument("https://shop.example/search?q=paper+towels", "Search");
+  const optBestMatch = doc.el("option", { value: "best_match" }, ["Best match"]);
+  const optLowHigh = doc.el("option", { value: "price_asc" }, ["Price: low to high"]);
+  const optRating = doc.el("option", { value: "rating_desc" }, ["Top rated"]);
+  for (const opt of [optBestMatch, optLowHigh, optRating]) {
+    // Reproduces Chromium closed-<select> behavior where <option> has no rendered box.
+    opt.checkVisibility = () => false;
+  }
+  const sortSelect = doc.el("select", { "aria-label": "Sort by" }, [optBestMatch, optLowHigh, optRating]);
+  const groupSelect = doc.el("select", { "aria-label": "Category" }, [
+    (() => {
+      const grp = doc.el("optgroup", { label: "Household" }, [
+        (() => {
+          const opt = doc.el("option", { value: "towels", selected: "" }, ["Paper towels"]);
+          opt.checkVisibility = () => false;
+          return opt;
+        })()
+      ]);
+      grp.checkVisibility = () => false;
+      return grp;
+    })()
+  ]);
+  doc.body.appendChild(sortSelect);
+  doc.body.appendChild(groupSelect);
+
+  withTestDom(doc, () => {
+    const view = captureEnvironmentView({ frameId: 0 });
+    assertValidView(view);
+    const selects = findAll(view.nodes, (n) => n.attributes.kind === "select");
+    assert.equal(selects.length, 2);
+    assert.equal(selects[0]!.attributes.text, "Sort by");
+    assert.equal(selects[0]!.attributes.value, "Best match");
+    assert.deepEqual(selects[0]!.attributes.options, ["Best match", "Price: low to high", "Top rated"]);
+    assert.equal(selects[1]!.attributes.text, "Category");
+    assert.equal(selects[1]!.attributes.value, "Paper towels");
+    assert.deepEqual(selects[1]!.attributes.options, ["Paper towels"]);
+  });
+});
+
+test("captureEnvironmentView memoizes getComputedStyle per element while forwarding pseudoElt lookups uncached", () => {
+  const doc = createTestDocument("https://shop.example/memo", "Memo");
+  const list = doc.el("ul", {}, [
+    doc.el("li", {}, [doc.el("h3", {}, ["Item Alpha"]), doc.el("p", {}, ["Description alpha"])]),
+    doc.el("li", {}, [doc.el("h3", {}, ["Item Beta"]), doc.el("p", {}, ["Description beta"])]),
+    doc.el("li", {}, [doc.el("h3", {}, ["Item Gamma"]), doc.el("p", {}, ["Description gamma"])]),
+    doc.el("button", {}, ["Apply"])
+  ]);
+  doc.body.appendChild(list);
+
+  withTestDom(doc, () => {
+    const callsPerElement = new WeakMap<object, number>();
+    const g = globalThis as unknown as { getComputedStyle: (el: object, pseudo?: string | null) => CSSStyleDeclaration };
+    const origGlobalGet = g.getComputedStyle;
+    const countingGet = (el: object, pseudo?: string | null) => {
+      callsPerElement.set(el, (callsPerElement.get(el) ?? 0) + 1);
+      return origGlobalGet(el, pseudo);
+    };
+    g.getComputedStyle = countingGet;
+    doc.defaultView.getComputedStyle = countingGet;
+
+    const view = captureEnvironmentView({ frameId: 0 });
+    assertValidView(view);
+    const button = list.querySelector("button")!;
+    assert.equal(callsPerElement.get(button), 1, `expected single uncached getComputedStyle call per element, got ${callsPerElement.get(button)}`);
+
+    // Original getComputedStyle restored cleanly after captureEnvironmentView; pseudoElt calls bypass memo too.
+    assert.equal(g.getComputedStyle, countingGet);
+    g.getComputedStyle(button);
+    g.getComputedStyle(button, "::before");
+    assert.equal(callsPerElement.get(button), 3);
+  });
+});
+
+test("company-website/team lists do not advertise next_page when Show more people is hidden", () => {
+  const doc = createTestDocument("http://127.0.0.1:60325/scenarios/company-website/team", "Meet the team");
+  const leadershipCards = ["Gareth", "Helen", "Sian", "Tomasz"].map((name) =>
+    doc.el("article", {}, [doc.el("h3", {}, [name]), doc.el("p", {}, ["Director"])])
+  );
+  const peopleCards = ["Tomasz", "Priya", "James", "Grace"].map((name) =>
+    doc.el("article", {}, [doc.el("h3", {}, [name]), doc.el("p", {}, ["Engineer"])])
+  );
+  const more = doc.el("button", { type: "button", hidden: "" }, ["Show more people"]);
+  more.stubStyle.display = "none";
+  doc.body.appendChild(doc.el("main", {}, [
+    doc.el("section", { "aria-label": "Leadership" }, [doc.el("div", { class: "leadership" }, leadershipCards)]),
+    doc.el("section", { "aria-label": "Our people" }, [
+      doc.el("div", { class: "grid" }, peopleCards),
+      doc.el("p", { role: "status" }, ["That is everyone."]),
+      more
+    ])
+  ]));
+
+  withTestDom(doc, () => {
+    const view = captureEnvironmentView({ frameId: 0 });
+    assertValidView(view);
+    const listNodes = findAll(view.nodes, (n) => (n.actions ?? []).includes("read_list"));
+    assert.ok(listNodes.length >= 2);
+    for (const node of listNodes) {
+      assert.equal(node.actions?.includes("next_page") ?? false, false, `unexpected next_page on list ${JSON.stringify(node.actions)}`);
+    }
+  });
+});

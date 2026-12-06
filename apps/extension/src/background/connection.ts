@@ -294,7 +294,9 @@ export class FluxIQConnection {
       updateTab: (tab) => this.handleTabUpdated(tab),
       noteTabChange: (tab, lastActive) => this.tabRecorder.noteTabUpdate(tab, lastActive),
       noteTabRemoved: (tabId, lastActive) => this.tabRecorder.noteTabRemoved(tabId, lastActive),
-      captureEnvironmentView: (tabId) => captureMergedEnvironmentView(this.transport, tabId),
+      captureEnvironmentView: (tabId) => captureMergedEnvironmentView(this.transport, tabId, {
+        onLateView: (view) => void this.page.noteObservedEnvironmentView(tabId, view)
+      }),
       isEnvironmentViewCapturePending: (tabId) => hasPendingEnvironmentViewCapture(this.transport, tabId),
       awaitPendingEnvironmentViewCapture: (tabId) => waitForPendingEnvironmentViewCaptures(this.transport, tabId)
     });
@@ -343,6 +345,7 @@ export class FluxIQConnection {
       gateway: this.gateway,
       recording: this.recording,
       page: this.page,
+      transport: this.transport,
       runtimeStatus: this.runtimeStatus,
       attachment: this.attachment,
       evidence: this.evidence,

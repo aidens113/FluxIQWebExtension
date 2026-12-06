@@ -5,7 +5,7 @@ import { SESSION_PAGE_LOAD_PACE } from "../background/page-pace";
 import { OwnPageRefusal, ownPageRefusalFor } from "../background/tab-gate";
 import { ownPageRefusedResult } from "./own-page";
 import { sendToTab } from "../background/tabs";
-import { browserActionFailure, runBrowserActionCommand } from "./action-runner";
+import { browserActionFailure, runBrowserActionCommand, shouldArmUnsettledView } from "./action-runner";
 import { currentAutomationTabId } from "./automation-tab";
 import { runFactCheck } from "./fact-check-runner";
 import type { MergeFrameSnapshots } from "./look-across-frames";
@@ -32,8 +32,8 @@ export type ExtensionRuntimeCommandRouterOptions = {
   noteDispatch?(commandId: string, tabId: number, frameId: number): Promise<void>;
   /** Captures a fresh merged `EnvironmentView` across all frames of `tabId`. */
   captureEnvironmentView?(tabId: number): Promise<EnvironmentView | undefined>;
-  /** Schedules a settled follow-up `web-automation.view` push after an action returns `settled: false`. */
-  onUnsettledView?(tabId: number, view: EnvironmentView): void;
+  /** Schedules a settled follow-up `web-automation.view` push after an action returns `settled: false` or misses its view. */
+  onUnsettledView?(tabId: number, view?: EnvironmentView): void;
 };
 
 export class ExtensionRuntimeCommandRouter {
@@ -74,7 +74,7 @@ export class ExtensionRuntimeCommandRouter {
     try {
       const { result, tabId, frameId } = await runBrowserActionCommand(request);
       await this.options.sendActionResult(result, tabId, frameId);
-      if (tabId !== undefined && result.view?.settled === false) {
+      if (tabId !== undefined && shouldArmUnsettledView(request.action, result)) {
         this.options.onUnsettledView?.(tabId, result.view);
       }
     } catch (error) {

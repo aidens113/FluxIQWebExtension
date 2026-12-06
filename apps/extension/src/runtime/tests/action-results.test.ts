@@ -22,6 +22,10 @@ import {
   workerTargetNotFoundFailure,
   workerTimeoutFailure
 } from "../action-results";
+import { runBrowserActionCommand, shouldArmUnsettledView } from "../action-runner";
+import { forgetAutomationTab } from "../automation-tab";
+import { ExtensionRuntimeCommandRouter } from "../command-router";
+import { installChromeStub } from "./runner-chrome-stub";
 
 const action: BrowserActionCommand = { commandId: "cmd-1", actionType: "web.browser.navigate" };
 
@@ -218,4 +222,55 @@ test("each category is paired with the stage and retryability Core's consistency
   assert.equal(notFound.stage, "target_resolution");
   assert.equal(navigationUnexpectedFailure("a", "b").category, "navigation_unexpected");
   assert.equal(workerTimeoutFailure(WEB_AUTOMATION_FAILURE_CODES.TIMEOUT, "a", "b").category, "timeout");
+});
+
+test("onUnsettledView arms on unsettled or missing view for view-returning web-automation actions, never on read/read_list", async () => {
+  const tabId = 41;
+  const calls = installChromeStub([0]);
+  try {
+    const runnerNotified: Array<{ tabId: number; settled: boolean | undefined }> = [];
+    await runBrowserActionCommand({
+      action: { commandId: "missing-click", actionType: "web-automation.click", target: { ref: "0:btn" }, parameters: { target: "0:btn" }, tabId },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => undefined,
+      onUnsettledView: (id, view) => runnerNotified.push({ tabId: id, settled: view?.settled })
+    });
+    await runBrowserActionCommand({
+      action: { commandId: "read-no-view", actionType: "web-automation.read", target: { ref: "0:btn" }, parameters: { target: "0:btn" }, tabId },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => undefined,
+      onUnsettledView: (id, view) => runnerNotified.push({ tabId: id, settled: view?.settled })
+    });
+    assert.deepEqual(runnerNotified, [{ tabId, settled: undefined }]);
+    assert.equal(calls.sent.length, 2);
+
+    const routerNotified: Array<{ tabId: number; settled: boolean | undefined }> = [];
+    const router = new ExtensionRuntimeCommandRouter({
+      activeTabId: () => tabId,
+      unsupportedPageReason: () => undefined,
+      attachTabForRecording: async () => undefined,
+      captureActiveSnapshot: async () => undefined,
+      sendActionResult: async () => undefined,
+      captureEnvironmentView: async () => undefined,
+      onUnsettledView: (id, view) => routerNotified.push({ tabId: id, settled: view?.settled })
+    });
+    await router.executeAction({
+      commandId: "router-missing-type-view",
+      actionType: "web-automation.type",
+      target: { ref: "0:btn" },
+      parameters: { target: "0:btn", text: "Apollo 11" },
+      tabId
+    } as BrowserActionCommand);
+    assert.deepEqual(routerNotified, [{ tabId, settled: undefined }]);
+    assert.equal(
+      shouldArmUnsettledView(
+        { commandId: "r-list", actionType: "web-automation.read_list" } as BrowserActionCommand,
+        { commandId: "r-list", actionType: "web-automation.read_list", status: "succeeded", validation: { status: "passed", expected: "", actual: "" }, startedAt: 1, finishedAt: 2 }
+      ),
+      false
+    );
+  } finally {
+    forgetAutomationTab();
+    delete (globalThis as { chrome?: unknown }).chrome;
+  }
 });

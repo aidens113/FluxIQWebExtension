@@ -11,7 +11,9 @@
 //   approach_unchanged   calls after `change_approach` that stayed the kind the loop named
 //   page_reset           the page landing on the start URL again after the first time (read from where it is)
 //   rounds_without_decision  Core opening calls again and again with no model decision between
-//   no_new_evidence      steps since a new page location, fingerprint or row count
+//   no_new_evidence          steps since a new page location, fingerprint or row count
+//   judged_no_unchanged      consecutive `answer_first.judged_no` rejections with unchanged kept rows
+//   identical_offline_failure identical offline-playback failure cycles with unchanged draft revision
 
 import { WATCH_THRESHOLDS } from "./config.mjs";
 
@@ -31,6 +33,10 @@ export function createWatchState(thresholds = WATCH_THRESHOLDS) {
     startUrl: /** @type {string | null} */ (null), resets: 0, explainedResets: 0, boundary: false,
     landed: false, lastLocation: /** @type {string | null} */ (null), openings: 0,
     locations: new Set(), pages: new Set(), rows: 0, lastEvidence: 0,
+    judgedNo: /** @type {{ count: number, rowsHash: string | null, fromStep: number | null }} */ ({ count: 0, rowsHash: null, fromStep: null }),
+    draftRevision: /** @type {number | null} */ (null),
+    activeFlowCycle: /** @type {null | { fromStep: number, failures: string[] }} */ (null),
+    lastOfflineCycle: /** @type {null | { signature: string, draftRevision: number | null, count: number, fromStep: number }} */ (null),
     alerts: 0, lastAlerted: new Map(),
   };
 
@@ -54,6 +60,86 @@ export function createWatchState(thresholds = WATCH_THRESHOLDS) {
     state.firstStep ??= event.step;
     state.lastStep = event.step;
     state.costUsd += event.costUsd;
+
+    const draftRev = typeof event.draftRevision === "number" ? event.draftRevision : null;
+    const draftEdited = event.draftRevisionChanged === true
+      || (draftRev !== null && state.draftRevision !== null && draftRev !== state.draftRevision)
+      || (event.kind === "answer" && event.decision === "amend_draft" && event.verdict === "applied")
+      || (event.kind === "tool" && event.toolId === "core.amend_draft" && event.status !== "failed");
+    if (draftEdited) {
+      state.lastOfflineCycle = null;
+      state.lastAlerted.delete("identical_offline_failure");
+    }
+    if (draftRev !== null) {
+      if (state.lastOfflineCycle !== null && state.lastOfflineCycle.draftRevision === null) {
+        state.lastOfflineCycle.draftRevision = draftRev;
+      }
+      state.draftRevision = draftRev;
+    }
+
+    if (event.kind === "flow") {
+      state.activeFlowCycle ??= { fromStep: event.step, failures: [] };
+      const failed = event.status === "failed" || (event.resultCode !== null && event.resultCode !== "ok");
+      if (failed) {
+        const failKey = `${event.nodeId ?? event.toolId ?? "step"}:${event.resultCode ?? event.status ?? "failed"}`;
+        if (state.activeFlowCycle.failures.at(-1) !== failKey) {
+          state.activeFlowCycle.failures.push(failKey);
+        }
+      }
+    } else if (state.activeFlowCycle !== null) {
+      const cycle = state.activeFlowCycle;
+      state.activeFlowCycle = null;
+      if (cycle.failures.length === 0) {
+        state.lastOfflineCycle = null;
+        state.lastAlerted.delete("identical_offline_failure");
+      } else {
+        const signature = cycle.failures.join("|");
+        if (
+          state.lastOfflineCycle !== null
+          && state.lastOfflineCycle.signature === signature
+          && state.lastOfflineCycle.draftRevision === state.draftRevision
+        ) {
+          state.lastOfflineCycle.count += 1;
+        } else {
+          state.lastOfflineCycle = { signature, draftRevision: state.draftRevision, count: 1, fromStep: cycle.fromStep };
+          state.lastAlerted.delete("identical_offline_failure");
+        }
+        const everyOffline = thresholds.identicalOfflineFailures ?? WATCH_THRESHOLDS.identicalOfflineFailures;
+        if (crossed("identical_offline_failure", state.lastOfflineCycle.count, everyOffline)) {
+          raise(
+            "identical_offline_failure",
+            state.lastOfflineCycle.fromStep,
+            { cycles: state.lastOfflineCycle.count, ...(state.draftRevision === null ? {} : { draftRevision: state.draftRevision }) },
+            `${state.lastOfflineCycle.count} identical offline-playback failure cycles with unchanged draft revision (${signature})`
+          );
+        }
+      }
+    }
+
+    if (event.kind === "answer" && event.resultCode === "answer_first.judged_no") {
+      const rowsHash = typeof event.judgedRowsHash === "string" ? event.judgedRowsHash : null;
+      if (state.judgedNo.count > 0 && rowsHash === state.judgedNo.rowsHash) {
+        state.judgedNo.count += 1;
+      } else {
+        state.judgedNo = { count: 1, rowsHash, fromStep: event.step };
+        state.lastAlerted.delete("judged_no_unchanged");
+      }
+      const everyJudged = thresholds.judgedNoUnchangedRows ?? WATCH_THRESHOLDS.judgedNoUnchangedRows;
+      if (crossed("judged_no_unchanged", state.judgedNo.count, everyJudged)) {
+        raise(
+          "judged_no_unchanged",
+          state.judgedNo.fromStep ?? event.step,
+          { rejections: state.judgedNo.count },
+          `${state.judgedNo.count} consecutive answer_first.judged_no rejections with unchanged kept rows`
+        );
+      }
+    } else if (event.kind === "answer" && event.verdict !== "refused") {
+      state.judgedNo = { count: 0, rowsHash: null, fromStep: null };
+      state.lastAlerted.delete("judged_no_unchanged");
+    } else if (event.act && state.judgedNo.rowsHash === null) {
+      state.judgedNo = { count: 0, rowsHash: null, fromStep: null };
+      state.lastAlerted.delete("judged_no_unchanged");
+    }
 
     if (event.kind === "loop") {
       state.loops += 1;
