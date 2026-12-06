@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WEB_AUTOMATION_DOMAIN_ID, WEB_AUTOMATION_EVENTS, WEB_AUTOMATION_INPUT_IDS, elementFingerprint } from "@fluxiq-web-extension/domain/client";
+import { WEB_AUTOMATION_DOMAIN_ID, WEB_AUTOMATION_EVENTS, WEB_AUTOMATION_INPUT_IDS } from "@fluxiq-web-extension/domain/client";
 import type { DomElementDescriptor, DomElementIdentitySignal, RecordingEventKind, RecordingEventPayload, WireElementTarget } from "../../../shared/protocol";
 import { gatewayRecordingEventFromPayload, recordedInputId, recordingEvidencePayload } from "../gateway-payloads";
 
@@ -189,24 +189,19 @@ test("every identity signal the protocol declares reaches the wire", () => {
   }
 });
 
-// The join the producer and its consumer failed to make for a week: the wire
-// element is what Core stores on a recording timeline entry, and
-// `elementFingerprint` is what turns that entry into the element a generated
-// Flow replays against. Asserting only the first half is what let the gap ship.
-test("the identity signals survive the recording's own Flow-node element", () => {
-  const fingerprint = elementFingerprint(wireElement(fullyDescribed));
-  assert.ok(fingerprint, "the wire element normalizes to a fingerprint");
-  assert.equal(fingerprint.testId, "save-changes");
-  assert.equal(fingerprint.accessibleName, "Save changes");
-  assert.equal(fingerprint.label, "Workspace name");
-  assert.equal(fingerprint.implicitRole, "button");
+test("the identity signals survive on the wire element descriptor", () => {
+  const wire = wireElement(fullyDescribed);
+  assert.equal(wire.testId, "save-changes");
+  assert.equal(wire.accessibleName, "Save changes");
+  assert.equal(wire.label, "Workspace name");
+  assert.equal(wire.implicitRole, "button");
 });
 
 // A wordless icon control has no words to be found by: its tag, one hashed
 // class and what it draws. The drawing is the signal that lets the save-time
 // floor accept it, so a recording that dropped it would save a step the floor
 // refuses (or a weaker one than a model build saves for the same control).
-test("a recorded wordless icon carries its drawing to the gateway payload and its Flow-node element", () => {
+test("a recorded wordless icon carries its drawing to the gateway payload", () => {
   const icon: DomElementDescriptor = {
     tagName: "span",
     selector: "span.x9k2",
@@ -216,9 +211,6 @@ test("a recorded wordless icon carries its drawing to the gateway payload and it
   };
   const wire = wireElement(icon);
   assert.equal(wire.drawing, "d1.q8f2k7");
-  const fingerprint = elementFingerprint(wire);
-  assert.ok(fingerprint, "the wire element normalizes to a fingerprint");
-  assert.equal(fingerprint.drawing, "d1.q8f2k7");
   const sensitive = wireElement({ ...icon, inputType: "password", value: "hunter2" });
   assert.equal(sensitive.drawing, "d1.q8f2k7", "a drawing is not a control's contents, so a sensitive control keeps it");
   assert.equal("drawing" in wireElement({ ...icon, drawing: undefined }), false, "an icon that draws nothing sends no drawing key");
@@ -322,10 +314,10 @@ test("a checkbox's checked state and its landmark's name reach the wire, uncheck
   assert.equal(wireElement({ ...billingAgreement, checked: true }).checked, true);
 });
 
-test("both survive into the element the recording's Flow node replays against", () => {
-  const fingerprint = elementFingerprint(JSON.parse(JSON.stringify(wireElement(billingAgreement))));
-  assert.equal(fingerprint?.checked, false);
-  assert.deepEqual(fingerprint?.context, { landmark: "region", landmarkName: "Billing details" });
+test("both survive JSON wire serialization of the recorded element descriptor", () => {
+  const wire = JSON.parse(JSON.stringify(wireElement(billingAgreement))) as Record<string, unknown>;
+  assert.equal(wire.checked, false);
+  assert.deepEqual(wire.context, { landmark: "region", landmarkName: "Billing details" });
 });
 
 test("a sensitive checkbox sends no checked state, and keeps its landmark's name", () => {

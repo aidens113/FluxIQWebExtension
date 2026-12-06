@@ -1,52 +1,64 @@
-// The durable target of a pressed way out (CC7, interface I1): the parameters a
-// transient `web.dom.click` runs with at run time, `{ selector, element }`, with no handle.
-//
-// Held here, end to end on a library catalogue: the control a dismissal pressed
-// on one visit is described (`controlRefOf`); read back by the domain the way a
-// click step reads its parameters (`outputTargetFromPayload`); and resolved
-// against a FRESH page view -- another document built from the same markup,
-// with other content before it -- to the same control, and to no other. A
-// different layer's "Maybe later" is not it.
-//
-// The runner is Node, so the pages are the hand-built documents of
-// `../../../tests/stub-dom.ts`; resolution against a real page is the content
-// harness's.
+// Covering layer and way-out control tests: covered-layer sentences name the
+// cover's ref and controls when describable, and ref resolution binds directly
+// by EnvironmentView ref.
 
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { outputTargetFromPayload, webAutomationActionFromGatewayCommand } from "@fluxiq-web-extension/domain/client";
-import type { JsonObject } from "fluxiq/core";
+import { captureEnvironmentView, describeElementAsEnvironmentNode } from "../../../environment-view";
 import { el, installStubDocument, stubDocument, type StubElement } from "../../../tests/stub-dom";
 import type { BrowserActionCommand } from "../../../types";
 import { resolveTarget } from "../../resolve-target";
-import { controlRefOf } from "../obstruction";
+import { controlRefOf, coveringLayerSentence } from "..";
+import { closesOnPress, h, place, withPage, zonedView } from "./fake-layer";
 
-type Catalogue = { later: Element; dialog: Element };
-
-/** The catalogue with the reading-list offer up. `before` is whatever else the visit has drawn ahead of it. */
-function installCatalogue(t: TestContext, before: StubElement[] = [], other = false): Catalogue {
-  const document = stubDocument();
-  const later = el("button", { type: "button" }, "Maybe later");
-  const offer = el("div", { role: "dialog", "aria-modal": "true", "aria-label": "Reading list newsletter" },
-    el("h2", {}, "Reading list newsletter"),
-    el("p", {}, "New titles in your inbox every week."),
-    el("div", {}, later, el("button", { type: "button" }, "Subscribe me")));
-  const second = other
-    ? el("div", { role: "dialog", "aria-modal": "true", "aria-label": "Cookie settings" }, el("p", {}, "We use cookies."), el("button", { type: "button" }, "Maybe later"))
-    : undefined;
-  document.append(el("html", {}, el("body", {}, el("main", {}, el("h1", {}, "Garden catalogue"), ...before), offer, ...(second ? [second] : []))));
-  installStubDocument(t, document);
-  return { later: later as unknown as Element, dialog: offer as unknown as Element };
+function wireStubDom(t: TestContext, doc: ReturnType<typeof stubDocument>): void {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevNode = scope.Node;
+  scope.Node = { TEXT_NODE: 3, ELEMENT_NODE: 1 };
+  t.after(() => {
+    if (prevNode === undefined) delete scope.Node;
+    else scope.Node = prevNode;
+  });
+  const rawQuerySelectorAll = doc.querySelectorAll.bind(doc);
+  doc.querySelectorAll = ((selector: string) =>
+    selector.includes("*=") ? [] : rawQuerySelectorAll(selector)) as typeof doc.querySelectorAll;
+  const mutableDoc = doc as unknown as Record<string, unknown>;
+  mutableDoc.body = doc.querySelector("body");
+  mutableDoc.defaultView = {
+    getComputedStyle: (node: StubElement) => ({
+      display: node.hasAttribute("hidden") ? "none" : "block",
+      visibility: "visible",
+      position: "fixed"
+    })
+  };
+  const attach = (node: StubElement): void => {
+    Object.defineProperty(node, "ownerDocument", { value: doc, configurable: true });
+    (node as unknown as { getClientRects?: () => unknown[] }).getClientRects = () =>
+      node.hasAttribute("hidden") ? [] : [{}];
+    for (const child of node.children) attach(child);
+  };
+  for (const child of doc.children) attach(child);
 }
 
-/** The click a Flow's transient node would be: `controlRef` as its parameters, run as the domain runs a click step (no `target` around them). */
-function clickOn(controlRef: Record<string, unknown>): BrowserActionCommand {
-  const parameters = structuredClone(controlRef) as JsonObject;
-  const target = outputTargetFromPayload(parameters);
-  assert.ok(target, "the click step reads the controlRef parameters as a target");
-  const command = webAutomationActionFromGatewayCommand({ commandId: "cmd-way-out", actionType: "web.dom.click", parameters, target });
-  assert.equal("status" in command, false, "the command is dispatched");
-  return command as unknown as BrowserActionCommand;
+function installCatalogue(t: TestContext): { later: Element; subscribe: Element; offer: Element } {
+  const document = stubDocument();
+  const later = el("button", { type: "button" }, "Maybe later");
+  const subscribe = el("button", { type: "button" }, "Subscribe me");
+  const offer = el(
+    "div",
+    { role: "dialog", "aria-modal": "true", "aria-label": "Reading list newsletter" },
+    el("h2", {}, "Reading list newsletter"),
+    el("p", {}, "New titles in your inbox every week."),
+    el("div", {}, later, subscribe)
+  );
+  document.append(el("html", {}, el("body", {}, offer)));
+  wireStubDom(t, document);
+  installStubDocument(t, document);
+  return {
+    later: later as unknown as Element,
+    subscribe: subscribe as unknown as Element,
+    offer: offer as unknown as Element
+  };
 }
 
 test("the control pressed is described by identity alone: its address, role, name, text and the layer it sat in", (t) => {
@@ -59,25 +71,68 @@ test("the control pressed is described by identity alone: its address, role, nam
   assert.equal(element.accessibleName, "Maybe later");
   assert.equal(element.visibleText, "Maybe later");
   assert.equal((element.context as Record<string, unknown> | undefined)?.dialog, "Reading list newsletter");
-  // No handle, no box, no value: nothing that is gone with the view or says where the control was drawn.
   assert.deepEqual(Object.keys(ref).sort(), ["element", "selector"]);
   assert.equal(Object.hasOwn(element, "bounds"), false);
   assert.ok(JSON.stringify(ref).length < 2_000);
 });
 
-test("a fresh page view resolves the controlRef to the same control of the same layer", (t) => {
-  const ref = controlRefOf(installCatalogue(t).later);
-  assert.ok(ref);
-  // Another visit: other content ahead of the offer, the same offer.
-  const fresh = installCatalogue(t, [el("p", {}, "3 new titles this week")]);
-  const resolved = resolveTarget(clickOn(ref));
-  assert.equal(resolved.element, fresh.later);
+test("environment-view ref resolves the live element directly via resolveTarget without scoring", (t) => {
+  const { later } = installCatalogue(t);
+  captureEnvironmentView({ frameId: 0 });
+  const node = describeElementAsEnvironmentNode(later, { frameId: 0 });
+  const command = {
+    commandId: "cmd-way-out",
+    actionType: "web-automation.click",
+    target: { ref: node.ref },
+    frameId: 0
+  } as unknown as BrowserActionCommand;
+  const resolved = resolveTarget(command);
+  assert.equal(resolved.element, later);
+  assert.equal(resolved.resolution.strategy, "ref");
 });
 
-test("it does not resolve to another layer's control with the same words", (t) => {
-  const ref = controlRefOf(installCatalogue(t).later);
-  assert.ok(ref);
-  const fresh = installCatalogue(t, [], true);
-  const resolved = resolveTarget(clickOn(ref));
-  assert.equal(resolved.element, fresh.later, "the offer's own, not the cookie sheet's");
+test("coveringLayerSentence names the covering node's ref and controls when describable", (t) => {
+  const doc = stubDocument();
+  const later = el("button", { type: "button" }, "Maybe later");
+  const offerBtn = el("button", { type: "button" }, "Accept offer");
+  const dialog = el("div", { role: "dialog", "aria-modal": "true", "aria-label": "Newsletter" }, later, offerBtn);
+  const underlying = el("button", { type: "button" }, "Target");
+  doc.append(el("html", {}, el("body", {}, underlying, dialog)));
+  wireStubDom(t, doc);
+  installStubDocument(t, doc);
+  const view = captureEnvironmentView({ frameId: 0, includeHidden: true, document: doc as unknown as Document });
+  const docObj = doc as unknown as { elementFromPoint?: (x: number, y: number) => Element | null };
+  docObj.elementFromPoint = () => later as unknown as Element;
+  const sentence = coveringLayerSentence(underlying as unknown as Element, { x: 10, y: 10 });
+  assert.ok(sentence);
+  assert.ok(view.nodes.length >= 1);
+  assert.match(sentence, /\[ref 0:/u);
+});
+
+test("coveringLayerSentence still names way-out controls cleanly on minimal fake layers", () => {
+  const target = place(h("button", {}, "Buy"), { box: { x: 100, y: 100, width: 100, height: 40 } });
+  const dismiss = place(h("button", {}, "No thanks"), { box: { x: 200, y: 200, width: 80, height: 30 } });
+  const layer = place(h("div", { role: "dialog", "aria-label": "Offer" }, [dismiss]), {
+    position: "fixed",
+    box: { x: 0, y: 0, width: 800, height: 600 }
+  });
+  closesOnPress(dismiss, layer);
+  const body = h("body", {}, [target, layer]);
+  withPage(
+    body,
+    () => {
+      const ownerDoc = target.ownerDocument as unknown as Record<string, unknown>;
+      const prevElementFromPoint = ownerDoc.elementFromPoint;
+      ownerDoc.elementFromPoint = document.elementFromPoint;
+      try {
+        const sentence = coveringLayerSentence(target, { x: 120, y: 120 });
+        assert.ok(sentence);
+        assert.match(sentence, /No thanks/u);
+      } finally {
+        if (prevElementFromPoint === undefined) delete ownerDoc.elementFromPoint;
+        else ownerDoc.elementFromPoint = prevElementFromPoint;
+      }
+    },
+    zonedView([layer], body)
+  );
 });

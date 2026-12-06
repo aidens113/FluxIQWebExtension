@@ -6,3 +6,4 @@
 export { openWebSnapshotPage } from "./open-web-snapshot-page.js";
 export { loadExtensionContentCode } from "./extension-content-code.js";
 export type { PlaywrightWebSnapshotPage, SnapshotBrowserChannel, SnapshotContentCode, WebSnapshotPageOptions } from "./page-options.js";
+export type { WebPageSnapshot, WebPageSnapshotPart, WebSnapshotPage, WebSnapshotPageEvaluation, WebSnapshotSandboxObservations } from "./snapshot-types.js";

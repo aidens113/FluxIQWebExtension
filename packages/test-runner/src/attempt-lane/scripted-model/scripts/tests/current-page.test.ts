@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { automationStudioLlmPageChannelProjection } from "fluxiq/automation";
-import type { JsonValue } from "fluxiq/core";
 import type { ScriptedModelRequest } from "../../wire-request.js";
 import { currentPageOf } from "../evidence.js";
 import { applyPageChanges } from "../page-changes.js";
@@ -13,9 +11,10 @@ const body = (...handles: Array<[string, string]>): Line[] => handles.map(([key,
 const text = (lines: Line[]) => lines.map((line) => line.text).join("\n");
 
 function request(views: Line[][]): ScriptedModelRequest {
-  const records = views.map((lines, index) => ({ callId: `call.${index + 1}`, toolId: "core.run_node", value: { ok: true, pageView: { key: KEY, lines } as unknown as JsonValue } }));
-  const { history, window } = automationStudioLlmPageChannelProjection(records, { member: "pageView" });
-  return wire([...history, ...(window ? [window] : [])]);
+  const history = views.map((_, index) => ({ callId: `call.${index + 1}`, toolId: "core.run_node", value: { ok: true } }));
+  const latest = views.at(-1);
+  const current = latest === undefined ? [] : [{ callId: `current.call.${views.length}`, toolId: "core.current_view", value: { groups: [{ value: { view: text(latest) } }] } }];
+  return wire([...history, ...current]);
 }
 
 function wire(evidence: unknown[]): ScriptedModelRequest {
@@ -44,9 +43,12 @@ test("a later view arrives whole as the current view, with no changes delivery, 
 
 test("the page the window marks current is read, not another page it still holds", () => {
   const cart: Line[] = [{ key: "PAGE", text: 'PAGE "Cart"' }, { key: "t1", text: 't1 button "Checkout"' }];
-  const records = [first, cart].map((lines, index) => ({ callId: `call.${index + 1}`, toolId: "core.run_node", value: { ok: true, pageView: { key: index ? "https://shop.test/cart" : KEY, lines } as unknown as JsonValue } }));
-  const { history, window } = automationStudioLlmPageChannelProjection(records, { member: "pageView" });
-  assert.equal(currentPageOf(wire([...history, window])), text(cart));
+  const entries = [
+    { callId: "call.1", toolId: "core.run_node", value: { ok: true } },
+    { callId: "call.2", toolId: "core.run_node", value: { ok: true } },
+    { callId: "current.call.2", toolId: "core.current_view", value: { groups: [{ value: { view: text(cart) } }] } }
+  ];
+  assert.equal(currentPageOf(wire(entries)), text(cart));
 });
 
 test("a request from before the page window is read from the deliveries its results carry", () => {

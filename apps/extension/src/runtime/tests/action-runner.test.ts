@@ -365,7 +365,8 @@ test("an action on a page the extension cannot automate is refused with the set'
     // retryable flag, which are what Core acts on, are unchanged.
     stage: "execution",
     expected: "a page the extension can automate",
-    actual: "Browser and extension pages cannot be automated."
+    actual: "Browser and extension pages cannot be automated.",
+    effect: "unacted"
   });
   assert.deepEqual(parseAutomationStudioFailureRecord(run.result.failure), run.result.failure);
 });
@@ -542,7 +543,8 @@ test("a navigate with no url value is answered as a parameter with no value, and
       retryable: false,
       stage: "dispatch",
       expected: "url to hold where to go when the step runs",
-      actual: "no value: url had no value when the step ran; the value it reads was empty, so nothing was sent to the browser"
+      actual: "no value: url had no value when the step ran; the value it reads was empty, so nothing was sent to the browser",
+      effect: "unacted"
     });
     assert.deepEqual(parseAutomationStudioFailureRecord(run.result.failure), run.result.failure);
     assert.doesNotMatch(JSON.stringify(run.result), /permission|policy|unsupported/u);
@@ -730,5 +732,56 @@ test("an in-page action tells its wait for the page to finish loading, and a pre
     const expected = landing === undefined ? [{ kind: "page_loading", reason: "loading" }] : [{ kind: "page_loading", reason: "loading" }, { kind: "page_loading", reason: "navigation" }];
     assert.deepEqual(record.told, expected);
     assert.equal(record.ended.length, record.told.length, "every wait told was ended");
+  }
+});
+
+test("web-automation.click routes to the ref frame and web-automation.tab/download return fresh EnvironmentViews", async () => {
+  const view = { settled: true, context: { url: "https://shop.example/orders" }, nodes: [{ ref: "0:dl", attributes: { text: "Download" }, actions: ["click", "download"] }] };
+  const calls = installChromeStub([0, 3]);
+  try {
+    const clicked = await runBrowserActionCommand({
+      action: { commandId: "env-click", actionType: "web-automation.click", target: { ref: "3:btn" }, parameters: { target: "3:btn" }, tabId: TAB_ID },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => view
+    });
+    assert.equal(calls.sent[0]?.frameId, 3);
+    assert.deepEqual(clicked.result.view, view);
+    const chromeObj = (globalThis as { chrome: Record<string, unknown> }).chrome;
+    chromeObj.downloads = {
+      search: async () => [{ filename: "C:\\Downloads\\invoice.pdf", state: "complete", endTime: new Date().toISOString(), exists: true }],
+      onChanged: { addListener: () => undefined, removeListener: () => undefined }
+    };
+    const downloaded = await runBrowserActionCommand({
+      action: { commandId: "env-dl", actionType: "web-automation.download", target: { ref: "0:dl" }, parameters: { target: "0:dl" }, tabId: TAB_ID },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => view
+    });
+    assert.equal(downloaded.result.status, "succeeded");
+    assert.deepEqual(downloaded.result.view, view);
+  } finally {
+    forgetAutomationTab();
+    delete (globalThis as { chrome?: unknown }).chrome;
+  }
+  const previous = (globalThis as { chrome?: unknown }).chrome;
+  (globalThis as { chrome?: unknown }).chrome = {
+    tabs: {
+      query: async () => [{ id: 88, url: "https://shop.example/orders", status: "complete" }],
+      update: async (tabId: number) => ({ id: tabId, url: "https://shop.example/orders", active: true }),
+      get: async (tabId: number) => ({ id: tabId, url: "https://shop.example/orders", status: "complete" }),
+      onUpdated: { addListener: () => undefined, removeListener: () => undefined }
+    }
+  };
+  try {
+    const switched = await runBrowserActionCommand({
+      action: { commandId: "env-tab", actionType: "web-automation.tab", tab: { operation: "switch", urlPath: "/orders" } },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => view
+    });
+    assert.equal(switched.result.status, "succeeded");
+    assert.equal(switched.tabId, 88);
+    assert.deepEqual(switched.result.view, view);
+  } finally {
+    forgetAutomationTab();
+    (globalThis as { chrome?: unknown }).chrome = previous;
   }
 });

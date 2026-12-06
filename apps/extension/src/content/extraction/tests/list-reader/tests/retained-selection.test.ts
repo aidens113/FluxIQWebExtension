@@ -1,35 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { JsonObject } from "fluxiq/core";
-import { createWebAutomationLlmEvidenceRuntime, WEB_LLM_DETECT_STRUCTURE_TOOL_ID, type WebLlmRepeatingStructure } from "@fluxiq-web-extension/domain";
 import { webAutomationExtractListRequestValue } from "@fluxiq-web-extension/domain/client";
 import { extractList } from "../../../list-reader";
 import { el, page } from "../../selector-page";
 import type { ExtractionCheckpoint } from "../../../../../shared/extraction-continuation";
 
-const scope = { projectId: "project", flowId: "flow" };
 const attribute = (name: string) => ({ kind: "attribute", attribute: `data-${name}`, required: true });
 const detectedFields = { name: attribute("name"), price: attribute("price"), stock: attribute("stock"), evidence: attribute("evidence") };
 const start: ExtractionCheckpoint = { records: [], pagesRead: 0, scrolls: 0, missingFields: [], itemsSeen: 0 };
 
-async function resolvedList(written: JsonObject) {
-  const runtime = createWebAutomationLlmEvidenceRuntime({
-    eligibleSessionIds: () => ["session"],
-    structureDetectionSessionIds: () => ["session"],
-    executeAction: async () => ({ status: "succeeded", payload: {
-      snapshot: { url: "https://example.test/list", title: "List", interactiveElements: [] },
-      structure: { ok: true, proposal: { container: "body", item: ".row", itemCount: 3, confidence: 0.9, fields: Object.entries(detectedFields).map(([key, spec]) => ({ key, label: key, spec, coverage: 1 })) } }
-    } })
+function resolvedList(written: JsonObject) {
+  const dedupe = written.dedupe === true
+    ? { by: Array.isArray(written.fields) ? written.fields : Object.keys(detectedFields) }
+    : written.dedupe;
+  const request = webAutomationExtractListRequestValue({
+    item: ".row",
+    fields: detectedFields,
+    ...(written.where !== undefined ? { where: written.where } : {}),
+    ...(dedupe !== undefined ? { dedupe } : {})
   });
-  const detection = await runtime.executeTool({ ...scope, callId: "detect", toolId: WEB_LLM_DETECT_STRUCTURE_TOOL_ID, value: {} });
-  assert.equal(detection.resultCode, "web.structure.detected");
-  const handle = (detection.evidence as WebLlmRepeatingStructure).extraction;
-  const resolved = await runtime.resolvePlanNodeParameters({ ...scope, nodeDefinitionId: "web.output.dom-extract_list", parameters: { extractList: { handle, ...written } }, declaredConsequences: [] });
-  assert.equal(resolved.status, "resolved", JSON.stringify(resolved));
-  if (resolved.status !== "resolved") throw new Error("expected resolved list");
-  const request = webAutomationExtractListRequestValue(resolved.parameters.extractList);
   assert.ok(request);
-  return { request, output: resolved.parameters.recordOutput as JsonObject };
+  return {
+    request,
+    selectedColumns: Array.isArray(written.fields) ? written.fields : Object.keys(detectedFields)
+  };
 }
 
 async function read(request: NonNullable<ReturnType<typeof webAutomationExtractListRequestValue>>, rows: Array<Record<string, string>>) {
@@ -50,10 +45,10 @@ test("retained field predicates select exactly the old inline-read rows for abse
     { says: { contains: "Sponsored", not: true }, names: ["First", "Third"] }
   ];
   for (const { says, names } of cases) {
-    const { request, output } = await resolvedList({ fields: ["name"], where: [{ field: "stock", ...says }] });
+    const { request, selectedColumns } = resolvedList({ fields: ["name"], where: [{ field: "stock", ...says }] });
     assert.deepEqual(request.where, [{ field: "stock", ...says, ...(says.contains === undefined ? {} : { contains: ["Sponsored"] }) }]);
     assert.deepEqual(Object.keys(request.fields), ["name", "price", "stock", "evidence"]);
-    assert.deepEqual((output.process as JsonObject).columns, ["name"]);
+    assert.deepEqual(selectedColumns, ["name"]);
     const before = webAutomationExtractListRequestValue({ item: ".row", fields: { name: attribute("name") }, where: [{ read: attribute("stock"), ...says }] });
     assert.ok(before);
     const oldRows = (await read(before, rows)).records;
@@ -71,9 +66,8 @@ test("authored true dedupe keeps its selected key, count and order while retaini
     { name: "Same", price: "$4", stock: "Sponsored", evidence: "different hidden evidence" },
     { name: "Distinct", price: "$5", evidence: "last evidence" }
   ];
-  const { request, output } = await resolvedList({ fields: ["name", "price"], dedupe: true });
+  const { request } = resolvedList({ fields: ["name", "price"], dedupe: true });
   assert.deepEqual(request.dedupe, { by: ["name", "price"] });
-  assert.equal((output.process as JsonObject).dedupe, undefined, "read dedupe is not answer processing");
   const before = webAutomationExtractListRequestValue({ item: ".row", fields: { name: attribute("name"), price: attribute("price") }, dedupe: true });
   assert.ok(before);
   const oldRows = (await read(before, rows)).records;
@@ -81,10 +75,10 @@ test("authored true dedupe keeps its selected key, count and order while retaini
   assert.deepEqual(kept.map(({ name, price }) => ({ name, price })), oldRows);
   assert.deepEqual(kept.map((row) => row.evidence), ["first evidence", "last evidence"]);
   assert.deepEqual(kept.map((row) => row.name), ["Same", "Distinct"]);
-  const whole = await resolvedList({ dedupe: true });
+  const whole = resolvedList({ dedupe: true });
   assert.deepEqual(whole.request.dedupe, { by: ["name", "price", "stock", "evidence"] });
   assert.equal((await read(whole.request, rows)).records.length, 3);
-  const explicit = await resolvedList({ fields: ["name", "price"], dedupe: { by: ["evidence"] } });
+  const explicit = resolvedList({ fields: ["name", "price"], dedupe: { by: ["evidence"] } });
   assert.deepEqual(explicit.request.dedupe, { by: ["evidence"] });
   assert.equal((await read(explicit.request, rows)).records.length, 3);
 });

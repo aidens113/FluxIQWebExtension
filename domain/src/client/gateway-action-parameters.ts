@@ -43,7 +43,7 @@ import {
   type WebAutomationWaitCondition,
   type WebAutomationWaitRequest
 } from "../actions/types";
-import { webAutomationUrlPath } from "../output-nodes";
+import { webAutomationUrlPath } from "./url-path";
 
 /** The command fields that come from a gateway command's `parameters` rather than from its target or envelope. */
 export type WebAutomationLiftedActionParameters = Pick<

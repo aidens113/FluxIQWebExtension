@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { environmentDataResultSchema } from "@fluxiq/contracts/environment-nodes";
 import { extractAction } from "../scalar";
 import { actionReadCapture } from "./read-capture";
 import type { ActionResultEvidence, ExtractedElementValue, ResolvedTarget } from "../../../action-runtime";
@@ -59,7 +60,7 @@ function dependencies(read: ExtractedElementValue): { deps: ContentActionDepende
   const deps = new Proxy(provided as ContentActionDependencies, {
     get(target, property: string | symbol) {
       const found = (target as unknown as Record<string | symbol, unknown>)[property];
-      if (found !== undefined || typeof property === "symbol") return found;
+      if (found !== undefined || typeof property === "symbol" || property === "readCapture") return found;
       return () => {
         throw new Error(`the extract verb reached an unexpected capability: ${property}`);
       };
@@ -104,4 +105,29 @@ test("an allowed read succeeds with an evidence-only validation", async () => {
   assert.equal(call.evidence?.readPreview?.sampledCount, 0);
   assert.equal(call.evidence?.element, DESCRIPTOR);
   assert.deepEqual(call.evidence?.resolution, TARGET.resolution);
+  const parsed = environmentDataResultSchema.safeParse(call.evidence?.data);
+  assert.equal(parsed.success, true, parsed.success ? undefined : JSON.stringify(parsed.error.issues));
+  assert.deepEqual(parsed.success ? parsed.data.columns : [], [{ key: "value" }]);
+  assert.equal(parsed.success ? parsed.data.recordsCapture?.captureId : undefined, "capture.rows.1");
+});
+
+test("web-automation.read works without readCapture, returning inline EnvironmentDataResult rows and declared columns", async () => {
+  const { deps, calls } = dependencies({ ok: true, value: "Stock: 12" });
+  delete (deps as { readCapture?: unknown }).readCapture;
+  const cmd: BrowserActionCommand = {
+    commandId: "cmd-env-read",
+    actionType: "web-automation.read",
+    target: { ref: "0:badge" }
+  } as unknown as BrowserActionCommand;
+  const result = await extractAction(cmd, deps, 1);
+  assert.equal(result.status, "succeeded");
+  const [call] = calls;
+  assert.equal(call?.builder, "success");
+  if (call?.builder !== "success") return;
+  const parsed = environmentDataResultSchema.safeParse(call.evidence?.data);
+  assert.equal(parsed.success, true, parsed.success ? undefined : JSON.stringify(parsed.error.issues));
+  if (!parsed.success) return;
+  assert.deepEqual(parsed.data.columns, [{ key: "value" }]);
+  assert.deepEqual(parsed.data.rows, [{ value: "Stock: 12" }]);
+  assert.deepEqual(parsed.data.coverage, { complete: true });
 });

@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ClientGatewayTraceReevaluationRequest } from "fluxiq/client-gateway";
-import type { WebAutomationActionCommand, WebAutomationActionResult, WebPageSnapshot, WebSnapshotPage } from "@fluxiq-web-extension/domain/node";
+import type { WebAutomationActionCommand, WebAutomationActionResult } from "@fluxiq-web-extension/domain/node";
+import type { WebPageSnapshot, WebSnapshotPage } from "../../../offline-snapshot-page/index.js";
 import { readFidelity } from "../snapshot-fidelity.js";
 import type { TracedRead } from "../types.js";
 

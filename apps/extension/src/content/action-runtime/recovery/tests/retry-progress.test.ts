@@ -49,12 +49,19 @@ test("a target drawn late is retried with each long back-off told as a missing t
   ], "the 250 ms back-off told nothing; the 500 ms and 1 s ones were told and ended");
 });
 
-test("a layer in the way is told as such", async () => {
+test("a layer in the way is told as such for non-click verbs and never auto-cleared for clicks", async () => {
   const told: ClientGatewayActionProgress[] = [];
   const progress = new ActionProgressWaits("c-retry", (sent) => told.push(sent), NO_TIMERS);
-  const answers = [failed(WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG), failed(WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG)];
-  await runWithRecovery(ACTION, Date.now(), async () => answers.shift() ?? SUCCEEDED, async () => undefined, Date.now, () => 0, () => false, undefined, undefined, progress);
+  const typeBlocked = { ...failed(WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG), actionType: "web.dom.type" } as BrowserActionResult;
+  const answers = [typeBlocked, typeBlocked];
+  await runWithRecovery({ ...ACTION, actionType: "web.dom.type" }, Date.now(), async () => answers.shift() ?? SUCCEEDED, async () => undefined, Date.now, () => 0, () => false, undefined, undefined, progress);
   assert.deepEqual(told.filter((sent) => sent.kind === "retrying").map((sent) => sent.reason), ["in_the_way"], "150 ms told nothing; 400 ms was told");
+
+  const clickBlocked = failed(WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
+  const clickRun = await runWithRecovery(ACTION, Date.now(), async () => clickBlocked, async () => undefined, Date.now, () => {
+    throw new Error("covered click must not dismiss");
+  });
+  assert.equal(clickRun.result, clickBlocked);
 });
 
 test("every absorbed fault is named in Core's closed words", () => {

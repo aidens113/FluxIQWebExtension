@@ -633,7 +633,7 @@ status, so it is the failure record, not the status, that names the refusal.
 ### Safety Classification
 
 `WEB_AUTOMATION_ACTION_SAFETY`
-([`domain/src/actions/safety.ts`](../../domain/src/actions/safety.ts)) is the
+(`domain/src/actions/safety.ts` (retired in environment cutover)) is the
 one safety classification of every output. Six outputs only observe or wait, so
 they are `safe`: unprivileged, with no operator approval, and a provider-free
 run never prompts for them — the two waits, extract, capture_snapshot,
@@ -649,7 +649,7 @@ output's `safety.level` and `requiresApproval`
 
 Twelve recorded action inputs are bound to eleven outputs
 (`actionInputDefinitions` in
-[`domain/src/io/input-model.ts`](../../domain/src/io/input-model.ts)). Each
+[`domain/src/io/input-model.ts`](../../domain/src/client/input-model/input-model.ts)). Each
 input has exactly one output, and the two tab inputs share one:
 
 | Input | Output |
@@ -775,7 +775,7 @@ key, a scroll a coordinate, and a check a known state.
 - **A file choice replays as an upload that asks for its files at run time.**
   - The node's `upload` is Core's state binding
     `{ "$state": { "path": "web.upload.<key>" } }`, with no `fallback`
-    ([`domain/src/output-nodes/upload-binding.ts`](../../domain/src/output-nodes/upload-binding.ts)),
+    (`domain/src/output-nodes/upload-binding.ts` (retired in environment cutover)),
     so an unsupplied upload fails instead of uploading nothing.
   - The key comes from `webAutomationRecordedElementKey`
     (`domain/src/output-nodes/recorded-element-key.ts`), the rule a withheld
@@ -845,7 +845,7 @@ key, a scroll a coordinate, and a check a known state.
   that added at least one node proposes `web.dom.wait_for_selector`, with
   `{ selector, wait: { condition: "present" } }`, for the selector of the click
   after it
-  ([`domain/src/recording/proposals/late-target-wait.ts`](../../domain/src/recording/proposals/late-target-wait.ts)).
+  (`domain/src/recording/proposals/late-target-wait.ts` (retired in environment cutover)).
   - The first executable entry after the addition decides, and it must be a
     `web.dom.click` with a non-empty selector. Evidence between the two is
     skipped, unless it names another URL.
@@ -865,7 +865,7 @@ key, a scroll a coordinate, and a check a known state.
   [the extension client architecture](extension-client.md#a-wait-before-a-late-target).
 
 `GatewayInputHub`
-([`domain/src/io/gateway-input-hub.ts`](../../domain/src/io/gateway-input-hub.ts))
+(`domain/src/io/gateway-input-hub.ts` (retired in environment cutover))
 delivers recorded inputs to live subscribers. It reads the event's top-level
 `domainId` first, then `metadata.domainId`, as Core's gateway bridge does, so
 a user-recorded action reaches live input subscribers, not only a runtime
@@ -971,7 +971,7 @@ only, never a full URL, and is reported against the recorded id. Otherwise the
 frame chosen is the one then checked, pinged, addressed and reported.
 
 **Every `web.dom.*` node declares the two frame parameters** (t1062,
-[`domain/src/output-nodes/frame-parameters.ts`](../../domain/src/output-nodes/frame-parameters.ts)):
+`domain/src/output-nodes/frame-parameters.ts` (retired in environment cutover)):
 `browserFrameUrlPath`, a string, and `browserFrameId`, a number, both optional,
 hidden from a model and never bound from state. A navigation, a tab operation
 and a download act on the tab and declare neither. Three writers already put
@@ -990,7 +990,7 @@ frame the read reached with the saved id and refused it as another document,
 because the browser had given the frame a new id. Now, when a read named a
 path, the path proves the frame and any id agrees. Only a frame named by its id
 alone must keep that id (`webFrameIdAgrees`,
-[`domain/src/runtime/target-reacquire/identity/frame-id-agrees.ts`](../../domain/src/runtime/target-reacquire/identity/frame-id-agrees.ts)).
+`domain/src/runtime/target-reacquire/identity/frame-id-agrees.ts` (retired in environment cutover)).
 That covers a step's capture, its frozen command scope, and the looked-up
 re-acquire of its target. A child frame whose document has no http(s) path
 (`about:blank`, `srcdoc`) is saved with its id alone. It is found again only

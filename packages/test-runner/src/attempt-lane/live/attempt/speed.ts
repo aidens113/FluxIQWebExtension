@@ -18,7 +18,7 @@ export type AttemptNodeSpeed = {
  * Where an attempt's wall time went (task speed S0), summed from what each
  * step's `meta.json` recorded: model decisions split into hidden thinking and
  * visible output by their tokens, the browser's action and its overhead from
- * the spans a node run writes (`domain/src/runtime/llm-evidence/node-run/timing/`),
+ * the spans a node run writes,
  * the judge, the chat's interpretation, other tools and Core's gaps.
  */
 export type AttemptSpeed = {
@@ -151,7 +151,7 @@ export async function attemptSpeed(stepsDirectory: string, skip = 0): Promise<At
       }
       if (spans.length === 0) {
         // A step from before spans were written, or a tool that sent nothing: counted whole, not split.
-        if (node?.startsWith("web.output.") || node === "core.run_node") {
+        if (node?.startsWith("web.output.") || node?.startsWith("web-automation.") || node === "core.run_node") {
           speed.browser.steps += 1;
           speed.browser.ms += ms;
           speed.browser.unsplitMs += ms;
@@ -163,7 +163,7 @@ export async function attemptSpeed(stepsDirectory: string, skip = 0): Promise<At
       speed.browser.ms += ms;
       speed.browser.actionMs += action;
       speed.browser.overheadMs += Math.max(0, ms - action);
-      const named = (node ?? "unknown").replace(/^web\.output\./u, "");
+      const named = (node ?? "unknown").replace(/^(?:web\.output\.|web-automation\.)/u, "");
       const key = kind === "flow" ? `${named} (Flow run)` : named;
       const entry = nodes.get(key) ?? { steps: 0, stepMs: 0, actionMs: 0, spans: new Map<string, number>() };
       entry.steps += 1;

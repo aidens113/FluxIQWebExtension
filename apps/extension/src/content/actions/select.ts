@@ -70,6 +70,7 @@
 import { WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/client";
 import { isWithinSensitiveControl } from "../sensitive-text";
 import type { BrowserActionCommand, BrowserActionResult, WebAutomationOptionSelector } from "../types";
+import { parameterString } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
 import { closestOfferedOptions } from "./closest-options";
 import { describeFieldValue } from "./value-redaction";
@@ -101,7 +102,7 @@ export async function selectAction(action: BrowserActionCommand, deps: ContentAc
       // The domain refuses such a command before dispatch (t1081); this phrase is the one its refusal reads (`actions/select-option-issue.ts`).
       actual: "no option: the command named none",
       redacted: withheld
-    }, evidence(), WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER);
+    }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER);
   }
   if (!(element instanceof HTMLSelectElement)) {
     return deps.success(action, startedAt, "The target is not a select element.", {
@@ -109,7 +110,7 @@ export async function selectAction(action: BrowserActionCommand, deps: ContentAc
       expected: `a select element to choose ${describeRequest(request, withheld)} in`,
       actual: `the target is a <${element.tagName.toLowerCase()}>`,
       redacted: withheld
-    }, evidence());
+    }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE);
   }
 
   const option = findOption(element, request) ?? await optionFilledInLate(element, request);
@@ -119,7 +120,7 @@ export async function selectAction(action: BrowserActionCommand, deps: ContentAc
       expected: `an option matching ${describeRequest(request, withheld)} is selected`,
       actual: `no option matched${sentAndClosest(element, request, withheld)}; the select still holds ${describeFieldValue(element.value, withheld)} and offers ${listOptions(element, withheld)}`,
       redacted: withheld
-    }, evidence(), WEB_AUTOMATION_FAILURE_CODES.OPTION_NOT_OFFERED);
+    }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.OPTION_NOT_OFFERED);
   }
 
   if (option.matches(":disabled")) {
@@ -129,7 +130,7 @@ export async function selectAction(action: BrowserActionCommand, deps: ContentAc
       "disabled",
       `a selectable option matching ${describeRequest(request, withheld)}`,
       `${describeOption(option, withheld)} is disabled`,
-      evidence()
+      { ...evidence(), refusedBeforeDispatch: true }
     );
   }
 
@@ -202,6 +203,8 @@ function describeOption(option: HTMLOptionElement, withheld: boolean): string {
 /** The option the command names: the explicit selector, or the legacy `value` field a recorded change still sends. */
 function requestedOption(action: BrowserActionCommand): WebAutomationOptionSelector | undefined {
   if (action.option) return action.option;
+  const param = parameterString(action, "option");
+  if (param !== undefined) return { by: "label", label: param };
   if (action.value !== undefined) return { by: "value", value: action.value };
   return undefined;
 }

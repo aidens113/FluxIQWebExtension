@@ -22,16 +22,17 @@
 
 import type { ActionResultEvidence } from "../action-runtime";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
+import { actionRefOf, parameterString } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
 
 export function keypressAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): BrowserActionResult {
-  const named = Boolean(action.selector);
+  const named = Boolean(action.selector || actionRefOf(action));
   // The one verb whose evidence carries a resolution only sometimes: with no
-  // selector the key goes wherever focus already is, so nothing was resolved and
+  // selector or ref the key goes wherever focus already is, so nothing was resolved and
   // there is no measurement to report rather than a measurement worth nothing.
   const resolved = named ? deps.resolveTarget(action) : undefined;
   const target = resolved?.element ?? document.activeElement ?? document.body;
-  const key = action.key ?? action.text ?? "";
+  const key = action.key ?? parameterString(action, "key") ?? action.text ?? "";
   const evidence = (): ActionResultEvidence => ({
     element: deps.describeElement(target),
     snapshot: deps.captureSnapshot(),
@@ -41,14 +42,14 @@ export function keypressAction(action: BrowserActionCommand, deps: ContentAction
   if (named) {
     const report = deps.checkActionability(target);
     if (!report.actionable) {
-      return deps.rejected(action, startedAt, report.code, "a target that can receive the key press", report.detail, { ...evidence(), blockedAt: report.point, target });
+      return deps.rejected(action, startedAt, report.code, "a target that can receive the key press", report.detail, { ...evidence(), blockedAt: report.point, target, refusedBeforeDispatch: true });
     }
   }
 
   const outcome = deps.keyboard.pressKey(target, key, action.modifiers);
 
   if (outcome.defaultAction === "unsupported") {
-    return deps.rejected(action, startedAt, "unsupported_key", outcome.expected, outcome.detail, evidence());
+    return deps.rejected(action, startedAt, "unsupported_key", outcome.expected, outcome.detail, { ...evidence(), actEffect: "ambiguous" });
   }
   return deps.success(action, startedAt, outcome.held ? "Key pressed." : "The key press had no observable effect.", {
     status: outcome.held ? "passed" : "failed",

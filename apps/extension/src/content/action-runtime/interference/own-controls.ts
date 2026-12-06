@@ -21,6 +21,8 @@ export type LayerControlRead = {
   inHeader: boolean;
   /** An anchor or a link role: content of the layer, not a control of it. */
   link: boolean;
+  /** Optional environment node ref for naming covering controls in refusals. */
+  ref?: string | undefined;
 };
 
 export type LayerControlWords = {
@@ -48,14 +50,15 @@ export function layerControlWords(reads: readonly LayerControlRead[]): LayerCont
   const links = unique.filter((read) => read.link && read.name !== undefined);
   return {
     controls: ordered.slice(0, MAX_CONTROLS).map(describeControl),
-    links: links.slice(0, MAX_LINKS).map((read) => `"${read.name}"`),
+    links: links.slice(0, MAX_LINKS).map((read) => `"${read.name}"${read.ref ? ` [ref ${read.ref}]` : ""}`),
     moreControls: Math.max(0, ordered.length - MAX_CONTROLS),
     moreLinks: Math.max(0, links.length - MAX_LINKS)
   };
 }
 
 function describeControl(read: LayerControlRead): string {
-  if (!read.iconOnly) return `"${read.name}"`;
+  const refSuffix = read.ref ? ` [ref ${read.ref}]` : "";
+  if (!read.iconOnly) return `"${read.name}"${refSuffix}`;
   const where = read.inHeader ? "a control with no words in the layer's header" : "a control with no words";
-  return read.name ? `${where}, named "${read.name}"` : where;
+  return `${read.name ? `${where}, named "${read.name}"` : where}${refSuffix}`;
 }

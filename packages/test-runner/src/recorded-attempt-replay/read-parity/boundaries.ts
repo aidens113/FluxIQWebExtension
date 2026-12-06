@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 import type { JsonObject } from "fluxiq/core";
-import { webOfflineReadModelResult } from "@fluxiq-web-extension/domain/node";
+import { offlineReadModelResult } from "../../offline-trial-experiment/reads/index.js";
 import { compareRecordedReadRows } from "./compare.js";
 
 /** Each layer compares to its own original; model projection never replaces raw equality. */
 export function compareRecordedReadBoundaries(input: { actualPayload: JsonObject | undefined; originalPayload: unknown; canonicalRead: unknown; parameters: JsonObject; recordedUrl: string; currentDerivedSchema?: unknown }) {
   const original = record(input.originalPayload);
   const canonical = record(input.canonicalRead);
-  const projected = record(webOfflineReadModelResult(input.actualPayload, input.parameters));
+  const projected = record(offlineReadModelResult(input.actualPayload, input.parameters));
   const raw = compareRecordedReadRows({ actual: input.actualPayload?.extracted, expected: original?.extracted, ...(input.currentDerivedSchema === undefined ? {} : { currentDerivedSchema: input.currentDerivedSchema }) });
   const modelProjectedRowsMatch = Array.isArray(projected?.extracted) && projected.extracted.length > 0 && Array.isArray(canonical?.extracted) && isDeepStrictEqual(projected.extracted, canonical.extracted);
   // The read's writer states `origin` only when a kept row holds a link it writes as a path (`shown-rows/account.ts`),

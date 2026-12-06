@@ -61,7 +61,7 @@
 // another directory is a `structure-audit` [imports] failure.
 
 import type { JsonObject } from "fluxiq/core";
-import { elementFingerprint } from "../../output-nodes/targets";
+import { webAutomationRecordedElement } from "../recorded-element";
 import type { WebAutomationElementFingerprint } from "../types";
 import { webAutomationExtractConditionSayingValue } from "./condition-grammar";
 import { isWebAutomationExtractFieldKey } from "./field-key";
@@ -475,8 +475,7 @@ const PAGINATION_KEYS = {
  * on the wire. An object with no signal it recognizes is not an identity.
  */
 function fingerprintValue(value: unknown): WebAutomationElementFingerprint | undefined {
-  const fingerprint = elementFingerprint(value);
-  return fingerprint !== undefined && Object.keys(fingerprint).length > 0 ? fingerprint : undefined;
+  return webAutomationRecordedElement(value);
 }
 
 /** Marks an optional value that was sent but could not be read, as distinct from one never sent. */

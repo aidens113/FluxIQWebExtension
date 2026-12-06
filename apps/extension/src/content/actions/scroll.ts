@@ -77,6 +77,7 @@ import type {
   BrowserActionValidation,
   WebAutomationScrollRequest
 } from "../types";
+import { parameterRef, parameterString } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
 
 type Point = { x: number; y: number };
@@ -107,7 +108,26 @@ class UnreadableScrollRequest extends Error implements WebAutomationFailureCarri
     const actual = `scroll: not a request this verb runs${reasons.length ? ` (${reasons.join("; ")})` : ""}; the page was not moved`;
     super(`The scroll request is not one this verb runs: ${SCROLL_REQUEST_FORMS}.`);
     this.name = "UnreadableScrollRequest";
-    this.failure = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, { expected: SCROLL_REQUEST_FORMS, actual });
+    this.failure = {
+      ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, { expected: SCROLL_REQUEST_FORMS, actual }),
+      effect: "unacted"
+    };
+  }
+}
+
+class UnreadableScrollDirection extends Error implements WebAutomationFailureCarrier {
+  readonly failure: WebAutomationFailureRecord;
+
+  constructor(direction: string) {
+    super(`Unsupported scroll direction: ${direction}.`);
+    this.name = "UnreadableScrollDirection";
+    this.failure = {
+      ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, {
+        expected: "direction to be into_view, up, or down",
+        actual: `scroll: unsupported direction "${direction}"; the page was not moved`
+      }),
+      effect: "unacted"
+    };
   }
 }
 
@@ -137,10 +157,48 @@ async function scrollActionResult(action: BrowserActionCommand, deps: ContentAct
     const human = commandHumanness(action);
     if (request?.mode === "toElement") return human ? await scrollToElementAndDwell(action, deps, startedAt, human) : scrollToElement(action, deps, startedAt);
     if (request?.mode === "untilStable") return await scrollUntilStable(action, request, deps, startedAt, human);
+    if (request === undefined) {
+      const direction = parameterString(action, "direction");
+      if (direction === "into_view") return human ? await scrollToElementAndDwell(action, deps, startedAt, human) : scrollToElement(action, deps, startedAt);
+      if (direction === "up" || direction === "down") return await scrollByDirection(action, direction, deps, startedAt, human);
+      if (direction !== undefined) return deps.failure(action, new UnreadableScrollDirection(direction), startedAt);
+    }
     return await scrollToPosition(action, requestedPosition(action, request), deps, startedAt, human);
   } catch (error) {
     return deps.failure(action, error, startedAt);
   }
+}
+
+async function scrollByDirection(
+  action: BrowserActionCommand,
+  direction: "up" | "down",
+  deps: ContentActionDependencies,
+  startedAt: number,
+  human: CommandHumanness | undefined
+): Promise<BrowserActionResult> {
+  const sign = direction === "up" ? -1 : 1;
+  if (parameterRef(action, "target") !== undefined) {
+    const { element, resolution } = deps.resolveTarget(action);
+    const step = Math.max(1, Math.round(element.clientHeight || window.innerHeight || 1));
+    const fromTop = Math.round(element.scrollTop);
+    const nextTop = Math.max(0, fromTop + sign * step);
+    element.scrollTop = nextTop;
+    if (human) await dwellAfterScroll(action, deps, startedAt, human);
+    return deps.success(
+      action,
+      startedAt,
+      `Scrolled ${direction}.`,
+      {
+        status: "passed",
+        expected: `scroll element ${direction} from ${fromTop}`,
+        actual: `scrollTop ${Math.round(element.scrollTop)} (from ${fromTop})`
+      },
+      { element: deps.describeElement(element), snapshot: deps.captureSnapshot(), resolution }
+    );
+  }
+  const from = currentPosition();
+  const step = Math.max(1, Math.round(window.innerHeight || document.documentElement.clientHeight || 1));
+  return await scrollToPosition(action, clampToDocument({ x: from.x, y: from.y + sign * step }), deps, startedAt, human);
 }
 
 /** `by` a delta, or the legacy absolute move when the command carries no scroll request. */

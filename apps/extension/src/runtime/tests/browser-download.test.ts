@@ -114,7 +114,8 @@ test("a build without the downloads permission refuses the wait, nameably", asyn
     retryable: false,
     stage: "execution",
     expected: "a completed download named report.pdf",
-    actual: "the downloads permission is not granted"
+    actual: "the downloads permission is not granted",
+    effect: "unacted"
   });
   assert.deepEqual(parseAutomationStudioFailureRecord(result.failure), result.failure);
 });

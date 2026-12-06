@@ -49,22 +49,28 @@ export async function hoverAction(action: BrowserActionCommand, deps: ContentAct
   const before = renderedElements(doc);
   const check = deps.watchRobotCheck(element);
   let copied: number;
+  let clearedCheckWait: { waitedMs: number } | undefined;
   try {
     dispatchHoverGesture(element, report.point);
     copied = hoverState.point(element);
     const sighting = await check.settle(within(action, CHECK_WINDOW_MS), robotCheckWaitMs(action, startedAt));
     if (sighting && sighting.outcome !== "cleared") return deps.needsPerson(action, startedAt, sighting, evidence());
+    if (sighting?.outcome === "cleared") clearedCheckWait = { waitedMs: sighting.waitedMs };
   } finally {
     check.stop();
   }
 
+  const finalEvidence = (): ActionResultEvidence => ({
+    ...evidence(),
+    ...(clearedCheckWait ? { checkWait: clearedCheckWait } : {})
+  });
   const appeared = await newlyRendered(doc, before, within(action, APPEAR_WINDOW_MS));
   const expected = "the hover shows something that was not shown before it";
   const rules = copied === 0 ? "" : `; ${copied} hover ${copied === 1 ? "rule" : "rules"} of the page's stylesheets applied to the hovered element`;
   if (appeared.length === 0) {
-    return deps.success(action, startedAt, "Element hovered; nothing new was shown.", { status: "failed", expected, actual: `${report.detail}; nothing that was not shown before the hover was shown within ${within(action, APPEAR_WINDOW_MS)} ms${rules}` }, evidence());
+    return deps.success(action, startedAt, "Element hovered; nothing new was shown.", { status: "failed", expected, actual: `${report.detail}; nothing that was not shown before the hover was shown within ${within(action, APPEAR_WINDOW_MS)} ms${rules}` }, finalEvidence());
   }
-  return deps.success(action, startedAt, "Element hovered.", { status: "passed", expected, actual: `${report.detail}; the hover showed ${appeared.length} ${appeared.length === 1 ? "element" : "elements"} not shown before${rules}` }, evidence());
+  return deps.success(action, startedAt, "Element hovered.", { status: "passed", expected, actual: `${report.detail}; the hover showed ${appeared.length} ${appeared.length === 1 ? "element" : "elements"} not shown before${rules}` }, finalEvidence());
 }
 
 function within(action: BrowserActionCommand, windowMs: number): number {

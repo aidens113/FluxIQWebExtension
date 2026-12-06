@@ -1,0 +1,381 @@
+import type { EnvironmentNode, EnvironmentNodeAttributeMap, EnvironmentView } from "@fluxiq/contracts/environment-nodes";
+import { loadingEvidence } from "../evidence/loading";
+import { renderedElements } from "../rendered-elements";
+import { withSelectorMemo } from "../selector";
+import { composedParent } from "../shadow-dom";
+import { addressAttributes } from "./address";
+import { buildViewContext, collectTextLines } from "./context";
+import { identityAttributes } from "./identity-readers";
+import { isModalDialog, isOpenDialogElement, layerAttributeFor, layerFlagsFor, scanDocumentLayers, summarizeCovering, summarizeDialogs } from "./layers";
+import { analyzeLists, isRecordNode } from "./lists";
+import { mintElementRef, pruneFrameRegistry } from "./refs";
+import { elementActions, isControl } from "./roles";
+import { secretAttributeNames } from "./secrets";
+import { computeWordCarriers, isMissingForLabel, shownAttributesFor } from "./shown";
+import { deepestActiveElement, isUnavailableFrame, readPageHref, sanitizeNodeSecrets } from "./state";
+
+export type CaptureEnvironmentViewOptions = {
+  readonly frameId?: number | undefined;
+  readonly includeHidden?: boolean | undefined;
+  readonly settled?: boolean | undefined;
+  readonly document?: Document | undefined;
+};
+
+export type DescribeElementAsEnvironmentNodeOptions = {
+  readonly frameId?: number | undefined;
+};
+
+const SHOWN_ATTRIBUTE_NAMES = new Set([
+  "kind", "text", "name", "title", "description", "placeholder", "value", "options",
+  "checked", "unchecked", "open", "closed", "selected", "pressed", "current", "marked",
+  "disabled", "required", "readonly", "invalid", "focused",
+  "column", "link", "group", "layer", "modal", "covered", "coveredBy", "covers", "unavailable", "frame"
+]);
+
+const RECORD_TAG_KINDS = new Set(["li", "tr", "article"]);
+
+/** Captures the live `Document` as a conforming `webEnvironment` `EnvironmentView` and populates the live ref registry. */
+export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = {}): EnvironmentView {
+  const frameId = normalizeFrameId(options.frameId);
+  const doc = options.document ?? document;
+  const includeHidden = options.includeHidden === true;
+
+  return withDocumentGlobal(doc, () => {
+    return withSelectorMemo(() => {
+      pruneFrameRegistry(frameId);
+
+      const walk = renderedElements(doc, { includeHidden });
+      const hiddenSet = walk.hidden ?? new Set<Element>();
+      const allListedSet = new Set(walk.elements);
+      const renderedOnly = includeHidden
+        ? walk.elements.filter((el) => !hiddenSet.has(el))
+        : walk.elements;
+
+      const childrenAll = buildChildrenMap(walk.elements, allListedSet);
+      const renderedSet = new Set(renderedOnly);
+      const childrenRendered = buildChildrenMap(renderedOnly, renderedSet);
+      const parentOf = buildParentMap(walk.elements, allListedSet);
+      const renderedParentOf = includeHidden ? buildParentMap(renderedOnly, renderedSet) : parentOf;
+      const pageRoot = doc.body ?? doc.documentElement;
+      if (pageRoot) {
+        childrenAll.set(pageRoot, walk.elements.filter((el) => !parentOf.has(el)));
+        childrenRendered.set(pageRoot, renderedOnly.filter((el) => !renderedParentOf.has(el)));
+      }
+
+      const childGetterAll = (el: Element): readonly Element[] => childrenAll.get(el) ?? [];
+      const childGetterRendered = (el: Element): readonly Element[] => childrenRendered.get(el) ?? [];
+
+      const listInfo = analyzeLists(pageRoot, childGetterRendered);
+      const carriers = computeWordCarriers(renderedOnly, childGetterRendered, doc);
+
+      const rawLayers = scanDocumentLayers(renderedOnly, (el) => isControl(el), doc);
+      const blockerByVictim = new Map<Element, Element>();
+      const victimsByBlocker = new Map<Element, Element[]>();
+      for (const [victim, blocker] of rawLayers.blockerByVictim) {
+        if (!renderedSet.has(blocker)) continue;
+        blockerByVictim.set(victim, blocker);
+        const list = victimsByBlocker.get(blocker) ?? [];
+        list.push(victim);
+        victimsByBlocker.set(blocker, list);
+      }
+
+      const pageUrl = readPageHref(doc);
+      const activeEl = deepestActiveElement(doc);
+      const loading = safeLoadingSummary(doc);
+      const settled = options.settled ?? !loading.busy;
+
+      const buildNode = (element: Element): EnvironmentNode[] => {
+        const isHidden = hiddenSet.has(element);
+        const tag = element.tagName.toLowerCase();
+        const childElements = tag === "select" ? [] : childGetterAll(element);
+        const emittedChildren = childElements.flatMap((child) => buildNode(child));
+
+        if (isHidden && emittedChildren.some((child) => child.hidden !== true)) {
+          return emittedChildren;
+        }
+
+        const control = !isHidden && isControl(element);
+        const hiddenControl = isHidden && isControl(element, { allowOwnCursor: false });
+        const effectiveControl = control || hiddenControl;
+        const pressesField = !isHidden && isMissingForLabel(element, renderedSet);
+        const isList = !isHidden && listInfo.lists.has(element);
+        const actions = elementActions(element, { control: effectiveControl, list: isList, pressesField });
+
+        const carriedLabelWords = !isHidden && (tag === "input" || tag === "select" || tag === "textarea")
+          ? carriers.text.get(element)
+          : undefined;
+        const secret = secretAttributeNames(
+          element,
+          carriedLabelWords !== undefined ? [carriedLabelWords] : undefined
+        );
+        const sensitive = secret !== undefined;
+        const unavailable = isUnavailableFrame(element, doc);
+
+        const shown = shownAttributesFor(element, parentOf.get(element), {
+          carriers,
+          columns: listInfo.tableColumns,
+          control: effectiveControl,
+          list: isList,
+          pressesField,
+          sensitive,
+          unavailable,
+          frameId,
+          isHidden,
+          activeElement: activeEl,
+          childrenOf: isHidden ? childGetterAll : childGetterRendered
+        });
+
+        const address = !isHidden && !sensitive ? addressAttributes(element, pageUrl) : {};
+        if (address.link !== undefined) shown.link = address.link;
+
+        const dialogLayer = !isHidden && isOpenDialogElement(element);
+        const victims = !isHidden ? victimsByBlocker.get(element) : undefined;
+        const isBlocker = victims !== undefined && victims.length > 0;
+        const blockerLayerKind = !isHidden ? layerAttributeFor(element, isBlocker) : undefined;
+        if (blockerLayerKind) {
+          shown.layer = blockerLayerKind;
+          if (!shown.kind && (dialogLayer || isBlocker)) {
+            shown.kind = dialogLayer ? "dialog" : "layer";
+          }
+        }
+        if (dialogLayer && isModalDialog(element)) shown.modal = true;
+
+        const coveringBlocker = !isHidden ? blockerByVictim.get(element) : undefined;
+        if (coveringBlocker) {
+          shown.covered = true;
+          shown.coveredBy = mintElementRef(coveringBlocker, frameId);
+        }
+        if (isBlocker) shown.covers = victims.length;
+
+        const hasLine = hasShownContent(shown, actions, secret);
+        const isRecord = !hasLine && isRecordNode(element, emittedChildren.length, listInfo.records, isHidden);
+        if (!hasLine && !isRecord) return emittedChildren;
+        if (isRecord && !shown.kind) shown.kind = RECORD_TAG_KINDS.has(tag) ? tag : "item";
+
+        const matched = identityAttributes(element, {
+          href: address.href,
+          labelOverride: carriedLabelWords,
+          sensitive,
+          shownText: typeof shown.text === "string" ? shown.text : undefined
+        });
+
+        const layerFlags = !isHidden ? layerFlagsFor(element, effectiveControl, victimsByBlocker) : undefined;
+        const attributes: EnvironmentNodeAttributeMap = {
+          ...matched,
+          ...shown,
+          ...(layerFlags?.wayOut === true ? { wayOut: true } : {}),
+          ...(layerFlags?.offer === true ? { offer: true } : {})
+        };
+        sanitizeNodeSecrets(attributes, secret);
+
+        const node: EnvironmentNode = { ref: mintElementRef(element, frameId), attributes };
+        if (secret && secret.length > 0) node.secret = secret;
+        if (actions.length > 0) node.actions = actions;
+        if (isHidden) node.hidden = true;
+        if (emittedChildren.length > 0) node.children = emittedChildren;
+        return [node];
+      };
+
+      const topRoots = walk.elements.filter((el) => !parentOf.has(el));
+      const nodes = topRoots.flatMap((root) => buildNode(root));
+      const framesUnavailable = countUnavailableFrames(nodes);
+      const context = buildViewContext(doc, {
+        loadingSummary: loading.summary,
+        framesSummary: framesUnavailable > 0 ? `${framesUnavailable} unreachable` : undefined,
+        coveringSummary: summarizeCovering(victimsByBlocker),
+        dialogSummary: summarizeDialogs(rawLayers.dialogs),
+        resultCountTextNodes: collectTextLines(nodes)
+      });
+
+      return context ? { nodes, settled, context } : { nodes, settled };
+    });
+  });
+}
+
+/** Describes a single live `Element` as a conforming `EnvironmentNode` and registers its `ref`. */
+export function describeElementAsEnvironmentNode(
+  element: Element,
+  options: DescribeElementAsEnvironmentNodeOptions = {}
+): EnvironmentNode {
+  const frameId = normalizeFrameId(options.frameId);
+  const doc = element.ownerDocument ?? document;
+
+  return withDocumentGlobal(doc, () => {
+    return withSelectorMemo(() => {
+      const control = isControl(element);
+      const secret = secretAttributeNames(element);
+      const sensitive = secret !== undefined;
+      const unavailable = isUnavailableFrame(element, doc);
+      const hidden = isSingleElementHidden(element);
+
+      const shown = shownAttributesFor(element, element.parentElement ?? undefined, {
+        carriers: { carrier: new Map(), text: new Map() },
+        columns: new Map(),
+        control,
+        list: false,
+        pressesField: false,
+        sensitive,
+        unavailable,
+        frameId,
+        isHidden: hidden,
+        activeElement: deepestActiveElement(doc),
+        childrenOf: (el: Element) => [...el.children]
+      });
+
+      const pageUrl = readPageHref(doc);
+      const address = !sensitive ? addressAttributes(element, pageUrl) : {};
+      if (address.link !== undefined) shown.link = address.link;
+
+      const dialogLayer = isOpenDialogElement(element);
+      const layerKindAttr = layerAttributeFor(element, false);
+      if (layerKindAttr) {
+        shown.layer = layerKindAttr;
+        if (!shown.kind && dialogLayer) shown.kind = "dialog";
+      }
+      if (dialogLayer && isModalDialog(element)) shown.modal = true;
+
+      const matched = identityAttributes(element, {
+        href: address.href,
+        sensitive,
+        shownText: typeof shown.text === "string" ? shown.text : undefined
+      });
+      const layerFlags = layerFlagsFor(element, control, new Map());
+      const attributes: EnvironmentNodeAttributeMap = {
+        ...matched,
+        ...shown,
+        ...(layerFlags?.wayOut === true ? { wayOut: true } : {}),
+        ...(layerFlags?.offer === true ? { offer: true } : {})
+      };
+      sanitizeNodeSecrets(attributes, secret);
+
+      const actions = elementActions(element, { control, list: false, pressesField: false });
+      const node: EnvironmentNode = { ref: mintElementRef(element, frameId), attributes };
+      if (secret && secret.length > 0) node.secret = secret;
+      if (actions.length > 0) node.actions = actions;
+      if (hidden) node.hidden = true;
+      return node;
+    });
+  });
+}
+
+function buildChildrenMap(elements: readonly Element[], listedSet: ReadonlySet<Element>): Map<Element, Element[]> {
+  const children = new Map<Element, Element[]>();
+  for (const element of elements) {
+    const parent = nearestListedAncestor(element, listedSet);
+    if (!parent) continue;
+    const bucket = children.get(parent) ?? [];
+    bucket.push(element);
+    children.set(parent, bucket);
+  }
+  return children;
+}
+
+function buildParentMap(elements: readonly Element[], listedSet: ReadonlySet<Element>): Map<Element, Element> {
+  const parents = new Map<Element, Element>();
+  for (const element of elements) {
+    const parent = nearestListedAncestor(element, listedSet);
+    if (parent) parents.set(element, parent);
+  }
+  return parents;
+}
+
+function nearestListedAncestor(element: Element, listedSet: ReadonlySet<Element>): Element | undefined {
+  for (let current = composedParent(element); current; current = composedParent(current)) {
+    if (listedSet.has(current)) return current;
+  }
+  return undefined;
+}
+
+function hasShownContent(
+  shown: EnvironmentNodeAttributeMap,
+  actions: readonly string[],
+  secret: readonly string[] | undefined
+): boolean {
+  if (actions.length > 0 || (secret !== undefined && secret.length > 0)) return true;
+  for (const [name, value] of Object.entries(shown)) {
+    if (name === "frame" || value === undefined) continue;
+    if (SHOWN_ATTRIBUTE_NAMES.has(name)) return true;
+  }
+  return false;
+}
+
+function isSingleElementHidden(element: Element): boolean {
+  const tag = element.tagName.toLowerCase();
+  if (tag === "input" && element.getAttribute("type")?.trim().toLowerCase() === "hidden") return true;
+  if (typeof getComputedStyle === "function") {
+    const style = getComputedStyle(element);
+    if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return true;
+  }
+  return typeof element.checkVisibility === "function" && !element.checkVisibility();
+}
+
+function countUnavailableFrames(nodes: readonly EnvironmentNode[]): number {
+  let count = 0;
+  const visit = (node: EnvironmentNode): void => {
+    if (node.attributes.kind === "frame" && node.attributes.unavailable === true) count += 1;
+    if (node.children) {
+      for (const child of node.children) visit(child);
+    }
+  };
+  for (const node of nodes) visit(node);
+  return count;
+}
+
+function safeLoadingSummary(doc: Document): { busy: boolean; summary?: string | undefined } {
+  const state = doc.readyState;
+  const ev = loadingEvidence();
+  if (!ev.busy && !ev.pendingNavigation && ev.busyRegions.length === 0 && ev.indicators.length === 0) {
+    return state && state !== "complete" ? { busy: true, summary: state } : { busy: false };
+  }
+  const parts: string[] = [];
+  if (ev.documentState && ev.documentState !== "complete") parts.push(ev.documentState);
+  if (ev.busyRegions.length > 0) parts.push(`${ev.busyRegions.length} busy`);
+  for (const indicator of ev.indicators) {
+    parts.push(indicator.label ? `${indicator.kind} ${JSON.stringify(indicator.label)}` : indicator.kind);
+  }
+  if (ev.pendingNavigation && parts.length === 0) parts.push("pending-navigation");
+  return { busy: true, summary: parts.join(" · ") || "loading" };
+}
+
+function normalizeFrameId(frameId: number | undefined): number {
+  return frameId !== undefined && Number.isSafeInteger(frameId) && frameId >= 0 ? frameId : 0;
+}
+
+function withDocumentGlobal<T>(doc: Document, fn: () => T): T {
+  const globals = globalThis as unknown as Record<string, unknown>;
+  if (globals.document === doc) return fn();
+  const prevDoc = Object.getOwnPropertyDescriptor(globals, "document");
+  if (prevDoc && prevDoc.configurable === false) return fn();
+  const prevWin = Object.getOwnPropertyDescriptor(globals, "window");
+  const prevStyle = Object.getOwnPropertyDescriptor(globals, "getComputedStyle");
+  const docView = doc.defaultView as (Window & { getComputedStyle?: typeof getComputedStyle }) | null;
+  try {
+    Object.defineProperty(globals, "document", { configurable: true, writable: true, value: doc });
+    if (docView && (!prevWin || prevWin.configurable !== false)) {
+      Object.defineProperty(globals, "window", { configurable: true, writable: true, value: docView });
+    }
+    if (docView?.getComputedStyle && (!prevStyle || prevStyle.configurable !== false)) {
+      Object.defineProperty(globals, "getComputedStyle", {
+        configurable: true,
+        writable: true,
+        value: docView.getComputedStyle.bind(docView)
+      });
+    }
+    return fn();
+  } finally {
+    restoreGlobal(globals, "document", prevDoc);
+    if (docView && (!prevWin || prevWin.configurable !== false)) restoreGlobal(globals, "window", prevWin);
+    if (docView?.getComputedStyle && (!prevStyle || prevStyle.configurable !== false)) {
+      restoreGlobal(globals, "getComputedStyle", prevStyle);
+    }
+  }
+}
+
+function restoreGlobal(
+  globals: Record<string, unknown>,
+  key: string,
+  descriptor: PropertyDescriptor | undefined
+): void {
+  if (descriptor) Object.defineProperty(globals, key, descriptor);
+  else Reflect.deleteProperty(globals, key);
+}

@@ -47,7 +47,10 @@ export class OptionNotChosenError extends Error implements WebAutomationFailureC
     const actual = found ? `required option ${position} is not chosen on the page` : `required option ${position} is not on the page`;
     super(`The step was not run: ${actual}, so it would have acted with another option.`);
     this.name = "OptionNotChosenError";
-    this.failure = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.OPTION_NOT_CHOSEN, { expected: "every option the step requires chosen before it", actual });
+    this.failure = {
+      ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.OPTION_NOT_CHOSEN, { expected: "every option the step requires chosen before it", actual }),
+      effect: "unacted"
+    };
   }
 }
 
@@ -74,7 +77,14 @@ export function requiredChoiceUnmet(action: BrowserActionCommand, resolve: (comm
 
 /** A command naming only the option, under the act's own id and type: what the resolver reads a target from. */
 function commandFor(action: BrowserActionCommand, choice: WebAutomationRequiredChoice): BrowserActionCommand {
-  return { commandId: action.commandId, actionType: action.actionType, selector: choice.at.selector, ...(choice.at.element ? { element: choice.at.element } : {}) } as BrowserActionCommand;
+  const ref = (choice.at as { ref?: unknown }).ref;
+  return {
+    commandId: action.commandId,
+    actionType: action.actionType,
+    ...(typeof ref === "string" && ref.length > 0 ? { target: { ref } } : {}),
+    selector: choice.at.selector,
+    ...(choice.at.element ? { element: choice.at.element } : {})
+  } as BrowserActionCommand;
 }
 
 /** Whether the page shows `element` chosen by its own typed state (header). */

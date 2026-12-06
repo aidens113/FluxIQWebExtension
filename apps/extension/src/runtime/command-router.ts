@@ -1,5 +1,5 @@
 import { webAutomationFactCheckResultPayload, type WebAutomationFactCheckCommand } from "@fluxiq-web-extension/domain/client";
-import type { BrowserActionCommand, BrowserActionResult, ClientGatewayActionResult } from "../shared/protocol";
+import type { BrowserActionCommand, BrowserActionResult, ClientGatewayActionResult, EnvironmentView } from "../shared/protocol";
 import type { ActionProgressPort } from "../shared/action-progress";
 import { SESSION_PAGE_LOAD_PACE } from "../background/page-pace";
 import { OwnPageRefusal, ownPageRefusalFor } from "../background/tab-gate";
@@ -30,6 +30,8 @@ export type ExtensionRuntimeCommandRouterOptions = {
   mergeFrameSnapshots?: MergeFrameSnapshots;
   /** Told where a command is about to be sent, before it is (the in-flight record, plan B3). */
   noteDispatch?(commandId: string, tabId: number, frameId: number): Promise<void>;
+  /** Captures a fresh merged `EnvironmentView` across all frames of `tabId`. */
+  captureEnvironmentView?(tabId: number): Promise<EnvironmentView | undefined>;
 };
 
 export class ExtensionRuntimeCommandRouter {
@@ -61,6 +63,7 @@ export class ExtensionRuntimeCommandRouter {
     const ownOrigins = this.options.ownOrigins?.();
     if (ownOrigins?.length) request.ownOrigins = ownOrigins;
     if (this.options.mergeFrameSnapshots) request.mergeFrameSnapshots = this.options.mergeFrameSnapshots;
+    if (this.options.captureEnvironmentView) request.captureEnvironmentView = this.options.captureEnvironmentView;
     if (options.leased === true) request.leased = true;
     if (options.progress !== undefined) request.progress = options.progress;
     if (options.datasetCapture !== undefined) request.datasetCapture = options.datasetCapture;

@@ -12,7 +12,7 @@ import {
   type WebAutomationActionCommand,
   type WebAutomationActionType
 } from "../../actions/types";
-import { elementFingerprint } from "../../output-nodes";
+import { webAutomationRecordedElement } from "../../actions/recorded-element";
 import { WEB_AUTOMATION_FAILURE_CODES } from "../../runtime/failure";
 import { webAutomationReadActionParameters } from "../gateway-action-parameters";
 import { webAutomationActionFromGatewayCommand, type WebAutomationActionRejection } from "../gateway-mapping";
@@ -163,13 +163,13 @@ assert.deepEqual(
 const recordedField = { selector: "td.price", tagName: "td", testId: "price", unrelated: "dropped by the normalizer" };
 assert.deepEqual(
   mapped("web.dom.extract_list", { extractList: { item: "tr", fields: { price: { kind: "text", element: recordedField } } } }).extractList?.fields.price,
-  { kind: "text", element: elementFingerprint(recordedField) },
-  "a field's element is the fingerprint normalizer's output"
+  { kind: "text", element: webAutomationRecordedElement(recordedField) },
+  "a field's element is the element descriptor normalizer's output"
 );
 assert.deepEqual(
   mapped("web.dom.extract_list", { extractList: { item: "tr.row", itemElement: { selector: "tr.row", tagName: "tr", testId: "row-1" }, fields: { name: "td.name" } } }).extractList?.itemElement,
-  elementFingerprint({ selector: "tr.row", tagName: "tr", testId: "row-1" }),
-  "the item element is the fingerprint normalizer's output"
+  webAutomationRecordedElement({ selector: "tr.row", tagName: "tr", testId: "row-1" }),
+  "the item element is the element descriptor normalizer's output"
 );
 // The lift reads an encrypt field: refusing it is `gateway-mapping.ts`'s
 // decision (not implemented), not an unreadable parameter.

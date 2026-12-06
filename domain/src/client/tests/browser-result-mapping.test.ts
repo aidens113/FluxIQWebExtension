@@ -198,3 +198,91 @@ test("cleared waits reach the generic gateway field for success and failure, scr
   assert.equal("clearedWait" in gatewayActionResultFromBrowserResult(browserResult()), false);
   assert.equal("clearedWait" in gatewayActionResultFromBrowserResult(browserResult({ checkWait: { waitedMs: -1 } })), false);
 });
+
+test("environment action results forward view (without secrets), data, opaque datasetCaptures, and personNeeded -> person_needed", () => {
+  const receipt = {
+    version: 1 as const,
+    captureId: "cap-opaque-9",
+    datasetId: "opaque-orders-dataset",
+    state: "complete" as const,
+    recordCount: 2,
+    byteCount: 128,
+    chunkCount: 1,
+    exclusions: { count: 0, reasons: [] },
+    issues: []
+  };
+  const wired = gatewayActionResultFromBrowserResult({
+    commandId: "cmd-env-1",
+    actionType: "web-automation.read_list",
+    status: "succeeded",
+    validation: { status: "passed", expected: "rows", actual: "2 rows" },
+    startedAt: 10,
+    finishedAt: 20,
+    view: {
+      settled: true,
+      context: { url: "https://shop.example/orders" },
+      nodes: [{ ref: "0:pw", attributes: { label: "Password", value: "top-secret" }, secret: ["value"] }]
+    },
+    data: {
+      columns: [{ key: "title", label: "Title" }],
+      recordsCapture: { version: 1, captureId: "cap-opaque-9", datasetId: "opaque-orders-dataset" },
+      coverage: { kind: "whole", items: 2 }
+    },
+    datasetCaptures: [receipt]
+  }, { tabId: 3, frameId: 0 });
+
+  assert.equal(wired.status, "succeeded");
+  assert.equal(JSON.stringify(wired).includes("top-secret"), false, "secret attribute values are dropped from payload.view");
+  assert.deepEqual(wired.payload?.datasetCaptures, [receipt]);
+  assert.deepEqual((wired.payload?.data as { recordsCapture?: unknown } | undefined)?.recordsCapture, {
+    version: 1,
+    captureId: "cap-opaque-9",
+    datasetId: "opaque-orders-dataset"
+  });
+
+  const person = gatewayActionResultFromBrowserResult({
+    commandId: "cmd-env-2",
+    actionType: "web-automation.click",
+    status: "failed",
+    personNeeded: true,
+    message: "Robot check requires a person.",
+    validation: { status: "failed", expected: "page", actual: "robot check" },
+    failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED, { expected: "page", actual: "captcha" }),
+    startedAt: 10,
+    finishedAt: 20
+  });
+  assert.equal(person.status, "person_needed");
+  assert.equal(person.error, "Robot check requires a person.");
+  assert.equal(person.failure?.effect, undefined, "a challenge reached after acting is not marked unacted");
+});
+
+test("pre-act refusals and target failures carry effect: unacted while post-act failures keep effect omitted or ambiguous", () => {
+  for (const code of [
+    WEB_AUTOMATION_FAILURE_CODES.ACTION_REJECTED,
+    WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE,
+    WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG,
+    WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER,
+    WEB_AUTOMATION_FAILURE_CODES.UNSUPPORTED_TYPE,
+    WEB_AUTOMATION_FAILURE_CODES.NOT_IMPLEMENTED,
+    WEB_AUTOMATION_FAILURE_CODES.BROWSER_PERMISSION_DENIED,
+    WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_FOUND,
+    WEB_AUTOMATION_FAILURE_CODES.TARGET_AMBIGUOUS
+  ]) {
+    const failure = webAutomationFailureRecord(code, { expected: "ready", actual: "refused" });
+    const wired = gatewayActionResultFromBrowserResult(browserResult({ status: "failed", message: "Refused.", failure }));
+    assert.equal(wired.failure?.effect, "unacted", code);
+    assert.deepEqual(parseAutomationStudioFailureRecord(wired.failure), wired.failure, code);
+  }
+  const postAct = gatewayActionResultFromBrowserResult(browserResult({
+    status: "failed",
+    message: "Failed after acting.",
+    failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.ACTION_FAILED, { expected: "done", actual: "failed" })
+  }));
+  assert.equal(postAct.failure?.effect, undefined);
+  const ambiguous = gatewayActionResultFromBrowserResult(browserResult({
+    status: "unknown",
+    message: "Interrupted.",
+    failure: { ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNKNOWN, { expected: "reply", actual: "lost" }), effect: "ambiguous" }
+  }));
+  assert.equal(ambiguous.failure?.effect, "ambiguous");
+});

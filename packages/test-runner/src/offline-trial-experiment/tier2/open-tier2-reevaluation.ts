@@ -6,9 +6,9 @@
 // browser test on this machine runs visibly. The content code must be built
 // and current, or this refuses before any browser is launched.
 
-import { createWebOfflineReadReevaluator, type WebSnapshotPage } from "@fluxiq-web-extension/domain/node";
 import type { ClientGatewayTraceReevaluator } from "fluxiq/client-gateway";
-import { loadExtensionContentCode, openWebSnapshotPage, type SnapshotBrowserChannel } from "../../offline-snapshot-page/index.js";
+import { loadExtensionContentCode, openWebSnapshotPage, type SnapshotBrowserChannel, type WebSnapshotPage } from "../../offline-snapshot-page/index.js";
+import { createOfflineReadReevaluator } from "../reads/offline-read.js";
 import { recordingReevaluator, type ReevaluationAsk } from "./recording-reevaluator.js";
 import { recordingSnapshotPage, type SnapshotEvaluationSummary } from "./recording-snapshot-page.js";
 
@@ -28,7 +28,7 @@ export async function openTier2Reevaluation(input: { extensionDir: string; chann
   const channel = input.channel ?? "chrome";
   const snapshotPage = openWebSnapshotPage({ content, channel, headless: input.headless ?? false });
   const watched = recordingSnapshotPage(snapshotPage);
-  const recording = recordingReevaluator(createWebOfflineReadReevaluator(watched.page), watched.take);
+  const recording = recordingReevaluator(createOfflineReadReevaluator(watched.page), watched.take);
   return Object.freeze({
     channel, page: watched.page, takeEvaluations: watched.take, reevaluator: recording.reevaluator, asks: recording.asks,
     close: () => snapshotPage.close(),

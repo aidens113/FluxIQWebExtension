@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { WebAutomationActionCommand, WebAutomationActionResult, WebPageSnapshot, WebSnapshotPage, WebSnapshotPageEvaluation } from "@fluxiq-web-extension/domain/node";
+import type { WebAutomationActionCommand, WebAutomationActionResult } from "@fluxiq-web-extension/domain/node";
+import type { WebPageSnapshot, WebSnapshotPage, WebSnapshotPageEvaluation } from "../../../offline-snapshot-page/index.js";
 import { recordingSnapshotPage } from "../recording-snapshot-page.js";
 
 const SNAPSHOT: WebPageSnapshot = {

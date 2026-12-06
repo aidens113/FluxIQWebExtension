@@ -311,12 +311,14 @@ const DECIDED_BEFORE_DISPATCH: ReadonlySet<RecoveryFault> = new Set<RecoveryFaul
  * `web.dom.extract_list` is **not** here: it reads, but it pages, and the file
  * comment says why paging makes a second attempt unsafe.
  */
-const READS_ONLY: ReadonlySet<WebAutomationActionType> = new Set<WebAutomationActionType>([
+const READS_ONLY: ReadonlySet<string> = new Set<string>([
   "web.dom.capture_snapshot",
   "web.dom.extract",
   "web.dom.assert",
   "web.dom.wait_for_selector",
-  "web.dom.wait_for_text"
+  "web.dom.wait_for_text",
+  "web-automation.read",
+  "web-automation.wait_for_text"
 ]);
 
 /**
@@ -331,7 +333,20 @@ const READS_ONLY: ReadonlySet<WebAutomationActionType> = new Set<WebAutomationAc
  */
 export function webActionReadsOnly(action: Pick<BrowserActionCommand, "actionType" | "extractList">): boolean {
   if (action.actionType === "web.dom.extract_list") return action.extractList?.paginate === undefined;
-  return READS_ONLY.has(action.actionType as WebAutomationActionType);
+  if (action.actionType === "web-automation.read_list") return true;
+  return READS_ONLY.has(action.actionType);
+}
+
+function isClickAction(actionType: string): boolean {
+  return actionType === "web.dom.click" || actionType === "web-automation.click";
+}
+
+function isCoveredRefusal(result: BrowserActionResult, code: WebAutomationFailureCode): boolean {
+  if (code === WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG) return true;
+  const measured = webActionabilityProperty(result);
+  if (measured) return !measured.actionable && measured.cause === "covered";
+  const actual = result.failure?.actual;
+  return typeof actual === "string" && actual.startsWith("covered:");
 }
 
 /**
@@ -368,7 +383,11 @@ export function recoverableFault(result: BrowserActionResult, action: Pick<Brows
     if (!webActionReadsOnly(action) && (failure.category !== "target_not_found" || failure.stage !== "target_resolution" || (failure.effect !== undefined && failure.effect !== "unacted"))) return undefined;
   }
   const obstruction = obstructionFault(code, result);
-  if (obstruction !== undefined) return obstruction;
+  if (obstruction !== undefined) {
+    // Covered clicks never auto-dismiss interrupting layers or retry; they refuse immediately.
+    if (isClickAction(action.actionType) && isCoveredRefusal(result, code)) return undefined;
+    return obstruction;
+  }
   if (disabledBeforeDispatch(code, result)) return "disabled_target";
   if (!WEB_AUTOMATION_FAILURE_CODE_DEFINITIONS[code].retryable) return undefined;
   const fault = RECOVERY_FAULT_BY_CODE[code];

@@ -7,7 +7,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AUTOMATION_STUDIO_PLAN_PARAMETER_ISSUE_CODES } from "fluxiq/automation";
-import { WEB_PLAN_HANDLE_ISSUE_CODES } from "@fluxiq-web-extension/domain/node";
 import { readSanitizedGenerationFailure } from "../index.js";
 
 test("a refused plan keeps only the issue codes its producers spell as literals", async () => {
@@ -25,10 +24,10 @@ test("a refused plan keeps only the issue codes its producers spell as literals"
   });
   const listed = [
     "bootstrap.unknown_definition",
+    "environment.target_unsaved",
     "record_output.missing_records_path",
     "record_schema.encrypt_unavailable",
     "web.extract_list.no_fields",
-    WEB_PLAN_HANDLE_ISSUE_CODES[2],
     AUTOMATION_STUDIO_PLAN_PARAMETER_ISSUE_CODES.notIssued,
   ];
   const unlisted = [

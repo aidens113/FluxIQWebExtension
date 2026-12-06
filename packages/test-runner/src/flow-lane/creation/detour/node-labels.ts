@@ -1,8 +1,7 @@
 import type { FlowNodeRecord } from "../../flow-action-types.js";
 import { normalizedText } from "./normalized-text.js";
 
-// Every text-like signal of a saved element fingerprint (`WebAutomationElementFingerprint`,
-// built by `domain/src/element-fingerprint/build.ts`): the words a person would use to name the control.
+// Every text-like signal of a saved node identity record (`environment-nodes` `attributes`) or legacy fingerprint: the words a person would use to name the control.
 const LABEL_FIELDS = ["visibleText", "text", "label", "accessibleName"] as const;
 const LABEL_ATTRIBUTES = ["aria-label", "title"] as const;
 
@@ -10,7 +9,7 @@ const LABEL_ATTRIBUTES = ["aria-label", "title"] as const;
 export function nodeLabels(node: FlowNodeRecord): string[] {
   const parameters = node.parameterValues;
   const target = record(parameters?.target);
-  const sources = [record(parameters?.element), record(target?.element), record(target?.fingerprint)];
+  const sources = [record(parameters?.element), record(target?.attributes), record(target?.element), record(target?.fingerprint)];
   const labels: string[] = [];
   for (const element of sources) {
     if (!element) continue;

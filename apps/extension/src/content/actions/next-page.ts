@@ -33,9 +33,12 @@ import {
 } from "@fluxiq-web-extension/domain/client";
 import type { WebAutomationNextPageFault } from "../../shared/protocol";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
+import { parameterRef, resolveActionRef } from "./action-parameters";
+import { inferredListPlan } from "./extract";
 import type { ContentActionDependencies } from "./types";
 import type { PageMoveOptions } from "../extraction/page-advance";
 import { loaderSettlement } from "../extraction/page-advance/loader-progress";
+import { portableActionability } from "../action-runtime/actionability/index";
 import { commandHumanness, humanPagerPress, recordHumanness } from "../action-runtime/humanness";
 
 const EXPECTED = "the list on its next page, or a list with no next page";
@@ -57,7 +60,8 @@ class NextPageFault extends Error implements WebAutomationFailureCarrier {
     super(reason);
     this.name = "NextPageFault";
     const code = listAbsent ? WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_FOUND : noEffect ? WEB_AUTOMATION_FAILURE_CODES.NO_EFFECT : FAULT_CODES[stop];
-    this.failure = webAutomationFailureRecord(code, { expected: EXPECTED, actual: `${stop}: ${reason}` });
+    const record = webAutomationFailureRecord(code, { expected: EXPECTED, actual: `${stop}: ${reason}` });
+    this.failure = noEffect || listAbsent || stop === "control_not_clickable" ? { ...record, effect: "unacted" } : record;
   }
 }
 
@@ -80,8 +84,32 @@ class NextPageRefusal extends Error implements WebAutomationFailureCarrier {
 }
 
 export async function nextPageAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): Promise<BrowserActionResult> {
-  const request = action.nextPage;
-  if (!request) return deps.failure(action, new NextPageRefusal("web.dom.next_page needs nextPage parameters."), startedAt);
+  let resolvedListElement: Element | undefined;
+  let resolvedControlElement: Element | undefined;
+  const listRef = parameterRef(action, "list");
+  if (listRef !== undefined) {
+    resolvedListElement = resolveActionRef(action, deps, listRef).element;
+  }
+  const controlRef = parameterRef(action, "control");
+  if (controlRef !== undefined) {
+    const resolvedControl = resolveActionRef(action, deps, controlRef);
+    resolvedControlElement = resolvedControl.element;
+    const report = deps.checkActionability(resolvedControlElement);
+    if (!report.actionable) {
+      return deps.rejected(action, startedAt, report.code, "a pagination control that can be pressed", report.detail, {
+        element: deps.describeElement(resolvedControlElement),
+        snapshot: deps.captureSnapshot(),
+        resolution: resolvedControl.resolution,
+        actionability: portableActionability(report),
+        ...(report.point ? { blockedAt: report.point } : {}),
+        target: resolvedControlElement,
+        refusedBeforeDispatch: true
+      });
+    }
+  }
+
+  const request = action.nextPage ?? (resolvedListElement ? inferredListPlan(resolvedListElement, resolvedControlElement).nextPage : undefined);
+  if (!request) return deps.failure(action, new NextPageRefusal("next_page needs a list ref or nextPage parameters."), startedAt);
   // Above humanness 0 the pager's control is pressed as a person presses it, and the result says how
   // (`action-runtime/humanness/pager-press.ts`); at 0 the step and its result are exactly as before.
   const human = commandHumanness(action);

@@ -7,7 +7,7 @@
 // error page there); any other request answered with nothing. The decision is
 // pure, so the browser side only fulfils it and counts.
 
-import type { WebPageSnapshot } from "@fluxiq-web-extension/domain/node";
+import type { WebPageSnapshot } from "./snapshot-types.js";
 
 export type SnapshotRouteRequest = Readonly<{ url: string; navigation: boolean }>;
 

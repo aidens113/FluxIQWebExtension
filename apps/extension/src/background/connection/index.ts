@@ -26,6 +26,11 @@ export {
   type DomSnapshotPayload,
   type TabSnapshotTransport
 } from "./dom-snapshot";
+export {
+  captureMergedEnvironmentView,
+  mergeFrameEnvironmentViews,
+  type EnvironmentViewCaptureOptions
+} from "./environment-view/index";
 export { EventSequence } from "./event-sequence";
 export { translateFrameElements } from "./frame-geometry";
 export {

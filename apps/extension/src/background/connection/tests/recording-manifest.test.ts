@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WEB_AUTOMATION_ACTION_TYPES, WEB_AUTOMATION_DOMAIN_ID } from "@fluxiq-web-extension/domain/client";
+import { WEB_AUTOMATION_DOMAIN_ID, WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES } from "@fluxiq-web-extension/domain/client";
 import { browserExtensionCapabilities } from "../../../shared/protocol";
 import { eventSourceId, observationSourceId, recordingActionChannels, recordingSources, stateSourceId, tabSourceId } from "../recording-manifest";
 
@@ -34,7 +34,7 @@ test("the one action channel accepts every web automation action type", () => {
   assert.deepEqual(channels[0], {
     id: "client.c-1.actions",
     label: "Browser action channel",
-    actionTypes: [...WEB_AUTOMATION_ACTION_TYPES],
+    actionTypes: [...WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES],
     capabilities: browserExtensionCapabilities.map((capability) => capability.id),
     metadata: { clientId: "c-1" }
   });

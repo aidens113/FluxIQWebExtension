@@ -2,7 +2,8 @@
 // the domain's `WebSnapshotPage` port plus `close()` for the browser it owns.
 
 import type { Browser } from "@playwright/test";
-import type { WebAutomationActionCommand, WebSnapshotPage } from "@fluxiq-web-extension/domain/node";
+import type { WebAutomationActionCommand } from "@fluxiq-web-extension/domain/node";
+import type { WebSnapshotPage } from "./snapshot-types.js";
 
 /**
  * The extension's own built content code, as the sandbox runs it: the content

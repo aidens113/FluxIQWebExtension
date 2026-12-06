@@ -54,6 +54,7 @@ import {
   ActiveRecording,
   ActivityLog,
   callCoreProgram,
+  captureMergedEnvironmentView,
   compactObject,
   ContentAttachment,
   EventSequence,
@@ -290,7 +291,8 @@ export class FluxIQConnection {
       emitStatus,
       updateTab: (tab) => this.handleTabUpdated(tab),
       noteTabChange: (tab, lastActive) => this.tabRecorder.noteTabUpdate(tab, lastActive),
-      noteTabRemoved: (tabId, lastActive) => this.tabRecorder.noteTabRemoved(tabId, lastActive)
+      noteTabRemoved: (tabId, lastActive) => this.tabRecorder.noteTabRemoved(tabId, lastActive),
+      captureEnvironmentView: (tabId) => captureMergedEnvironmentView(this.transport, tabId)
     });
     this.recording = new ActiveRecording({
       send: this.gateway.send,

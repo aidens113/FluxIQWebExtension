@@ -42,19 +42,24 @@ const LIST = { item: ".row", fields: { name: ".name" } } as NonNullable<BrowserA
 const PAGED_LIST = { ...LIST, paginate: { next: ".next" } } as NonNullable<BrowserActionCommand["extractList"]>;
 
 test("typed measured causes win the legacy reason distinction without changing failure authority", () => {
-  const base = failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE, "covered: old detail");
+  const typeBase = failed("web.dom.type", WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE, "covered: old detail");
   for (const actionability of [{ actionable: true }, { actionable: false, cause: "disabled" }] as const) {
-    assert.equal(recoverableFault({ ...base, actionability }, command("web.dom.click")), undefined);
+    assert.equal(recoverableFault({ ...typeBase, actionability }, command("web.dom.type")), undefined);
   }
   for (const cause of ["hidden", "covered"] as const) {
     const actionability = { actionable: false, cause } as const;
-    assert.equal(recoverableFault({ ...base, failure: { ...base.failure!, actual: "disabled: old detail" }, actionability }, command("web.dom.click")), "obstructed_target");
+    assert.equal(recoverableFault({ ...typeBase, failure: { ...typeBase.failure!, actual: "disabled: old detail" }, actionability }, command("web.dom.type")), "obstructed_target");
     for (const code of [WEB_AUTOMATION_FAILURE_CODES.AUTH_REQUIRED, WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED, WEB_AUTOMATION_FAILURE_CODES.BROWSER_PERMISSION_DENIED, WEB_AUTOMATION_FAILURE_CODES.ACTION_FAILED]) {
-      assert.equal(recoverableFault({ ...failed("web.dom.click", code), actionability }, command("web.dom.click")), undefined, code);
+      assert.equal(recoverableFault({ ...failed("web.dom.type", code), actionability }, command("web.dom.type")), undefined, code);
     }
   }
-  assert.equal(recoverableFault({ ...base, actionability: { actionable: false, cause: "invented" } } as unknown as BrowserActionResult, command("web.dom.click")), "obstructed_target");
-  assert.equal(recoverableFault({ ...base, actionability: { actionable: true }, failure: { ...base.failure!, code: WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG } }, command("web.dom.click")), "blocking_dialog");
+  assert.equal(recoverableFault({ ...typeBase, actionability: { actionable: false, cause: "invented" } } as unknown as BrowserActionResult, command("web.dom.type")), "obstructed_target");
+  assert.equal(recoverableFault({ ...typeBase, actionability: { actionable: true }, failure: { ...typeBase.failure!, code: WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG } }, command("web.dom.type")), "blocking_dialog");
+
+  const clickBase = failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE, "covered: old detail");
+  assert.equal(recoverableFault({ ...clickBase, actionability: { actionable: false, cause: "covered" } }, command("web.dom.click")), undefined);
+  assert.equal(recoverableFault({ ...clickBase, actionability: { actionable: false, cause: "hidden" } }, command("web.dom.click")), "obstructed_target");
+  assert.equal(recoverableFault({ ...clickBase, actionability: { actionable: true }, failure: { ...clickBase.failure!, code: WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG } }, command("web.dom.click")), undefined);
 });
 
 test("typed disabled still requires the existing unacted effect and never grants an ambiguous press", () => {
@@ -263,27 +268,22 @@ test("every action type this build knows is decided one way or the other", () =>
 // defence is taken out, because without the classification below the loop never
 // reaches `interference/clear.ts` at all.
 
-test("a dialog over the page is a fault for every verb, although its code is not retryable", () => {
-  // `retryable` asks whether repeating the action *unchanged* can work, and the
-  // answer for a dialog is rightly no. Clearing the dialog first is not a
-  // repetition, which is the distinction Core's own ladder draws for the same
-  // reason (`runtime/executor/recovery-ladder.ts`).
+test("a dialog over the page is never auto-cleared for clicks, while other verbs still classify it cleanly", () => {
   assert.equal(WEB_AUTOMATION_FAILURE_CODE_DEFINITIONS[WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG].retryable, false);
   for (const actionType of RECOVERY_KNOWN_ACTION_TYPES) {
+    const expected = actionType === "web.dom.click" ? undefined : "blocking_dialog";
     assert.equal(
       recoverableFault(failed(actionType, WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG), command(actionType)),
-      "blocking_dialog",
-      `${actionType} carried on with a dialog in the way instead of closing it`
+      expected,
+      `${actionType} unexpected dialog recovery classification`
     );
   }
 });
 
-test("a mutating verb absorbs it too, because the gate refused before anything was dispatched", () => {
-  // The one thing that makes this safe where OUTPUT_NOT_OBSERVED is not: a
-  // covered or hidden target is decided by `checkActionability`, which runs
-  // before the verb touches the page, so no gesture, value, key or file has
-  // happened and a second attempt cannot be a second act.
-  for (const actionType of ["web.dom.click", "web.dom.type", "web.dom.upload", "web.dom.check"]) {
+test("covered clicks refuse without auto-clearing while hidden targets and non-click obstructions keep existing classification", () => {
+  assert.equal(recoverableFault(failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.ACTION_REJECTED, "covered: the point 10,20 landed on div.scrim"), command("web.dom.click")), undefined);
+  assert.equal(recoverableFault(failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.ACTION_REJECTED, "hidden: the element is inert"), command("web.dom.click")), "obstructed_target");
+  for (const actionType of ["web.dom.type", "web.dom.upload", "web.dom.check"]) {
     assert.equal(webActionReadsOnly(command(actionType)), false);
     assert.equal(recoverableFault(failed(actionType, WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG), command(actionType)), "blocking_dialog");
     assert.equal(recoverableFault(failed(actionType, WEB_AUTOMATION_FAILURE_CODES.ACTION_REJECTED, "covered: the point 10,20 landed on div.scrim"), command(actionType)), "obstructed_target");

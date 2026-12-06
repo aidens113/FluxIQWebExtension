@@ -16,7 +16,7 @@
 //   any that ran unparsed by name (`scriptsRan`).
 
 import type { Browser, Request } from "@playwright/test";
-import type { WebSnapshotSandboxObservations } from "@fluxiq-web-extension/domain/node";
+import type { WebSnapshotSandboxObservations } from "./snapshot-types.js";
 import type { ContentWorldSource } from "./content-world-source.js";
 import { snapshotCanaries } from "./canaries.js";
 import type { SnapshotRouteAnswer, SnapshotRouteRequest } from "./routes.js";

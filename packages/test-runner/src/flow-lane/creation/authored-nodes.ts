@@ -13,9 +13,20 @@
 // it answers it for every action node at once rather than for the one somebody
 // later guesses at.
 
-import { WEB_LLM_DENIED_EVIDENCE_KEYS } from "@fluxiq-web-extension/domain/node";
 import type { AuthoredFlowNode } from "@fluxiq-web-extension/test-contracts";
 import type { FlowNodeRecord } from "../flow-action-types.js";
+
+/** Parameter keys whose raw page locators/HTML must stay withheld in Lab build artifacts. */
+export const WEB_DENIED_EVIDENCE_KEYS: readonly string[] = Object.freeze([
+  "selector",
+  "xpath",
+  "ref",
+  "pageSource",
+  "page-source",
+  "innerHTML",
+  "outerHTML",
+  "html",
+]);
 // Core's own screen, not a copy of it. It reached no public subpath until
 // `recovery/index.ts` re-exported `repair-context/index.ts`, and this file once
 // restated 198 of its 200 lines for want of that one line. A copy cannot follow
@@ -42,15 +53,14 @@ import { flowIdentifier } from "./document-identifier.js";
  * node id by a per-position marker no reader could mistake for a Core id --
  * rather than carried or dropped.
  *
- * `deniedKeys` defaults to this domain's declaration
- * (`WEB_LLM_DENIED_EVIDENCE_KEYS`), which is the domain every Lab Flow is bound
- * to. It is a parameter so that a test can state a declaration rather than
- * inherit one, never so that a caller can widen what travels.
+ * `deniedKeys` defaults to `WEB_DENIED_EVIDENCE_KEYS`. It is a parameter so
+ * that a test can state a declaration rather than inherit one, never so that a
+ * caller can widen what travels.
  */
 export function createdFlowAuthoredNodes(
   nodes: readonly FlowNodeRecord[],
   actionTypes: ReadonlyMap<string, string>,
-  deniedKeys: readonly string[] = WEB_LLM_DENIED_EVIDENCE_KEYS,
+  deniedKeys: readonly string[] = WEB_DENIED_EVIDENCE_KEYS,
 ): AuthoredFlowNode[] {
   const authored: AuthoredFlowNode[] = [];
   for (const node of nodes) {

@@ -15,7 +15,7 @@
 // runtime cycle through `actions/schemas.ts`.
 
 import type { JsonObject } from "fluxiq/core";
-import { elementFingerprint } from "../../output-nodes/targets";
+import { webAutomationRecordedElement } from "../recorded-element";
 import type { WebAutomationElementFingerprint } from "../types";
 import type { WebAutomationNextPageRequest, WebAutomationNextPageWay } from "./request";
 import { WEB_AUTOMATION_NEXT_PAGE_WORDS } from "./words";
@@ -68,8 +68,7 @@ function wayValue(value: unknown): WebAutomationNextPageWay | undefined {
 
 /** A recorded element, normalized by the one fingerprint normalizer; an object with no signal it recognizes is not an identity. */
 function fingerprintValue(value: unknown): WebAutomationElementFingerprint | undefined {
-  const fingerprint = elementFingerprint(value);
-  return fingerprint !== undefined && Object.keys(fingerprint).length > 0 ? fingerprint : undefined;
+  return webAutomationRecordedElement(value);
 }
 
 function onlyKeys(value: JsonObject, allowed: readonly string[]): boolean {

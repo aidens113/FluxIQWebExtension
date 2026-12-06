@@ -135,7 +135,7 @@ async function settledOnMockClock<T>(t: TestContext, work: Promise<T>, limitMs =
   return await work;
 }
 
-test("a press under a separate promotion modal clears the modal by its way out, never its offer, spares the consent bar holding the target, and presses once (run-mvcxf4uz-64cd322c)", async (t) => {
+test("a covered click refuses immediately without auto-dismissing the covering modal, leaving offers untouched", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
   const page = coveredPage();
   const result = await settledOnMockClock(t, withPage(page.body, () => executeContentAction(
@@ -143,18 +143,12 @@ test("a press under a separate promotion modal clears the modal by its way out, 
     dependencies(page)
   ), page.view));
 
-  assert.equal(result.status, "succeeded", `the press failed: ${result.failure?.code ?? "no record"} ${String(result.failure?.actual ?? "")}`);
-  // The modal was closed by its glyph or its "No thanks", and its offer was never taken.
-  assert.deepEqual(page.collectAll.events, [], "Collect all was pressed");
-  assert.equal(page.close.pressed || page.noThanks.pressed, true, "neither way out was pressed");
-  assert.equal(page.scrim.isConnected, false, "the modal is still there");
-  // The result says which layer was closed, by which word.
-  assert.equal(result.clearedLayers?.length, 1, JSON.stringify(result.clearedLayers));
-  assert.equal(result.clearedLayers?.[0]?.name, "Members offer");
-  assert.ok(["Close", "No thanks"].includes(String(result.clearedLayers?.[0]?.control)), JSON.stringify(result.clearedLayers));
-  // The consent bar that holds the target is left alone: its accept was never pressed, and it is still shown.
-  assert.deepEqual(page.accept.events, []);
-  assert.equal(page.bar.getClientRects().length > 0, true);
-  // And the target itself was pressed exactly once, after the modal was gone.
-  assert.equal(page.decline.events.filter((type) => type === "click").length, 1, page.decline.events.join(","));
+  assert.equal(result.status, "failed");
+  assert.equal(result.failure?.effect, "unacted");
+  assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
+  assert.equal(result.clearedLayers, undefined);
+  assert.deepEqual(page.collectAll.events, []);
+  assert.equal(page.close.pressed || page.noThanks.pressed, false);
+  assert.equal(page.scrim.isConnected, true);
+  assert.deepEqual(page.decline.events, []);
 });

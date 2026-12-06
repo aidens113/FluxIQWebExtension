@@ -112,7 +112,8 @@ test("unmeasured success stays absent and malformed control cannot erase a perso
     assert.deepEqual(result.failure, baseline.failure);
     assert.deepEqual(result.validation, baseline.validation);
     assert.equal(result.failure?.effect, undefined);
-    assert.equal(result.status, "failed");
+    assert.equal(result.status, "person_needed");
+    assert.equal(result.personNeeded, true);
     assert.deepEqual(result.actionability, "geometry" in actionability ? undefined : actionability);
   }
 });

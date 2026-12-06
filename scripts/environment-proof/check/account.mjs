@@ -25,7 +25,10 @@ import { linesById, wordsOnLine } from "./lines.mjs";
 export function accountFor(page) {
   const nodes = nodesByRef(page.view);
   const read = { first: linesById(page.text), later: linesById(page.more.join("\n")) };
-  const nodeFor = (element) => nodes.get((page.carrier.get(element) ?? element).handle);
+  const nodeFor = (element) => {
+    const rawTarget = page.carrier.get(element) ?? element;
+    return nodes.get(page.refByRaw?.get(rawTarget) ?? rawTarget.handle);
+  };
   const place = (expected, says) => placeOf(expected, nodeFor(expected.element), page, read, says);
   const addresses = new Map([...page.ids].map(([node, id]) => [id, node.attributes.link]));
   const saidOn = (line, id) => wordsOnLine(line, addresses.get(id));
