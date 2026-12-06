@@ -24,7 +24,8 @@ export type { ListExtractionConditionReport } from "./filtered-answer";
 export type { ListExtractionOrderReport } from "./order-rows";
 
 export { directListProposal, inferListFromElement, inwardListProposal, isThinProposal, itemTemplateSignature, outranksProposal } from "./infer-list";
-export { detectPagination, paginationControls } from "./detect-pagination";
+export { analyzeListPagination, createPaginationScanCache, detectPagination, paginationControls } from "./detect-pagination";
+export type { ListPaginationSummary, PaginationScanCache } from "./detect-pagination";
 
 // And without a pick: the domain's authoring runtime asks `capture_snapshot`
 // to detect a structure around an element it names, or the page's largest.

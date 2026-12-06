@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { valueShape } from "../value-shape";
+import { hasCurrencyPriceValues, valueShape } from "../value-shape";
 
 test("a quantity column is a number, and a price column a currency amount, so the two are told apart", () => {
   assert.equal(valueShape(["1", "2"]), "number");
@@ -32,4 +32,12 @@ test("a column is shaped only when every value is: a mix, words, or a code is no
   assert.equal(valueShape(["USD 12.00"]), undefined);
   assert.equal(valueShape(["$"]), undefined);
   assert.equal(valueShape(["Delete"]), undefined);
+});
+
+test("hasCurrencyPriceValues recognises mixed currency symbols, ISO codes, and ranges without misclassifying postage or copy", () => {
+  assert.equal(hasCurrencyPriceValues(["£96.00", "EUR 109,00", "US $189.00", "£45.00 to £79.99"]), true);
+  assert.equal(hasCurrencyPriceValues(["USD 12.00"]), true);
+  assert.equal(hasCurrencyPriceValues(["approx. £94.60", "+£3.50 postage"]), false);
+  assert.equal(hasCurrencyPriceValues(["3 bids"]), false);
+  assert.equal(hasCurrencyPriceValues(["1", "$2.00"]), false);
 });

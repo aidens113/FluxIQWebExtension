@@ -30,7 +30,7 @@
 
 import { constantBadgeName } from "../badge-name";
 import { fieldElement } from "../field-element";
-import { valueShape } from "../value-shape";
+import { hasCurrencyPriceValues, valueShape } from "../value-shape";
 
 /** Two letters in a row, in any script: what makes a mark's words a word rather than a lone character (header). */
 const WORD = /\p{L}{2}/u;
@@ -61,5 +61,5 @@ export function wordMarks(run: readonly Element[]): WordMarks {
 function namesWordMark(run: readonly Element[], selector: string): boolean {
   if (!run.some((item) => fieldElement(item, selector) === null)) return false;
   const words = constantBadgeName(run, selector, undefined);
-  return words !== undefined && WORD.test(words) && valueShape([words]) === undefined;
+  return words !== undefined && WORD.test(words) && valueShape([words]) === undefined && !hasCurrencyPriceValues([words]);
 }

@@ -134,9 +134,10 @@ import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensi
 import { cleanClassFieldStep } from "./clean-class-label";
 import { badgeNaming, constantBadgeName } from "./badge-name";
 import { compactPathLabel, wordMarkBadgeLabel } from "./field-label";
-import { composesValue, isComposedPiece } from "./composed-value";
+import { composesValue, isComposedPiece, isSingleCharInlinePiece, isSingleCharInlineRun } from "./composed-value";
 import { readField } from "./field";
 import { fieldElement } from "./field-element";
+import { isExtractionHidden } from "./hidden-element";
 import { itemAttributeSources } from "./item-attributes";
 import { offersOwnLink } from "./item-link";
 import { ownStateMarkSources, stateMarkSources, wordMarks, type WordMarks } from "./item-mark";
@@ -148,7 +149,7 @@ import { positionalLine } from "./line-group";
 import { recordControlType } from "./record-control";
 import { statedAttributes } from "./stated-name";
 import { separateKinds } from "./template-kind";
-import { valueShape } from "./value-shape";
+import { hasCurrencyPriceValues, valueShape } from "./value-shape";
 import { collectCompanionFieldSources } from "./table-stride";
 import { hasPairedValue, statedMoreTightly } from "./value-statement";
 import { definitionAssociations, definitionFieldSources } from "./definition-field";
@@ -285,6 +286,10 @@ function describedLabel(source: FieldSource, run: readonly Element[], mark?: Web
     ...(source.definition === undefined ? {} : { definition: { term: source.definition.term, part: source.definition.part } }), required: false };
   const samples = run.slice(0, MAX_SHAPE_SAMPLES).map((item) => readField(item, source.label, reader) ?? "");
   const shape = valueShape(samples);
+  if (shape === "currency amount" || (shape === undefined && hasCurrencyPriceValues(samples))) {
+    const hasPriceWord = /\b(?:price|cost|amount)\b/iu.test(source.label);
+    return hasPriceWord ? (shape === "currency amount" ? `${source.label} (currency amount)` : source.label) : `${source.label} (price)`;
+  }
   return shape === undefined ? source.label : `${source.label} (${shape})`;
 }
 
@@ -436,7 +441,7 @@ function elementSources(item: Element, peers: readonly Element[], marks: WordMar
     if (withinValueControl(item, element)) continue;
     // A piece of a value the page draws in pieces is that value's, which its
     // parent offers whole (`composed-value/composed-value.ts`).
-    if (isComposedPiece(item, element)) continue;
+    if (isComposedPiece(item, element) || isSingleCharInlinePiece(item, element)) continue;
     const named = selectorWithinItem(item, element, peers);
     if (named === undefined) continue;
     const { selector, label } = named;
@@ -462,8 +467,10 @@ function elementSources(item: Element, peers: readonly Element[], marks: WordMar
       const control = recordControlType(element);
       if (control !== undefined) sources.push({ kind: "value", label: pathLabel ? `${label} (${control} control)` : label, selector, sensitive, pathLabel });
       else if (sensitive) sources.push({ kind: "value", label, selector, sensitive, pathLabel });
-    } else if (testIdFor(element) !== undefined) {
-      sources.push({ kind: "text", label, selector, sensitive, pathLabel, ...pressableMark(element) });
+    } else if (testIdFor(element) !== undefined || isSingleCharInlineRun(element)) {
+      if (!statedMoreTightly(item, element)) {
+        sources.push({ kind: "text", label, selector, sensitive, pathLabel, ...pressableMark(element) });
+      }
     } else {
       // An icon badge has no words, so it is never a text leaf, and a text
       // leaf is never a badge: the two branches cannot both apply.
@@ -476,7 +483,7 @@ function elementSources(item: Element, peers: readonly Element[], marks: WordMar
       }
     }
     // What an element that is a column states only in an attribute (`stated-name/`).
-    if (sources.length > offered && tag !== "img" && !VALUE_TAGS.has(tag)) {
+    if ((sources.length > offered || tag === "time") && tag !== "img" && !VALUE_TAGS.has(tag)) {
       for (const attribute of statedAttributes(element, selector, peers)) sources.push({ kind: "attribute", label: `${label} ${attribute}`, selector, attribute, sensitive });
     }
     // A control's pressed, checked, selected or disabled state, read only while it is on (`item-mark/`).
@@ -531,10 +538,7 @@ function withinValueControl(item: Element, element: Element): boolean {
 }
 
 function insideHiddenSubtree(item: Element, element: Element): boolean {
-  for (let current: Element | null = element; current && current !== item; current = current.parentElement) {
-    if (current.hasAttribute("hidden")) return true;
-  }
-  return false;
+  return isExtractionHidden(element, item);
 }
 
 /**

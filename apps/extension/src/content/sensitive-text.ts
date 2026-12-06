@@ -78,8 +78,11 @@ export function isWithinSensitiveControl(element: Element): boolean {
 }
 
 function hasTextBearingSensitiveDescendant(root: Element): boolean {
-  for (const descendant of root.querySelectorAll("*")) {
+  const stack: Element[] = Array.from(root.children);
+  while (stack.length > 0) {
+    const descendant = stack.pop()!;
     if (descendant.firstChild && isSensitiveFormControl(descendant)) return true;
+    for (const child of descendant.children) stack.push(child);
   }
   return false;
 }
@@ -140,6 +143,12 @@ type DrawnApart = { before: boolean; after: boolean };
 
 const FLUSH: DrawnApart = { before: false, after: false };
 const BLOCK: DrawnApart = { before: true, after: true };
+
+/** Whether `drawnApart` considers `element` separated from adjacent inline text. */
+export function hasReadableElementGap(element: Element, view: Window | undefined): boolean {
+  const apart = drawnApart(element, view);
+  return apart.before || apart.after;
+}
 
 /**
  * Where the page draws the element apart from its neighbours' text: on both

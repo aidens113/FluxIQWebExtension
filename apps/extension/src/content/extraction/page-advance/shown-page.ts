@@ -4,14 +4,14 @@
 // to report and compare them; no word of the page is carried anywhere.
 
 import type { WebAutomationNextPageWay } from "../../../shared/protocol";
-import { nextControlOnPage } from "../detect-pagination";
+import { backControlOnPage, nextControlOnPage } from "../detect-pagination";
 import { currentPageNumber, readPager } from "../pager-reading";
 
 /**
  * The number the pager marks current, or `undefined` where it marks none or
  * the list continues by loading more or scrolling, which shows no pages. A
  * numbered pager is read from its own controls; any other from the pager
- * around the Next the way names, or the one found from the list.
+ * around the Next (or final-page Previous) control found from the list.
  */
 export function pageShownNow(way: WebAutomationNextPageWay | undefined, item: string): number | undefined {
   if (way?.mode === "loadMore" || way?.mode === "scroll") return undefined;
@@ -20,7 +20,10 @@ export function pageShownNow(way: WebAutomationNextPageWay | undefined, item: st
     const first = controls[0];
     return currentPageNumber(controls) ?? (first instanceof HTMLElement ? readPager(first)?.current : undefined);
   }
+  const items = Array.from(document.querySelectorAll(item));
   const named = way === undefined ? null : document.querySelector(way.next);
-  const found = nextControlOnPage(named, Array.from(document.querySelectorAll(item)));
-  return found?.control instanceof HTMLElement ? readPager(found.control)?.current : undefined;
+  const found = nextControlOnPage(named, items);
+  if (found?.control instanceof HTMLElement) return readPager(found.control)?.current;
+  const back = backControlOnPage(items);
+  return back instanceof HTMLElement ? readPager(back)?.current : undefined;
 }

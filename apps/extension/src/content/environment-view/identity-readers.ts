@@ -13,6 +13,7 @@ import {
   recordIdentity
 } from "../identity";
 import { isVolatileIdentifier, selectorFor, shadowHostChain, siblingPosition } from "../selector";
+import { textOutsideSensitiveControls } from "../sensitive-text";
 import { writtenRole } from "./roles";
 import { stripSensitiveHtmlAttributes } from "./secrets";
 
@@ -50,7 +51,11 @@ export function identityAttributes(
 
   const label = facts.sensitive
     ? undefined
-    : (labelText(element) ?? facts.labelOverride ?? (isList ? (enclosingListHeading(element) ?? (!authoredNameAttribute(element) ? listStructuralSignature(element) : undefined)) : undefined));
+    : (labelText(element)
+      ?? facts.labelOverride
+      ?? (isList
+        ? (enclosingListHeading(element) ?? (!authoredNameAttribute(element) ? listStructuralSignature(element) : undefined))
+        : proseStructuralLabel(element, tag, role, accessibleName, facts.shownText)));
   if (label) out.label = label;
 
   const stableName = facts.sensitive || (isList && !authoredNameAttribute(element))
@@ -201,6 +206,106 @@ function authoredListName(element: Element): string | undefined {
 
 const SECTION_CONTEXT_TAGS = new Set(["section", "aside", "article", "main", "nav"]);
 const LIST_HEADING_SELECTOR = "h1,h2,h3,h4,h5,h6,[role='heading']";
+const PROSE_IDENTITY_TAGS = new Set(["p", "pre", "code", "blockquote"]);
+const NON_PROSE_ROLES = new Set([
+  "button", "link", "checkbox", "radio", "switch", "menuitem", "tab", "option",
+  "textbox", "combobox", "searchbox", "slider", "spinbutton"
+]);
+
+function proseStructuralLabel(
+  element: Element,
+  tag: string,
+  role: string | undefined,
+  accessibleName: string | undefined,
+  shownText: string | undefined
+): string | undefined {
+  if (!PROSE_IDENTITY_TAGS.has(tag)) return undefined;
+  if (accessibleName !== undefined || authoredNameAttribute(element)) return undefined;
+  if (role !== undefined && NON_PROSE_ROLES.has(role)) return undefined;
+
+  const tokens: string[] = [];
+  const heading = nearestProseHeadingToken(element);
+  if (heading) tokens.push(heading);
+
+  const structural = proseStructuralTokens(element, heading);
+  tokens.push(...structural);
+
+  const source = shownText ?? normalizedText(textOutsideSensitiveControls(element));
+  if (source) {
+    const words = source.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+    if (words) {
+      for (const word of words.slice(0, 3)) tokens.push(word);
+    }
+  }
+  return tokens.length > 0 ? [...new Set(tokens)].join(" ") : undefined;
+}
+
+function proseStructuralTokens(element: Element, heading: string | undefined): string[] {
+  const steps: string[] = [];
+  let current: Element | null = element;
+  for (let depth = 0; current && depth < 5; depth += 1, current = current.parentElement) {
+    const tag = current.tagName.toLowerCase();
+    if (tag === "html" || tag === "body") break;
+    const rawId = current.getAttribute("id")?.trim();
+    if (rawId && !isVolatileIdentifier(rawId)) {
+      const cleanId = rawId.toLowerCase().replace(/[^a-z0-9]/gu, "");
+      if (cleanId) {
+        steps.unshift(cleanId);
+        break;
+      }
+    }
+    const { index } = siblingPosition(current, current.parentElement, "tag-name");
+    steps.unshift(`${tag}${index}`);
+    if (tag === "main") break;
+  }
+  if (steps.length === 0) return [];
+  const selfStep = steps.at(-1)!;
+  const parentStep = steps[steps.length - 2];
+  const grandStep = steps[steps.length - 3];
+  const out = [steps.join("")];
+  if (heading !== undefined) {
+    out.push(`${heading}${selfStep}`, `${heading}${parentStep ?? "body"}${selfStep}`);
+  } else if (parentStep !== undefined) {
+    const rootStep = steps[0]!;
+    out.push(`${rootStep}${selfStep}`, `${parentStep}${selfStep}${rootStep}`);
+    out.push(grandStep !== undefined ? `${grandStep}${parentStep}${selfStep}` : `blk${steps.join("")}`);
+  } else {
+    out.push(`body${selfStep}`, `prose${selfStep}`, `blk${selfStep}`);
+  }
+  return [...new Set(out)];
+}
+
+function nearestProseHeadingToken(element: Element): string | undefined {
+  let cursor: Element | null = element;
+  for (let depth = 0; cursor && depth < 4; depth += 1, cursor = cursor.parentElement) {
+    const tag = cursor.tagName.toLowerCase();
+    if (tag === "body" || tag === "html") break;
+    for (let sib = cursor.previousElementSibling; sib; sib = sib.previousElementSibling) {
+      const candidate = headingTextFromBranch(sib);
+      if (candidate) return candidate;
+    }
+  }
+  const regionHeading = enclosingListHeading(element);
+  return regionHeading ? compactHeadingToken(regionHeading) : undefined;
+}
+
+function headingTextFromBranch(node: Element): string | undefined {
+  const tag = node.tagName.toLowerCase();
+  if (/^h[1-6]$/u.test(tag) || writtenRole(node) === "heading") {
+    return compactHeadingToken(normalizedText(textOutsideSensitiveControls(node)));
+  }
+  if (SECTION_CONTEXT_TAGS.has(tag) || writtenRole(node) === "region") return undefined;
+  const nested = typeof node.querySelectorAll === "function"
+    ? Array.from(node.querySelectorAll(LIST_HEADING_SELECTOR)).at(-1)
+    : undefined;
+  return nested ? compactHeadingToken(normalizedText(textOutsideSensitiveControls(nested))) : undefined;
+}
+
+function compactHeadingToken(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  const compact = text.toLowerCase().replace(/[^a-z0-9]/gu, "");
+  return compact ? `hd${compact}` : undefined;
+}
 
 function enclosingListHeading(element: Element): string | undefined {
   let cursor = element.parentElement;

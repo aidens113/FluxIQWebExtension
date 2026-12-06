@@ -33,12 +33,25 @@ const NUMBER = String.raw`(?:\d{1,3}(?:[,. ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)
 
 /** A currency symbol, by its Unicode category. */
 const CURRENCY = String.raw`\p{Sc}`;
+const SYMBOL_PREFIX = String.raw`(?:[A-Z]{2}\s+)?`;
 
 const SIGN = String.raw`[-+]?`;
 
-const CURRENCY_AMOUNT = new RegExp(String.raw`^${SIGN}(?:${CURRENCY} ?${SIGN}${NUMBER}|${NUMBER} ?${CURRENCY})$`, "u");
+const CURRENCY_AMOUNT = new RegExp(String.raw`^${SIGN}(?:${SYMBOL_PREFIX}${CURRENCY} ?${SIGN}${NUMBER}|${NUMBER} ?${CURRENCY})$`, "u");
+const ISO_CURRENCY = "(?:USD|EUR|GBP|CAD|AUD|NZD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|INR|BRL|MXN|HKD|SGD)";
+const ISO_AMOUNT = new RegExp(String.raw`^${SIGN}(?:${ISO_CURRENCY}\s+${SIGN}${NUMBER}|${NUMBER}\s+${ISO_CURRENCY})$`, "u");
 
 const PLAIN_NUMBER = new RegExp(String.raw`^${SIGN}${NUMBER}$`, "u");
+
+function isSinglePriceValue(value: string): boolean {
+  return CURRENCY_AMOUNT.test(value) || ISO_AMOUNT.test(value);
+}
+
+function isPriceValueOrRange(value: string): boolean {
+  if (isSinglePriceValue(value)) return true;
+  const parts = value.split(/\s+to\s+/iu);
+  return parts.length === 2 && isSinglePriceValue(parts[0]!.trim()) && isSinglePriceValue(parts[1]!.trim());
+}
 
 /**
  * The shape every non-empty sample shares, or `undefined` when they share none
@@ -51,4 +64,15 @@ export function valueShape(samples: readonly string[]): "currency amount" | "num
   if (values.every((value) => PLAIN_NUMBER.test(value))) return "number";
   if (values.every((value) => CURRENCY_AMOUNT.test(value))) return "currency amount";
   return undefined;
+}
+
+/**
+ * Whether every non-empty sample is a currency price (including ISO-4217 codes
+ * like `EUR 109,00`, country-prefixed symbols like `US $189.00`, and price ranges
+ * like `£45.00 to £79.99`).
+ */
+export function hasCurrencyPriceValues(samples: readonly string[]): boolean {
+  const values = samples.map((sample) => sample.replace(/\s+/gu, " ").trim()).filter((sample) => sample !== "");
+  if (values.length === 0) return false;
+  return values.every(isPriceValueOrRange);
 }

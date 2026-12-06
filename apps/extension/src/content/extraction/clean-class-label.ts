@@ -1,6 +1,7 @@
 /** Human-readable class label builder for inferred field path steps. */
 
 const EMOTION_OR_SC_HASH = /^(?:css|sc)-[a-z0-9]{4,}$/iu;
+const ATOMIC_X_HASH = /^x(?=[a-z0-9]*\d)[a-z0-9]{5,}$/iu;
 const STYLED_COMPONENT_PREFIXED = /^([a-z][a-z0-9_-]*?)(?:__|-)sc-[a-z0-9-]+$/iu;
 const PRIMER_COMPONENT_CLASS = /^prc-([a-z][a-z0-9]*)-([a-z][a-z0-9]*)-([a-z0-9-]{4,})$/iu;
 const CSS_MODULE_TRIPLE = /^(.+?)___[a-z0-9_-]+$/iu;
@@ -31,7 +32,7 @@ function unhashedSiblingLabel(element: Element, tag: string): string {
 }
 
 function stripGeneratedClassHash(name: string): string | undefined {
-  if (EMOTION_OR_SC_HASH.test(name)) return undefined;
+  if (EMOTION_OR_SC_HASH.test(name) || ATOMIC_X_HASH.test(name)) return undefined;
   const scPrefixed = STYLED_COMPONENT_PREFIXED.exec(name);
   if (scPrefixed?.[1]) return stripGeneratedClassHash(scPrefixed[1]);
   const primer = PRIMER_COMPONENT_CLASS.exec(name);

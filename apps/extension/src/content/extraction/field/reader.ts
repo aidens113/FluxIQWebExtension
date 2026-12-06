@@ -68,9 +68,10 @@ import { WEB_AUTOMATION_EXTRACT_LINE_SEPARATOR, WEB_AUTOMATION_FAILURE_CODES, we
 import { isSensitiveFormControl } from "../../element-traits";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../../sensitive-text";
 import type { ExtractFieldReader } from "./spec";
+import { hasHiddenDescendant, isOwnVisibilityHidden, isPairedAriaHidden, isSubtreeCssHidden } from "../hidden-element";
 import { flagValue, shownValue } from "../item-mark";
 import { recordControlType } from "../record-control";
-import { tightestStatedValue, pairedRedundantChild } from "../value-statement";
+import { hasPairedValue, tightestStatedValue, pairedRedundantChild } from "../value-statement";
 import { trackingFreeLinkIdentity } from "../link-identity";
 import { assertTextDisclosed } from "../text-disclosure";
 import { definitionAssociations } from "../definition-field";
@@ -141,7 +142,7 @@ function rawReadText(element: Element, source?: WebHierarchySourceWatch): string
 }
 
 function readPlainText(element: Element): string {
-  if (hasAriaHiddenDescendant(element)) return readableWithoutPairedDuplicates(element);
+  if (hasAriaHiddenDescendant(element) || hasHiddenDescendant(element)) return readableWithoutPairedDuplicates(element);
   return hostsOpenShadowRoot(element) ? drawnText(element) : textOutsideSensitiveControls(element, "readable");
 }
 
@@ -188,7 +189,14 @@ function readLines(element: Element, source?: WebHierarchySourceWatch): string {
     if (child.nodeType !== Node.ELEMENT_NODE) continue;
     const inner = child as Element;
     const tag = inner.tagName.toUpperCase();
-    if (UNDRAWN_TAGS.has(tag) || isWithinSensitiveControl(inner)) continue;
+    if (
+      UNDRAWN_TAGS.has(tag) ||
+      isWithinSensitiveControl(inner) ||
+      isSubtreeCssHidden(inner, view) ||
+      (inner.getAttribute("aria-hidden") === "true" && !isPairedAriaHidden(inner))
+    ) {
+      continue;
+    }
     if (isInlinePhrasing(inner, view)) {
       const apart = inlineSpacing(inner, view);
       appendInline(rawReadText(inner, source), apart.before, apart.after);
@@ -294,30 +302,44 @@ function readableWithoutPairedDuplicates(root: Element): string {
     breakBefore = false;
     text += piece;
   };
-  const walk = (node: Element, isRoot: boolean): void => {
+  const walk = (node: Element, isRoot: boolean, inheritedVisHidden: boolean): void => {
     if (visited.has(node)) return;
     visited.add(node);
-    if (!isRoot && (UNDRAWN_TAGS.has(node.tagName.toUpperCase()) || isSensitiveFormControl(node))) return;
+    if (!isRoot && (UNDRAWN_TAGS.has(node.tagName.toUpperCase()) || isSensitiveFormControl(node) || isSubtreeCssHidden(node, view))) return;
+    const nodeStyle = view && typeof view.getComputedStyle === "function" ? view.getComputedStyle(node) : undefined;
+    const visHidden = nodeStyle?.visibility === "visible"
+      ? false
+      : (nodeStyle?.visibility === "hidden" || nodeStyle?.visibility === "collapse" ? true : inheritedVisHidden);
     const apart = isRoot ? NO_APART : elementBreakEdges(node, view);
     if (apart.before) breakBefore = true;
-    const redundant = pairedRedundantChild(node);
+    const paired = hasPairedValue(node);
+    const redundant = paired ? pairedRedundantChild(node) : undefined;
     const hasChildNodes = Boolean(node.shadowRoot) || (node as { childNodes?: unknown }).childNodes !== undefined;
     if (hasChildNodes) {
       for (const child of drawnChildren(node)) {
         if (child === redundant) continue;
-        if (child.nodeType === Node.TEXT_NODE) add(child.nodeValue ?? "");
-        else if (child.nodeType === Node.ELEMENT_NODE) walk(child as Element, false);
+        if (child.nodeType === Node.TEXT_NODE) {
+          if (!visHidden) add(child.nodeValue ?? "");
+          continue;
+        }
+        if (child.nodeType !== Node.ELEMENT_NODE) continue;
+        const childEl = child as Element;
+        if (isSubtreeCssHidden(childEl, view)) continue;
+        if (childEl.getAttribute("aria-hidden") === "true" && !isPairedAriaHidden(childEl)) continue;
+        walk(childEl, false, visHidden);
       }
     } else if (redundant !== undefined || node.children.length > 0) {
       for (const child of Array.from(node.children)) {
-        if (child !== redundant) walk(child, false);
+        if (child === redundant || isSubtreeCssHidden(child, view)) continue;
+        if (child.getAttribute("aria-hidden") === "true" && !isPairedAriaHidden(child)) continue;
+        walk(child, false, visHidden);
       }
-    } else {
+    } else if (!visHidden) {
       add(textOutsideSensitiveControls(node, "readable"));
     }
     if (apart.after) breakBefore = true;
   };
-  walk(root, true);
+  walk(root, true, isOwnVisibilityHidden(root, view));
   return text;
 }
 
@@ -347,6 +369,7 @@ function hostsOpenShadowRoot(element: Element): boolean {
  * had no value to filter on (`t195-w9-row-age-in-shadow.md`).
  */
 function drawnText(element: Element): string {
+  const view = element.ownerDocument?.defaultView ?? undefined;
   let text = "";
   const visited = new Set<Node>();
   const pending: Node[] = [...drawnChildren(element)].reverse();
@@ -359,7 +382,14 @@ function drawnText(element: Element): string {
     }
     if (node.nodeType !== Node.ELEMENT_NODE) continue;
     const child = node as Element;
-    if (UNDRAWN_TAGS.has(child.tagName.toUpperCase()) || isSensitiveFormControl(child)) continue;
+    if (
+      UNDRAWN_TAGS.has(child.tagName.toUpperCase()) ||
+      isSensitiveFormControl(child) ||
+      isSubtreeCssHidden(child, view) ||
+      (child.getAttribute("aria-hidden") === "true" && !isPairedAriaHidden(child))
+    ) {
+      continue;
+    }
     const inner = drawnChildren(child);
     for (let index = inner.length - 1; index >= 0; index -= 1) {
       const next = inner[index];
