@@ -1,0 +1,11 @@
+{
+  "taskId": "arxiv-llm-agents-two-pages",
+  "instruction": "On arXiv, search for 'browser automation agent' in All fields, sort the results by Submission date (newest first), and go through the first 2 pages of search results (stopping after page 2). Return every paper from those 2 pages whose title or abstract mentions 'web' or 'browser' (case-insensitive), deduplicated in result order, as a table with columns id, title, authors, and submittedDate.",
+  "startUrl": "https://arxiv.org/",
+  "expect": [
+    "The agent searches arXiv for 'browser automation agent', sorts by Submission date (newest first), and collects results across pages 1 and 2 only.",
+    "Only papers whose title or abstract mentions 'web' or 'browser' are returned, deduplicated in result order, with columns id, title, authors, and submittedDate.",
+    "The site is only read: no sign-in, submission, or other lasting act."
+  ],
+  "readOnly": true
+}

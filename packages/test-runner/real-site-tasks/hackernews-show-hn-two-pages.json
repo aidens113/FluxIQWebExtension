@@ -1,0 +1,11 @@
+{
+  "taskId": "hackernews-show-hn-two-pages",
+  "instruction": "On Hacker News, open the 'show' (Show HN) section from the top navigation, go through the first 2 pages of Show HN posts (clicking More once to reach page 2, and stopping after page 2), and return every post that has at least 20 points and at least 5 comments, deduplicated in page order, as a table with columns title, points, comments, and url.",
+  "startUrl": "https://news.ycombinator.com/",
+  "expect": [
+    "The agent navigates to Show HN from Hacker News and collects posts across pages 1 and 2 only.",
+    "Only posts with at least 20 points and at least 5 comments are returned, deduplicated in page order, with columns title, points, comments, and url.",
+    "The site is only read: no sign-in, voting, commenting, or other lasting act."
+  ],
+  "readOnly": true
+}

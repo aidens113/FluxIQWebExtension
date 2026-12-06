@@ -1,0 +1,11 @@
+{
+  "taskId": "github-playwright-issues-multipart",
+  "instruction": "On GitHub, search for 'microsoft/playwright', open the microsoft/playwright repository, go to its Issues tab, sort the open issues by Most commented, and return the first 10 open issues that have at least one label shown, in the order listed, as a table with columns number, title, comments, and labels as shown on the live page.",
+  "startUrl": "https://github.com/",
+  "expect": [
+    "The agent navigates from GitHub search into the microsoft/playwright repository, opens the Issues tab, and sorts open issues by Most commented.",
+    "The answer returns up to 10 open issues that have at least one label shown, in Most commented order, with columns number, title, comments, and labels.",
+    "The site is only read: no sign-in, commenting, starring, or other lasting act."
+  ],
+  "readOnly": true
+}

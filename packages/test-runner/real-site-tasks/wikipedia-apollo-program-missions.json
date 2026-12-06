@@ -1,0 +1,11 @@
+{
+  "taskId": "wikipedia-apollo-program-missions",
+  "instruction": "On Wikipedia, search for 'Apollo program', open the Apollo program article, find the table of crewed Apollo missions, and return every crewed mission that landed on the Moon (excluding Earth-orbit and lunar-orbit-only missions), in chronological order, as a table with columns mission, launchDate, crew, and duration.",
+  "startUrl": "https://en.wikipedia.org/",
+  "expect": [
+    "The agent searches Wikipedia for 'Apollo program', opens the article, and extracts from the crewed missions table.",
+    "The answer includes only the 6 crewed Moon-landing missions (Apollo 11, 12, 14, 15, 16, 17) in chronological order, with columns mission, launchDate, crew, and duration.",
+    "The site is only read: no sign-in, editing, or other lasting act."
+  ],
+  "readOnly": true
+}

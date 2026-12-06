@@ -1,0 +1,11 @@
+{
+  "taskId": "crates-io-async-runtime-multipart",
+  "instruction": "On crates.io, search for 'async runtime', sort the results by Recent Downloads, and go through the first 2 pages of results (stopping after page 2). Return every crate from those 2 pages that has more than 100,000 all-time downloads, deduplicated in result order, as a table with columns name, version, allTimeDownloads, recentDownloads, and description.",
+  "startUrl": "https://crates.io/",
+  "expect": [
+    "The agent searches crates.io for 'async runtime', sorts by Recent Downloads, and reads both page 1 and page 2 without going to page 3.",
+    "Only crates with more than 100,000 all-time downloads are returned, deduplicated in result order, with columns name, version, allTimeDownloads, recentDownloads, and description.",
+    "The site is only read: no sign-in, publishing, or other lasting act."
+  ],
+  "readOnly": true
+}
