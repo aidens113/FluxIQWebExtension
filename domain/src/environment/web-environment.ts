@@ -6,6 +6,7 @@ import { webEnvironmentCheck } from "./check";
 import { WEB_ENVIRONMENT_GUIDANCE } from "./guidance";
 import { webEnvironmentIdentity } from "./identity";
 import { webEnvironmentRecording } from "./recording";
+import { webEnvironmentResult } from "./result";
 import { webEnvironmentScopeAllows, webEnvironmentScopeAtStart, webEnvironmentStart } from "./scope";
 import { webEnvironmentTrace } from "./trace";
 
@@ -27,6 +28,7 @@ export const webEnvironment = defineEnvironment({
   identity: webEnvironmentIdentity,
   actions: webEnvironmentActions,
   check: webEnvironmentCheck,
+  result: webEnvironmentResult,
   recording: webEnvironmentRecording,
   trace: webEnvironmentTrace,
   scope: { start: webEnvironmentStart, allows: webEnvironmentScopeAllows, atStart: webEnvironmentScopeAtStart },

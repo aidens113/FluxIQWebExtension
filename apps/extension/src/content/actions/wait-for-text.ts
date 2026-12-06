@@ -15,6 +15,7 @@
 // Read through `sightText` once the wait has failed, so a wait that succeeds is
 // exactly what it was.
 
+import { WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/client";
 import type { BrowserActionCommand, BrowserActionResult, WebAutomationWaitCondition } from "../types";
 import { parameterString } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
@@ -36,10 +37,17 @@ export async function waitForTextAction(action: BrowserActionCommand, deps: Cont
   const phrases = phrasesFor(condition, text, url);
   if (!outcome.ok) {
     const textSighting = (condition === "present" || condition === "visible") && text.trim() ? deps.sightText(text) : undefined;
-    return deps.timedOut(action, startedAt, phrases.timedOut, { status: "failed", expected: phrases.expected, actual: outcome.actual }, {
+    const validation = { status: "failed" as const, expected: phrases.expected, actual: outcome.actual };
+    const failureEvidence = {
       snapshot: deps.captureSnapshot(),
       ...(textSighting ? { textSighting } : {})
-    });
+    };
+    if (action.actionType === "web-automation.wait_for_text") {
+      // Report `"failed"` with `TIMEOUT` instead of `"timed_out"` so Core never treats
+      // a 0-match wait timeout as a lost mutating act that `.done`-landed on page change.
+      return deps.success(action, startedAt, phrases.timedOut, validation, failureEvidence, WEB_AUTOMATION_FAILURE_CODES.TIMEOUT);
+    }
+    return deps.timedOut(action, startedAt, phrases.timedOut, validation, failureEvidence);
   }
   return deps.success(action, startedAt, phrases.satisfied, { status: "passed", expected: phrases.expected, actual: outcome.actual }, {
     snapshot: deps.captureSnapshot()

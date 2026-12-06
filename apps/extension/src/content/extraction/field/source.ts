@@ -1,5 +1,5 @@
 import type { ExtractFieldReader } from "./spec";
-import { fieldElement } from "../field-element";
+import { fieldElement, fieldElements } from "../field-element";
 import { definitionAssociations } from "../definition-field";
 
 /** Locate source elements without reading their field values; exclusions cover every matching source. */
@@ -18,8 +18,8 @@ export function extractFieldSources(item: Element, reader: ExtractFieldReader, i
   }
   const base = fieldElement(item, undefined, reader.group);
   const context = includeContext && reader.group !== undefined && base ? [base] : [];
-  const first = fieldElement(item, reader.selector, reader.group);
-  if (!first) return context;
-  if (!reader.selector || reader.selector.startsWith(":scope")) return [...context, first];
-  return [...context, ...(base ? Array.from(base.querySelectorAll(reader.selector)) : [])];
+  const matched = fieldElements(item, reader.selector, reader.group);
+  if (matched.length === 0) return context;
+  if (!reader.selector || reader.selector.startsWith(":scope")) return [...context, matched[0]!];
+  return [...context, ...matched];
 }

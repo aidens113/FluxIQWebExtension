@@ -414,6 +414,16 @@ for (const refusal of [CONNECTION_ERROR, PORT_CLOSED_ERROR, CHANNEL_CLOSED_ERROR
   });
 }
 
+for (const actionType of ["web.dom.wait_for_text", "web-automation.wait_for_text"] as const) {
+  test(`${actionType} meeting a navigating page is sent once more after the tab settles`, async () => {
+    const action: BrowserActionCommand = { commandId: "c-wait-text", actionType, parameters: { text: "Search results" }, tabId: TAB_ID };
+    const { outcome, sent, timeline } = await runAgainstRefusals(action, [CHANNEL_CLOSED_ERROR]);
+    assert.deepEqual(timeline, ["wait", "send", "wait", "send"]);
+    assert.deepEqual(sent[1], sent[0]);
+    assert.deepEqual(outcome, { result: FRAME_REPLY, tabId: TAB_ID, frameId: 0 });
+  });
+}
+
 for (const actionType of ["web.dom.click", "web.dom.type", "web.dom.extract", "web.dom.wait_for_selector"] as const) {
   test(`a ${actionType} that meets a navigating page the same way is sent once`, async () => {
     const action: BrowserActionCommand = { commandId: "c-once", actionType, selector: "#sign-in", tabId: TAB_ID };

@@ -283,7 +283,21 @@ function controlKindForDescriptor(desc: DomElementDescriptor): string {
     if (type === "checkbox" || type === "radio") return desc.role === "switch" ? "switch" : type;
     if (BUTTON_TYPES.has(type)) return "button";
     const name = desc.attributes?.name?.toLowerCase();
-    if (type === "search" || name === "q" || name === "search") return "field[search]";
+    const role = normalizedText(desc.role)?.toLowerCase();
+    const placeholder = desc.attributes?.placeholder ?? "";
+    const ariaLabel = desc.attributes?.["aria-label"] ?? desc.name ?? "";
+    if (
+      type === "search"
+      || role === "searchbox"
+      || name === "q"
+      || name === "search"
+      || name === "search_query"
+      || name === "query"
+      || /^\s*search\b/iu.test(placeholder)
+      || /^\s*search\b/iu.test(ariaLabel)
+    ) {
+      return "field[search]";
+    }
     return type === "text" ? "field" : `field:${type}`;
   }
   const role = normalizedText(desc.role)?.toLowerCase();

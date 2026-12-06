@@ -1,3 +1,4 @@
+import { fieldElements } from "../field-element";
 import { isWithinSensitiveControl } from "../../sensitive-text";
 
 type Association = { term: string; name: Element; value: Element };
@@ -8,7 +9,7 @@ const CONTROL_ROLES = new Set(["button", "textbox", "combobox", "checkbox", "rad
 
 /** Exact, unique semantic pairs in the item's own lists, or in explicitly scoped lists. No value text is read here. */
 export function definitionAssociations(item: Element, selector?: string): Association[] {
-  const scopes = selector === undefined || selector === ":scope" ? [item] : [...item.querySelectorAll(selector)];
+  const scopes = fieldElements(item, selector);
   const lists = new Set<Element>();
   const collect = (root: Element): void => {
     if (root.tagName.toUpperCase() === "DL") lists.add(root);

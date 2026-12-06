@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { environmentDataResultSchema } from "@fluxiq/contracts/environment-nodes";
-import { captureEnvironmentView, describeElementAsEnvironmentNode } from "../../../environment-view";
+import { captureEnvironmentView, describeElementAsEnvironmentNode, mintElementRef } from "../../../environment-view";
 import { resolveTargetByRef, type ActionResultEvidence } from "../../../action-runtime";
-import type { ListExtractionOutcome } from "../../../extraction";
+import { extractList, type ListExtractionOutcome } from "../../../extraction";
+import { el as strictEl, page as strictPage } from "../../../extraction/tests/selector-page";
 import { el, installStubDocument, stubDocument, type StubElement } from "../../../tests/stub-dom";
 import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation } from "../../../types";
 import type { ContentActionDependencies } from "../../types";
@@ -23,6 +24,8 @@ function wireStubDom(t: TestContext, doc: ReturnType<typeof stubDocument>): void
     selector.includes("*=") ? [] : original(selector)) as typeof doc.querySelectorAll;
   const attach = (node: StubElement): void => {
     Object.defineProperty(node, "ownerDocument", { value: doc, configurable: true });
+    const rawMatches = node.matches.bind(node);
+    node.matches = ((selector: string) => rawMatches(selector.replace(/~=/gu, "="))) as typeof node.matches;
     for (const child of node.children) attach(child);
   };
   for (const child of doc.children) attach(child);
@@ -169,4 +172,160 @@ test("web-automation.read_list with readCapture emits recordsCapture and dataset
   assert.equal(parsed.data.coverage.reason, "page_limit");
   assert.equal(parsed.data.list?.place, "page=1");
   assert.equal((call?.evidence?.datasetCaptures?.length ?? 0) >= 2, true);
+});
+
+function installStubObserver(t: TestContext): void {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prev = scope.MutationObserver;
+  scope.MutationObserver = class {
+    observe(): void {}
+    disconnect(): void {}
+    takeRecords(): unknown[] { return []; }
+  };
+  t.after(() => {
+    if (prev === undefined) delete scope.MutationObserver;
+    else scope.MutationObserver = prev;
+  });
+}
+
+function strictExtractionDeps(t: TestContext, extractedRows?: Array<Record<string, unknown>>): { deps: ContentActionDependencies; calls: Recorded[] } {
+  installStubObserver(t);
+  const capture = actionReadCapture();
+  const calls: Recorded[] = [];
+  const built = (status: BrowserActionResult["status"]): BrowserActionResult => ({
+    commandId: "cmd-env-read-list",
+    actionType: "web-automation.read_list",
+    status,
+    validation: { status: "none", reason: "evidence-only" },
+    startedAt: 1,
+    finishedAt: 2
+  });
+  const provided: Partial<ContentActionDependencies> = {
+    readCapture: capture.port,
+    resolveRef: (ref, frameId) => resolveTargetByRef(ref, frameId),
+    extractList: async (request, options) => {
+      const outcome = await extractList(request, options);
+      extractedRows?.push(...outcome.records);
+      return outcome;
+    },
+    captureSnapshot: () => ({
+      url: "https://example.test/",
+      title: "Example",
+      viewport: { width: 1280, height: 800, scrollX: 0, scrollY: 0 },
+      interactiveElements: []
+    }),
+    success: (_action, _startedAt, _message, validation, evidence) => {
+      calls.push({ builder: "success", validation, evidence });
+      return built("succeeded");
+    },
+    timedOut: (_action, _startedAt, _message, validation, evidence) => {
+      calls.push({ builder: "timedOut", validation, evidence });
+      return built("timed_out");
+    },
+    failure: (_action, error) => {
+      throw error;
+    }
+  };
+  const deps = new Proxy(provided as ContentActionDependencies, {
+    get(target, property: string | symbol) {
+      const found = (target as unknown as Record<string | symbol, unknown>)[property];
+      if (found !== undefined || typeof property === "symbol") return found;
+      return () => {
+        throw new Error(`unexpected dependency ${String(property)}`);
+      };
+    }
+  });
+  return { deps, calls };
+}
+
+test("web-automation.read_list on YouTube heterogeneous container (#n4kmi) selects the 20 organic videos and drops 5 leading/interleaved ads", async (t) => {
+  const ads = Array.from({ length: 5 }, (_, index) => strictEl("ytd-ad-slot-renderer", {}, [
+    strictEl("span", { class: "ad-badge" }, "Sponsored"),
+    strictEl("a", { class: "ad-cta", href: `https://ads.example/${index}` }, `Ad Offer ${index}`)
+  ]));
+  const videos = Array.from({ length: 20 }, (_, index) => strictEl("ytd-video-renderer", {}, [
+    strictEl("a", { class: "video-title", href: `/watch?v=video-${index + 1}` }, `TypeScript Deep Dive ${index + 1}`),
+    strictEl("span", { class: "channel" }, `Author ${index + 1}`),
+    strictEl("span", { class: "meta" }, `${index + 1}K views`)
+  ]));
+  const contents = strictEl("div", { id: "contents" }, [
+    ads[0]!, ads[1]!, videos[0]!, videos[1]!, ads[2]!,
+    ...videos.slice(2, 10), ads[3]!, ...videos.slice(10, 16), ads[4]!, ...videos.slice(16)
+  ]);
+  const stood = strictPage(strictEl("body", {}, [contents]));
+  t.after(() => stood.restore());
+  const listRef = mintElementRef(contents as unknown as Element, 0);
+  const extractedRows: Array<Record<string, unknown>> = [];
+  const { deps, calls } = strictExtractionDeps(t, extractedRows);
+  const result = await extractListAction({
+    commandId: "cmd-yt-read-list",
+    actionType: "web-automation.read_list",
+    parameters: { list: listRef },
+    frameId: 0
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result.status, "succeeded");
+  const [call] = calls;
+  assert.equal(call?.builder, "success");
+  const parsed = environmentDataResultSchema.safeParse(call?.evidence?.data);
+  assert.equal(parsed.success, true, parsed.success ? undefined : JSON.stringify(parsed.error.issues));
+  assert.equal(call?.evidence?.readPreview?.selectedCount, 20);
+  assert.equal(extractedRows.length, 20);
+  const serialized = JSON.stringify(extractedRows);
+  assert.equal(serialized.includes("TypeScript Deep Dive 1"), true);
+  assert.equal(serialized.includes("TypeScript Deep Dive 20"), true);
+  assert.equal(serialized.includes("Ad Offer"), false);
+  const firstRowValues = Object.values(extractedRows[0]!);
+  assert.ok(firstRowValues.includes("TypeScript Deep Dive 1"));
+  assert.ok(firstRowValues.includes("Author 1"));
+  assert.ok(firstRowValues.includes("1K views"));
+  const extractionFields = call?.evidence?.extraction?.fieldNames ?? [];
+  assert.ok(extractionFields.length >= 2);
+  assert.ok(!extractionFields.some((name) => name.includes("ad_cta") || name.includes("ad_badge")));
+});
+
+test("web-automation.read_list on HN 2-row table stride extracts non-null title, points, and comments on every row", async (t) => {
+  const rows = [];
+  for (let index = 1; index <= 5; index += 1) {
+    rows.push(
+      strictEl("tr", { class: "athing submission" }, [
+        strictEl("td", { class: "title" }, [strictEl("span", { class: "rank" }, `${index}.`)]),
+        strictEl("td", { class: "votelinks" }, [strictEl("a", { href: `vote?id=${index}` }, "▲")]),
+        strictEl("td", { class: "title" }, [strictEl("span", { class: "titleline" }, [strictEl("a", { href: `https://story-${index}.example.org/` }, `HN Story ${index}`)])])
+      ]),
+      strictEl("tr", {}, [
+        strictEl("td", { colspan: "2" }, []),
+        strictEl("td", { class: "subtext" }, [
+          strictEl("span", { class: "subline" }, [
+            strictEl("span", { class: "score" }, `${151 + index} points`),
+            strictEl("a", { class: "hnuser", href: `user?id=u${index}` }, `user${index}`),
+            strictEl("a", { href: `item?id=${index}` }, `${41 + index} comments`)
+          ])
+        ])
+      ]),
+      strictEl("tr", { class: "spacer" }, [])
+    );
+  }
+  const tbody = strictEl("tbody", { id: "hn-stories" }, rows);
+  const stood = strictPage(strictEl("body", {}, [strictEl("table", { id: "hnmain" }, [strictEl("tbody", {}, [
+    strictEl("tr", {}, [strictEl("td", {}, [strictEl("table", {}, [tbody])])])
+  ])])]));
+  t.after(() => stood.restore());
+  const extractedRows: Array<Record<string, unknown>> = [];
+  const { deps } = strictExtractionDeps(t, extractedRows);
+  const listRef = mintElementRef(tbody as unknown as Element, 0);
+  const result = await extractListAction({
+    commandId: "cmd-hn-read-list",
+    actionType: "web-automation.read_list",
+    parameters: { list: listRef },
+    frameId: 0
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result.status, "succeeded");
+  assert.equal(extractedRows.length, 5);
+  for (let index = 0; index < extractedRows.length; index += 1) {
+    const row = extractedRows[index]!;
+    const values = Object.values(row);
+    assert.ok(values.includes(`HN Story ${index + 1}`), `missing title on row ${index}: ${JSON.stringify(row)}`);
+    assert.ok(values.includes(`${152 + index} points`), `missing points on row ${index}: ${JSON.stringify(row)}`);
+    assert.ok(values.includes(`${42 + index} comments`), `missing comments on row ${index}: ${JSON.stringify(row)}`);
+  }
 });

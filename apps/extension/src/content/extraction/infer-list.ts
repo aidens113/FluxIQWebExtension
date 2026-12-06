@@ -224,7 +224,7 @@ function isThinProposal(proposal: WebAutomationExtractionProposal): boolean {
   return contentFieldCount(proposal.fields) <= 1;
 }
 
-function outranksProposal(candidate: WebAutomationExtractionProposal, incumbent: WebAutomationExtractionProposal): boolean {
+export function outranksProposal(candidate: WebAutomationExtractionProposal, incumbent: WebAutomationExtractionProposal): boolean {
   const cThin = isThinProposal(candidate);
   const iThin = isThinProposal(incumbent);
   if (cThin !== iThin) return iThin;
@@ -235,7 +235,7 @@ function outranksProposal(candidate: WebAutomationExtractionProposal, incumbent:
   return candidate.confidence > incumbent.confidence;
 }
 
-function inwardListProposal(
+export function inwardListProposal(
   root: Element,
   runs?: Map<Element, WebAutomationExtractionProposal | undefined>
 ): WebAutomationExtractionProposal | undefined {

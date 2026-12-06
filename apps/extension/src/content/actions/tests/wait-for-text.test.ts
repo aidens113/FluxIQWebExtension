@@ -13,22 +13,25 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { WebAutomationTextSighting } from "@fluxiq-web-extension/domain/client";
+import { WEB_AUTOMATION_FAILURE_CODES, webAutomationFailureRecord, type WebAutomationFailureCode, type WebAutomationTextSighting } from "@fluxiq-web-extension/domain/client";
 import type { ActionResultEvidence, WaitConditionOutcome } from "../../action-runtime";
 import { waitForTextAction } from "../wait-for-text";
 import type { ContentActionDependencies } from "../types";
 import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation } from "../../types";
 
-type Built = { builder: "success" | "timedOut"; evidence: ActionResultEvidence | undefined };
+type Built = { builder: "success" | "timedOut"; evidence: ActionResultEvidence | undefined; failureCode?: WebAutomationFailureCode | undefined };
 
 const HIDDEN: WebAutomationTextSighting = { textPresence: "hidden", visibleNear: ["Cart", "View cart"] };
 
 function stub(outcome: WaitConditionOutcome, sightText: (text: string) => WebAutomationTextSighting | undefined): { deps: ContentActionDependencies; built: Built[]; asked: string[] } {
   const built: Built[] = [];
   const asked: string[] = [];
-  const build = (builder: Built["builder"]) => (action: BrowserActionCommand, startedAt: number, message: string, validation: BrowserActionValidation, evidence?: ActionResultEvidence): BrowserActionResult => {
-    built.push({ builder, evidence });
-    return { commandId: action.commandId, actionType: action.actionType, status: builder === "success" ? "succeeded" : "timed_out", validation, message, startedAt, finishedAt: startedAt + 1 };
+  const build = (builder: Built["builder"]) => (action: BrowserActionCommand, startedAt: number, message: string, validation: BrowserActionValidation, evidence?: ActionResultEvidence, failureCode?: WebAutomationFailureCode): BrowserActionResult => {
+    built.push({ builder, evidence, failureCode });
+    const failed = builder === "success" && validation.status === "failed";
+    const status = builder === "timedOut" ? "timed_out" : failed ? "failed" : "succeeded";
+    const failure = status === "succeeded" || validation.status === "none" ? undefined : webAutomationFailureRecord(failureCode ?? WEB_AUTOMATION_FAILURE_CODES.TIMEOUT, { expected: validation.expected, actual: validation.actual });
+    return { commandId: action.commandId, actionType: action.actionType, status, validation, message, ...(failure ? { failure } : {}), startedAt, finishedAt: startedAt + 1 };
   };
   const provided = {
     waitForCondition: () => Promise.resolve(outcome),
@@ -86,4 +89,15 @@ test("the page showing the text elsewhere sends no sighting", async () => {
   await waitForTextAction({ commandId: "w", actionType: "web.dom.wait_for_text", text: "Cart (3)" }, deps, 1);
   assert.equal(built[0]?.evidence?.textSighting, undefined);
   assert.ok(!("textSighting" in (built[0]?.evidence ?? {})));
+});
+
+test("web-automation.wait_for_text emits failed status and closed TIMEOUT code when 0 occurrences match", async () => {
+  const absent: WebAutomationTextSighting = { textPresence: "absent", visibleNear: ["Sign in"] };
+  const { deps, built } = stub(timedOut("present"), () => absent);
+  const result = await waitForTextAction({ commandId: "w-env", actionType: "web-automation.wait_for_text", text: "results" }, deps, 1);
+  assert.equal(result.status, "failed");
+  assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.TIMEOUT);
+  assert.equal(built[0]?.builder, "success");
+  assert.equal(built[0]?.failureCode, WEB_AUTOMATION_FAILURE_CODES.TIMEOUT);
+  assert.deepEqual(built[0]?.evidence?.textSighting, absent);
 });

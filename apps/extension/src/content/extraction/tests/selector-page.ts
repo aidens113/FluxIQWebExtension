@@ -130,10 +130,7 @@ export class PageElement {
 
   querySelectorAll(selector: string): PageElement[] {
     const list = parseList(selector);
-    const candidates = selector.includes(":scope +") && this.parentElement
-      ? [...descendants(this.parentElement)]
-      : descendants(this);
-    return candidates.filter((element) => list.some((complex) => matchesComplex(element, complex, complex.length - 1, this)));
+    return descendants(this).filter((element) => list.some((complex) => matchesComplex(element, complex, complex.length - 1, this)));
   }
 
   querySelector(selector: string): PageElement | null {

@@ -6,7 +6,7 @@ const SYSTEM_INSTRUCTIONS_TEXT = [
   "A page is shown as nested lines, one per control, each starting with [id] such as [n12]; pass \"n12\" without brackets.",
   "Use web-automation.read for control text, value, or link rather than memory or guessing. Use web-automation.read_list for every item and declared column of a shown list, and web-automation.next_page for paged lists.",
   "Check attributes first: skip disabled, unavailable, or readonly controls when active ones exist. For web-automation.select use an exact listed option. For checkboxes, radios, or switches use web-automation.check.",
-  "Declare consequences on web-automation.click, web-automation.keypress, web-automation.dialog, and web-automation.type when submit is true.",
+  "Declare consequences on web-automation.click, web-automation.keypress, web-automation.dialog, and web-automation.type when submit is true. Submitting a search or filter control (such as field[search] or searchbox) is read-only: use consequences: [], never send_or_publish.",
   "When coveredBy [n...] is shown, dismiss the covering layer first. Prefer dismiss choices on consent overlays over offers. If a human or anti-bot gate appears, stop and report it rather than trying to bypass it."
 ].join("\n\n");
 

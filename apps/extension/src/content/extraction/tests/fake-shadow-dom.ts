@@ -76,24 +76,6 @@ class FakeParentNode {
   querySelectorAll(selector: string): FakeElement[] {
     // `:scope` with a condition names the element searched from, which is never one of its descendants.
     if (/^:scope[[.:#]/u.test(selector)) return [];
-    if (selector.startsWith(":scope + ")) {
-      if (!(this instanceof FakeElement)) return [];
-      let current: FakeElement | null = this;
-      let remainder = selector.slice(":scope".length);
-      while (remainder.startsWith(" + ")) {
-        remainder = remainder.slice(" + ".length);
-        const combinatorIndex = remainder.search(/ > | |\+/u);
-        const step = combinatorIndex === -1 ? remainder : remainder.slice(0, combinatorIndex);
-        remainder = combinatorIndex === -1 ? "" : remainder.slice(combinatorIndex);
-        const siblings: FakeElement[] = current.parentNode?.children ?? [];
-        const position = siblings.indexOf(current);
-        const next: FakeElement | null = position >= 0 ? siblings[position + 1] ?? null : null;
-        if (!next || !next.matchesStep(step)) return [];
-        current = next;
-      }
-      if (remainder === "") return [current];
-      return current.querySelectorAll(`:scope${remainder}`);
-    }
     if (selector.startsWith(":scope > ")) {
       let current: FakeElement[] = this.children;
       const steps = selector.slice(":scope > ".length).split(" > ");

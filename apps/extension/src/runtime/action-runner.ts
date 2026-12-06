@@ -551,8 +551,10 @@ async function runActionInFrame(
 const RESENT_ACROSS_NAVIGATION: ReadonlySet<string> = new Set([
   "web.dom.assert",
   "web.dom.capture_snapshot",
+  "web.dom.wait_for_text",
   "web-automation.read",
-  "web-automation.read_list"
+  "web-automation.read_list",
+  "web-automation.wait_for_text"
 ]);
 
 /**
@@ -698,8 +700,9 @@ async function runEnvironmentDownloadAction(action: BrowserActionCommand, reques
 function needsMergedEnvironmentView(action: BrowserActionCommand, run: BrowserActionRunResult): boolean {
   if (!isWebAutomationEnvironmentActionType(action.actionType)) return false;
   if (action.actionType === "web-automation.read" || action.actionType === "web-automation.read_list") return false;
+  if (run.result.view === undefined) return true;
   if (run.result.status !== "succeeded") return false;
-  return run.result.view === undefined || (run.frameId !== undefined && run.frameId !== TOP_FRAME_ID);
+  return run.frameId !== undefined && run.frameId !== TOP_FRAME_ID;
 }
 
 async function attachEnvironmentView(

@@ -306,3 +306,59 @@ test("state flags, set-apart marked chip, icon drawing digest, generated UUID/ma
     assert.equal(all.find((n) => n.attributes.accessibleName === "Inbox (12)")?.attributes.stableName, "Inbox");
   });
 });
+
+test("HN-style list container omits volatile recordKey/accessibleName and classifies search inputs as field[search]", () => {
+  const buildHn = (doc: ReturnType<typeof createTestDocument>, seed: number, extraBanner: boolean) => {
+    const storyRows: TestElement[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      storyRows.push(
+        doc.el("tr", { class: "athing" }, [
+          doc.el("td", {}, [`${index + 1}.`]),
+          doc.el("td", {}, [doc.el("a", { href: `https://story-${seed}-${index}.test/` }, [`Show HN: Typed Extraction Story ${seed}-${index}`])])
+        ]),
+        doc.el("tr", {}, [
+          doc.el("td", { class: "subtext" }, [
+            doc.el("span", { class: "score" }, [`${seed * 10 + index} points`]),
+            ` by user${seed} | `,
+            doc.el("a", { href: `item?id=${index}` }, [`${index + 1} comments`])
+          ])
+        ])
+      );
+    }
+    const listTbody = doc.el("tbody", {}, storyRows);
+    const outerRows: TestElement[] = [
+      doc.el("tr", {}, [doc.el("td", {}, [doc.el("a", { href: "/news" }, ["Hacker News"])])]),
+      ...(extraBanner ? [doc.el("tr", {}, [doc.el("td", {}, ["Notice banner"])])] : []),
+      doc.el("tr", {}, [doc.el("td", {}, [doc.el("table", {}, [listTbody])])]),
+      doc.el("tr", {}, [doc.el("td", {}, [doc.el("input", { type: "text", name: "q", placeholder: "Search" }, [])])])
+    ];
+    doc.body.appendChild(doc.el("table", { id: "hnmain" }, [doc.el("tbody", {}, outerRows)]));
+    doc.body.appendChild(doc.el("input", { type: "text", name: "search_query", placeholder: "Search YouTube" }, []));
+  };
+
+  const doc1 = createTestDocument("https://news.ycombinator.com/", "Hacker News");
+  buildHn(doc1, 1, false);
+  let selector1: unknown;
+  withTestDom(doc1, () => {
+    const view1 = captureEnvironmentView();
+    const list1 = findAll(view1.nodes, (n) => (n.actions ?? []).includes("read_list"))[0]!;
+    assert.ok(list1);
+    assert.equal(list1.attributes.recordKey, undefined);
+    assert.equal(list1.attributes.accessibleName, undefined);
+    assert.equal(list1.attributes.stableName, undefined);
+    selector1 = list1.attributes.selector;
+    const searchNodes = findAll(view1.nodes, (n) => n.attributes.kind === "field[search]");
+    assert.equal(searchNodes.length, 2);
+  });
+
+  const doc2 = createTestDocument("https://news.ycombinator.com/", "Hacker News");
+  buildHn(doc2, 99, true);
+  withTestDom(doc2, () => {
+    const view2 = captureEnvironmentView();
+    const list2 = findAll(view2.nodes, (n) => (n.actions ?? []).includes("read_list"))[0]!;
+    assert.ok(list2);
+    assert.equal(list2.attributes.recordKey, undefined);
+    assert.equal(list2.attributes.accessibleName, undefined);
+    assert.notEqual(list2.attributes.selector, selector1);
+  });
+});

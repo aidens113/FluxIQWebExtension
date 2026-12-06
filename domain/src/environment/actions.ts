@@ -20,7 +20,7 @@ export const webEnvironmentActions = {
   },
   hover: { description: "Point at a control without pressing it, showing what opens on hover.", params: z.object(onControl) },
   type: {
-    description: "Enter text into a field, replacing whatever it holds. With submit true it then sends the field's form, as pressing Enter does.",
+    description: "Enter text into a field, replacing whatever it holds. With submit true it submits the field's form, as pressing Enter does; submitting a search or filter field is read-only and takes consequences: [], not send_or_publish.",
     params: z.object({ ...onControl, text: z.string(), submit: z.boolean().optional() }),
     consequences: { declaredWhen: "submit" }
   },

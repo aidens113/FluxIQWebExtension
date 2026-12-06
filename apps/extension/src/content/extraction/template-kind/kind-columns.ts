@@ -1,5 +1,6 @@
 // Each positional column read as one kind of element in every item.
 
+import { fieldElement, fieldElements } from "../field-element";
 import { isWithinSensitiveControl } from "../../sensitive-text";
 import { elementKind, type ElementKind } from "./element-kind";
 import { kindConditions } from "./kind-conditions";
@@ -93,7 +94,7 @@ function replace<T>(result: T[], previous: T, next: T, rewritten: Set<T>): T {
 function kindGroups(items: readonly Element[], selector: string): KindGroup[] {
   const groups: KindGroup[] = [];
   for (const item of items) {
-    const element = item.querySelector(selector);
+    const element = fieldElement(item, selector);
     if (element === null) continue;
     const kind = elementKind(element);
     const group = groups.find((known) => sameKind(known.kind, kind));
@@ -134,11 +135,11 @@ function kindSelector(items: readonly Element[], source: KindSource, group: Kind
 function accepts(items: readonly Element[], source: KindSource, group: KindGroup, selector: string, most: number): boolean {
   try {
     for (const item of items) {
-      const named = Array.from(item.querySelectorAll(selector));
+      const named = fieldElements(item, selector);
       if (named.length > most) return false;
       if (named.some((element) => !sameKind(elementKind(element), group.kind) || !resolves(source, element))) return false;
     }
-    return group.entries.every(({ item, element }) => item.querySelector(selector) === element);
+    return group.entries.every(({ item, element }) => fieldElement(item, selector) === element);
   } catch {
     // A selector this page cannot parse names no kind here.
     return false;
@@ -161,7 +162,7 @@ function sameRead(left: KindSource, right: KindSource): boolean {
 /** The element the source gives a value from in the item, or `null`. */
 function valued(item: Element, source: KindSource): Element | null {
   if (source.selector === undefined) return null;
-  const element = item.querySelector(source.selector);
+  const element = fieldElement(item, source.selector);
   return element !== null && resolves(source, element) ? element : null;
 }
 
@@ -172,7 +173,7 @@ function readsWithin(items: readonly Element[], other: KindSource, selector: str
     const element = valued(item, other);
     if (element === null) continue;
     found += 1;
-    if (item.querySelector(selector) !== element) return false;
+    if (fieldElement(item, selector) !== element) return false;
   }
   return found > 0;
 }
@@ -201,7 +202,7 @@ function covers(items: readonly Element[], column: KindSource, candidate: KindSo
 function columnLabel(items: readonly Element[], source: KindSource, found: { selector: string; narrowed: string }, pathLabel: PathLabel): string {
   const pathIn = (selector: string): string | undefined => {
     for (const item of items) {
-      const element = item.querySelector(selector);
+      const element = fieldElement(item, selector);
       if (element !== null) return pathLabel(item, element);
     }
     return undefined;

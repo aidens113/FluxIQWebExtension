@@ -2,7 +2,7 @@ export { captureEnvironmentView, describeElementAsEnvironmentNode } from "./capt
 export type { CaptureEnvironmentViewOptions, DescribeElementAsEnvironmentNodeOptions } from "./capture";
 export { mergeFrameEnvironmentViews } from "./merge-frames";
 export type { ChildFrameEnvironmentView } from "./merge-frames";
-export { parseEnvironmentRef, resolveEnvironmentRef } from "./refs";
+export { mintElementRef, parseEnvironmentRef, resolveEnvironmentRef } from "./refs";
 export type { ParsedEnvironmentRef } from "./refs";
 export { buildEnvironmentViewFromSnapshot } from "./snapshot-view";
 export type { BuildEnvironmentViewFromSnapshotOptions } from "./snapshot-view";

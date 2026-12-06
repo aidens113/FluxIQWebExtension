@@ -6,7 +6,7 @@ import {
   type WebAutomationNextPageRequest,
   type WebAutomationNextPageWay
 } from "@fluxiq-web-extension/domain/client";
-import { inferListFromElement } from "../../extraction";
+import { inferListFromElement, inwardListProposal, itemTemplateSignature, outranksProposal } from "../../extraction";
 import { selectorFor } from "../../selector";
 import type { WebAutomationExtractListRequest } from "../../types";
 
@@ -84,17 +84,30 @@ export function inferredListPlan(listElement: Element, controlElement?: Element)
 }
 
 function findProposalForList(listElement: Element): WebAutomationExtractionProposal | undefined {
-  const seeds = seedCandidates(listElement);
-  for (const seed of seeds) {
-    const proposal = inferListFromElement(seed);
-    if (proposal && matchesWithinList(listElement, proposal.item)) {
-      return proposal;
-    }
+  const runs = new Map<Element, WebAutomationExtractionProposal | undefined>();
+  let best: WebAutomationExtractionProposal | undefined;
+  const consider = (proposal: WebAutomationExtractionProposal | undefined, strictDescendant: boolean): void => {
+    if (!proposal || !matchesWithinList(listElement, proposal.item, strictDescendant)) return;
+    if (best === undefined || outranksProposal(proposal, best)) best = proposal;
+  };
+
+  // Search inward first so heterogeneous containers (e.g. leading ads before
+  // organic cards) select the richest repeating child run across all members.
+  consider(inwardListProposal(listElement, runs), true);
+  const seenSignatures = new Set<string>();
+  for (const seed of childSeedCandidates(listElement)) {
+    const sig = `${seed.parentElement?.tagName ?? ""}:${itemTemplateSignature(seed)}`;
+    if (seenSignatures.has(sig)) continue;
+    seenSignatures.add(sig);
+    consider(inferListFromElement(seed, runs), true);
   }
-  return undefined;
+  if (best !== undefined) return best;
+
+  consider(inferListFromElement(listElement, runs), false);
+  return best;
 }
 
-function seedCandidates(listElement: Element): Element[] {
+function childSeedCandidates(listElement: Element): Element[] {
   const tag = listElement.tagName.toLowerCase();
   const seeds: Element[] = [];
   if (tag === "table") {
@@ -110,15 +123,18 @@ function seedCandidates(listElement: Element): Element[] {
       if (!SKIPPED_CHILD_TAGS.has(child.tagName.toLowerCase())) seeds.push(child);
     }
   }
-  seeds.push(listElement);
   return seeds;
 }
 
-function matchesWithinList(listElement: Element, itemSelector: string): boolean {
-  const doc = listElement.ownerDocument;
+function matchesWithinList(listElement: Element, itemSelector: string, strictDescendant: boolean): boolean {
+  const doc = listElement.ownerDocument ?? (typeof document !== "undefined" ? document : undefined);
   if (!doc) return false;
   const matched = Array.from(doc.querySelectorAll(itemSelector));
-  return matched.some((candidate) => listElement === candidate || listElement.contains(candidate));
+  return matched.some((candidate) =>
+    strictDescendant
+      ? listElement !== candidate && listElement.contains(candidate)
+      : listElement === candidate || listElement.contains(candidate)
+  );
 }
 
 function fallbackItemSelector(listElement: Element, containerSelector: string): string {

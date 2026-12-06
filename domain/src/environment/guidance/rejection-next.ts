@@ -53,7 +53,7 @@ export function webEnvironmentRejectionNext(context: WebRejectionContext): strin
   }
 
   if (CONSEQUENCE_RE.test(reason) || CONSEQUENCE_RE.test(code) || code.includes("permission")) {
-    return "Declare accurate consequences for web-automation.click, web-automation.keypress, web-automation.dialog, or web-automation.type with submit true.";
+    return "Declare accurate consequences for web-automation.click, web-automation.keypress, web-automation.dialog, or web-automation.type with submit true (use [] for read-only search or filter submissions, never send_or_publish).";
   }
 
   return "Inspect the current page view lines and choose a valid shown [n...] control and web-automation action.";
