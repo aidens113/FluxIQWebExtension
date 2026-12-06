@@ -38,6 +38,14 @@ Maintainers releasing a version: see [store listing and submission](docs/user/st
 - **The panel owns configuration.** Model keys, settings and projects live in the FluxIQ panel. The extension
   shows the work: your projects and the Flow being worked on.
 
+**Settings.** Behaviour and access settings resolve through FluxIQ Core's seven layers — Core's default, a self-host
+`fluxiq.settings.json` file (`--settings` / `FLUXIQ_SETTINGS_FILE`), panel workspace and project settings,
+`FluxIQ.connect({ settings })`, FluxNode `options`/`overrides`, and per-run `overrides` — with every run recording
+its effective values and provenance in `result.settings` (readable via `fluxiq inspect` and `fluxiq runs --settings`).
+Access settings remain restricted to defaults, the server file and the panel. See Core's
+[Settings guide](https://github.com/aidens113/FluxIQ/blob/main/docs/fluxnodes/guides/settings.md) for the complete
+schema, layer examples and IAM rules.
+
 **What is true today about the web environment.** It does not yet plug in through Core's `defineEnvironment`.
 The `domain/` package registers it as the `web-automation` domain, with its own inputs, outputs and recording
 contract, and it still builds its own element handles and scores its own matches. Moving it onto
