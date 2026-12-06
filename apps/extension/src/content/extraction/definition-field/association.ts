@@ -1,5 +1,6 @@
 import { fieldElements } from "../field-element";
 import { isWithinSensitiveControl } from "../../sensitive-text";
+import { styleMemo } from "../../style-memo";
 
 type Association = { term: string; name: Element; value: Element };
 type Candidate = { term: string; name: Element; values: Element[] };
@@ -88,7 +89,6 @@ function control(element: Element): boolean {
 
 function undrawn(element: Element): boolean {
   if (element.hasAttribute("hidden") || element.hasAttribute("inert") || element.getAttribute("aria-hidden")?.toLowerCase() === "true") return true;
-  const view = element.ownerDocument?.defaultView;
-  const style = view && typeof view.getComputedStyle === "function" ? view.getComputedStyle(element) : undefined;
+  const style = styleMemo.computedStyle(element, element.ownerDocument?.defaultView ?? undefined);
   return style?.display === "none" || style?.visibility === "hidden" || style?.visibility === "collapse" || style?.contentVisibility === "hidden";
 }

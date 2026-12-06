@@ -84,7 +84,7 @@ export async function extractListAction(action: BrowserActionCommand, deps: Cont
     const evidence = {
       ...(capture ? { datasetCaptures } : {}),
       extraction: summaryOf(outcome, fieldNames),
-      snapshot: deps.captureSnapshot(),
+      ...(isEnvironmentReadList ? {} : { snapshot: deps.captureSnapshot() }),
       readPreview: preview
     };
     if (outcome.compatibilityIssue !== undefined) return deps.success(action, startedAt, "This saved read needs an explicit selection declaration.", { status: "failed", expected: "an unambiguous authored read selection", actual: outcome.compatibilityIssue }, evidence);

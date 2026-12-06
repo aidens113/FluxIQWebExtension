@@ -61,6 +61,7 @@ import {
   extensionOutbox,
   fetchCoreRecordings,
   GatewaySession,
+  hasPendingEnvironmentViewCapture,
   NavigationRecorder,
   PanelProjectAccess,
   PointerClickFilter,
@@ -73,6 +74,7 @@ import {
   SessionWrites,
   StateAssetStore,
   TabRecorder,
+  waitForPendingEnvironmentViewCaptures,
   type CoreApiCredentials,
   type TabSnapshotTransport
 } from "./connection/index";
@@ -292,7 +294,9 @@ export class FluxIQConnection {
       updateTab: (tab) => this.handleTabUpdated(tab),
       noteTabChange: (tab, lastActive) => this.tabRecorder.noteTabUpdate(tab, lastActive),
       noteTabRemoved: (tabId, lastActive) => this.tabRecorder.noteTabRemoved(tabId, lastActive),
-      captureEnvironmentView: (tabId) => captureMergedEnvironmentView(this.transport, tabId)
+      captureEnvironmentView: (tabId) => captureMergedEnvironmentView(this.transport, tabId),
+      isEnvironmentViewCapturePending: (tabId) => hasPendingEnvironmentViewCapture(this.transport, tabId),
+      awaitPendingEnvironmentViewCapture: (tabId) => waitForPendingEnvironmentViewCaptures(this.transport, tabId)
     });
     this.recording = new ActiveRecording({
       send: this.gateway.send,

@@ -324,11 +324,10 @@ function countUnavailableFrames(nodes: readonly EnvironmentNode[]): number {
   return count;
 }
 
-function safeLoadingSummary(doc: Document): { busy: boolean; summary?: string | undefined } {
-  const state = doc.readyState;
+function safeLoadingSummary(_doc: Document): { busy: boolean; summary?: string | undefined } {
   const ev = loadingEvidence();
   if (!ev.busy && !ev.pendingNavigation && ev.busyRegions.length === 0 && ev.indicators.length === 0) {
-    return state && state !== "complete" ? { busy: true, summary: state } : { busy: false };
+    return { busy: false };
   }
   const parts: string[] = [];
   if (ev.documentState && ev.documentState !== "complete") parts.push(ev.documentState);

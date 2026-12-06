@@ -50,7 +50,11 @@ export type ActivePageDeps = {
   readonly noteTabRemoved: (tabId: number, lastActive: KnownActiveTab | undefined) => Promise<void>;
   /** Captures and merges the active tab's `EnvironmentView` across frames for `web-automation.view` state updates. */
   readonly captureEnvironmentView?: (tabId: number) => Promise<EnvironmentView | undefined>;
-  /** Override poll interval (ms) when watching for a settled view after returning `settled: false`. */
+  /** Returns whether a content-script `captureEnvironmentView` IPC on `tabId` is still waiting to reply. */
+  readonly isEnvironmentViewCapturePending?: (tabId: number) => boolean;
+  /** Waits until any in-flight content-script `captureEnvironmentView` IPC on `tabId` has replied before clearing `inFlight`. */
+  readonly awaitPendingEnvironmentViewCapture?: (tabId: number) => Promise<void>;
+  /** Override follow-up check backoff (ms) when watching for a settled view after returning `settled: false`. */
   readonly settledViewPollMs?: number;
   /** Override quiet stability window (ms) before promoting a quiet painted DOM as settled. */
   readonly settledViewQuietMs?: number;
@@ -58,12 +62,11 @@ export type ActivePageDeps = {
 
 type SettledViewWatch = {
   timer: ReturnType<typeof setTimeout> | undefined;
-  inFlight: boolean;
-  lastSignature: string | undefined;
-  quietSince: number | undefined;
+  followUpUsed: boolean;
+  pendingCompleteHint: boolean;
 };
 
-const DEFAULT_SETTLED_VIEW_POLL_MS = 400;
+const DEFAULT_SETTLED_VIEW_POLL_MS = 2_000;
 const DEFAULT_SETTLED_VIEW_QUIET_MS = 500;
 const PASSIVE_LOADING_SUMMARY = /^(?:loading|interactive|pending-navigation)$/iu;
 
@@ -73,6 +76,7 @@ export class ActivePage {
   private currentUnsupported: UnsupportedPageState | undefined;
   private lastAutomationTab: TabDescriptor | undefined;
   private readonly settledViewWatches = new Map<number, SettledViewWatch>();
+  private readonly pendingViewCaptures = new Map<number, Promise<void>>();
 
   constructor(private readonly deps: ActivePageDeps) {}
 
@@ -107,9 +111,9 @@ export class ActivePage {
   }
 
   /**
-   * Schedules follow-up `web-automation.view` capture & push when an action
-   * returns an unsettled snapshot (`settled: false`), resolving once `tabs.onUpdated`
-   * reports `status === "complete"` or a quiet re-capture sees a settled painted DOM.
+   * Schedules a single non-overlapping follow-up `web-automation.view` capture & push
+   * when an action returns an unsettled view (`settled: false`), resolving once
+   * `tabs.onUpdated` reports `status === "complete"` or after the follow-up backoff.
    */
   noteUnsettledView(tabId: number): void {
     if (this.deps.gatewayState() !== "connected" || this.deps.captureEnvironmentView === undefined) return;
@@ -117,9 +121,8 @@ export class ActivePage {
     this.clearSettledViewWatch(tabId);
     const watch: SettledViewWatch = {
       timer: undefined,
-      inFlight: false,
-      lastSignature: undefined,
-      quietSince: undefined
+      followUpUsed: false,
+      pendingCompleteHint: false
     };
     this.settledViewWatches.set(tabId, watch);
     this.scheduleSettledViewPoll(tabId, watch);
@@ -156,7 +159,12 @@ export class ActivePage {
     await this.deps.send("client.state_update", browserStateFromTabs(reported, tabs, this.deps.recordingState()));
     const viewTarget = this.viewTargetTab(active, reported, tabs);
     if (viewTarget !== undefined && this.deps.captureEnvironmentView !== undefined) {
-      const view = await this.deps.captureEnvironmentView(viewTarget.tabId);
+      if (this.pendingViewCaptures.has(viewTarget.tabId) || this.deps.isEnvironmentViewCapturePending?.(viewTarget.tabId)) {
+        const activeWatch = this.settledViewWatches.get(viewTarget.tabId);
+        if (completedTabId === viewTarget.tabId && activeWatch) activeWatch.pendingCompleteHint = true;
+        return undefined;
+      }
+      const view = await this.runExclusiveViewCapture(viewTarget.tabId);
       if (view !== undefined) {
         const promoted = !view.settled && completedTabId === viewTarget.tabId && isQuietPaintedViewCandidate(view)
           ? asSettledView(view)
@@ -255,25 +263,54 @@ export class ActivePage {
   }
 
   private scheduleSettledViewPoll(tabId: number, watch: SettledViewWatch): void {
-    if (this.settledViewWatches.get(tabId) !== watch) return;
+    if (this.settledViewWatches.get(tabId) !== watch || watch.followUpUsed || watch.timer !== undefined) return;
     const pollMs = Math.max(1, this.deps.settledViewPollMs ?? DEFAULT_SETTLED_VIEW_POLL_MS);
+    const quietMs = this.deps.settledViewQuietMs !== undefined
+      ? Math.max(0, this.deps.settledViewQuietMs)
+      : Math.min(DEFAULT_SETTLED_VIEW_QUIET_MS, pollMs);
+    const delayMs = Math.max(pollMs, quietMs);
     watch.timer = setTimeout(() => {
       watch.timer = undefined;
       void this.checkSettledView(tabId, false);
-    }, pollMs);
+    }, delayMs);
     if (typeof watch.timer === "object" && watch.timer !== null && "unref" in watch.timer) {
       (watch.timer as { unref: () => void }).unref();
     }
   }
 
+  private runExclusiveViewCapture(tabId: number): Promise<EnvironmentView | undefined> {
+    const capture = this.deps.captureEnvironmentView;
+    if (!capture) return Promise.resolve(undefined);
+    let capturedView: EnvironmentView | undefined;
+    const flight = (async () => {
+      try {
+        capturedView = await capture(tabId);
+      } finally {
+        await this.deps.awaitPendingEnvironmentViewCapture?.(tabId).catch(/* best-effort: release settled-view wait once capture finishes */ () => undefined);
+      }
+    })().finally(() => {
+      if (this.pendingViewCaptures.get(tabId) === flight) this.pendingViewCaptures.delete(tabId);
+    });
+    this.pendingViewCaptures.set(tabId, flight);
+    return flight.then(() => capturedView);
+  }
+
   private async checkSettledView(tabId: number, tabCompleteHint: boolean): Promise<void> {
     const watch = this.settledViewWatches.get(tabId);
-    if (!watch || watch.inFlight) return;
+    if (!watch) return;
+    if (this.pendingViewCaptures.has(tabId) || this.deps.isEnvironmentViewCapturePending?.(tabId)) {
+      if (tabCompleteHint) watch.pendingCompleteHint = true;
+      return;
+    }
     if (this.deps.gatewayState() !== "connected" || this.deps.captureEnvironmentView === undefined) {
       this.clearSettledViewWatch(tabId);
       return;
     }
-    watch.inFlight = true;
+    if (watch.timer !== undefined) {
+      clearTimeout(watch.timer);
+      watch.timer = undefined;
+    }
+    if (!tabCompleteHint) watch.followUpUsed = true;
     try {
       const tabs = await this.deps.allTabs();
       if (this.settledViewWatches.get(tabId) !== watch) return;
@@ -286,48 +323,42 @@ export class ActivePage {
         this.clearSettledViewWatch(tabId);
         return;
       }
-      const view = await this.deps.captureEnvironmentView(tabId);
+      if (this.pendingViewCaptures.has(tabId) || this.deps.isEnvironmentViewCapturePending?.(tabId)) {
+        if (tabCompleteHint) watch.pendingCompleteHint = true;
+        return;
+      }
+      const view = await this.runExclusiveViewCapture(tabId);
       if (this.settledViewWatches.get(tabId) !== watch) return;
       if (view !== undefined && unsupportedPageForUrl(view.context?.url)) {
         this.clearSettledViewWatch(tabId);
         return;
       }
-      const tabComplete = tabCompleteHint || tabMatch?.status === "complete";
-      const now = Date.now();
+      const tabComplete = tabCompleteHint || watch.pendingCompleteHint || tabMatch?.status === "complete";
       if (view !== undefined) {
         if (view.settled) {
           this.clearSettledViewWatch(tabId);
           await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(view));
           return;
         }
-        if (isQuietPaintedViewCandidate(view)) {
-          if (tabComplete) {
-            this.clearSettledViewWatch(tabId);
-            await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(asSettledView(view)));
-            return;
-          }
-          const signature = environmentViewSignature(view);
-          if (signature === watch.lastSignature && watch.quietSince !== undefined) {
-            const quietMs = Math.max(0, this.deps.settledViewQuietMs ?? DEFAULT_SETTLED_VIEW_QUIET_MS);
-            if (now - watch.quietSince >= quietMs) {
-              this.clearSettledViewWatch(tabId);
-              await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(asSettledView(view)));
-              return;
-            }
-          } else {
-            watch.lastSignature = signature;
-            watch.quietSince = now;
-          }
-        } else {
-          watch.lastSignature = undefined;
-          watch.quietSince = undefined;
+        if (isQuietPaintedViewCandidate(view) && (tabComplete || watch.followUpUsed)) {
+          this.clearSettledViewWatch(tabId);
+          await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(asSettledView(view)));
+          return;
         }
       }
-      if (this.settledViewWatches.get(tabId) === watch) {
-        this.scheduleSettledViewPoll(tabId, watch);
+      if (tabComplete) {
+        this.clearSettledViewWatch(tabId);
       }
     } finally {
-      watch.inFlight = false;
+      if (
+        this.settledViewWatches.get(tabId) === watch
+        && watch.pendingCompleteHint
+        && !this.pendingViewCaptures.has(tabId)
+        && !this.deps.isEnvironmentViewCapturePending?.(tabId)
+      ) {
+        watch.pendingCompleteHint = false;
+        void this.checkSettledView(tabId, true);
+      }
     }
   }
 
@@ -357,16 +388,4 @@ function asSettledView(view: EnvironmentView): EnvironmentView {
     settled: true,
     ...(Object.keys(restContext).length > 0 ? { context: restContext } : {})
   };
-}
-
-function environmentViewSignature(view: EnvironmentView): string {
-  const tokens: string[] = [view.context?.url ?? "", view.context?.title ?? ""];
-  const visit = (nodes: EnvironmentView["nodes"]): void => {
-    for (const node of nodes) {
-      tokens.push(`${node.ref}|${String(node.attributes.kind ?? "")}|${String(node.attributes.text ?? "")}|${String(node.attributes.name ?? "")}`);
-      if (node.children) visit(node.children);
-    }
-  };
-  visit(view.nodes);
-  return tokens.join("\0");
 }

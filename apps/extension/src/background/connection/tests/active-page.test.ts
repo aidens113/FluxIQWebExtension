@@ -270,3 +270,75 @@ test("noteUnsettledView promotes and pushes a quiet painted DOM when subresource
   assert.equal(pushedView.context?.loading, undefined);
   assert.equal(pushedView.context?.title, "Moon - Wikipedia");
 });
+
+test("noteUnsettledView waits >= 2000ms by default, issues at most one follow-up check, and never overlaps slow captures", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000 });
+  const wikiUrl = "https://en.wikipedia.org/wiki/Apollo_11";
+  let calls = 0;
+  let releasePendingReply: (() => void) | undefined;
+  let pendingInContent = false;
+  let tabStatus: "loading" | "complete" = "loading";
+
+  const deps: ActivePageDeps = {
+    send: (async () => undefined) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "idle",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => ({ tabId: 21, url: wikiUrl, active: true, status: tabStatus }),
+    allTabs: async () => [{ tabId: 21, url: wikiUrl, active: true, status: tabStatus }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async () => {
+      calls += 1;
+      pendingInContent = true;
+      if (calls === 1) {
+        // Simulates captureMergedEnvironmentView timing out before content script replies.
+        return undefined;
+      }
+      pendingInContent = false;
+      return { settled: true, context: { url: wikiUrl }, nodes: [{ ref: "0:h1", attributes: { tag: "h1", text: "Apollo 11" } }] };
+    },
+    isEnvironmentViewCapturePending: () => pendingInContent,
+    awaitPendingEnvironmentViewCapture: () =>
+      pendingInContent
+        ? new Promise<void>((resolve) => {
+          releasePendingReply = () => {
+            pendingInContent = false;
+            resolve();
+          };
+        })
+        : Promise.resolve()
+  };
+
+  const page = new ActivePage(deps);
+  t.after(() => page.dispose());
+
+  page.noteUnsettledView(21);
+  // Before 2000ms backoff elapses, zero follow-up captures should fire (no 400ms flood).
+  t.mock.timers.tick(1_999);
+  await Promise.resolve();
+  assert.equal(calls, 0);
+
+  // At 2000ms the single follow-up fires and blocks on the unresolved content-script IPC.
+  t.mock.timers.tick(1);
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.equal(calls, 1);
+
+  // Overlapping tabs.onUpdated complete / repeated noteUnsettledView must NOT stack a second capture while content script is still busy.
+  tabStatus = "complete";
+  const updatePromise = page.handleTabUpdate(tab({ id: 21, active: true, url: wikiUrl, status: "complete" }));
+  page.noteUnsettledView(21);
+  t.mock.timers.tick(5_000);
+  await Promise.resolve();
+  assert.equal(calls, 1, "inFlight stays guarded until the content script actually replies");
+
+  // Once the content script replies, no additional timer flood occurs unless a queued tab-complete triggers once.
+  releasePendingReply?.();
+  await updatePromise;
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+  assert.ok(calls <= 2, `expected bounded non-overlapping checks, saw ${calls}`);
+});

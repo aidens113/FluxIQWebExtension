@@ -4,7 +4,7 @@ import type { ClientGatewayStateUpdate, EnvironmentNode, EnvironmentView, Record
 import { ActivePage } from "../../active-page";
 import { gatewayRecordingEventFromPayload } from "../../gateway-payloads";
 import { activityDetail, clickEventSignature } from "../../recorded-event";
-import { captureMergedEnvironmentView, mergeFrameEnvironmentViews } from "../index";
+import { captureMergedEnvironmentView, hasPendingEnvironmentViewCapture, mergeFrameEnvironmentViews, waitForPendingEnvironmentViewCaptures } from "../index";
 
 test("mergeFrameEnvironmentViews combines frames in order, requires all frames settled, and drops secrets", () => {
   const top: EnvironmentView = {
@@ -122,4 +122,28 @@ test("gatewayRecordingEventFromPayload forwards sanitized environmentNode as tar
   assert.deepEqual(target?.secret, ["value"]);
   assert.equal(activityDetail(payload), "Password");
   assert.equal(clickEventSignature(payload, 9, 0), "9|0|0:pw|10|20|100|30");
+});
+
+test("hasPendingEnvironmentViewCapture stays true past waitMs timeout until sendToTab replies", async () => {
+  let resolveSlowFrame!: (value: unknown) => void;
+  const transport = {
+    allTabFrames: async () => [{ frameId: 0 }] as chrome.webNavigation.GetAllFrameResultDetails[],
+    sendToTab: (<TResponse = unknown>() =>
+      new Promise<TResponse>((resolve) => {
+        resolveSlowFrame = resolve as (value: unknown) => void;
+      })) as <TResponse = unknown>() => Promise<TResponse>
+  };
+  const view = await captureMergedEnvironmentView(transport, 42, { waitMs: 5 });
+  assert.equal(view, undefined);
+  assert.equal(hasPendingEnvironmentViewCapture(transport, 42), true);
+
+  let drained = false;
+  const wait = waitForPendingEnvironmentViewCaptures(transport, 42).then(() => { drained = true; });
+  await Promise.resolve();
+  assert.equal(drained, false);
+
+  resolveSlowFrame({ ok: true, view: { settled: true, nodes: [] } });
+  await wait;
+  assert.equal(drained, true);
+  assert.equal(hasPendingEnvironmentViewCapture(transport, 42), false);
 });

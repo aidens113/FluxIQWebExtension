@@ -190,3 +190,28 @@ test("inactive opacity-0 ancestors, 1px sr-only clipped spinners, collapsed over
     else delete globals.window;
   }
 });
+
+test("interactive quiet painted DOM clears pendingNavigation while empty DOM or active spinner stays busy", () => {
+  const article = new FakeElement("main", {}, "Apollo 11 was the American spaceflight.");
+  const quietEvidence = withDom([article], () => {
+    (globalThis as unknown as { document: { readyState: string } }).document.readyState = "interactive";
+    return loadingEvidence();
+  });
+  assert.equal(quietEvidence.documentState, "interactive");
+  assert.equal(quietEvidence.pendingNavigation, false);
+  assert.equal(quietEvidence.busy, false);
+
+  const emptyEvidence = withDom([], () => {
+    (globalThis as unknown as { document: { readyState: string } }).document.readyState = "interactive";
+    return loadingEvidence();
+  });
+  assert.equal(emptyEvidence.pendingNavigation, true);
+  assert.equal(emptyEvidence.busy, true);
+
+  const spinnerEvidence = withDom([article, new FakeElement("div", { class: "spinner" })], () => {
+    (globalThis as unknown as { document: { readyState: string } }).document.readyState = "interactive";
+    return loadingEvidence();
+  });
+  assert.equal(spinnerEvidence.pendingNavigation, false);
+  assert.equal(spinnerEvidence.busy, true);
+});

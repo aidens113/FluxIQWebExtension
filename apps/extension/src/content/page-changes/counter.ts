@@ -35,6 +35,7 @@ const WINDOW_EVENTS = ["pagehide", "beforeunload", "pageshow", "load", "popstate
 const DOCUMENT_EVENTS = ["input", "change", "scroll", "focusin", "focusout", "toggle", "readystatechange", "DOMContentLoaded", "load", "error", "transitionend", "animationend"] as const;
 
 let changes = 0;
+let lastChangeAt = 0;
 let observer: MutationObserver | undefined;
 let observedRoots = new WeakSet<Node>();
 
@@ -47,7 +48,10 @@ function ownUiOnly(record: MutationRecord): boolean {
 
 function counted(records: readonly MutationRecord[]): void {
   for (const record of records) {
-    if (!ownUiOnly(record)) changes += 1;
+    if (!ownUiOnly(record)) {
+      changes += 1;
+      lastChangeAt = Date.now();
+    }
     for (const node of Array.from(record.addedNodes)) observeShadowRoots(node);
   }
 }
@@ -70,9 +74,13 @@ function install(): () => void {
   if (observer) return () => undefined;
   const watched = new MutationObserver(counted);
   observer = watched;
+  lastChangeAt = Date.now();
   watched.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   if (document.documentElement) observeShadowRoots(document.documentElement);
-  const bump = () => { changes += 1; };
+  const bump = () => {
+    changes += 1;
+    lastChangeAt = Date.now();
+  };
   for (const type of WINDOW_EVENTS) window.addEventListener(type, bump, { capture: true, passive: true });
   for (const type of DOCUMENT_EVENTS) document.addEventListener(type, bump, { capture: true, passive: true });
   const fonts = document.fonts;
@@ -86,6 +94,7 @@ function install(): () => void {
     fonts?.removeEventListener?.("loadingdone", bump);
     // A look taken before this stopped no longer stands: nothing counted what followed.
     changes += 1;
+    lastChangeAt = 0;
   };
 }
 
@@ -95,5 +104,12 @@ function mark(instance: string): PageChangesResponse {
   return { instance, changes };
 }
 
+/** Elapsed ms since the last non-FluxIQ DOM/event activity while watching, or `undefined` when not installed. */
+function quietForMs(now = Date.now()): number | undefined {
+  if (!observer) return undefined;
+  counted(observer.takeRecords());
+  return Math.max(0, now - lastChangeAt);
+}
+
 /** This frame's count of what could change a look at it: started once by the content entry, read by the worker's question. */
-export const pageChangeCounter = { install, mark };
+export const pageChangeCounter = { install, mark, quietForMs };

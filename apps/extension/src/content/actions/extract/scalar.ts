@@ -51,7 +51,7 @@ export async function extractAction(action: BrowserActionCommand, deps: ContentA
       };
       return deps.success(action, startedAt, "Value extracted.", { status: "none", reason: "evidence-only" }, {
         element: deps.describeElement(element),
-        snapshot: deps.captureSnapshot(),
+        ...(isEnvironmentRead ? {} : { snapshot: deps.captureSnapshot() }),
         data: data as unknown as JsonValue,
         readPreview: webAutomationReadSample([read.value], "scalar_values"),
         resolution
@@ -92,7 +92,7 @@ export async function extractAction(action: BrowserActionCommand, deps: ContentA
   };
   return deps.success(action, startedAt, "Value extracted.", { status: "none", reason: "evidence-only" }, {
     element: deps.describeElement(element),
-    snapshot: deps.captureSnapshot(),
+    ...(isEnvironmentRead ? {} : { snapshot: deps.captureSnapshot() }),
     datasetCaptures,
     recordsCapture,
     data: data as unknown as JsonValue,

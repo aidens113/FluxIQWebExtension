@@ -34,6 +34,7 @@
 // is not asked of it.
 
 import { isSensitiveFormControl } from "./element-traits";
+import { styleMemo } from "./style-memo";
 
 /**
  * The element's text with every sensitive control's contents left out, and
@@ -71,20 +72,24 @@ function ownText(element: Element): string {
  * It reads no text, so an empty element inside one is inside it all the same.
  */
 export function isWithinSensitiveControl(element: Element): boolean {
-  for (let current: Element | null = element; current; current = current.parentElement) {
-    if (isSensitiveFormControl(current)) return true;
-  }
-  return false;
+  return styleMemo.withinSensitiveControl(element, () => {
+    for (let current: Element | null = element; current; current = current.parentElement) {
+      if (isSensitiveFormControl(current)) return true;
+    }
+    return false;
+  });
 }
 
 function hasTextBearingSensitiveDescendant(root: Element): boolean {
-  const stack: Element[] = Array.from(root.children);
-  while (stack.length > 0) {
-    const descendant = stack.pop()!;
-    if (descendant.firstChild && isSensitiveFormControl(descendant)) return true;
-    for (const child of descendant.children) stack.push(child);
-  }
-  return false;
+  return styleMemo.hasSensitiveDescendant(root, () => {
+    const stack: Element[] = Array.from(root.children);
+    while (stack.length > 0) {
+      const descendant = stack.pop()!;
+      if (descendant.firstChild && isSensitiveFormControl(descendant)) return true;
+      for (const child of descendant.children) stack.push(child);
+    }
+    return false;
+  });
 }
 
 /**
@@ -158,9 +163,9 @@ export function hasReadableElementGap(element: Element, view: Window | undefined
  */
 function drawnApart(element: Element, view: Window | undefined): DrawnApart {
   if (element.tagName === "BR") return BLOCK;
-  if (!view || typeof view.getComputedStyle !== "function") return FLUSH;
-  const style = view.getComputedStyle(element);
-  const display = style?.display;
+  const style = styleMemo.computedStyle(element, view);
+  if (!style) return FLUSH;
+  const display = style.display;
   if (typeof display !== "string" || display === "" || display === "contents" || display === "none") return FLUSH;
   return display.startsWith("inline") ? spacedEdges(style) : BLOCK;
 }

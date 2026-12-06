@@ -8,6 +8,7 @@ import {
 } from "@fluxiq-web-extension/domain/client";
 import { directListProposal, inferListFromElement, inwardListProposal, isThinProposal, itemTemplateSignature, outranksProposal } from "../../extraction";
 import { selectorFor } from "../../selector";
+import { styleMemo } from "../../style-memo";
 import { parsedUrl } from "../../../shared/parsed-url";
 import type { WebAutomationExtractListRequest } from "../../types";
 
@@ -16,14 +17,27 @@ const PAGINATION_QUERY_PARAMS = new Set([
   "page", "pg", "pgn", "_pgn", "pagenum", "pagenumber", "paged", "p",
   "offset", "start", "skip", "cursor", "after", "page_token", "pagetoken"
 ]);
+const ZERO_DEFAULT_QUERY_PARAMS = new Set([
+  "_sacat", "sacat", "cat", "category", "category_id", "catid",
+  "filter", "sort", "status", "type", "order"
+]);
 
-/** Scopes a list key to origin, path, and sorted non-pagination query params so filter changes never merge pages. */
+function isDefaultOrPaginationParam(rawName: string, rawValue: string): boolean {
+  const name = rawName.toLowerCase();
+  if (PAGINATION_QUERY_PARAMS.has(name)) return true;
+  const value = rawValue.trim();
+  if (value === "") return true;
+  if (value === "0" && (ZERO_DEFAULT_QUERY_PARAMS.has(name) || name.startsWith("lh_"))) return true;
+  return false;
+}
+
+/** Scopes a list key to origin, path, and sorted active non-pagination query params so filter changes never merge pages. */
 export function scopedListKey(baseKey: string, documentUrl?: string): string {
   const url = documentUrl ? parsedUrl(documentUrl) : undefined;
   if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) return baseKey;
   const kept: [string, string][] = [];
   for (const [name, value] of url.searchParams) {
-    if (!PAGINATION_QUERY_PARAMS.has(name.toLowerCase())) kept.push([name, value]);
+    if (!isDefaultOrPaginationParam(name, value)) kept.push([name, value]);
   }
   kept.sort(([aKey, aVal], [bKey, bVal]) => aKey.localeCompare(bKey) || aVal.localeCompare(bVal));
   const query = new URLSearchParams(kept).toString();
@@ -56,6 +70,10 @@ export type InferredListPlan = {
  * container element (or list item element) and optional pagination control.
  */
 export function inferredListPlan(listElement: Element, controlElement?: Element): InferredListPlan {
+  return styleMemo.run(() => computeInferredListPlan(listElement, controlElement));
+}
+
+function computeInferredListPlan(listElement: Element, controlElement?: Element): InferredListPlan {
   const proposal = findProposalForList(listElement);
   const explicitControl = controlElement ? paginationWayForControl(controlElement) : undefined;
   if (proposal) {

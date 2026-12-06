@@ -4,10 +4,45 @@ import { mergeFrameEnvironmentViews } from "./merge";
 
 const TOP_FRAME_ID = 0;
 
+const pendingFrameCapturesByTransport = new WeakMap<TabSnapshotTransport, Map<number, Set<Promise<unknown>>>>();
+
 export type EnvironmentViewCaptureOptions = {
   readonly waitMs?: number | undefined;
   readonly includeHidden?: boolean | undefined;
 };
+
+/** Whether any `captureEnvironmentView` IPC for `tabId` is still waiting on the content script to reply. */
+export function hasPendingEnvironmentViewCapture(transport: TabSnapshotTransport, tabId: number): boolean {
+  return (pendingFrameCapturesByTransport.get(transport)?.get(tabId)?.size ?? 0) > 0;
+}
+
+/** Resolves once all currently active `captureEnvironmentView` content-script IPC calls for `tabId` have replied or failed. */
+export async function waitForPendingEnvironmentViewCaptures(transport: TabSnapshotTransport, tabId: number): Promise<void> {
+  for (;;) {
+    const active = pendingFrameCapturesByTransport.get(transport)?.get(tabId);
+    if (!active || active.size === 0) return;
+    await Promise.allSettled([...active]);
+  }
+}
+
+function trackFrameCapture(transport: TabSnapshotTransport, tabId: number, request: Promise<unknown>): Promise<unknown> {
+  let byTab = pendingFrameCapturesByTransport.get(transport);
+  if (!byTab) {
+    byTab = new Map<number, Set<Promise<unknown>>>();
+    pendingFrameCapturesByTransport.set(transport, byTab);
+  }
+  let active = byTab.get(tabId);
+  if (!active) {
+    active = new Set<Promise<unknown>>();
+    byTab.set(tabId, active);
+  }
+  const tracked = request.finally(() => {
+    active.delete(tracked);
+    if (active.size === 0) byTab.delete(tabId);
+  });
+  active.add(tracked);
+  return tracked;
+}
 
 /**
  * Captures and merges every frame's `EnvironmentView` for `tabId` by asking
@@ -42,7 +77,7 @@ async function captureSingleFrameEnvironmentView(
   const message = includeHidden
     ? { type: "captureEnvironmentView", frameId, includeHidden: true }
     : { type: "captureEnvironmentView", frameId };
-  const response = await withTimeout(transport.sendToTab(tabId, message, frameId), waitMs, undefined);
+  const response = await withTimeout(trackFrameCapture(transport, tabId, transport.sendToTab(tabId, message, frameId)), waitMs, undefined);
   return readEnvironmentViewResponse(response);
 }
 

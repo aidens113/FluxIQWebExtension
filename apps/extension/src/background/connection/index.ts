@@ -28,7 +28,9 @@ export {
 } from "./dom-snapshot";
 export {
   captureMergedEnvironmentView,
+  hasPendingEnvironmentViewCapture,
   mergeFrameEnvironmentViews,
+  waitForPendingEnvironmentViewCaptures,
   type EnvironmentViewCaptureOptions
 } from "./environment-view/index";
 export { EventSequence } from "./event-sequence";
