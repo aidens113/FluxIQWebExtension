@@ -31,13 +31,27 @@ import { textOutsideSensitiveControls } from "../sensitive-text";
 import { queryComposedInOrder } from "../shadow-dom";
 import { present } from "../../shared/present";
 import { isBusyRegion } from "./busy-region";
-import { isPainted } from "./painted";
+import { isPainted, isVisuallyPainted } from "./painted";
 import type { LoadingEvidence, LoadingIndicator } from "./types";
 
 /** Every element that could be a busy region; `isBusyRegion` decides which are. */
 const BUSY_CANDIDATES = "[aria-busy]";
 const PROGRESS_SELECTOR = "progress,[role='progressbar']";
-const SPINNER_SELECTOR = "[class*='spinner'],[class*='loader'],[class*='loading'],[class*='skeleton'],[id*='spinner'],[id*='loading'],[data-testid*='spinner'],[data-testid*='loading']";
+const SPINNER_SELECTOR = [
+  "[class*='spinner']",
+  "[class*='loader']",
+  "[class*='loading']",
+  "[class*='skeleton']",
+  "[id*='spinner']",
+  "[id*='loading']",
+  "[data-testid*='spinner']",
+  "[data-testid*='loading']",
+  "[data-testid*='skeleton']",
+  "[data-skeleton]:not([data-skeleton='false'])",
+  "[data-loading]:not([data-loading='false'])",
+  "[data-busy='true']",
+  "[data-state='loading']"
+].join(",");
 const STATUS_SELECTOR = "[role='status'],[role='alert'],[aria-live='polite'],[aria-live='assertive']";
 const LOADING_WORDS = /\b(loading|saving|submitting|processing|uploading|refreshing|updating|working|please wait)\b/iu;
 
@@ -59,7 +73,6 @@ export function loadingEvidence(): LoadingEvidence {
 function loadingIndicators(): LoadingIndicator[] {
   const indicators: LoadingIndicator[] = [];
   for (const element of queryComposedInOrder(`${PROGRESS_SELECTOR},${STATUS_SELECTOR},${SPINNER_SELECTOR}`)) {
-    if (!isPainted(element)) continue;
     const kind = indicatorKind(element);
     if (kind) indicators.push(indicator(element, kind));
   }
@@ -70,12 +83,13 @@ function loadingIndicators(): LoadingIndicator[] {
  * A progress bar is one by markup. A live region whose words say it is loading
  * is the author telling a reader directly, so it is asked before the class-name
  * heuristic can call the same element a spinner; a live region that says
- * nothing of the kind may still be one.
+ * nothing of the kind may still be one. Decorative spinners and skeletons
+ * routinely carry `aria-hidden="true"`, so they use `isVisuallyPainted`.
  */
 function indicatorKind(element: Element): LoadingIndicator["kind"] | undefined {
-  if (element.matches(PROGRESS_SELECTOR)) return "progressbar";
-  if (element.matches(STATUS_SELECTOR) && LOADING_WORDS.test(textOutsideSensitiveControls(element))) return "status";
-  return element.matches(SPINNER_SELECTOR) ? "spinner" : undefined;
+  if (element.matches(PROGRESS_SELECTOR) && isPainted(element)) return "progressbar";
+  if (element.matches(STATUS_SELECTOR) && isPainted(element) && LOADING_WORDS.test(textOutsideSensitiveControls(element))) return "status";
+  return element.matches(SPINNER_SELECTOR) && isVisuallyPainted(element) ? "spinner" : undefined;
 }
 
 function indicator(element: Element, kind: LoadingIndicator["kind"]): LoadingIndicator {

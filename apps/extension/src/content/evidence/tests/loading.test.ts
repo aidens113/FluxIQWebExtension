@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isVisuallyPainted } from "../painted";
+import { loadingEvidence } from "../loading";
+
+type Style = { display: string; visibility: string; opacity: string };
+
+class FakeElement {
+  readonly nodeType = 1;
+  readonly tagName: string;
+  readonly children: FakeElement[] = [];
+  parentNode: FakeElement | null = null;
+  style: Style = { display: "block", visibility: "visible", opacity: "1" };
+  box = { width: 240, height: 120 };
+  textContent = "";
+  shadowRoot: null = null;
+  constructor(tagName: string, readonly attributes: Record<string, string> = {}, textContent = "") {
+    this.tagName = tagName.toUpperCase();
+    this.textContent = textContent;
+  }
+  get parentElement(): FakeElement | null {
+    return this.parentNode;
+  }
+  get id(): string {
+    return this.attributes.id ?? "";
+  }
+  getAttribute(name: string): string | null {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name]! : null;
+  }
+  hasAttribute(name: string): boolean {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name);
+  }
+  matches(selector: string): boolean {
+    return selector.split(",").some((part) => matchesSimple(this, part.trim()));
+  }
+  closest(selector: string): FakeElement | null {
+    let current: FakeElement | null = this;
+    while (current) {
+      if (current.matches(selector)) return current;
+      current = current.parentNode;
+    }
+    return null;
+  }
+  querySelectorAll(selector: string): FakeElement[] {
+    const out: FakeElement[] = [];
+    const visit = (node: FakeElement): void => {
+      for (const child of node.children) {
+        if (child.matches(selector)) out.push(child);
+        visit(child);
+      }
+    };
+    visit(this);
+    return out;
+  }
+  getBoundingClientRect(): { width: number; height: number } {
+    return this.box;
+  }
+}
+
+function matchesSimple(element: FakeElement, raw: string): boolean {
+  const notMatch = /^(.*):not\(([^)]+)\)$/u.exec(raw);
+  if (notMatch) {
+    return matchesSimple(element, notMatch[1]!.trim()) && !matchesSimple(element, notMatch[2]!.trim());
+  }
+  if (/^[a-z]+$/iu.test(raw)) return element.tagName === raw.toUpperCase();
+  const attr = /^\[([\w-]+)(?:(\*)?='([^']*)')?\]$/u.exec(raw);
+  if (!attr) return false;
+  const value = element.attributes[attr[1]!];
+  if (value === undefined) return false;
+  if (attr[3] === undefined) return true;
+  return attr[2] === "*" ? value.includes(attr[3]) : value === attr[3];
+}
+
+function append(parent: FakeElement, child: FakeElement): FakeElement {
+  child.parentNode = parent;
+  parent.children.push(child);
+  return child;
+}
+
+function withDom<T>(elements: FakeElement[], run: () => T): T {
+  const root = new FakeElement("html");
+  const body = append(root, new FakeElement("body"));
+  for (const el of elements) append(body, el);
+  const globals = globalThis as Record<string, unknown>;
+  const keys = ["document", "getComputedStyle", "CSS", "HTMLElement", "HTMLInputElement", "HTMLTextAreaElement", "HTMLSelectElement", "HTMLButtonElement", "HTMLImageElement", "SVGElement", "Element", "Node"] as const;
+  const saved = keys.map((k) => [k, Object.getOwnPropertyDescriptor(globals, k)] as const);
+  class Dummy {}
+  globals.CSS = { escape: (value: string) => value };
+  globals.document = {
+    readyState: "complete",
+    documentElement: root,
+    body,
+    querySelectorAll: (selector: string) => root.querySelectorAll(selector),
+    getElementById: (id: string) => root.querySelectorAll(`[id='${id}']`)[0] ?? null
+  };
+  globals.getComputedStyle = (fake: FakeElement) => fake.style;
+  globals.HTMLElement = FakeElement;
+  globals.Element = FakeElement;
+  globals.Node = FakeElement;
+  globals.HTMLInputElement = Dummy;
+  globals.HTMLTextAreaElement = Dummy;
+  globals.HTMLSelectElement = Dummy;
+  globals.HTMLButtonElement = Dummy;
+  globals.HTMLImageElement = Dummy;
+  globals.SVGElement = Dummy;
+  try {
+    return run();
+  } finally {
+    for (const [k, desc] of saved) {
+      if (desc) Object.defineProperty(globals, k, desc);
+      else delete globals[k];
+    }
+  }
+}
+
+test("painted data-skeleton cards with aria-hidden=true and hashed classes mark the page busy", () => {
+  const card = new FakeElement("div", { class: "kl-s14", "aria-hidden": "true", "data-skeleton": "" });
+  const evidence = withDom([card], () => loadingEvidence());
+  assert.equal(evidence.busy, true);
+  assert.equal(evidence.indicators.length, 1);
+  assert.equal(evidence.indicators[0]?.kind, "spinner");
+});
+
+test("data-skeleton=false or hidden/zero-size skeletons do not mark the page busy", () => {
+  const off = new FakeElement("div", { "data-skeleton": "false", "aria-hidden": "true" });
+  const hiddenParent = new FakeElement("div", { hidden: "" });
+  append(hiddenParent, new FakeElement("div", { "data-skeleton": "", "aria-hidden": "true" }));
+  const zeroBox = new FakeElement("div", { "data-loading": "true" });
+  zeroBox.box = { width: 0, height: 0 };
+  const evidence = withDom([off, hiddenParent, zeroBox], () => loadingEvidence());
+  assert.equal(evidence.busy, false);
+  assert.equal(evidence.indicators.length, 0);
+});
+
+test("data-loading, data-busy=true, data-state=loading, and data-testid skeleton mark the page busy when visually painted", () => {
+  for (const attrs of [
+    { "data-loading": "" },
+    { "data-busy": "true", "aria-hidden": "true" },
+    { "data-state": "loading" },
+    { "data-testid": "team-card-skeleton", "aria-hidden": "true" }
+  ]) {
+    const el = new FakeElement("div", attrs);
+    const { evidence, painted } = withDom([el], () => ({
+      evidence: loadingEvidence(),
+      painted: isVisuallyPainted(el as unknown as Element)
+    }));
+    assert.equal(evidence.busy, true, `expected busy for ${JSON.stringify(attrs)}`);
+    assert.equal(painted, true);
+  }
+});

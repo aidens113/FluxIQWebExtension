@@ -9,6 +9,20 @@ import { composedClosest } from "../shadow-dom";
 /** On screen in the sense that matters here: rendered, not hidden, and occupying space. */
 export function isPainted(element: Element): boolean {
   if (composedClosest(element, "[hidden],[aria-hidden='true']")) return false;
+  return hasVisibleBox(element);
+}
+
+/**
+ * Visually rendered on screen even when marked `aria-hidden="true"`, as
+ * decorative loading skeletons and spinners routinely are. Still excludes
+ * `[hidden]` subtrees, hidden CSS states, and zero-area boxes.
+ */
+export function isVisuallyPainted(element: Element): boolean {
+  if (composedClosest(element, "[hidden]")) return false;
+  return hasVisibleBox(element);
+}
+
+function hasVisibleBox(element: Element): boolean {
   const style = getComputedStyle(element);
   if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
   const rect = element.getBoundingClientRect();
