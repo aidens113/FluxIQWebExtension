@@ -1,9 +1,9 @@
 # Environment Definition Plan
 
 Status: Active
-Status detail: Phase 1 (Core API, environment-node identity, view, wiring, provider-free proof) built 2026-11-30 and merged 2026-12-01 after two review fix rounds (t1113); reconcile state across restarts follows as its own task; phases 2-4 planned (the screenshot phase removed on the user's word, 2026-12-02).
+Status detail: Phase 1 (t1113), reconcile across restarts (t1119), Phase 2 Unit 1 (t1134), and Phase 2 Unit 2 (t1156 — full web cutover onto `defineEnvironment`/`registerEnvironment`, Core `cc5a79757` `fluxiq@0.89.0`, downstream merged 2026-12-06) are complete and verified offline; reviewed live Chrome + Haiku validation on the new path runs alongside real-site fixes (`t1164`/`t1165`); Phases 3–4 remain.
 Created: 2026-11-30
-Last updated: 2026-12-02
+Last updated: 2026-12-06
 Owner: Senior supervisor agent
 Scope: One `defineEnvironment` through which any environment (web, Android, desktop, custom) plugs into FluxIQ Core; a Core-owned, weight-declared identity system for environment nodes; Core-minted ids as the only identifier the model sees; then the web domain's move onto it and the removal of every web concept from Core's logical parts.
 Paired document: ../!FluxIQ/docs/working/environment-definition-plan.md (t1113)
@@ -250,6 +250,11 @@ export type EnvironmentNodeCompare = "exact" | "loose" | "text" | "path" | "set"
 - **Hash ids for look-alike nodes.** Ten identical "Add" buttons share a key; occurrence order separates them in a view, and continuity scoring with `path` or `bounds` keeps each id attached across views.
 
 ## Work Ledger
+
+### 2026-12-06 - Phase 2 Unit 2 merged (t1156, web domain and extension cutover onto `defineEnvironment`)
+- Owner: `t1156` sub-supervisor (7 workers, 0 escalations); lead (Core `dev` + WebExt `dev` merges, `act-only.test.ts` update, `fluxiq@0.89.0` bump, independent verification, integration). Report: `docs/working/environment-definition-plan/reports/t1156-unit2-supervisor.md`.
+- Changed: Downstream cut `domain/src` and `apps/extension/src` exclusively onto `registerEnvironment(fluxiq, webEnvironment)` with Core-minted `n…` IDs (`1,505` files changed, `+13,318 / -123,398` lines; legacy `tN` handles, on-page scorer, domain renderer, and `llm-evidence` deleted); Core merged `cc5a79757` (`fluxiq@0.89.0`).
+- Validation: Core `typecheck-changed` -> `49 files, 0 errors`, `vitest-groups --groups=parallel,real-sql` -> `parallel` 6 files `49/49` (`no-web-words.test.ts` `2/2`), `real-sql` 4 files `12/12`, `structure-audit` -> `passed (475 warning(s), 1134 baselined)`; Downstream `typecheck-changed` -> `263 file(s) in 3 project(s), 0 error(s)`, `DOMAIN_TEST_BUILD_LABEL=t1156lead node domain/scripts/test-domain.mjs` -> exit 0 (`478/478`), `scripts/environment-proof/index.mjs --core dist` -> exit 0 (`0/0/0` across all 8 pages), `pnpm --filter @fluxiq-web-extension/extension build` -> exit 0, `node scripts/structure-audit.mjs` -> `passed (178 warning(s), 482 baselined)`.
 
 ### 2026-11-30 - Planned on the user's instruction
 - Changed: AGENTS.md in both repositories (the user's rules, in their words); this document.
