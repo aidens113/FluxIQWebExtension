@@ -1,9 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT, AUTOMATION_STUDIO_AUTHORING_MODE_ENV, AUTOMATION_STUDIO_LLM_BUILD_CALL_LIMIT_ENV, AUTOMATION_STUDIO_LLM_BUILD_CALL_LIMIT_SCOPE_ENV } from "fluxiq/automation";
 import type { RunAllocation } from "./allocation.js";
-import { LAB_COST_CEILING_ENV, LAB_COST_CEILING_SCOPE_ENV, LAB_DEFAULT_MODEL_ENV, labCostCeilingValue, labDefaultModelValue } from "./live-llm/index.js";
+import { labCostCeilingUsd, labDefaultModelValue } from "./live-llm/index.js";
 
 /**
  * Provider credentials belong to the test driver. Child processes receive an
@@ -41,13 +40,13 @@ export type TopologyPaths = {
   repositoryRoot: string;
   fluxiqRepositoryRoot: string;
   hostModulePath?: string;
-  /** Explicit construction admission; saved replay disables all factory model wiring. */
+  /** Explicit construction admission (`server.modelProvidersEnabled`); saved replay disables all factory model wiring. */
   modelProvidersEnabled?: boolean;
   /**
    * Where Core writes one folder per model and tool step of the run, as
-   * `FLUXIQ_LLM_STEP_LOG_DIR` (`runtime/llm/step-log/` in Core). A live LLM run
-   * gives its central `lab-runs/<date>/<runId>/steps/` (`lab-runs/`); any other
-   * run gives none, and Core logs no steps.
+   * `server.llmStepLogDir` in `fluxiq.settings.json` (`runtime/llm/step-log/` in Core).
+   * A live LLM run gives its central `lab-runs/<date>/<runId>/steps/` (`lab-runs/`);
+   * any other run gives none, and Core logs no steps.
    */
   stepLogDirectory?: string;
   /**
@@ -61,21 +60,115 @@ export type TopologyPaths = {
 /** The variable that names a Core's settings file (`platform/server-settings/file/named.ts` in Core). */
 const SETTINGS_FILE_ENV = "FLUXIQ_SETTINGS_FILE";
 
+/** Deleted or file-owned Core setting variables stripped from every Lab child environment. */
+const STRIPPED_CORE_SETTING_ENV_VARS = new Set([
+  "FLUXIQ_LLM_DEFAULT_MODEL",
+  "FLUXIQ_LLM_RUN_COST_CEILING_USD",
+  "FLUXIQ_LLM_RUN_COST_CEILING_SCOPE",
+  "FLUXIQ_LLM_STEP_LOG_DIR",
+  "FLUXIQ_LLM_BUILD_CALL_LIMIT",
+  "FLUXIQ_LLM_BUILD_CALL_LIMIT_SCOPE",
+  "FLUXIQ_MODEL_PROVIDERS_ENABLED",
+  "FLUXIQ_AUTHORING_MODE",
+  "FLUXIQ_PROFILE",
+  "FLUXIQ_DATA_DIR",
+  "FLUXIQ_DATABASES_DIR",
+  "FLUXIQ_CLIENT_GATEWAY_ENABLED",
+  "FLUXIQ_CLIENT_GATEWAY_HOST",
+  "FLUXIQ_CLIENT_GATEWAY_PORT",
+  "FLUXIQ_CLIENT_GATEWAY_PATH",
+  "FLUXIQ_PUBLIC_CLIENT_WS_URL",
+]);
+
+/** The per-run `fluxiq.settings.json` payload Core reads at startup (settings plan, E3/E5/E8/E9). */
+export type LabServerSettingsDocument = {
+  version: 1;
+  settings: {
+    budgetCeilingUsd: number;
+    model?: string;
+    server: {
+      gatewayTrace: boolean;
+      modelProvidersEnabled?: boolean;
+      llmStepLogDir?: string;
+      storage: {
+        rootDir: string;
+        dataDir: string;
+        databasesDir: string;
+      };
+      gateway: {
+        enabled: true;
+        host: "127.0.0.1";
+        port: number;
+        path: "/client";
+        publicUrl: string;
+      };
+    };
+  };
+};
+
 /** The settings file of one run's Core: inside the run's own directory, never shared or tracked. */
 export function labServerSettingsPath(allocation: RunAllocation): string {
   return path.join(allocation.runRoot, "fluxiq.settings.json");
 }
 
 /**
- * Writes the run's `fluxiq.settings.json` (settings plan, E3). It holds one value,
- * `server.gatewayTrace` (decision D11): true unless `paths.tracing` is false. Call it
- * before starting the Core `buildFluxIQEnvironment` makes the environment for.
+ * Builds the pure `fluxiq.settings.json` document for one Lab Core process (settings plan, E9):
+ * per-build `budgetCeilingUsd`, optional `model`, and server settings (`gatewayTrace`,
+ * `modelProvidersEnabled`, `llmStepLogDir`, `storage`, `gateway`). Validates flags and ceiling
+ * before anything starts.
  */
-export function writeLabServerSettings(allocation: RunAllocation, paths: Pick<TopologyPaths, "tracing">): string {
+export function buildLabServerSettings(
+  allocation: RunAllocation,
+  paths: TopologyPaths,
+  base: NodeJS.ProcessEnv = process.env,
+  args: readonly string[] = process.argv,
+): LabServerSettingsDocument {
+  if (paths.modelProvidersEnabled !== undefined && typeof paths.modelProvidersEnabled !== "boolean") {
+    throw new Error("modelProvidersEnabled must be an explicit boolean");
+  }
+  const budgetCeilingUsd = labCostCeilingUsd(paths.repositoryRoot, args, base);
+  const defaultModel = labDefaultModelValue(args);
+  const stepLogDir = paths.stepLogDirectory?.trim();
+  return {
+    version: 1,
+    settings: {
+      budgetCeilingUsd,
+      ...(defaultModel === undefined ? {} : { model: defaultModel }),
+      server: {
+        gatewayTrace: paths.tracing !== false,
+        ...(paths.modelProvidersEnabled === undefined ? {} : { modelProvidersEnabled: paths.modelProvidersEnabled }),
+        ...(stepLogDir ? { llmStepLogDir: stepLogDir } : {}),
+        storage: {
+          rootDir: allocation.fluxiqRoot,
+          dataDir: allocation.storageDir,
+          databasesDir: allocation.storageDir,
+        },
+        gateway: {
+          enabled: true,
+          host: "127.0.0.1",
+          port: allocation.gatewayPort,
+          path: "/client",
+          publicUrl: `ws://127.0.0.1:${allocation.gatewayPort}/client`,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Writes the run's `fluxiq.settings.json` (settings plan, E3/E9). Call it before starting
+ * the Core `buildFluxIQEnvironment` makes the environment for.
+ */
+export function writeLabServerSettings(
+  allocation: RunAllocation,
+  paths: TopologyPaths,
+  base: NodeJS.ProcessEnv = process.env,
+  args: readonly string[] = process.argv,
+): string {
+  const document = buildLabServerSettings(allocation, paths, base, args);
   const file = labServerSettingsPath(allocation);
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ version: 1, settings: { server: { gatewayTrace: paths.tracing !== false } } }, null, 2)}
-`, "utf8");
+  writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`, "utf8");
   return file;
 }
 
@@ -108,63 +201,36 @@ export function webPanelHostModulePath(repositoryRoot: string): string {
  * says otherwise: `FLUXIQ_BUILD_PROGRESS_TRACE` makes every build -- started by
  * the Lab's own call or typed into the extension's chat -- write its decisions,
  * tools, result codes and endings into `logs/core.log`, content-free
- * (`runtime/llm/evidence-progress/progress-trace.ts` in Core). It used to be on
- * only when whoever launched the Lab exported it, so the first chat-driven live
- * runs (t227, 2026-10-01) left a `core.log` of six lines and could not be
- * debugged.
+ * (`runtime/llm/evidence-progress/progress-trace.ts` in Core).
  *
- * `FLUXIQ_LLM_STEP_LOG_DIR` is set from `paths.stepLogDirectory` and from
- * nothing else: a value inherited from whoever launched the Lab is dropped, so
- * a run that was given no folder logs no steps, and four lanes never write
- * their steps into one folder.
+ * Every registered behaviour and server setting (`budgetCeilingUsd`, `model`,
+ * `server.gatewayTrace`, `server.modelProvidersEnabled`, `server.llmStepLogDir`,
+ * `server.storage.*`, `server.gateway.*`) reaches Core through the run's own
+ * `fluxiq.settings.json` (`writeLabServerSettings`), named by `FLUXIQ_SETTINGS_FILE`
+ * after the inherited environment so a launcher's file cannot override it.
  *
- * `FLUXIQ_LLM_DEFAULT_MODEL` is likewise set from the run's `--llm-model` and
- * from nothing else (`./live-llm/default-model-env.ts`): the model a new Flow's
- * build runs on, which is the one a build typed into the extension's chat gets.
- * An inherited value is dropped, so a run without the flag gives Core nothing
- * and Core builds on its own default.
- *
- * `FLUXIQ_AUTHORING_MODE` is always set, to Core's one mode, `answer-first`
- * (t1114: Core removed every other with every door that could select it, and
- * refuses any other value at start). An inherited value is dropped, so a
- * launcher that still carries a removed mode cannot make Core refuse to start.
- * No run chooses it, so the Lab takes no flag for it. Core has no candidate
- * trials any more, so no Core gets a candidate start hook.
- *
- * `FLUXIQ_SETTINGS_FILE` names the run's own settings file (`writeLabServerSettings`),
- * set after the inherited environment so a launcher's file cannot switch client
- * gateway tracing off (decision D11); only `paths.tracing` false writes it off.
+ * Deleted or file-owned Core setting variables (`FLUXIQ_LLM_DEFAULT_MODEL`,
+ * `FLUXIQ_LLM_RUN_COST_CEILING_USD`, `FLUXIQ_LLM_RUN_COST_CEILING_SCOPE`,
+ * `FLUXIQ_LLM_STEP_LOG_DIR`, `FLUXIQ_MODEL_PROVIDERS_ENABLED`,
+ * `FLUXIQ_AUTHORING_MODE`, `FLUXIQ_PROFILE`, etc.) are stripped from the child
+ * environment so no stale launcher variable leaks into Core or trips Core's
+ * retired-variable startup check.
  */
 export function buildFluxIQEnvironment(allocation: RunAllocation, paths: TopologyPaths, base: NodeJS.ProcessEnv = process.env, args: readonly string[] = process.argv): NodeJS.ProcessEnv {
   const hostModulePath = paths.hostModulePath ?? webPanelHostModulePath(paths.repositoryRoot);
-  // The Lab-only ceiling, configured by environment/env files and only lowered by a run flag.
-  // Explicit test scope applies it to this child; ordinary user UI defaults stay independent.
-  const costCeiling = labCostCeilingValue(paths.repositoryRoot, args, base);
-  // Core's default model, from the run's --llm-model only; refused here when Core would refuse it at start.
-  const defaultModel = labDefaultModelValue(args);
-  if (paths.modelProvidersEnabled !== undefined && typeof paths.modelProvidersEnabled !== "boolean") throw new Error("modelProvidersEnabled must be an explicit boolean");
-  const { FLUXIQ_MODEL_PROVIDERS_ENABLED: _inheritedModelAdmission, FLUXIQ_LLM_STEP_LOG_DIR: _inheritedStepLogDirectory, [LAB_DEFAULT_MODEL_ENV]: _inheritedDefaultModel, [AUTOMATION_STUDIO_AUTHORING_MODE_ENV]: _inheritedAuthoringMode, [AUTOMATION_STUDIO_LLM_BUILD_CALL_LIMIT_ENV]: _inheritedCallLimit, [AUTOMATION_STUDIO_LLM_BUILD_CALL_LIMIT_SCOPE_ENV]: _inheritedCallScope, ...inherited } = withoutProviderSecrets(base);
+  // Validate the run's settings (ceiling, model, provider admission) before Core starts.
+  buildLabServerSettings(allocation, paths, base, args);
+  const inherited = Object.fromEntries(
+    Object.entries(withoutProviderSecrets(base)).filter(([key]) => !STRIPPED_CORE_SETTING_ENV_VARS.has(key)),
+  );
   return {
     FLUXIQ_BUILD_PROGRESS_TRACE: "1",
     ...inherited,
     [SETTINGS_FILE_ENV]: labServerSettingsPath(allocation),
-    [LAB_COST_CEILING_ENV]: costCeiling,
-    [LAB_COST_CEILING_SCOPE_ENV]: "test",
-    ...(paths.modelProvidersEnabled === undefined ? {} : { FLUXIQ_MODEL_PROVIDERS_ENABLED: String(paths.modelProvidersEnabled) }),
-    ...(defaultModel === undefined ? {} : { [LAB_DEFAULT_MODEL_ENV]: defaultModel }),
-    [AUTOMATION_STUDIO_AUTHORING_MODE_ENV]: AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT,
-    ...(paths.stepLogDirectory ? { FLUXIQ_LLM_STEP_LOG_DIR: paths.stepLogDirectory } : {}),
     PORT: String(allocation.webPort),
     FLUXIQ_ROOT: allocation.fluxiqRoot,
     FLUXIQ_IMPORTER_ROOT: allocation.fluxiqRoot,
     FLUXIQ_HOST_ROOT: allocation.fluxiqRoot,
-    FLUXIQ_DATA_DIR: allocation.storageDir,
-    FLUXIQ_DATABASES_DIR: allocation.storageDir,
     FLUXIQ_HOST_MODULE: hostModulePath,
-    FLUXIQ_CLIENT_GATEWAY_ENABLED: "true",
-    FLUXIQ_CLIENT_GATEWAY_HOST: "127.0.0.1",
-    FLUXIQ_CLIENT_GATEWAY_PORT: String(allocation.gatewayPort),
-    FLUXIQ_CLIENT_GATEWAY_PATH: "/client",
-    FLUXIQ_PUBLIC_CLIENT_WS_URL: `ws://127.0.0.1:${allocation.gatewayPort}/client`,
   };
 }

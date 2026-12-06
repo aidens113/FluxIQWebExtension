@@ -14,6 +14,7 @@ export { appendLedgerEntry, readLedger } from "./ledger.mjs";
 export { previousRun, recentStarts, windowSpend } from "./ledger-queries.mjs";
 export { describeLaunchSettings } from "./launch-settings.mjs";
 export { describeLiveLaunch } from "./live-launch.mjs";
+export { describeResultOfflineSettings } from "./result-settings.mjs";
 export { ABANDONED_AFTER_MS, reconcileLedger } from "./reconcile-ledger.mjs";
 export { recordLiveRunFinish, recordLiveRunStart } from "./record-live-run.mjs";
 export { runBehindDevCheck } from "./run-behind-dev-check.mjs";

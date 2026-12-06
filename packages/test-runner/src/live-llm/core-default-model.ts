@@ -2,13 +2,14 @@
 // a build typed into the extension's chat runs on, because the chat makes its
 // Flow inside Core and that Flow names no model.
 //
-// The Lab gives Core its default from the run's `--llm-model`
-// (`./default-model-env.ts`, `../environment.ts`); the Lab's plan records the
-// same value, resolved through Core's own resolver, as the ceiling is recorded
-// (`./build-cost-ceiling.ts`), so the chat-build check compares the run's model
-// with what its Core was actually given rather than with a constant.
+// The Lab gives Core its default via `settings.model` in the run's
+// `fluxiq.settings.json` (`./default-model-env.ts`, `../environment.ts`); the
+// Lab's plan records the same value, resolved through Core's own resolver, as
+// the ceiling is recorded (`./build-cost-ceiling.ts`), so the chat-build check
+// compares the run's model with what its Core was actually given rather than
+// with a constant.
 
-import { AUTOMATION_STUDIO_LLM_DEFAULT_MODEL_ENV, resolveAutomationStudioLlmDefaultModel } from "fluxiq/automation";
+import { resolveAutomationStudioLlmDefaultModel } from "fluxiq/automation";
 import { labDefaultModelValue } from "./default-model-env.js";
 
 /**
@@ -16,6 +17,5 @@ import { labDefaultModelValue } from "./default-model-env.js";
  * is given, else Core's own default. Throws on a model Core would refuse.
  */
 export function liveLlmCoreDefaultModel(args: readonly string[] = process.argv): string {
-  const value = labDefaultModelValue(args);
-  return resolveAutomationStudioLlmDefaultModel(value === undefined ? {} : { [AUTOMATION_STUDIO_LLM_DEFAULT_MODEL_ENV]: value });
+  return resolveAutomationStudioLlmDefaultModel(labDefaultModelValue(args));
 }
