@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { isVisuallyPainted } from "../painted";
 import { loadingEvidence } from "../loading";
 
-type Style = { display: string; visibility: string; opacity: string };
+type Style = { display: string; visibility: string; opacity: string; overflow?: string; clip?: string; clipPath?: string };
 
 class FakeElement {
   readonly nodeType = 1;
@@ -11,7 +11,7 @@ class FakeElement {
   readonly children: FakeElement[] = [];
   parentNode: FakeElement | null = null;
   style: Style = { display: "block", visibility: "visible", opacity: "1" };
-  box = { width: 240, height: 120 };
+  box: { width: number; height: number; top?: number; bottom?: number; left?: number; right?: number } = { width: 240, height: 120 };
   textContent = "";
   shadowRoot: null = null;
   constructor(tagName: string, readonly attributes: Record<string, string> = {}, textContent = "") {
@@ -52,7 +52,7 @@ class FakeElement {
     visit(this);
     return out;
   }
-  getBoundingClientRect(): { width: number; height: number } {
+  getBoundingClientRect(): { width: number; height: number; top?: number; bottom?: number; left?: number; right?: number } {
     return this.box;
   }
 }
@@ -146,5 +146,41 @@ test("data-loading, data-busy=true, data-state=loading, and data-testid skeleton
     }));
     assert.equal(evidence.busy, true, `expected busy for ${JSON.stringify(attrs)}`);
     assert.equal(painted, true);
+  }
+});
+
+test("inactive opacity-0 ancestors, 1px sr-only clipped spinners, collapsed overflow ancestors, and off-viewport infinite-scroll spinners do not mark the page busy", () => {
+  const opacityParent = new FakeElement("div");
+  opacityParent.style.opacity = "0";
+  append(opacityParent, new FakeElement("div", { class: "tp-yt-paper-spinner" }));
+
+  const srSpinner = new FakeElement("span", { class: "vjs-loading-spinner" }, "Video Player is loading.");
+  srSpinner.style = { display: "block", visibility: "visible", opacity: "1", overflow: "hidden", clip: "rect(0px, 0px, 0px, 0px)" };
+  srSpinner.box = { width: 1, height: 1, top: 10, bottom: 11, left: 10, right: 11 };
+
+  const collapsedParent = new FakeElement("div");
+  collapsedParent.style = { display: "block", visibility: "visible", opacity: "1", overflow: "hidden" };
+  collapsedParent.box = { width: 200, height: 0, top: 0, bottom: 0, left: 0, right: 200 };
+  append(collapsedParent, new FakeElement("div", { class: "spinner" }));
+
+  const belowFold = new FakeElement("div", { class: "yt-continuation-spinner" });
+  belowFold.box = { width: 32, height: 32, top: 3200, bottom: 3232, left: 500, right: 532 };
+
+  const globals = globalThis as Record<string, unknown>;
+  const savedWindow = Object.getOwnPropertyDescriptor(globals, "window");
+  globals.window = { innerWidth: 1280, innerHeight: 720 };
+  try {
+    const evidence = withDom([opacityParent, srSpinner, collapsedParent, belowFold], () => loadingEvidence());
+    assert.equal(evidence.busy, false);
+    assert.equal(evidence.indicators.length, 0);
+
+    const visibleSkeleton = new FakeElement("div", { "data-skeleton": "", "aria-hidden": "true" });
+    visibleSkeleton.box = { width: 240, height: 120, top: 120, bottom: 240, left: 40, right: 280 };
+    const busyEvidence = withDom([visibleSkeleton], () => loadingEvidence());
+    assert.equal(busyEvidence.busy, true);
+    assert.equal(busyEvidence.indicators.length, 1);
+  } finally {
+    if (savedWindow) Object.defineProperty(globals, "window", savedWindow);
+    else delete globals.window;
   }
 });

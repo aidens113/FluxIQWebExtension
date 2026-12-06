@@ -31,7 +31,7 @@ import { textOutsideSensitiveControls } from "../sensitive-text";
 import { queryComposedInOrder } from "../shadow-dom";
 import { present } from "../../shared/present";
 import { isBusyRegion } from "./busy-region";
-import { isPainted, isVisuallyPainted } from "./painted";
+import { isPainted, isVisuallyPaintedInViewport } from "./painted";
 import type { LoadingEvidence, LoadingIndicator } from "./types";
 
 /** Every element that could be a busy region; `isBusyRegion` decides which are. */
@@ -89,7 +89,7 @@ function loadingIndicators(): LoadingIndicator[] {
 function indicatorKind(element: Element): LoadingIndicator["kind"] | undefined {
   if (element.matches(PROGRESS_SELECTOR) && isPainted(element)) return "progressbar";
   if (element.matches(STATUS_SELECTOR) && isPainted(element) && LOADING_WORDS.test(textOutsideSensitiveControls(element))) return "status";
-  return element.matches(SPINNER_SELECTOR) && isVisuallyPainted(element) ? "spinner" : undefined;
+  return element.matches(SPINNER_SELECTOR) && isVisuallyPaintedInViewport(element) ? "spinner" : undefined;
 }
 
 function indicator(element: Element, kind: LoadingIndicator["kind"]): LoadingIndicator {
