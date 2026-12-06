@@ -1,7 +1,7 @@
 # Settings Plan
 
 Status: Active
-Status detail: E1 (t1133), E2 (t1135), E3 (t1137), E4 (t1157), E6 (t1158), E8 (t1159), one-purse $0.25 default (t1146), panel per-call cost cleanup (t1149), and Lab one-$0.25-budget cleanup (t1148) merged; E5 and E7 starting in parallel, E9/E10 follow. Access-layers decision approved by user (2026-12-03).
+Status detail: E1 (t1133), E2 (t1135), E3 (t1137), E4 (t1157), E5 (t1160), E6 (t1158), E7 (t1161), E8 (t1159), one-purse $0.25 default (t1146), panel per-call cost cleanup (t1149), and Lab one-$0.25-budget cleanup (t1148) merged; E9 (downstream Lab) and E10 (docs) next. Access-layers decision approved by user (2026-12-03).
 Created: 2026-12-01
 Last updated: 2026-12-05
 Owner: Senior supervisor agent
@@ -504,3 +504,14 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
 - Changed: Core `packages/fluxiq/src/framework/automation-service/service/fluxnode/{caller-options,fluxnode-run,overrides-frame,result-of,run-fluxnode,target-of}.ts`, `fluxnode/{offline,pipeline,run-context,run-store}/**`, `answer-first/{attempt,attempt-store,caller}/**` (`fluxNodeRunId` linkage), `flow-bootstrap-commands/contracts.ts`, and tests (`fluxnode/tests/run-settings/**`); bumped `fluxiq` to `0.86.0`.
 - Validation: lead independently verified in `fxwork/t1157/!FluxIQ`: `typecheck-changed` -> `27 file(s), 0 error(s)`; `structure-audit --changed` -> `passed (477 warning(s), 1134 baselined)`; `vitest-groups --groups=parallel,real-sql` -> `24 passed (24), 158 tests` + `4 passed (4), 12 tests` (including 7-layer provenance, `offline.settings` derivation, pipeline provenance, and `fluxNodeRunId` attempt linkage).
 - Follow-up: Requirement 3a (`checkSettingsAtLayer` named refusal on spec/run-request parsing in `packages/contracts/**` + `server/fluxnode-api/**`) stays noted for a small contracts+API pass.
+
+### 2026-12-05 - E7: Unified /api/panel/settings route, behaviour/access IAM, and engine-settings UI (t1161)
+- Owner: worker t1161 (`Settings Plan E7 Panel Worker (t1161)`); lead (unblock authorization, independent verification, merge). Report: `settings-plan/reports/t1161-e7.md`.
+- Changed: Core `packages/fluxiq/src/settings.ts`, `package.json` (`./settings`), `framework/index.ts`, `programs/_shared/runtime.ts` (`fluxiq.programs.settings`), `platform/iam/catalog/**`, `packages/contracts/src/iam/actions.generated.ts`, `apps/web/src/app/api/panel/settings/**` (replacing `offline-settings/**`), `features/settings-page/engine-settings/**` (replacing `offline/**`), `SettingsPage.tsx`, `lib/app-route-iam/contracts.ts`, and tests; bumped `@fluxiq/contracts` to `0.46.0` and `fluxiq` to `0.87.0`. Core merge: `0c140de81`.
+- Validation: lead independently verified in `fxwork/t1161/!FluxIQ`: `typecheck-changed` -> `25 file(s) in 3 project(s), 0 error(s)`; `structure-audit --changed` -> `passed (476 warning(s), 1134 baselined)`; `packages/fluxiq` IAM catalog tests -> `3 passed (3), 14 tests`; `apps/web` `vitest-groups --groups=parallel,real-sql` -> `4 passed (4), 34 tests` (route IAM, file source, workspace/project edit & clear).
+
+### 2026-12-05 - E5: Engine readers wired to runtime/run-settings (t1160)
+- Owner: worker t1160 (`Settings Plan E5 Engine Readers Worker (t1160)`); lead (`stopped-note.test.ts` E8 update, independent verification, merge). Report: `settings-plan/reports/t1160-e5.md`.
+- Changed: Core `packages/fluxiq/src/runtime/run-settings/**`, `runtime/run-overrides/**` (thin bridge while `framework/environments/**` migrates), `engine/automation/{retry-policy,defensive/retry-wait,pacing/arrival-pause}.ts`, `runtime/llm/**`, `runtime/models/**`, `runtime/answer-first/attempt-purse/**`, `runtime/result-verification/flow-less/judge.ts`, `runtime/agents/budget/purse.ts`, `runtime/flow-authoring/bootstrap/creation-spend/record.ts`, `flows/authoring/model/{run-cost-ceiling/**,deleted build-call-limit/**}`, `framework/automation-service/service/{answer-first,person-humanness,flow-settings,flow-bootstrap-commands,fluxnode/events}/**`, and tests; bumped `fluxiq` to `0.88.0`.
+- Validation: lead independently verified in `fxwork/t1160/!FluxIQ`: `typecheck-changed` -> `57 file(s) in 1 project(s), 0 error(s)`; `structure-audit --changed` -> `passed (476 warning(s), 1134 baselined)`; `vitest-groups --groups=parallel,real-sql` -> all parallel + 16/17 real-sql passed, then fixed `flow-run/tests/stopped-note.test.ts` off deleted `FLUXIQ_LLM_STEP_LOG_DIR` onto `bindAutomationStudioServerSettings` -> `1 passed (1), 2 tests`.
+- Follow-up: `deadlines.modelSilence.baseMs` default drift (`5_000` in contracts vs `1_000` runtime) and dead `flow_settings` fields documented in `t1160-e5.md`.
