@@ -46,6 +46,8 @@ export function hasClickHandler(element: Element): boolean {
 export function isSemanticTextElement(element: Element): boolean {
   const tagName = element.tagName.toLowerCase();
   return tagName === "p" ||
+    tagName === "pre" ||
+    tagName === "code" ||
     tagName === "li" ||
     tagName === "td" ||
     tagName === "th" ||

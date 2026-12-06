@@ -48,8 +48,11 @@ export async function sendNextPageAcrossDocuments(
     for (let stalled = 0; ; ) {
       progressed = false;
       const continuation = { token, ...(handed !== undefined ? { resume: handed } : {}) };
+      const commandAction = handed?.request !== undefined && action.nextPage === undefined
+        ? { ...withBudget(action, deadline), nextPage: handed.request }
+        : withBudget(action, deadline);
       try {
-        const result = await frames.send<BrowserActionResult>(tabId, { ...message, action: withBudget(action, deadline), extraction: continuation }, frameId);
+        const result = await frames.send<BrowserActionResult>(tabId, { ...message, action: commandAction, extraction: continuation }, frameId);
         if (handed !== undefined && typeof result.startedAt === "number") result.startedAt = Math.min(result.startedAt, startedAt);
         return result;
       } catch (error) {

@@ -34,9 +34,11 @@ test("a column is shaped only when every value is: a mix, words, or a code is no
   assert.equal(valueShape(["Delete"]), undefined);
 });
 
-test("hasCurrencyPriceValues recognises mixed currency symbols, ISO codes, and ranges without misclassifying postage or copy", () => {
+test("hasCurrencyPriceValues recognises mixed currency symbols, ISO codes, ranges, and approx estimates without misclassifying postage or copy", () => {
   assert.equal(hasCurrencyPriceValues(["£96.00", "EUR 109,00", "US $189.00", "£45.00 to £79.99"]), true);
   assert.equal(hasCurrencyPriceValues(["USD 12.00"]), true);
+  assert.equal(hasCurrencyPriceValues(["approx. £141.05", "approx. £94.60"]), true);
+  assert.equal(hasCurrencyPriceValues(["approx. US $189.00", "~£12.00"]), true);
   assert.equal(hasCurrencyPriceValues(["approx. £94.60", "+£3.50 postage"]), false);
   assert.equal(hasCurrencyPriceValues(["3 bids"]), false);
   assert.equal(hasCurrencyPriceValues(["1", "$2.00"]), false);

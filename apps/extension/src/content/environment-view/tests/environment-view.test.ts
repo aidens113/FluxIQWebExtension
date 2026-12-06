@@ -581,3 +581,50 @@ test("YouTube [n5ofs] wraps all 20 organic videos across interleaved ads and HN 
     assert.ok(moreNode.actions?.includes("next_page"), JSON.stringify(moreNode.actions));
   });
 });
+
+test("outer ytd-section-list-renderer wrapper and card-internal wrappers are suppressed while duplicate #contents lists get distinct labels", () => {
+  const doc = createTestDocument("https://www.youtube.com/results?search_query=TypeScript", "YouTube");
+  const makeCard = (idx: number) => doc.el("ytd-video-renderer", { class: "style-scope ytd-item-section-renderer" }, [
+    doc.el("a", { href: `/watch?v=${idx}` }, [doc.el("img", { src: `/t/${idx}.jpg`, alt: "thumb" }, [])]),
+    doc.el("div", { class: "text-wrapper style-scope ytd-video-renderer" }, [
+      doc.el("div", { id: "meta", class: "style-scope ytd-video-renderer" }, [
+        doc.el("h3", { class: "title-and-badge style-scope ytd-video-renderer" }, [
+          doc.el("a", { class: "style-scope yt-simple-endpoint ytd-video-renderer", href: `/watch?v=${idx}` }, [`TypeScript Tutorial ${idx}`])
+        ]),
+        doc.el("span", {}, [`${idx}.3M views`])
+      ]),
+      doc.el("div", { id: "channel-info", class: "style-scope ytd-video-renderer" }, [
+        doc.el("a", { href: `/@dev${idx}` }, [`Author ${idx}`])
+      ]),
+      doc.el("div", { class: "metadata-snippet-container-one-line style-scope ytd-video-renderer" }, [
+        doc.el("span", {}, [`Learn TypeScript step by step in lesson ${idx}.`])
+      ]),
+      doc.el("div", { id: "expandable-metadata", class: "style-scope ytd-video-renderer" }, [
+        doc.el("span", {}, [`23 chapters · Episode ${idx}`])
+      ])
+    ])
+  ]);
+  const makeSection = (count: number, offset: number) => doc.el("ytd-item-section-renderer", { class: "style-scope ytd-section-list-renderer" }, [
+    doc.el("div", { id: "contents", class: "style-scope ytd-item-section-renderer" },
+      Array.from({ length: count }, (_, idx) => makeCard(offset + idx))
+    )
+  ]);
+  const outerContents = doc.el("div", { id: "contents", class: "style-scope ytd-section-list-renderer" }, [
+    makeSection(8, 1),
+    makeSection(4, 20),
+    doc.el("ytd-continuation-item-renderer", { class: "style-scope ytd-section-list-renderer" }, [
+      doc.el("div", {}, [doc.el("span", {}, ["More results loading sentinel"])])
+    ])
+  ]);
+  doc.body.appendChild(doc.el("main", {}, [doc.el("ytd-section-list-renderer", {}, [outerContents])]));
+
+  withTestDom(doc, () => {
+    const view = captureEnvironmentView({ frameId: 0 });
+    assertValidView(view);
+    const listNodes = findAll(view.nodes, (n) => (n.actions ?? []).includes("read_list"));
+    assert.equal(listNodes.length, 2, `expected only 2 inner video lists, got ${JSON.stringify(listNodes.map((n) => [n.attributes.label, n.children?.length]))}`);
+    assert.equal(listNodes[0]!.children?.length, 8);
+    assert.equal(listNodes[1]!.children?.length, 4);
+    assert.notEqual(listNodes[0]!.attributes.label, listNodes[1]!.attributes.label);
+  });
+});

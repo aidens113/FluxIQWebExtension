@@ -14,6 +14,7 @@ import {
 } from "../identity";
 import { isVolatileIdentifier, selectorFor, shadowHostChain, siblingPosition } from "../selector";
 import { textOutsideSensitiveControls } from "../sensitive-text";
+import { composedParent } from "../shadow-dom";
 import { writtenRole } from "./roles";
 import { stripSensitiveHtmlAttributes } from "./secrets";
 
@@ -130,14 +131,14 @@ function xpathForElement(element: Element): string {
   let anchored = false;
   while (current) {
     const rawId = current.getAttribute("id")?.trim();
-    if (rawId && !isVolatileIdentifier(rawId)) {
+    if (rawId && !isVolatileIdentifier(rawId) && isUniqueDocumentId(current, rawId)) {
       parts.unshift(`*[@id=${xpathString(rawId)}]`);
       anchored = true;
       break;
     }
-    const { index } = siblingPosition(current, current.parentElement, "tag-name");
+    const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
     parts.unshift(`${current.tagName.toLowerCase()}[${index}]`);
-    current = current.parentElement;
+    current = composedParent(current);
   }
   return `${anchored ? "//" : "/"}${parts.join("/")}`;
 }
@@ -230,11 +231,14 @@ function proseStructuralLabel(
   const structural = proseStructuralTokens(element, heading);
   tokens.push(...structural);
 
-  const source = shownText ?? normalizedText(textOutsideSensitiveControls(element));
+  const isCodeBlock = tag === "pre" || tag === "code";
+  const source = isCodeBlock
+    ? (fullComposedProseText(element) ?? shownText)
+    : (shownText ?? fullComposedProseText(element));
   if (source) {
     const words = source.toLowerCase().match(/[\p{L}\p{N}]+/gu);
     if (words) {
-      for (const word of words.slice(0, 3)) tokens.push(word);
+      for (const word of words.slice(0, isCodeBlock ? 6 : 3)) tokens.push(word);
     }
   }
   return tokens.length > 0 ? [...new Set(tokens)].join(" ") : undefined;
@@ -242,33 +246,54 @@ function proseStructuralLabel(
 
 function proseStructuralTokens(element: Element, heading: string | undefined): string[] {
   const steps: string[] = [];
+  let lastRegionIndex = -1;
+  let hasIdAnchor = false;
   let current: Element | null = element;
-  for (let depth = 0; current && depth < 5; depth += 1, current = current.parentElement) {
+  for (let depth = 0; current && depth < 7; depth += 1, current = composedParent(current)) {
     const tag = current.tagName.toLowerCase();
     if (tag === "html" || tag === "body") break;
+    const cleanTag = tag.replace(/[^a-z0-9]/gu, "") || tag;
     const rawId = current.getAttribute("id")?.trim();
     if (rawId && !isVolatileIdentifier(rawId)) {
       const cleanId = rawId.toLowerCase().replace(/[^a-z0-9]/gu, "");
       if (cleanId) {
-        steps.unshift(cleanId);
-        break;
+        if (isUniqueDocumentId(current, rawId)) {
+          steps.unshift(cleanId);
+          hasIdAnchor = true;
+          break;
+        }
+        const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
+        steps.unshift(`${cleanTag}${index}${cleanId}`);
+        continue;
       }
     }
-    const { index } = siblingPosition(current, current.parentElement, "tag-name");
-    steps.unshift(`${tag}${index}`);
-    if (tag === "main") break;
+    const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
+    steps.unshift(`${cleanTag}${index}`);
+    if (SECTION_CONTEXT_TAGS.has(tag)) {
+      if (lastRegionIndex === -1) lastRegionIndex = steps.length - 1;
+      if (tag === "main") break;
+    } else if (lastRegionIndex !== -1) {
+      lastRegionIndex += 1;
+    }
   }
   if (steps.length === 0) return [];
+  const fullPath = steps.join("");
+  const regionPos = lastRegionIndex >= 0 ? steps.length - 1 - lastRegionIndex : -1;
+  const branchTail = hasIdAnchor && steps.length > 1
+    ? steps.slice(1).join("")
+    : (regionPos >= 0 && regionPos + 1 < steps.length
+      ? steps.slice(regionPos + 1).join("")
+      : fullPath);
   const selfStep = steps.at(-1)!;
   const parentStep = steps[steps.length - 2];
   const grandStep = steps[steps.length - 3];
-  const out = [steps.join("")];
+  const out = [fullPath];
   if (heading !== undefined) {
-    out.push(`${heading}${selfStep}`, `${heading}${parentStep ?? "body"}${selfStep}`);
+    out.push(`${heading}${branchTail}`, branchTail);
   } else if (parentStep !== undefined) {
     const rootStep = steps[0]!;
     out.push(`${rootStep}${selfStep}`, `${parentStep}${selfStep}${rootStep}`);
-    out.push(grandStep !== undefined ? `${grandStep}${parentStep}${selfStep}` : `blk${steps.join("")}`);
+    out.push(grandStep !== undefined ? `${grandStep}${parentStep}${selfStep}` : `blk${fullPath}`);
   } else {
     out.push(`body${selfStep}`, `prose${selfStep}`, `blk${selfStep}`);
   }
@@ -277,7 +302,7 @@ function proseStructuralTokens(element: Element, heading: string | undefined): s
 
 function nearestProseHeadingToken(element: Element): string | undefined {
   let cursor: Element | null = element;
-  for (let depth = 0; cursor && depth < 4; depth += 1, cursor = cursor.parentElement) {
+  for (let depth = 0; cursor && depth < 6; depth += 1, cursor = composedParent(cursor)) {
     const tag = cursor.tagName.toLowerCase();
     if (tag === "body" || tag === "html") break;
     for (let sib = cursor.previousElementSibling; sib; sib = sib.previousElementSibling) {
@@ -308,8 +333,8 @@ function compactHeadingToken(text: string | undefined): string | undefined {
 }
 
 function enclosingListHeading(element: Element): string | undefined {
-  let cursor = element.parentElement;
-  for (let depth = 0; cursor && depth < 4; depth += 1, cursor = cursor.parentElement) {
+  let cursor = composedParent(element);
+  for (let depth = 0; cursor && depth < 6; depth += 1, cursor = composedParent(cursor)) {
     const section = cursor;
     const tag = section.tagName.toLowerCase();
     if (tag === "body" || tag === "html") break;
@@ -328,7 +353,7 @@ function enclosingListHeading(element: Element): string | undefined {
 }
 
 function isDirectSectionHeading(heading: Element, section: Element): boolean {
-  for (let current = heading.parentElement; current; current = current.parentElement) {
+  for (let current = composedParent(heading); current; current = composedParent(current)) {
     if (current === section) return true;
     const tag = current.tagName.toLowerCase();
     if (SECTION_CONTEXT_TAGS.has(tag) || writtenRole(current) === "region") return false;
@@ -339,19 +364,25 @@ function isDirectSectionHeading(heading: Element, section: Element): boolean {
 function listStructuralSignature(element: Element): string | undefined {
   const steps: string[] = [];
   let current: Element | null = element;
-  for (let depth = 0; current && depth < 5; depth += 1, current = current.parentElement) {
+  for (let depth = 0; current && depth < 7; depth += 1, current = composedParent(current)) {
     const tag = current.tagName.toLowerCase();
     if (tag === "html" || tag === "body") break;
+    const cleanTag = tag.replace(/[^a-z0-9]/gu, "") || tag;
     const rawId = current.getAttribute("id")?.trim();
     if (rawId && !isVolatileIdentifier(rawId)) {
       const cleanId = rawId.toLowerCase().replace(/[^a-z0-9]/gu, "");
       if (cleanId) {
-        steps.unshift(cleanId);
-        break;
+        if (isUniqueDocumentId(current, rawId)) {
+          steps.unshift(cleanId);
+          break;
+        }
+        const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
+        steps.unshift(`${cleanTag}${index}${cleanId}`);
+        continue;
       }
     }
-    const { index } = siblingPosition(current, current.parentElement, "tag-name");
-    steps.unshift(`${tag}${index}`);
+    const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
+    steps.unshift(`${cleanTag}${index}`);
     if (tag === "main") break;
   }
   if (steps.length === 0) return undefined;
@@ -363,6 +394,48 @@ function listStructuralSignature(element: Element): string | undefined {
   }
   if (selfStep !== undefined) tokens.push(selfStep);
   return [...new Set(tokens)].join(" ");
+}
+
+function fullComposedProseText(element: Element): string | undefined {
+  const chunks: string[] = [];
+  const collectShadow = (node: Element): void => {
+    if (node.shadowRoot && node.shadowRoot.children) {
+      for (const shadowChild of node.shadowRoot.children) {
+        const text = normalizedText(textOutsideSensitiveControls(shadowChild));
+        if (text) chunks.push(text);
+        collectShadowDescendants(shadowChild);
+      }
+    }
+  };
+  const collectShadowDescendants = (root: Element): void => {
+    if (!root.children) return;
+    for (const child of root.children) {
+      collectShadow(child);
+      collectShadowDescendants(child);
+    }
+  };
+  const light = normalizedText(textOutsideSensitiveControls(element));
+  if (light) chunks.push(light);
+  collectShadow(element);
+  collectShadowDescendants(element);
+  return chunks.length > 0 ? normalizedText(chunks.join(" ")) : undefined;
+}
+
+function parentNodeOf(element: Element): ParentNode | null {
+  if (element.parentElement) return element.parentElement;
+  const parent = element.parentNode;
+  return parent && "children" in parent ? (parent as ParentNode) : null;
+}
+
+function isUniqueDocumentId(element: Element, rawId: string): boolean {
+  const doc = element.ownerDocument;
+  if (!doc || typeof doc.querySelectorAll !== "function") return true;
+  const escaped = rawId.replace(/\\/gu, "\\\\").replace(/"/gu, '\\"');
+  try {
+    return doc.querySelectorAll(`[id="${escaped}"]`).length <= 1;
+  } catch {
+    return true;
+  }
 }
 
 function listLabelledByName(element: Element): string | undefined {

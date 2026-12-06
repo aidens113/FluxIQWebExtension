@@ -9,5 +9,11 @@ import { textOutsideSensitiveControls } from "../../sensitive-text";
  * never carried anywhere.
  */
 export function isTextLeaf(element: Element): boolean {
-  return element.children.length === 0 && textOutsideSensitiveControls(element).replace(/\s+/gu, " ").trim() !== "";
+  if (textOutsideSensitiveControls(element).replace(/\s+/gu, " ").trim() === "") return false;
+  if (element.children.length === 0) return true;
+  const ownWords = textOutsideSensitiveControls(element, "own").replace(/\s+/gu, " ").trim();
+  if (ownWords === "") return false;
+  return Array.from(element.children).every(
+    (child) => textOutsideSensitiveControls(child).replace(/\s+/gu, " ").trim() === ""
+  );
 }

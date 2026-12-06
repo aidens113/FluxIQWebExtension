@@ -36,6 +36,7 @@ const CURRENCY = String.raw`\p{Sc}`;
 const SYMBOL_PREFIX = String.raw`(?:[A-Z]{2}\s+)?`;
 
 const SIGN = String.raw`[-+]?`;
+const ESTIMATE_PREFIX = /^(?:(?:approx\.?|about|est\.?)\s+|~\s*)/iu;
 
 const CURRENCY_AMOUNT = new RegExp(String.raw`^${SIGN}(?:${SYMBOL_PREFIX}${CURRENCY} ?${SIGN}${NUMBER}|${NUMBER} ?${CURRENCY})$`, "u");
 const ISO_CURRENCY = "(?:USD|EUR|GBP|CAD|AUD|NZD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|INR|BRL|MXN|HKD|SGD)";
@@ -44,7 +45,8 @@ const ISO_AMOUNT = new RegExp(String.raw`^${SIGN}(?:${ISO_CURRENCY}\s+${SIGN}${N
 const PLAIN_NUMBER = new RegExp(String.raw`^${SIGN}${NUMBER}$`, "u");
 
 function isSinglePriceValue(value: string): boolean {
-  return CURRENCY_AMOUNT.test(value) || ISO_AMOUNT.test(value);
+  const normalized = value.replace(ESTIMATE_PREFIX, "").trim();
+  return CURRENCY_AMOUNT.test(normalized) || ISO_AMOUNT.test(normalized);
 }
 
 function isPriceValueOrRange(value: string): boolean {

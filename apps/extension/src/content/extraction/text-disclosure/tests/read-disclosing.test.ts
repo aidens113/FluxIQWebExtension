@@ -64,7 +64,9 @@ async function read(rows: readonly Review[], request: Partial<WebAutomationExtra
 }
 
 function refusedIncomplete(error: unknown): boolean {
-  assert.equal((error as { failure: { code: string } }).failure.code, "web.validation.output_not_observed");
+  const failure = (error as { failure: { code: string; retryable: boolean } }).failure;
+  assert.equal(failure.code, "web.validation.text_incomplete");
+  assert.equal(failure.retryable, false);
   assert.match((error as Error).message, /incomplete_text: field body/u);
   return true;
 }

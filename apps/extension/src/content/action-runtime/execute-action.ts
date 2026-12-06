@@ -24,7 +24,7 @@ import { checkActionability } from "./actionability";
 import { keyboard } from "./keyboard";
 import { setCheckedState } from "./checkable-state";
 import { detectStructureWhenPresent } from "../extraction";
-import { pageMoveFor } from "../extraction/page-advance";
+import { hasResumedPageMove, pageMoveFor } from "../extraction/page-advance";
 import { setInputFiles } from "./file-input";
 import { dialogControl } from "./dialog-control";
 import { evaluateAssertion } from "./assertion-evaluation";
@@ -73,6 +73,7 @@ function executeWithProgress(action: BrowserActionCommand, extractionContinuatio
     detectStructure: detectStructureWhenPresent,
     extractList: listReadFor(extractionContinuation),
     nextPage: pageMoveFor(extractionContinuation),
+    nextPageResumed: hasResumedPageMove(extractionContinuation),
     setInputFiles,
     dialogControl,
     evaluateAssertion,

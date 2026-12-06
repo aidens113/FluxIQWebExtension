@@ -90,6 +90,8 @@ export type ContentActionDependencies = {
    * for that press instead, pressing nothing (`extraction/page-advance/`).
    */
   nextPage: PageMove;
+  /** True when the current `next_page` execution is resuming after a cross-document navigation (`extraction.resume`). */
+  nextPageResumed?: boolean | undefined;
   /** Puts files into a file input through a `DataTransfer`. */
   setInputFiles(element: Element, files: readonly WebAutomationUploadFile[]): FileInputOutcome;
   /** Arms the answer to the next native dialog, and reports the one that was handled. */

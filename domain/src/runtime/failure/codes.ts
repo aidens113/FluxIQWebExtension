@@ -88,6 +88,15 @@ export const WEB_AUTOMATION_FAILURE_CODES = Object.freeze({
    * closest to it, so the Flow's step can be corrected.
    */
   OPTION_NOT_OFFERED: "web.validation.option_not_offered",
+  /**
+   * Extracted text was cut off behind a collapsed inline disclosure control
+   * ("See more" / "Read more") that could not be expanded automatically or
+   * stays collapsed unless the read changes its fields or filters
+   * (`apps/extension/src/content/extraction/text-disclosure/`). Repeating the
+   * exact same read unchanged will hit the same unexpanded control, so it is
+   * not retryable.
+   */
+  TEXT_INCOMPLETE: "web.validation.text_incomplete",
   /** An authored `web.dom.assert` condition did not hold. */
   STATE_MISMATCH: "web.validation.state_mismatch",
   /**
@@ -365,6 +374,7 @@ export const WEB_AUTOMATION_FAILURE_CODE_DEFINITIONS: Readonly<Record<WebAutomat
   // The verb ran, the option asked for is not one the control offers, and
   // asking again offers the same list (the code's own comment above).
   "web.validation.option_not_offered": { category: "output_not_observed", retryable: false, stage: "verification" },
+  "web.validation.text_incomplete": { category: "output_not_observed", retryable: false, stage: "verification" },
   "web.validation.state_mismatch": { category: "unexpected_state", retryable: false, stage: "verification" },
   // An option the saved act requires is not chosen, decided before the act (the code's own comment above).
   "web.precondition.option_not_chosen": { category: "target_not_found", retryable: false, stage: "target_resolution", effect: "unacted" },

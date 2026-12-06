@@ -86,25 +86,30 @@ class NextPageRefusal extends Error implements WebAutomationFailureCarrier {
 export async function nextPageAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): Promise<BrowserActionResult> {
   let resolvedListElement: Element | undefined;
   let resolvedControlElement: Element | undefined;
-  const listRef = parameterRef(action, "list");
-  if (listRef !== undefined) {
-    resolvedListElement = resolveActionRef(action, deps, listRef).element;
-  }
-  const controlRef = parameterRef(action, "control");
-  if (controlRef !== undefined) {
-    const resolvedControl = resolveActionRef(action, deps, controlRef);
-    resolvedControlElement = resolvedControl.element;
-    const report = deps.checkActionability(resolvedControlElement);
-    if (!report.actionable) {
-      return deps.rejected(action, startedAt, report.code, "a pagination control that can be pressed", report.detail, {
-        element: deps.describeElement(resolvedControlElement),
-        snapshot: deps.captureSnapshot(),
-        resolution: resolvedControl.resolution,
-        actionability: portableActionability(report),
-        ...(report.point ? { blockedAt: report.point } : {}),
-        target: resolvedControlElement,
-        refusedBeforeDispatch: true
-      });
+  // On a document loaded after clicking Next (`nextPageResumed`), the prior
+  // document's list/control node refs belong to the unloaded page and the
+  // pagination Next link may be absent on the landed last page.
+  if (!deps.nextPageResumed) {
+    const listRef = parameterRef(action, "list");
+    if (listRef !== undefined) {
+      resolvedListElement = resolveActionRef(action, deps, listRef).element;
+    }
+    const controlRef = parameterRef(action, "control");
+    if (controlRef !== undefined) {
+      const resolvedControl = resolveActionRef(action, deps, controlRef);
+      resolvedControlElement = resolvedControl.element;
+      const report = deps.checkActionability(resolvedControlElement);
+      if (!report.actionable) {
+        return deps.rejected(action, startedAt, report.code, "a pagination control that can be pressed", report.detail, {
+          element: deps.describeElement(resolvedControlElement),
+          snapshot: deps.captureSnapshot(),
+          resolution: resolvedControl.resolution,
+          actionability: portableActionability(report),
+          ...(report.point ? { blockedAt: report.point } : {}),
+          target: resolvedControlElement,
+          refusedBeforeDispatch: true
+        });
+      }
     }
   }
 

@@ -31,7 +31,7 @@ export function assertTextDisclosed(element: Element, name: string, explicitActi
     ? `incomplete_text: field ${name} requires source-changing disclosure (${hint}); rebuild this saved read with an explicit disclosure Flow action before capturing again. Reading never clicks or scrolls implicitly.`
     : `incomplete_text: field ${name} contains unexpanded text (${hint}); the read presses each kept row's own disclosure control itself (unless discloseText: false), and this row's did not open its text or is a link or form button, so it cannot be read whole: leave this field out, or narrow the conditions so this row is not kept`;
   const refusal = Object.assign(new Error(actual), {
-    failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.OUTPUT_NOT_OBSERVED, { expected, actual })
+    failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.TEXT_INCOMPLETE, { expected, actual })
   });
   REFUSED_DISCLOSURE_CONTROLS.set(refusal, control);
   throw refusal;

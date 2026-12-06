@@ -317,6 +317,31 @@ class StubDocument extends TestNode implements TestDocument {
     this.defaultView.top = this.defaultView;
   }
   get scrollingElement(): TestElement { return this.documentElement; }
+  createRange(): { selectNodeContents(node: TestNode): void; getClientRects(): StubRect[]; detach(): void } {
+    let target: TestNode | null = null;
+    return {
+      selectNodeContents(node: TestNode): void { target = node; },
+      getClientRects(): StubRect[] {
+        if (target instanceof StubElement) return target.getClientRects();
+        return target?.parentElement ? target.parentElement.getClientRects() : [];
+      },
+      detach(): void {}
+    };
+  }
+  createTreeWalker(root: TestNode, whatToShow: number, filter?: { acceptNode?(node: TestNode): number }): { nextNode(): TestNode | null } {
+    const collected: TestNode[] = [];
+    const visit = (node: TestNode): void => {
+      if ((whatToShow & 4) !== 0 && node.nodeType === TEXT_NODE) {
+        if (!filter?.acceptNode || filter.acceptNode(node) === 1) collected.push(node);
+      }
+      if ("childNodes" in node && Array.isArray((node as { childNodes: TestNode[] }).childNodes)) {
+        for (const child of (node as { childNodes: TestNode[] }).childNodes) visit(child);
+      }
+    };
+    visit(root);
+    let index = 0;
+    return { nextNode: () => collected[index++] ?? null };
+  }
   elementFromPoint(x: number, y: number): TestElement | null { return this.elementFromPointFn ? this.elementFromPointFn(x, y) : null; }
   getElementById(id: string): TestElement | null { return (collectDescendants([this.documentElement]) as TestElement[]).find((el) => el.id === id) ?? null; }
   querySelectorAll(selector: string): TestElement[] { return querySelectorElements([this.documentElement], selector, undefined) as TestElement[]; }
@@ -344,6 +369,7 @@ export function withTestDom<T>(doc: TestDocument, fn: () => T): T {
   const globals = globalThis as unknown as Record<string, unknown>;
   const bindings: Record<string, unknown> = {
     Node: Object.assign(TestNode, { ELEMENT_NODE, TEXT_NODE, DOCUMENT_NODE, DOCUMENT_FRAGMENT_NODE }),
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
     Element: StubElement, HTMLElement: TestHTMLElement, HTMLInputElement: TestHTMLInputElement,
     HTMLTextAreaElement: TestHTMLTextAreaElement, HTMLSelectElement: TestHTMLSelectElement, HTMLOptionElement: TestHTMLOptionElement,
     HTMLAnchorElement: TestHTMLAnchorElement, HTMLDialogElement: TestHTMLDialogElement, HTMLTableElement: TestHTMLTableElement,

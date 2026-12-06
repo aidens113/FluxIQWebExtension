@@ -38,6 +38,7 @@ const CODE_TABLE: ReadonlyArray<readonly [string, string, string, boolean, strin
   // t464: a select asked for an option it does not offer. The same request is
   // answered the same way, so a trial no longer advises testing it again.
   ["OPTION_NOT_OFFERED", "web.validation.option_not_offered", "output_not_observed", false, "verification"],
+  ["TEXT_INCOMPLETE", "web.validation.text_incomplete", "output_not_observed", false, "verification"],
   ["STATE_MISMATCH", "web.validation.state_mismatch", "unexpected_state", false, "verification"],
   // t1030: a saved act whose required option does not stand chosen, refused unrun. A step that cannot run, so it routes.
   ["OPTION_NOT_CHOSEN", "web.precondition.option_not_chosen", "target_not_found", false, "target_resolution"],
@@ -265,5 +266,16 @@ test("present but not shown is said apart from not found, on the definition and 
   assert.deepEqual(shownRows, [WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_SHOWN]);
   const record = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_SHOWN, { actual: "hidden: inside a closed panel" });
   assert.equal("shown" in record, false, "Core's record shape is Core's: the flag rides on the measurement, not the record");
+  assert.deepEqual(parseAutomationStudioFailureRecord(record), record);
+});
+
+test("incomplete_text disclosure refusal uses TEXT_INCOMPLETE with retryable: false and survives Core's parser", () => {
+  const record = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.TEXT_INCOMPLETE, {
+    expected: "field description contains fully disclosed text",
+    actual: "incomplete_text: field description contains unexpanded text"
+  });
+  assert.equal(record.category, "output_not_observed");
+  assert.equal(record.retryable, false);
+  assert.equal(record.stage, "verification");
   assert.deepEqual(parseAutomationStudioFailureRecord(record), record);
 });

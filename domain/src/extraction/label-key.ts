@@ -58,7 +58,9 @@ const GENERIC_PATH_WRAPPERS = new Set([
   "section", "article", "main", "header", "head", "body",
   "row", "col", "content", "contents", "resultrow", "resultcontent",
   "searchresults", "searchresult", "headerrow", "wrapper", "container",
-  "stack", "box", "prc"
+  "stack", "box", "prc",
+  "style-scope", "ytd-video-renderer", "ytd-item-section-renderer", "ytd-section-list-renderer",
+  "ytd-video-meta-block", "yt-formatted-string", "yt-img-shadow"
 ]);
 
 function compactKeyWords(words: readonly string[], pathLabel = false): string {
@@ -91,15 +93,22 @@ function compactKeyWords(words: readonly string[], pathLabel = false): string {
   return tail.join("_");
 }
 
+function isPolymerScopeToken(word: string): boolean {
+  return word === "style-scope" || /^ytd?-[a-z0-9-]+-renderer$/u.test(word);
+}
+
 function trimPathWrapperWords(words: readonly string[], pathLabel: boolean): readonly string[] {
   if (!pathLabel || words[5] === undefined) return words;
   let start = 0;
-  while (start + 3 < words.length && GENERIC_PATH_WRAPPERS.has(words[start]!)) {
+  while (start + 3 < words.length && (GENERIC_PATH_WRAPPERS.has(words[start]!) || isPolymerScopeToken(words[start]!))) {
     start += 1;
   }
   const rest = start === 0 ? words : words.filter((_, index) => index >= start);
   const compacted = rest.filter(
-    (word, index) => index === 0 || index === rest.length - 1 || (word !== "div" && word !== "span")
+    (word, index) =>
+      index === 0 ||
+      index === rest.length - 1 ||
+      (word !== "div" && word !== "span" && !isPolymerScopeToken(word))
   );
   return compacted.length >= 2 ? compacted : rest;
 }

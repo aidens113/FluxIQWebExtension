@@ -8,21 +8,38 @@ const CSS_MODULE_TRIPLE = /^(.+?)___[a-z0-9_-]+$/iu;
 const CSS_MODULE_DOUBLE = /^(.+?)__([a-z0-9_-]{4,})$/iu;
 const TRAILING_HASH_TOKEN = /^(.+?)[-_]([a-z0-9]{5,})$/iu;
 
-/** Builds a clean selector/label step pair keeping raw CSS selectors while stripping generated hashes from labels. */
+const FRAMEWORK_SCOPE_CLASSES = new Set(["style-scope"]);
+
+/** Builds a clean selector/label step pair keeping raw CSS selectors while stripping generated hashes and framework scope tokens from labels. */
 export function cleanClassFieldStep(
   element: Element,
   tag: string,
   classSelector: string,
   plainClasses: readonly string[]
 ): { selector: string; label: string } {
+  const scopeTags = ancestorCustomTagSet(element);
   const cleaned = plainClasses
     .map(stripGeneratedClassHash)
-    .filter((name): name is string => name !== undefined && name !== "");
+    .filter((name): name is string => {
+      if (name === undefined || name === "") return false;
+      const lower = name.toLowerCase();
+      if (FRAMEWORK_SCOPE_CLASSES.has(lower)) return false;
+      return !(lower.includes("-") && scopeTags.has(lower));
+    });
   const suffix = [...new Set(cleaned)].map((name) => `.${name}`).join("");
   return {
     selector: `${tag}${classSelector}`,
     label: suffix !== "" ? `${tag}${suffix}` : unhashedSiblingLabel(element, tag)
   };
+}
+
+function ancestorCustomTagSet(element: Element): ReadonlySet<string> {
+  const tags = new Set<string>();
+  for (let current: Element | null = element; current; current = current.parentElement ?? null) {
+    const tag = current.tagName.toLowerCase();
+    if (tag.includes("-")) tags.add(tag);
+  }
+  return tags;
 }
 
 function unhashedSiblingLabel(element: Element, tag: string): string {

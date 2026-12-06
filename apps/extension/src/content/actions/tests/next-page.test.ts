@@ -10,7 +10,8 @@ import {
   isWebAutomationFailureCode,
   WEB_AUTOMATION_FAILURE_CODES,
   webAutomationActionResultPayload,
-  webAutomationFailureRecord
+  webAutomationFailureRecord,
+  type WebAutomationActionType
 } from "@fluxiq-web-extension/domain/client";
 import type { PageMoveOptions, PageMoveOutcome } from "../../extraction/page-advance";
 import { executeContentAction } from "../execute";
@@ -33,7 +34,7 @@ function failure(action: BrowserActionCommand, error: unknown, startedAt = 1): B
   const message = error instanceof Error ? error.message : "Action failed.";
   const attached = (error as { failure?: { code?: unknown } } | undefined)?.failure;
   const record = (isWebAutomationFailureCode(attached?.code) ? attached as BrowserActionResult["failure"] : undefined)
-    ?? classifyWebAutomationFailure(error, { status: "failed", actionType: action.actionType, message })
+    ?? classifyWebAutomationFailure(error, { status: "failed", actionType: action.actionType as WebAutomationActionType, message })
     ?? webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNKNOWN, { actual: message });
   return { commandId: action.commandId, actionType: action.actionType, status: "failed", validation: { status: "none", reason: "not-yet-validated" }, message, failure: record, startedAt, finishedAt: startedAt + 1 };
 }
@@ -218,4 +219,35 @@ test("a document a Next loaded records the press its mark brought: aimed, with t
   const result = await executeContentAction(command, deps);
   assert.equal(result.status, "succeeded");
   assert.deepEqual(result.humanness, { level: 60, aimed: true, misclick: { x: 12, y: 40 } });
+});
+
+test("a resumed cross-document next_page skips unloaded list/control refs and succeeds on the landed last page", async () => {
+  let resolveCount = 0;
+  const resumedCommand = {
+    commandId: "cmd-next-last",
+    actionType: "web-automation.next_page",
+    timeoutMs: 30_000,
+    parameters: { list: "0:old-list", control: "0:old-next-link" },
+    nextPage: { item: "ul.results > li", pagination: { mode: "next", next: "a[aria-label='Go to next search page']" } }
+  } as unknown as BrowserActionCommand;
+  const deps = {
+    nextPageResumed: true,
+    resolveTarget: () => {
+      resolveCount += 1;
+      throw new Error("Target ref 0:old-next-link was not found in the current view.");
+    },
+    resolveRef: () => {
+      resolveCount += 1;
+      throw new Error("Target ref 0:old-next-link was not found in the current view.");
+    },
+    nextPage: () => Promise.resolve({ outcome: "moved", by: "following", page: 3 } satisfies PageMoveOutcome),
+    success: (action: BrowserActionCommand, startedAt: number, message: string, validation: BrowserActionValidation): BrowserActionResult =>
+      ({ commandId: action.commandId, actionType: action.actionType, status: "succeeded", message, validation, startedAt, finishedAt: startedAt + 1 }),
+    failure
+  } as unknown as ContentActionDependencies;
+
+  const result = await executeContentAction(resumedCommand, deps);
+  assert.equal(resolveCount, 0, "resumed landing must not try to resolve Document 1's refs");
+  assert.equal(result.status, "succeeded");
+  assert.deepEqual(result.nextPage, { outcome: "moved", by: "following", page: 3 });
 });

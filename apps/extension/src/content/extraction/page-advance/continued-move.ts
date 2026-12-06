@@ -30,6 +30,11 @@ import { movePage } from "./move-page";
  * capability its own command uses, and a capability built from the other's
  * continuation is refused only if it is called, which it never is.
  */
+export function hasResumedPageMove(continuation: unknown): boolean {
+  if (typeof continuation !== "object" || continuation === null) return false;
+  return readPageMoveMark((continuation as Partial<PageMoveContinuation>).resume) !== undefined;
+}
+
 export function pageMoveFor(continuation: unknown): PageMove {
   if (continuation === undefined) return movePage;
   const { token, resume } = (typeof continuation === "object" && continuation !== null ? continuation : {}) as Partial<PageMoveContinuation>;
@@ -42,7 +47,7 @@ export function pageMoveFor(continuation: unknown): PageMove {
     if (press !== undefined && mark?.press !== undefined) press.resumed(mark.press);
     const made = (next: PageMoveMark): PageMoveMark => {
       const pressed = press?.marked() ?? mark?.press;
-      return pressed === undefined ? next : { ...next, press: pressed };
+      return { ...next, request, ...(pressed === undefined ? {} : { press: pressed }) };
     };
     return movePage(request, { ...options, resume: mark, mark: (next) => sendMark(token, made(next)) });
   };

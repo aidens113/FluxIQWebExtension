@@ -335,13 +335,14 @@ test("a refusal the target made on its own account is not an obstruction, so a d
   assert.equal(recoverableFault(failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.ACTION_REJECTED), command("web.dom.click")), undefined);
 });
 
-test("a person's challenge is never absorbed, whatever else is", () => {
+test("a person's challenge and deterministic incomplete_text disclosure refusals are never absorbed", () => {
   // The one refusal that must keep ending the step: a robot check, a credential
   // prompt or a payment confirmation is the person's, and a runtime that
   // retried past one would be answering it.
   for (const actionType of RECOVERY_KNOWN_ACTION_TYPES) {
     assert.equal(recoverableFault(failed(actionType, WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED), command(actionType)), undefined);
     assert.equal(recoverableFault(failed(actionType, WEB_AUTOMATION_FAILURE_CODES.AUTH_REQUIRED), command(actionType)), undefined);
+    assert.equal(recoverableFault(failed(actionType, WEB_AUTOMATION_FAILURE_CODES.TEXT_INCOMPLETE, "incomplete_text: field body contains unexpanded text"), command(actionType, LIST)), undefined);
   }
 });
 

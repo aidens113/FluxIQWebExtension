@@ -716,3 +716,55 @@ test("GitHub deep wrapper paths collapse outer structural prefixes and strip hyp
   assert.ok(stars.key.length <= 45, `stars key too long: ${stars.key} (${stars.key.length})`);
   assert.equal(new Set(fields.map((field) => field.key)).size, fields.length);
 });
+
+test("YouTube Polymer wrappers compact column keys, strip style-scope/host noise, and extract deep views metadata", () => {
+  const videos = [1, 2, 3].map((index) => dom.el("ytd-video-renderer", { class: "style-scope ytd-item-section-renderer" },
+    dom.el("div", { id: "dismissible", class: "style-scope ytd-video-renderer" },
+      dom.el("div", { class: "text-wrapper style-scope ytd-video-renderer" },
+        dom.el("div", { id: "meta", class: "style-scope ytd-video-renderer" },
+          dom.el("div", { id: "title-wrapper", class: "style-scope ytd-video-renderer" },
+            dom.el("h3", { class: "title-and-badge style-scope ytd-video-renderer" },
+              dom.el("a", { class: "style-scope yt-simple-endpoint ytd-video-renderer", href: `/watch?v=vid${index}`, "aria-label": `TypeScript Tutorial ${index} 10 minutes` },
+                dom.el("yt-formatted-string", { class: "style-scope ytd-video-renderer" }, `TypeScript Tutorial ${index}`)))),
+          dom.el("ytd-video-meta-block", { class: "style-scope ytd-video-renderer" },
+            dom.el("div", { id: "metadata", class: "style-scope ytd-video-meta-block" },
+              dom.el("div", { id: "metadata-line", class: "style-scope ytd-video-meta-block" },
+                dom.el("span", { class: "inline-metadata-item style-scope ytd-video-meta-block" }, `${index}.3M views`),
+                dom.el("span", { class: "inline-metadata-item style-scope ytd-video-meta-block" }, `${index}y ago`))))),
+        dom.el("div", { id: "channel-info", class: "style-scope ytd-video-renderer" },
+          dom.el("ytd-channel-name", { class: "long-byline style-scope ytd-video-renderer" },
+            dom.el("div", { class: "style-scope ytd-channel-name" }, `Channel ${index}`)))))));
+
+  const fields = inferFields(videos[0]!, videos);
+  for (const field of fields) {
+    assert.doesNotMatch(field.label, /style-scope/u, field.label);
+    assert.doesNotMatch(field.key, /style_scope|ytd-video-renderer|ytd-channel-name_style/u, field.key);
+  }
+  const channel = fields.find((field) => read(videos[0]!, field) === "Channel 1");
+  assert.ok(channel, JSON.stringify(fields.map((f) => [f.key, f.label])));
+  assert.ok(channel.key.length <= 55, `channel key too verbose: ${channel.key}`);
+
+  const views = fields.find((field) => read(videos[0]!, field) === "1.3M views");
+  const age = fields.find((field) => read(videos[0]!, field) === "1y ago");
+  assert.ok(views && age, `expected YouTube views and age columns, got ${JSON.stringify(fields.map((f) => [f.key, f.label]))}`);
+  assert.deepEqual(videos.map((video) => read(video, views)), ["1.3M views", "2.3M views", "3.3M views"]);
+  assert.deepEqual(videos.map((video) => read(video, age)), ["1y ago", "2y ago", "3y ago"]);
+});
+
+test("Auction currency estimates (approx. £141.05 / approx. $94.60) get a clean (price) label and _price key", () => {
+  const listings = [
+    { price: "US $189.00", estimate: "approx. £141.05" },
+    { price: "EUR 109,00", estimate: "approx. £94.60" },
+    { price: "US $99.00", estimate: "approx. £73.88" }
+  ].map((row, index) => dom.el("li", { class: "s-card" },
+    dom.el("div", {}, dom.el("a", { href: `/itm/${index}` }, `Camera ${index + 1}`)),
+    dom.el("div", {},
+      dom.el("span", {}, row.price),
+      dom.el("span", {}, row.estimate))));
+
+  const fields = inferFields(listings[0]!, listings);
+  const estimate = fields.find((field) => read(listings[0]!, field) === "approx. £141.05");
+  assert.ok(estimate, JSON.stringify(fields.map((f) => [f.key, f.label])));
+  assert.match(estimate.label, /\(price\)$/u);
+  assert.match(estimate.key, /_price$/u);
+});

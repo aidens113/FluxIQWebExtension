@@ -3,6 +3,8 @@ import test from "node:test";
 import type { EnvironmentNode, EnvironmentNodeAttributeMap } from "@fluxiq/contracts/environment-nodes";
 import { matchEnvironmentNode, type EnvironmentNodeRules } from "fluxiq/automation";
 import { captureEnvironmentView } from "..";
+import { describeElement } from "../../describe-element";
+import { isSemanticTextElement } from "../../element-traits";
 import { createTestDocument, withTestDom, type TestElement } from "./dom-harness";
 
 const rules: EnvironmentNodeRules = {
@@ -121,4 +123,62 @@ test("interactive role paragraphs (<p role=button>) keep standard control identi
   const buttonP = flat.find((node) => node.attributes.role === "button");
   assert.ok(buttonP);
   assert.equal(buttonP.attributes.label, undefined);
+});
+
+test("MDN <mdn-code-example><pre><code> syntax-highlighted blocks disambiguate offline across light and shadow DOM", () => {
+  const doc = createTestDocument("https://developer.mozilla.test/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce", "Array.prototype.reduce()");
+  const codeBlock = (fnName: string, sharedDirect: string) => {
+    const code = doc.el("code", { class: "language-js" }, [
+      doc.el("span", { class: "token function" }, [fnName]),
+      "(",
+      sharedDirect,
+      ")"
+    ]);
+    return doc.el("pre", { class: "brush: js example-good" }, [code]);
+  };
+  const shadowExample = (fnName: string, sharedDirect: string) => {
+    const host = doc.el("mdn-code-example", {}, []);
+    const root = host.attachShadow({ mode: "open" });
+    root.appendChild(codeBlock(fnName, sharedDirect));
+    return host;
+  };
+  const main = doc.el("main", {}, [
+    doc.el("section", { "aria-labelledby": "syntax" }, [
+      doc.el("h2", { id: "syntax" }, ["Syntax"]),
+      doc.el("div", { class: "section-content" }, [
+        doc.el("mdn-code-example", {}, [codeBlock("reduce", "callbackFn, initialValue")])
+      ])
+    ]),
+    doc.el("section", { "aria-labelledby": "examples" }, [
+      doc.el("h2", { id: "examples" }, ["Examples"]),
+      doc.el("div", { class: "section-content" }, [
+        shadowExample("map", "callbackFn, initialValue"),
+        shadowExample("filter", "callbackFn, initialValue")
+      ])
+    ])
+  ]);
+  doc.body.appendChild(main);
+
+  withTestDom(doc, () => {
+    const syntaxCode = main.querySelector("code")!;
+    assert.equal(isSemanticTextElement(syntaxCode as unknown as Element), true);
+    assert.equal(isSemanticTextElement(main.querySelector("pre")! as unknown as Element), true);
+    assert.equal(describeElement(syntaxCode as unknown as Element).visibleText, "reduce(callbackFn, initialValue)");
+
+    const view = captureEnvironmentView({ frameId: 0 });
+    const candidates = collectNodes(view.nodes);
+    const codeNodes = candidates.filter((node) => node.attributes.tag === "code");
+    assert.equal(codeNodes.length, 3);
+    const labels = codeNodes.map((node) => String(node.attributes.label ?? ""));
+    assert.equal(new Set(labels).size, 3, `expected 3 distinct code labels, got ${JSON.stringify(labels)}`);
+    assert.match(labels[0]!, /\breduce\b/u);
+    assert.match(labels[1]!, /\bmap\b/u);
+    assert.match(labels[2]!, /\bfilter\b/u);
+
+    for (const node of codeNodes) {
+      const match = matchEnvironmentNode(rules, node, candidates);
+      assert.equal(match.status, "matched", `expected offline match for ${node.attributes.selector}, got ${match.status}`);
+      if (match.status === "matched") assert.equal(match.node.ref, node.ref);
+    }
+  });
 });

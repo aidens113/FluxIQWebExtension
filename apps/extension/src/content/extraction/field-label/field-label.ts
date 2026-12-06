@@ -5,6 +5,7 @@
 const CONTAINER_STEP_TAGS = new Set([
   "div", "span", "section", "article", "main", "h1", "h2", "h3", "h4", "h5", "h6"
 ]);
+const POLYMER_WRAPPER_TAG = /^(?:ytd?-[a-z0-9-]*-renderer|ytd-video-meta-block|yt-formatted-string)$/u;
 
 const WRAPPER_CLASS_WORDS = new Set([
   "div", "span", "row", "rows", "col", "cols", "column", "columns",
@@ -31,7 +32,10 @@ function classWords(name: string): string[] {
 function isWrapperStep(step: string): boolean {
   if (step.includes(":") || step.includes("[")) return false;
   const [rawTag, ...classes] = step.split(".");
-  if (!rawTag || !CONTAINER_STEP_TAGS.has(rawTag.toLowerCase())) return false;
+  const lowerTag = rawTag?.toLowerCase();
+  if (!lowerTag) return false;
+  if (POLYMER_WRAPPER_TAG.test(lowerTag) && classes.length === 0) return true;
+  if (!CONTAINER_STEP_TAGS.has(lowerTag)) return false;
   if (classes.length === 0) return true;
   return classes.every((name) => {
     const words = classWords(name);
