@@ -100,7 +100,8 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
         const pressesField = !isHidden && isMissingForLabel(element, renderedSet);
         const isList = !isHidden && listInfo.lists.has(element);
         const hasNextPage = isList && listInfo.paginatedLists.has(element);
-        const actions = elementActions(element, { control: effectiveControl, list: isList, pressesField, hasNextPage });
+        const nextPageControl = !isHidden && listInfo.nextPageControls.has(element);
+        const actions = elementActions(element, { control: effectiveControl, list: isList, pressesField, hasNextPage, nextPageControl });
 
         const carriedLabelWords = !isHidden && (tag === "input" || tag === "select" || tag === "textarea")
           ? carriers.text.get(element)

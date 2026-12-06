@@ -27,6 +27,8 @@
 // Nothing here reads a page value. A tag, a role, a test id, a class name and a
 // container's selector are page structure (decision D3).
 
+import { isRenderedItem } from "./item-record";
+
 /** What the page reads off one item to name the run it belongs to. */
 export type ItemSelectorParts = {
   /** A selector for the element that holds the run, from `selectorFor`. */
@@ -99,16 +101,45 @@ export function generalizedItemSelector(run: readonly Element[], container: stri
     testIds: run.map(testIdOf),
     classes: shared
   };
-  const direct = itemSelectorCandidates(parts).find((candidate) => selects(candidate.selector, run));
+  const directCandidates = itemSelectorCandidates(parts);
+  const direct = directCandidates.find((candidate) => selects(candidate.selector, run));
   if (direct !== undefined) return direct;
   // When shared utility classes crowd out item-specific classes under the class cap,
   // prefer shared classes absent from non-run siblings in the same container.
   const distinct = distinctRunClasses(run, shared);
-  if (distinct.length > 0 && distinct.length < shared.length) {
-    const narrowed = itemSelectorCandidates({ ...parts, classes: distinct }).find((candidate) => selects(candidate.selector, run));
-    if (narrowed !== undefined) return narrowed;
+  const narrowedCandidates = distinct.length > 0 && distinct.length < shared.length
+    ? itemSelectorCandidates({ ...parts, classes: distinct })
+    : [];
+  const narrowed = narrowedCandidates.find((candidate) => selects(candidate.selector, run));
+  if (narrowed !== undefined) return narrowed;
+
+  // When a container mixes visible items of a template with hidden/unrendered ones
+  // (e.g. YouTube collapsed/template items), prefer `:not([hidden])` if exact, else accept
+  // a candidate whose rendered matches equal `run` (`list-reader` skips `!isRenderedItem`).
+  for (const candidate of [...directCandidates, ...narrowedCandidates]) {
+    const notHidden = `${candidate.selector}:not([hidden])`;
+    if (selects(notHidden, run)) return { selector: notHidden, confidence: candidate.confidence };
+    if (selectsVisible(candidate.selector, run)) return candidate;
   }
   return undefined;
+}
+
+function isVisibleElement(element: Element): boolean {
+  for (let current: Element | null = element; current; current = current.parentElement) {
+    if (current.hasAttribute("hidden")) return false;
+  }
+  return isRenderedItem(element);
+}
+
+function selectsVisible(selector: string, run: readonly Element[]): boolean {
+  let matched: Element[];
+  try {
+    matched = Array.from(document.querySelectorAll(selector));
+  } catch {
+    return false;
+  }
+  const visible = matched.filter(isVisibleElement);
+  return visible.length === run.length && visible.every((element, index) => element === run[index]);
 }
 
 function distinctRunClasses(run: readonly Element[], shared: readonly string[]): string[] {

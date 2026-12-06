@@ -77,6 +77,7 @@
 //   rather than moving any list (`isStepControl`).
 
 import type { WebAutomationExtractListPagination } from "@fluxiq-web-extension/domain/client";
+import { parsedUrl } from "../../shared/parsed-url";
 import { accessibleNameFor } from "../identity";
 import { selectorFor } from "../selector";
 import { textOutsideSensitiveControls } from "../sensitive-text";
@@ -141,18 +142,90 @@ export function paginationKindForLabel(label: string, rel: string | undefined): 
  */
 export const PROPOSED_MAX_PAGES = 1;
 
+const PAGINATION_BOUNDARY_TAGS = new Set(["aside", "li", "tr", "article"]);
+const PAGINATION_BOUNDARY_ROLES = new Set(["complementary", "listitem", "row", "article"]);
+const MORE_PAGE_PARAMS = new Set(["page", "pg", "pagenum", "pagenumber", "paged", "p", "offset", "start", "skip", "cursor", "after", "page_token", "pagetoken"]);
+
+function ancestorPaginationBoundary(container: Element): Element | null {
+  for (let current: Element | null = container; current; current = current.parentElement) {
+    const tag = current.tagName.toLowerCase();
+    const role = current.getAttribute("role")?.trim().toLowerCase();
+    if (PAGINATION_BOUNDARY_TAGS.has(tag) || (role !== undefined && PAGINATION_BOUNDARY_ROLES.has(role))) {
+      return current;
+    }
+  }
+  return null;
+}
+
+function isMorePageLink(control: Element): boolean {
+  if (control.tagName.toLowerCase() !== "a") return false;
+  if (labelOf(control) !== "more") return false;
+  const href = control.getAttribute("href")?.trim();
+  if (!href || href.startsWith("#")) return false;
+  const base = (control as { baseURI?: string }).baseURI || (typeof document !== "undefined" ? document.URL : "");
+  const url = parsedUrl(href, base || undefined);
+  if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) return false;
+  for (const [name] of url.searchParams) {
+    if (MORE_PAGE_PARAMS.has(name.toLowerCase())) return true;
+  }
+  return false;
+}
+
+function isDisabledControl(control: Element): boolean {
+  return control.getAttribute("aria-disabled") === "true" || control.hasAttribute("disabled");
+}
+
+function isActionablePaginationControl(control: Element): boolean {
+  if (isDisabledControl(control)) return false;
+  const kind = kindOf(control);
+  if (kind === "next" || kind === "loadMore") return true;
+  return isPagerNext(control) || isPaginationArrowNext(control) || isMorePageLink(control);
+}
+
 /** How the run's list continues, or `undefined` when nothing around it says. */
 export function detectPagination(run: readonly Element[], container: Element): WebAutomationExtractListPagination | undefined {
+  const boundary = ancestorPaginationBoundary(container);
   let level: Element | null = container;
-  for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1, level = level.parentElement) {
+  for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1) {
     const outsideRun = (control: Element): boolean => !run.some((item) => item === control || item.contains(control));
     const controls = Array.from(level.querySelectorAll(CONTROL_SELECTOR)).filter(outsideRun);
     const found = proposalAmong(controls, lastPageNext(level, run))
       // A control the page drew is asked about only where its controls answer nothing (header).
       ?? proposalAmong(pageDrawnControls(level, (element) => outsideRun(element) && drawnKind(element) !== undefined), undefined);
     if (found) return found;
+    if (level === boundary) break;
+    level = level.parentElement;
   }
   return undefined;
+}
+
+/**
+ * The actionable Next / Load more controls around `container`'s run, in document
+ * order: what the environment view marks as offering `next_page` alongside
+ * `click` so calling `web-automation.next_page({ list, control })` passes
+ * Core's action-offer validation.
+ */
+export function paginationControls(run: readonly Element[], container: Element): Element[] {
+  if (run.length === 0 || typeof (container as { querySelectorAll?: unknown }).querySelectorAll !== "function") return [];
+  const boundary = ancestorPaginationBoundary(container);
+  const outsideRun = (control: Element): boolean => !run.some((item) => item === control || item.contains(control));
+  let level: Element | null = container;
+  for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1) {
+    const controls = Array.from(level.querySelectorAll(CONTROL_SELECTOR)).filter(outsideRun);
+    const direct = controls.filter(isActionablePaginationControl);
+    const drawn = pageDrawnControls(level, (element) => outsideRun(element) && !isDisabledControl(element) && (drawnKind(element) !== undefined || isPagerNext(element)));
+    const found = [...new Set([...direct, ...drawn])];
+    if (found.length > 0) return found;
+    const numbered = proposalAmong(controls, undefined);
+    if (numbered?.mode === "numbered") {
+      const following = numberedAfterCurrent(level, controls, outsideRun);
+      return following && !isDisabledControl(following) ? [following] : [];
+    }
+    if (lastPageNext(level, run) !== undefined) return [];
+    if (level === boundary) break;
+    level = level.parentElement;
+  }
+  return [];
 }
 
 /** What these controls of one level propose, in the header's order, or `undefined` when they propose nothing. */
@@ -205,6 +278,7 @@ function kindOf(control: Element): PaginationControlKind | undefined {
   const rel = control.getAttribute("rel") ?? undefined;
   const said = control.getAttribute("aria-label") ?? textOutsideSensitiveControls(control);
   const kind = said.trim() ? paginationKindForLabel(said, rel) : namedKind(control, rel);
+  if (kind === undefined && isMorePageLink(control)) return "next";
   return kind === "next" && isStepControl(control) ? undefined : kind;
 }
 

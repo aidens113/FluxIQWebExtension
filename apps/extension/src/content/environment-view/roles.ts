@@ -122,7 +122,13 @@ export function textKind(element: Element): string | undefined {
 /** Executable `webEnvironment` action names offered on `element` (never includes shown-only `"read"`). */
 export function elementActions(
   element: Element,
-  facts: { readonly control: boolean; readonly list: boolean; readonly pressesField: boolean; readonly hasNextPage?: boolean | undefined }
+  facts: {
+    readonly control: boolean;
+    readonly list: boolean;
+    readonly pressesField: boolean;
+    readonly hasNextPage?: boolean | undefined;
+    readonly nextPageControl?: boolean | undefined;
+  }
 ): string[] {
   const actions = facts.control
     ? controlActions(element)
@@ -134,7 +140,9 @@ export function elementActions(
     actions.push("hover");
   }
   if (facts.list) actions.push("read_list");
-  if (facts.list && facts.hasNextPage) actions.push("next_page");
+  if (((facts.list && facts.hasNextPage) || facts.nextPageControl) && !actions.includes("next_page")) {
+    actions.push("next_page");
+  }
   return actions;
 }
 

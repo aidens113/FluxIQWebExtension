@@ -204,3 +204,34 @@ test("youtube-style heterogeneous #contents with 5 ytd-ad-slot-renderer starting
     stood.restore();
   }
 });
+
+test("youtube-style heterogeneous #contents with modifier classes and a hidden video sibling merges all visible videos instead of falling back to ads", () => {
+  const ads = Array.from({ length: 4 }, (_, index) => el("ytd-ad-slot-renderer", { class: "style-scope ytd-item-section-renderer" }, [
+    el("span", { class: "ad-badge" }, "Sponsored"),
+    el("a", { href: `https://ads.example/${index}` }, `Ad slot ${index}`)
+  ]));
+  const makeVideo = (index: number, modifier: string, hidden = false) => el("ytd-video-renderer", {
+    class: `style-scope ytd-item-section-renderer ${modifier}`,
+    ...(hidden ? { hidden: "" } : {})
+  }, [
+    el("a", { id: "video-title", href: `/watch?v=v-${index}` }, `TypeScript Course ${index}`),
+    el("span", { class: "channel" }, `Author ${index}`),
+    el("span", { class: "views" }, `${index}K views`)
+  ]);
+  const videos = Array.from({ length: 20 }, (_, i) => makeVideo(i + 1, i % 3 === 0 ? "inline-playback" : i % 3 === 1 ? "watched" : "lockup"));
+  const hiddenPlaceholder = makeVideo(99, "template", true);
+  const contents = el("div", { id: "contents" }, [
+    ads[0]!, videos[0]!, videos[1]!, ads[1]!, videos[2]!, videos[3]!, hiddenPlaceholder, ads[2]!,
+    ...videos.slice(4, 15), ads[3]!, ...videos.slice(15)
+  ]);
+  const stood = page(el("body", {}, [el("ytd-section-list-renderer", {}, [contents])]));
+  try {
+    const proposal = inwardListProposal(contents as unknown as Element);
+    assert.ok(proposal);
+    assert.equal(proposal.itemCount, 20);
+    assert.match(proposal.item, /ytd-video-renderer/u);
+    assert.doesNotMatch(proposal.item, /ytd-ad-slot-renderer/u);
+  } finally {
+    stood.restore();
+  }
+});

@@ -460,3 +460,124 @@ test("Bigbox div grid gets role=list and non-volatile structural label disambigu
     }
   });
 });
+
+test("Auction Marketplace view: 26 li cards offer read_list+next_page, next control offers next_page, and aside Filters + card details stay non-lists", () => {
+  const doc = createTestDocument("https://auction.test/sch/i.html?_nkw=Kestrel+35", "Kestrel 35");
+  const rail = doc.el("aside", { class: "css-rail", "aria-label": "Filters" }, [
+    doc.el("section", { class: "css-railSection", "aria-label": "Category" }, [
+      doc.el("p", { class: "css-railHead" }, ["Category"]),
+      doc.el("ul", { class: "css-railList" }, [doc.el("li", {}, ["Cameras"]), doc.el("li", {}, ["Film"])])
+    ]),
+    doc.el("section", { class: "css-railSection", "aria-label": "Condition" }, [
+      doc.el("p", { class: "css-railHead" }, ["Condition"]),
+      doc.el("ul", { class: "css-railList" }, [
+        doc.el("li", {}, [doc.el("a", { role: "checkbox", "aria-checked": "false", href: "?cond=new" }, ["New (5)"])])
+      ])
+    ]),
+    doc.el("section", { class: "css-railSection", "aria-label": "Model" }, [
+      doc.el("div", { class: "css-railHead", "aria-expanded": "false" }, ["Model"]),
+      doc.el("ul", { class: "css-railList", hidden: "" }, [doc.el("li", {}, [doc.el("a", { role: "checkbox", "aria-checked": "false", href: "?m=35" }, ["Kestrel 35"])])])
+    ]),
+    doc.el("section", { class: "css-railSection", "aria-label": "Type" }, [
+      doc.el("div", { class: "css-railHead", "aria-expanded": "false" }, ["Type"]),
+      doc.el("ul", { class: "css-railList", hidden: "" }, [])
+    ]),
+    doc.el("section", { class: "css-railSection", "aria-label": "Price" }, [
+      doc.el("p", { class: "css-railHead" }, ["Price"]),
+      doc.el("form", { class: "css-railPrice" }, [doc.el("input", { type: "text", name: "_udlo" }, []), doc.el("input", { type: "text", name: "_udhi" }, [])])
+    ]),
+    doc.el("section", { class: "css-railSection", "aria-label": "Item location" }, [
+      doc.el("p", { class: "css-railHead" }, ["Item location"]),
+      doc.el("ul", { class: "css-railList" }, [doc.el("li", {}, ["Default"]), doc.el("li", {}, ["UK only"])])
+    ])
+  ]);
+  const cards = Array.from({ length: 26 }, (_, index) => {
+    const lines = [
+      doc.el("div", { class: "css-cardLine" }, [doc.el("span", {}, ["Pre-owned"]), doc.el("span", {}, ["Kestrel"])]),
+      doc.el("div", { class: "css-cardLine" }, [doc.el("span", {}, [`£${70 + index}.00`]), doc.el("span", {}, [""])]),
+      doc.el("div", { class: "css-cardLine" }, [doc.el("span", {}, [`${index + 2} bids`]), doc.el("span", {}, [""])]),
+      doc.el("div", { class: "css-cardLine" }, [doc.el("span", {}, ["1d left"]), doc.el("span", {}, ["(Mon 21 Sep)"])]),
+      doc.el("div", { class: "css-cardLine" }, [doc.el("span", {}, ["+£5.20 postage"]), doc.el("span", {}, [""])]),
+      doc.el("div", { class: "css-cardLine" }, [doc.el("span", {}, [""]), doc.el("span", {}, [`${index + 5} watchers`])])
+    ];
+    if (index === 2) lines.push(doc.el("div", { class: "css-cardLine" }, [doc.el("span", {}, ["Sponsored listing line"])]));
+    return doc.el("li", { class: "css-card" }, [
+      doc.el("div", { class: "css-cardMedia" }, [doc.el("a", { href: `/itm/${index}` }, [doc.el("img", { src: `/i/${index}.svg`, alt: "" }, [])])]),
+      doc.el("div", { class: "css-cardInfo" }, [
+        doc.el("a", { class: "css-cardTitle", href: `/itm/${index}` }, [`Kestrel Camera ${index + 1}`]),
+        doc.el("div", { class: "css-cardSubtitle" }, [`Camera subtitle ${index + 1}`]),
+        ...lines
+      ])
+    ]);
+  });
+  const listEl = doc.el("ul", { class: "css-list", id: "results-list" }, cards);
+  const prevSpan = doc.el("span", { class: "css-pageArrow", "aria-disabled": "true" }, ["‹"]);
+  const page1 = doc.el("a", { class: "css-pageLink", href: "?_nkw=Kestrel+35&_pgn=1", "aria-current": "page" }, ["1"]);
+  const page2 = doc.el("a", { class: "css-pageLink", href: "?_nkw=Kestrel+35&_pgn=2" }, ["2"]);
+  const nextControl = doc.el("a", { class: "css-pageArrow", href: "?_nkw=Kestrel+35&_pgn=2", "aria-label": "Go to next search page" }, ["›"]);
+  const pager = doc.el("nav", { class: "css-pagination", "aria-label": "Results pagination" }, [prevSpan, page1, page2, nextControl]);
+  doc.body.appendChild(doc.el("main", {}, [rail, doc.el("div", { class: "css-content" }, [listEl, pager])]));
+
+  withTestDom(doc, () => {
+    const view = captureEnvironmentView();
+    assertValidView(view);
+    const listNodes = findAll(view.nodes, (n) => (n.actions ?? []).includes("read_list"));
+    assert.equal(listNodes.length, 1, JSON.stringify(listNodes.map((n) => [n.attributes.kind, n.attributes.elementId, n.attributes.label])));
+    assert.equal(listNodes[0]!.attributes.elementId, "results-list");
+    assert.equal(listNodes[0]!.children?.length, 26);
+    assert.ok(listNodes[0]!.actions?.includes("next_page"));
+
+    const nextNode = findAll(view.nodes, (n) => n.attributes.text === "›" || n.attributes.accessibleName === "Go to next search page")[0]!;
+    assert.ok(nextNode, "next control missing");
+    assert.ok(nextNode.actions?.includes("click"));
+    assert.ok(nextNode.actions?.includes("next_page"), JSON.stringify(nextNode.actions));
+  });
+});
+
+test("YouTube [n5ofs] wraps all 20 organic videos across interleaved ads and HN More link offers next_page", () => {
+  const ytDoc = createTestDocument("https://www.youtube.com/results?search_query=TypeScript", "YouTube");
+  const adSlot = (idx: number) => ytDoc.el("ytd-ad-slot-renderer", { class: "style-scope ytd-item-section-renderer" }, [
+    ytDoc.el("span", {}, ["Sponsored"]),
+    ytDoc.el("a", { href: `https://ads.test/${idx}` }, [`Ad ${idx}`])
+  ]);
+  const videoSlot = (idx: number) => ytDoc.el("ytd-video-renderer", { class: "style-scope ytd-item-section-renderer" }, [
+    ytDoc.el("a", { href: `/watch?v=${idx}` }, [`TypeScript Tutorial ${idx}`]),
+    ytDoc.el("span", {}, [`Channel ${idx} · 10K views`])
+  ]);
+  const ytContents = ytDoc.el("div", { id: "contents" }, [
+    adSlot(1), videoSlot(1), videoSlot(2), adSlot(2), videoSlot(3), videoSlot(4), adSlot(3),
+    ...Array.from({ length: 16 }, (_, offset) => videoSlot(offset + 5))
+  ]);
+  ytDoc.body.appendChild(ytDoc.el("main", {}, [ytContents]));
+  withTestDom(ytDoc, () => {
+    const view = captureEnvironmentView();
+    assertValidView(view);
+    const listNode = findAll(view.nodes, (n) => n.attributes.elementId === "contents")[0]!;
+    assert.ok(listNode.actions?.includes("read_list"));
+    const wrappedTitles = findAll(listNode.children ?? [], (n) => n.attributes.kind === "item" && JSON.stringify(n).includes("TypeScript Tutorial"));
+    assert.equal(wrappedTitles.length, 20, "all 20 organic videos (including #1-#4 between ads) must wrap as item nodes");
+  });
+
+  const hnDoc = createTestDocument("https://news.ycombinator.com/", "Hacker News");
+  const hnRows: TestElement[] = [];
+  for (let i = 1; i <= 4; i += 1) {
+    hnRows.push(hnDoc.el("tr", { class: "athing" }, [
+      hnDoc.el("td", {}, [`${i}.`]),
+      hnDoc.el("td", {}, [hnDoc.el("a", { href: `https://story-${i}.example/` }, [`HN Story ${i}`])])
+    ]));
+  }
+  const moreLink = hnDoc.el("a", { class: "morelink", href: "news?p=2", rel: "next" }, ["More"]);
+  hnRows.push(hnDoc.el("tr", {}, [hnDoc.el("td", { colspan: "2" }, [moreLink])]));
+  const tbody = hnDoc.el("tbody", { id: "hn-list" }, hnRows);
+  hnDoc.body.appendChild(hnDoc.el("table", {}, [tbody]));
+  withTestDom(hnDoc, () => {
+    const view = captureEnvironmentView();
+    assertValidView(view);
+    const listNode = findAll(view.nodes, (n) => n.attributes.elementId === "hn-list")[0]!;
+    assert.ok(listNode.actions?.includes("read_list"));
+    assert.ok(listNode.actions?.includes("next_page"));
+    const moreNode = findAll(view.nodes, (n) => n.attributes.text === "More")[0]!;
+    assert.ok(moreNode.actions?.includes("click"));
+    assert.ok(moreNode.actions?.includes("next_page"), JSON.stringify(moreNode.actions));
+  });
+});

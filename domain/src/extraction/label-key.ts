@@ -43,7 +43,7 @@ export function webAutomationExtractionFieldKey(label: string, taken: ReadonlySe
     .replace(COMBINING_MARKS, "")
     .split(OUTSIDE_KEY_CHARACTERS)
     .filter((word) => word.length > 0);
-  let key = compactKeyWords(words);
+  let key = compactKeyWords(words, label.includes(" > "));
   if (!isWebAutomationExtractFieldKey(key)) key = `${key}${RESERVED_KEY_SUFFIX}`;
   if (!taken.has(key)) return key;
   for (let ordinal = 2; ; ordinal += 1) {
@@ -53,19 +53,26 @@ export function webAutomationExtractionFieldKey(label: string, taken: ReadonlySe
   }
 }
 
-const GENERIC_PATH_WRAPPERS = new Set(["div", "span"]);
+const GENERIC_PATH_WRAPPERS = new Set([
+  "div", "span", "h1", "h2", "h3", "h4", "h5", "h6",
+  "section", "article", "main", "header", "head", "body",
+  "row", "col", "content", "contents", "resultrow", "resultcontent",
+  "searchresults", "searchresult", "headerrow", "wrapper", "container",
+  "stack", "box", "prc"
+]);
 
-function compactKeyWords(words: readonly string[]): string {
+function compactKeyWords(words: readonly string[], pathLabel = false): string {
   if (words.length === 0) return FALLBACK_KEY;
-  const full = words.join("_");
+  const trimmed = trimPathWrapperWords(words, pathLabel);
+  const full = trimmed.join("_");
   if (full.length <= MAX_KEY_LENGTH) return full;
-  if (words.length === 1) return full.slice(0, MAX_KEY_LENGTH);
+  if (trimmed.length === 1) return full.slice(0, MAX_KEY_LENGTH);
 
   // Drop inner generic wrapper tags (`div`/`span`) before sacrificing any distinguishing tail segments.
-  const withoutMiddleWrappers = words.filter(
-    (word, index) => index === 0 || index === words.length - 1 || !GENERIC_PATH_WRAPPERS.has(word)
+  const withoutMiddleWrappers = trimmed.filter(
+    (word, index) => index === 0 || index === trimmed.length - 1 || !GENERIC_PATH_WRAPPERS.has(word)
   );
-  const narrowed = withoutMiddleWrappers.length >= 2 ? withoutMiddleWrappers : words;
+  const narrowed = withoutMiddleWrappers.length >= 2 ? withoutMiddleWrappers : trimmed;
   const narrowedJoined = narrowed.join("_");
   if (narrowedJoined.length <= MAX_KEY_LENGTH) return narrowedJoined;
 
@@ -82,4 +89,17 @@ function compactKeyWords(words: readonly string[]): string {
     tailLength += added;
   }
   return tail.join("_");
+}
+
+function trimPathWrapperWords(words: readonly string[], pathLabel: boolean): readonly string[] {
+  if (!pathLabel || words[5] === undefined) return words;
+  let start = 0;
+  while (start + 3 < words.length && GENERIC_PATH_WRAPPERS.has(words[start]!)) {
+    start += 1;
+  }
+  const rest = start === 0 ? words : words.filter((_, index) => index >= start);
+  const compacted = rest.filter(
+    (word, index) => index === 0 || index === rest.length - 1 || (word !== "div" && word !== "span")
+  );
+  return compacted.length >= 2 ? compacted : rest;
 }

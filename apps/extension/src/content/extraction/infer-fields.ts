@@ -133,6 +133,7 @@ import { testIdFor } from "../describe-element";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
 import { cleanClassFieldStep } from "./clean-class-label";
 import { badgeNaming, constantBadgeName } from "./badge-name";
+import { compactPathLabel, wordMarkBadgeLabel } from "./field-label";
 import { composesValue, isComposedPiece } from "./composed-value";
 import { readField } from "./field";
 import { fieldElement } from "./field-element";
@@ -256,42 +257,30 @@ export function inferFields(item: Element, run: readonly Element[], companionOff
   const kept = keptSources(measured);
   const taken = new Set<string>();
   return kept.map(({ source, coverage }) => {
-    const label = describedLabel(source, run);
+    const inferredMark = source.accessibleName === true ? undefined : source.mark ?? wordMark(source, marks);
+    const label = describedLabel(source, run, inferredMark);
     const key = webAutomationExtractionFieldKey(label, taken);
     taken.add(key);
     // A badge is a mark only under a name every item gives it; one named per item is that item's data (`badge-name.ts`).
-    const mark = source.accessibleName === true ? (label === source.label ? undefined : "badge" as const) : source.mark ?? wordMark(source, marks);
+    const mark = source.accessibleName === true ? (label === source.label ? undefined : "badge" as const) : inferredMark;
     return { key, label, spec: proposedFieldSpec({ ...source, mark }, coverage), coverage };
   });
 }
 
-/**
- * `"badge"` for a plain text column whose element is a label some items carry
- * in the same words (`item-mark/word-mark.ts`). Its label stays its path: a
- * label written by the page, such as "Price:", would otherwise become a key
- * that names what it only stands beside, and the model sees its words as the
- * column's sample.
- */
+/** `"badge"` for a plain text column carrying the same chrome words across some items (`item-mark/word-mark.ts`). */
 function wordMark(source: FieldSource, marks: WordMarks): "badge" | undefined {
   const plain = source.kind === "text" && !source.sensitive && source.lines !== true && source.definition === undefined && source.pressable !== true;
   return plain && source.selector !== undefined && marks(source.selector) ? "badge" : undefined;
 }
 
-/**
- * A path label completed with the shape of what the column reads, when every
- * value it reads in the run has one (`value-shape.ts`): `(number)` or
- * `(currency amount)`.
- *
- * A path through hashed class names tells a model nothing about which column
- * is the price and which the quantity, and the model is shown the label and
- * nothing else of a column (D3). The shape is one of two fixed words, not a
- * value, and the values it is read from are dropped here. A label the page's
- * author wrote, a test id, already says what it is and is left as written. A
- * sensitive column is never read, so it never has a shape.
- */
-function describedLabel(source: FieldSource, run: readonly Element[]): string {
+/** Resolves a field's display label: constant badge chrome, value-shape suffix `(number)` / `(currency amount)`, or path label. */
+function describedLabel(source: FieldSource, run: readonly Element[], mark?: WebAutomationExtractionProposalFieldSpec["mark"]): string {
   if (source.accessibleName === true) return badgeLabel(source, run);
   if (source.kind !== "text" || source.pathLabel !== true || source.sensitive) return source.label;
+  if (mark === "badge" && source.selector !== undefined) {
+    const namedBadge = wordMarkBadgeLabel(constantBadgeName(run, source.selector, undefined), source.label);
+    if (namedBadge !== undefined) return namedBadge;
+  }
   const reader = { kind: "text" as const, ...(source.selector === undefined ? {} : { selector: source.selector }),
     ...(source.definition === undefined ? {} : { definition: { term: source.definition.term, part: source.definition.part } }), required: false };
   const samples = run.slice(0, MAX_SHAPE_SAMPLES).map((item) => readField(item, source.label, reader) ?? "");
@@ -657,7 +646,7 @@ function pathWithinItem(item: Element, element: Element): FieldName | undefined 
     labelSteps.unshift(step.label);
   }
   if (selectorSteps.length === 0) return undefined;
-  return { selector: `:scope > ${selectorSteps.join(" > ")}`, label: labelSteps.join(" > ") };
+  return { selector: `:scope > ${selectorSteps.join(" > ")}`, label: compactPathLabel(labelSteps) };
 }
 
 /**

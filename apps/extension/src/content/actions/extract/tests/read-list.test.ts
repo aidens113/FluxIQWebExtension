@@ -439,3 +439,95 @@ test("extractListAction validation failure does not emit misleading 'List extrac
   } as unknown as BrowserActionCommand, customDeps, 1);
   assert.notEqual(recordedMessage, "List extracted.");
 });
+
+test("web-automation.read_list on Auction Marketplace card markup extracts all 26 li cards instead of Card #1's 6 inner div.css-cardLine rows", async (t) => {
+  const auctionCard = (index: number, sponsored: boolean) => {
+    const href = `/scenarios/auction-marketplace/itm/${1000 + index}`;
+    const cardLines = [
+      strictEl("div", { class: "css-cardLine" }, [strictEl("span", {}, "Pre-owned"), strictEl("span", {}, "Kestrel")]),
+      strictEl("div", { class: "css-cardLine" }, [strictEl("span", {}, `£${70 + index}.00`), strictEl("span", {}, "")]),
+      strictEl("div", { class: "css-cardLine" }, [strictEl("span", {}, `${index + 2} bids`), strictEl("span", {}, "")]),
+      strictEl("div", { class: "css-cardLine" }, [strictEl("span", {}, "1d 4h left"), strictEl("span", {}, "(Tue 22 Sep, 14:00)")]),
+      strictEl("div", { class: "css-cardLine" }, [strictEl("span", {}, "+£5.20 postage"), strictEl("span", {}, "")]),
+      strictEl("div", { class: "css-cardLine" }, [strictEl("span", {}, ""), strictEl("span", {}, `${10 + index} watchers`)])
+    ];
+    if (sponsored) {
+      cardLines.push(strictEl("div", { class: "css-cardLine" }, [
+        strictEl("span", { class: "css-adLabel" }, [..."Sponsored"].flatMap((ch, idx) => [
+          strictEl("span", {}, ch),
+          strictEl("span", { class: "css-adGhost" }, String.fromCharCode(65 + idx))
+        ]))
+      ]));
+    }
+    return strictEl("li", { class: "css-card", id: `card-${index + 1}` }, [
+      strictEl("div", { class: "css-cardMedia" }, [
+        strictEl("a", { href, tabindex: "-1" }, [strictEl("img", { class: "css-cardImage", src: `/img/${index + 1}.svg`, alt: "" })]),
+        strictEl("hl-watch", { class: "css-heart" }, [])
+      ]),
+      strictEl("div", { class: "css-cardInfo" }, [
+        strictEl("a", { class: "css-cardTitle", href }, [
+          strictEl("div", { role: "heading", "aria-level": "3" }, [strictEl("span", {}, `Kestrel 35 Camera ${index + 1}`)])
+        ]),
+        strictEl("div", { class: "css-cardSubtitle" }, `Vintage rangefinder camera #${index + 1}`),
+        ...cardLines
+      ])
+    ]);
+  };
+  const cards = Array.from({ length: 26 }, (_, index) => auctionCard(index, index === 2 || index === 9));
+  const listEl = strictEl("ul", { class: "css-list", id: "results-list" }, cards);
+  const stood = strictPage(strictEl("body", {}, [strictEl("main", {}, [listEl])]));
+  t.after(() => stood.restore());
+  const listRef = mintElementRef(listEl as unknown as Element, 0);
+  const extractedRows: Array<Record<string, unknown>> = [];
+  const { deps } = strictExtractionDeps(t, extractedRows);
+  const result = await extractListAction({
+    commandId: "cmd-auction-nk2x4",
+    actionType: "web-automation.read_list",
+    parameters: { list: listRef },
+    frameId: 0
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result.status, "succeeded");
+  assert.equal(extractedRows.length, 26, `expected 26 cards, got ${extractedRows.length}`);
+  assert.ok(Object.values(extractedRows[0]!).includes("Kestrel 35 Camera 1"));
+  assert.ok(Object.values(extractedRows[0]!).includes("£70.00"));
+  assert.ok(Object.values(extractedRows[25]!).includes("Kestrel 35 Camera 26"));
+  assert.ok(Object.values(extractedRows[25]!).includes("£95.00"));
+});
+
+test("web-automation.read_list on YouTube [n5ofs] extracts 20 organic videos even with variant classes and a hidden sibling", async (t) => {
+  const ads = Array.from({ length: 4 }, (_, index) => strictEl("ytd-ad-slot-renderer", { class: "style-scope ytd-item-section-renderer" }, [
+    strictEl("span", { class: "ad-badge" }, "Sponsored"),
+    strictEl("a", { class: "ad-cta", href: `https://ads.example/${index}` }, `Sponsored Tool ${index}`)
+  ]));
+  const videos = Array.from({ length: 20 }, (_, index) => strictEl("ytd-video-renderer", {
+    class: `style-scope ytd-item-section-renderer ${index % 2 === 0 ? "lockup" : "watched"}`
+  }, [
+    strictEl("a", { class: "video-title", href: `/watch?v=ts-${index + 1}` }, `TypeScript Tutorial ${index + 1}`),
+    strictEl("span", { class: "channel" }, `Channel ${index + 1}`),
+    strictEl("span", { class: "views" }, `${index + 10}K views`)
+  ]));
+  const hiddenVideo = strictEl("ytd-video-renderer", { class: "style-scope ytd-item-section-renderer template", hidden: "" }, [
+    strictEl("a", { class: "video-title", href: "/watch?v=hidden" }, "Hidden Template Video")
+  ]);
+  const contents = strictEl("div", { id: "contents" }, [
+    ads[0]!, videos[0]!, videos[1]!, ads[1]!, videos[2]!, videos[3]!, hiddenVideo, ads[2]!,
+    ...videos.slice(4, 15), ads[3]!, ...videos.slice(15)
+  ]);
+  const stood = strictPage(strictEl("body", {}, [contents]));
+  t.after(() => stood.restore());
+  const listRef = mintElementRef(contents as unknown as Element, 0);
+  const extractedRows: Array<Record<string, unknown>> = [];
+  const { deps } = strictExtractionDeps(t, extractedRows);
+  const result = await extractListAction({
+    commandId: "cmd-yt-n5ofs",
+    actionType: "web-automation.read_list",
+    parameters: { list: listRef },
+    frameId: 0
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result.status, "succeeded");
+  assert.equal(extractedRows.length, 20);
+  assert.ok(Object.values(extractedRows[0]!).includes("TypeScript Tutorial 1"));
+  assert.ok(Object.values(extractedRows[19]!).includes("TypeScript Tutorial 20"));
+  assert.equal(JSON.stringify(extractedRows).includes("Sponsored Tool"), false);
+  assert.equal(JSON.stringify(extractedRows).includes("Hidden Template Video"), false);
+});

@@ -31,8 +31,8 @@
 import type { PageChangesResponse } from "../../shared/page-changes-message";
 import { ownedUiHosts } from "../owned-ui";
 
-const WINDOW_EVENTS = ["pagehide", "beforeunload", "pageshow", "popstate", "hashchange", "resize"] as const;
-const DOCUMENT_EVENTS = ["input", "change", "scroll", "focusin", "focusout", "toggle", "load", "error", "transitionend", "animationend"] as const;
+const WINDOW_EVENTS = ["pagehide", "beforeunload", "pageshow", "load", "popstate", "hashchange", "resize"] as const;
+const DOCUMENT_EVENTS = ["input", "change", "scroll", "focusin", "focusout", "toggle", "readystatechange", "DOMContentLoaded", "load", "error", "transitionend", "animationend"] as const;
 
 let changes = 0;
 let observer: MutationObserver | undefined;

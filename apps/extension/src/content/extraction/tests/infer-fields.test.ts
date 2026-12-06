@@ -665,3 +665,54 @@ test("generated CSS-module, Primer, styled-components, and Emotion hashes are st
   assert.notEqual(ratingField.label, priceField.label);
   assert.equal(read(cards[1]!, priceField), "$21.99");
 });
+
+test("Bigbox Sponsored, Best seller, and Rollback word-mark badges get semantic column names while inline Price: keeps its path", () => {
+  const tiles = [
+    { name: "Paper Towels 6 Pack", price: "$8.97", sponsored: false, badge: "Best seller", rollback: false },
+    { name: "Paper Towels 12 Pack", price: "$19.94", sponsored: true, badge: undefined, rollback: true },
+    { name: "Paper Towels 8 Pack", price: "$14.47", sponsored: false, badge: "Best seller", rollback: true },
+    { name: "Unbleached Towels 4 Pack", price: "$7.48", sponsored: true, badge: undefined, rollback: false }
+  ].map((tile) => dom.el("div", { class: "css-1tile" },
+    ...(tile.sponsored ? [dom.el("div", { class: "css-1spon" }, "Sponsored")] : []),
+    ...(tile.badge ? [dom.el("span", { class: "css-1best" }, tile.badge)] : []),
+    ...(tile.rollback ? [dom.el("span", { class: "css-1roll" }, "Rollback")] : []),
+    dom.el("div", { class: "css-1priceRow" },
+      ...(tile.sponsored ? [dom.el("span", { class: "css-1lbl" }, "Price:")] : []),
+      dom.el("span", { class: "css-1val" }, tile.price)),
+    dom.el("a", { class: "css-1link", href: `/ip/${tile.name.length}` }, dom.el("span", {}, tile.name))));
+  const fields = inferFields(tiles[0]!, tiles);
+  const byKey = new Map(fields.map((field) => [field.key, field]));
+  assert.equal(byKey.get("sponsored")?.label, "Sponsored");
+  assert.equal(byKey.get("sponsored")?.spec.mark, "badge");
+  assert.equal(byKey.get("best_seller")?.label, "Best seller");
+  assert.equal(byKey.get("best_seller")?.spec.mark, "badge");
+  assert.equal(byKey.get("rollback")?.label, "Rollback");
+  assert.equal(byKey.get("rollback")?.spec.mark, "badge");
+  assert.equal(byKey.has("div_1"), false);
+  assert.equal(byKey.has("span_1"), false);
+  assert.equal(byKey.has("price:"), false);
+  assert.equal(byKey.has("price"), false);
+});
+
+test("GitHub deep wrapper paths collapse outer structural prefixes and strip hyphenated Primer hashes", () => {
+  const repos = [1, 2, 3].map((index) => dom.el("div", { class: "resultRow" },
+    dom.el("div", { class: "resultContent" },
+      dom.el("h3", { class: "header" },
+        dom.el("div", { class: "headerRow" },
+          dom.el("div", { class: "search-title title" },
+            dom.el("a", { class: "prc-Link-Link-9n-Xk", href: `/org/repo-${index}` }, `org/repo-${index}`)))),
+      dom.el("div", { class: "Box" },
+        dom.el("div", { class: "description" }, `Repository description ${index}`)),
+      dom.el("ul", { class: "footer" },
+        dom.el("li", {}, dom.el("span", {}, "TypeScript")),
+        dom.el("li", {}, dom.el("a", { class: "Link stargazersLink", href: `/org/repo-${index}/stargazers` }, dom.el("span", {}, `${index * 120}`)))))));
+  const fields = inferFields(repos[0]!, repos);
+  const title = fields.find((field) => field.spec.kind === "text" && read(repos[0]!, field) === "org/repo-1")!;
+  const stars = fields.find((field) => field.spec.kind === "text" && read(repos[0]!, field) === "120")!;
+  assert.ok(title && stars, JSON.stringify(fields.map((field) => [field.key, field.label])));
+  assert.doesNotMatch(title.key, /resultrow|resultcontent|headerrow|9n-Xk/iu);
+  assert.doesNotMatch(stars.key, /resultrow|resultcontent/iu);
+  assert.ok(title.key.length <= 45, `title key too long: ${title.key} (${title.key.length})`);
+  assert.ok(stars.key.length <= 45, `stars key too long: ${stars.key} (${stars.key.length})`);
+  assert.equal(new Set(fields.map((field) => field.key)).size, fields.length);
+});

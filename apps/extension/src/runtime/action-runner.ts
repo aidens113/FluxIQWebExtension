@@ -190,7 +190,8 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
   }
 
   // Ready at once while the last look's document stands and nothing has navigated the tab since (task speed S3).
-  if (!await readyFromSnapshot(tabId)) await reportedWait(request.progress, "page_loading", "loading", () => waitForTabReady(tabId));
+  // Wait actions (`wait_for_text`, `wait_for_selector`) intentionally inspect loading/rendering pages and must not stall on `waitForTabReady`.
+  if (!isWaitAction(action.actionType) && !await readyFromSnapshot(tabId)) await reportedWait(request.progress, "page_loading", "loading", () => waitForTabReady(tabId));
   await request.attachTabForRecording(tabId);
   const addressed = frameId !== undefined || frameUrlPathForAction(action) !== undefined;
   // A whole-tab look a build or a Flow takes (`checkWaitMs`, `domain/src/actions/check-wait.ts`)
@@ -242,7 +243,7 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
   const answered = taken !== undefined && !looked.reused ? taken : withTarget(looked.result, tabId, TOP_FRAME_ID);
   // The wait is this look's alone, so it goes on the result after the look is kept, never into it.
   const run = lookCheck?.kind === "check_cleared" && answered.result.status === "succeeded" ? { ...answered, result: { ...answered.result, checkWait: lookCheck.checkWait } } : answered;
-  if (action.actionType === "web.dom.capture_snapshot" && run.result.status === "succeeded") {
+  if (action.actionType === "web.dom.capture_snapshot" && run.result.status === "succeeded" && isSettledSnapshot(run.result)) {
     await noteSnapshotReadiness(tabId, run.result.snapshot?.url ?? await readTabUrl(tabId));
   }
   return run;
@@ -674,6 +675,23 @@ function unreachableFrameFailure(
     validation: { status: "failed", expected, actual },
     failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_FOUND, { expected, actual })
   });
+}
+
+function isWaitAction(actionType: string): boolean {
+  return actionType === "web.dom.wait_for_text"
+    || actionType === "web-automation.wait_for_text"
+    || actionType === "web.dom.wait_for_selector";
+}
+
+function isSettledSnapshot(result: BrowserActionResult): boolean {
+  if (result.view?.settled === false) return false;
+  const loading = result.snapshot?.evidence?.loading;
+  if (!loading) return true;
+  return !loading.busy
+    && !loading.pendingNavigation
+    && (loading.documentState === undefined || loading.documentState === "complete")
+    && loading.busyRegions.length === 0
+    && loading.indicators.length === 0;
 }
 
 /** The actions that only observe or wait, which an unsupported page does not block. */

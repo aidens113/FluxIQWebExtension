@@ -74,7 +74,8 @@ export function installChromeStub(
   refusals: string[] = [],
   landing?: { status: number; url: string },
   challenges: unknown[] = [{ challenge: null }],
-  executeActionReply?: BrowserActionResult
+  executeActionReply?: BrowserActionResult,
+  tabStatus: "complete" | "loading" = "complete"
 ): ChromeCalls {
   // Every stub is a page of its own: no look kept from another test's stands on it.
   keptLooks.forget(undefined);
@@ -91,7 +92,7 @@ export function installChromeStub(
   const stub = {
     runtime,
     tabs: {
-      get: (tabId: number) => Promise.resolve({ id: tabId, status: "complete" }),
+      get: (tabId: number) => Promise.resolve({ id: tabId, status: tabStatus }),
       onUpdated: { addListener: () => void calls.timeline.push("wait"), removeListener: () => undefined },
       sendMessage: (tabId: number, message: unknown, third?: unknown, fourth?: unknown) => {
         const options = typeof third === "object" && third !== null ? third as { frameId?: number } : undefined;

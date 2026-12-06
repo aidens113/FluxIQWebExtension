@@ -249,6 +249,7 @@ export function actionsForDescriptor(desc: DomElementDescriptor): string[] {
     if (popup !== undefined && popup.toLowerCase() !== "false" && actions.length > 0) actions.push("hover");
   }
   if (desc.listWayOn !== undefined) actions.push("read_list");
+  if (desc.listWayOn === "next_page" || desc.listWayOn === "load_more") actions.push("next_page");
   return actions;
 }
 
