@@ -45,6 +45,7 @@ test("trace.viewMove and trace.changedNothing classify moves and skipped state c
   const changedNothing = webEnvironment.trace!.changedNothing!;
 
   assert.equal(viewMove({ action: "navigate", params: { url: "https://example.test" }, nodes: {} }), "absolute");
+  assert.equal(viewMove({ action: "back", params: {}, nodes: {} }), "relative");
   assert.equal(viewMove({ action: "scroll", params: { direction: "down" }, nodes: {} }), "relative");
   assert.equal(viewMove({ action: "tab", params: { operation: "switch" }, nodes: {} }), "relative");
   assert.equal(viewMove({ action: "next_page", params: { list: "n1" }, nodes: {} }), "relative");

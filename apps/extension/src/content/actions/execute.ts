@@ -267,7 +267,10 @@ function promoteQuietPaintedView(view: EnvironmentView): EnvironmentView {
   if (view.settled !== false || view.nodes.length === 0) return view;
   const loading = view.context?.loading?.trim();
   if (loading !== undefined && loading !== "" && !PASSIVE_LOADING.test(loading)) return view;
-  if (typeof document !== "undefined" && loadingEvidence().busy) return view;
+  if (typeof document !== "undefined") {
+    const liveLoading = loadingEvidence();
+    if (liveLoading.busyRegions.length > 0 || liveLoading.indicators.length > 0) return view;
+  }
   if (!view.context || !("loading" in view.context)) return { ...view, settled: true };
   const { loading: _loading, ...restContext } = view.context;
   return {

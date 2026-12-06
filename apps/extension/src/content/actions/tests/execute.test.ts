@@ -601,6 +601,95 @@ test("web-automation actions promote quiet painted DOM views with passive loadin
   assert.equal((result as { view?: { context?: { loading?: string } } }).view?.context?.loading, undefined);
 });
 
+test("promoteQuietPaintedView promotes quiet interactive DOM views even while document.readyState is loading/interactive, and refuses when aria-busy or spinner is active", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevDoc = scope.document;
+  const prevComputedStyle = scope.getComputedStyle;
+  const prevCss = scope.CSS;
+  let busyAttr: string | undefined;
+  const paintedMain = {
+    nodeType: 1,
+    tagName: "MAIN",
+    id: "main",
+    textContent: "Apollo 11",
+    children: [],
+    parentNode: null,
+    parentElement: null,
+    matches: (selector: string) => selector === "[aria-busy='true']" && busyAttr === "true",
+    getAttribute: (name: string) => (name === "aria-busy" ? busyAttr ?? null : null),
+    hasAttribute: (name: string) => name === "aria-busy" && busyAttr !== undefined,
+    getBoundingClientRect: () => ({ width: 800, height: 600, top: 0, left: 0, bottom: 600, right: 800 }),
+    querySelectorAll: () => []
+  };
+  scope.CSS = { escape: (value: string) => value };
+  scope.getComputedStyle = () => ({ display: "block", visibility: "visible", opacity: "1", overflow: "visible", clipPath: "none" });
+  scope.document = {
+    readyState: "loading",
+    querySelectorAll: (selector: string) => {
+      if (selector === "*") return [paintedMain];
+      return busyAttr === "true" && selector.includes("aria-busy") ? [paintedMain] : [];
+    },
+    body: {
+      children: [paintedMain],
+      textContent: "Apollo 11"
+    }
+  };
+  t.after(() => {
+    if (prevDoc === undefined) delete scope.document;
+    else scope.document = prevDoc;
+    if (prevComputedStyle === undefined) delete scope.getComputedStyle;
+    else scope.getComputedStyle = prevComputedStyle;
+    if (prevCss === undefined) delete scope.CSS;
+    else scope.CSS = prevCss;
+  });
+
+  const passiveView = {
+    settled: false,
+    context: { url: "https://en.wikipedia.org/wiki/Apollo_11", loading: "loading" },
+    nodes: [{ ref: "0:h1", attributes: { kind: "heading", text: "Apollo 11" } }]
+  } as unknown as ReturnType<NonNullable<ContentActionDependencies["captureView"]>>;
+
+  const promotedResult = await settledOnMockClock(t, executeContentAction(
+    { commandId: "cmd-env-live-quiet", actionType: "web-automation.wait_for_text", parameters: { text: "Apollo 11" }, timeoutMs: 400 } as unknown as BrowserActionCommand,
+    dependencies({
+      captureView: () => passiveView,
+      waitForCondition: async (request) => ({ ok: true, condition: request.condition, actual: "Apollo 11", waitedMs: 0 }),
+      captureSnapshot: () => ({}) as ReturnType<ContentActionDependencies["captureSnapshot"]>,
+      success: (action, startedAt, message, validation) => ({
+        commandId: action.commandId,
+        actionType: action.actionType,
+        status: "succeeded",
+        message,
+        validation,
+        startedAt,
+        finishedAt: startedAt + 1
+      })
+    })
+  ));
+  assert.equal((promotedResult as { view?: { settled?: boolean } }).view?.settled, true);
+
+  busyAttr = "true";
+  const busyResult = await settledOnMockClock(t, executeContentAction(
+    { commandId: "cmd-env-live-busy", actionType: "web-automation.wait_for_text", parameters: { text: "Apollo 11" }, timeoutMs: 400 } as unknown as BrowserActionCommand,
+    dependencies({
+      captureView: () => passiveView,
+      waitForCondition: async (request) => ({ ok: true, condition: request.condition, actual: "Apollo 11", waitedMs: 0 }),
+      captureSnapshot: () => ({}) as ReturnType<ContentActionDependencies["captureSnapshot"]>,
+      success: (action, startedAt, message, validation) => ({
+        commandId: action.commandId,
+        actionType: action.actionType,
+        status: "succeeded",
+        message,
+        validation,
+        startedAt,
+        finishedAt: startedAt + 1
+      })
+    })
+  ));
+  assert.equal((busyResult as { view?: { settled?: boolean } }).view?.settled, false);
+});
+
 test("watchActionTransition awaits askPageQuiet for same-document SPA moves and returns settled: false when leaving", async (t) => {
   const scope = globalThis as unknown as Record<string, unknown>;
   const prevDoc = scope.document;

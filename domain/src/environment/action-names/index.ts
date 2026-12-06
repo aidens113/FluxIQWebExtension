@@ -21,6 +21,7 @@ export const WEB_ENVIRONMENT_ACTION_NAMES = [
   "read_list",
   "next_page",
   "navigate",
+  "back",
   "tab",
   "dialog",
   "download",

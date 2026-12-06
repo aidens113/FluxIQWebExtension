@@ -6,3 +6,4 @@ export { mintElementRef, parseEnvironmentRef, resolveEnvironmentRef } from "./re
 export type { ParsedEnvironmentRef } from "./refs";
 export { buildEnvironmentViewFromSnapshot } from "./snapshot-view";
 export type { BuildEnvironmentViewFromSnapshotOptions } from "./snapshot-view";
+export { scanDocumentLayers } from "./layers";

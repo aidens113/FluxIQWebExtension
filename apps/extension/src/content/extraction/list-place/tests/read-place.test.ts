@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { grewByAppending, readPlace } from "../index";
+import { activeFilterPlaceValue, grewByAppending, readPlace } from "../index";
 import { asElements, el, page, PageElement } from "../../tests/selector-page";
 
 // The made-up page has no `:disabled`, which the pager reading asks of a following control; none of these controls is disabled.
@@ -167,4 +167,40 @@ test("Hacker News Page 1 without a query parameter infers page=1 when its next l
   // An omitted ?p= whose next link skips straight to ?p=3 or goes cross-origin is not assumed page=1.
   assert.equal(hnReadPlace("https://news.ycombinator.com/", "news?p=3"), undefined);
   assert.equal(hnReadPlace("https://news.ycombinator.com/", "https://other.example/news?p=2"), undefined);
+});
+
+test("activeFilterPlaceValue reads visible [role=tab][aria-selected=true] and [aria-pressed=true] outside list items and ignores menu/row toggles", () => {
+  const rows = [
+    el("li", { class: "showing" }, ["Showing 1", el("button", { "aria-pressed": "true" }, "Favorite")]),
+    el("li", { class: "showing" }, "Showing 2")
+  ];
+  const list = el("ul", { class: "showings" }, rows);
+  const body = el("body", {}, [
+    el("div", { role: "tablist" }, [
+      el("button", { role: "tab", "aria-selected": "true" }, "Hollins Cross"),
+      el("button", { role: "tab", "aria-selected": "false" }, "Eastmoor")
+    ]),
+    el("button", { "aria-pressed": "true" }, "Engineering"),
+    el("button", { "aria-pressed": "true", "aria-haspopup": "menu" }, "Navigation Menu"),
+    el("button", { role: "tab", "aria-selected": "true", hidden: "" }, "Hidden Tab"),
+    el("main", {}, [list])
+  ]);
+  const stood = page(body);
+  try {
+    assert.equal(activeFilterPlaceValue(asElements(rows)), "Hollins_Cross.Engineering");
+  } finally {
+    stood.restore();
+  }
+
+  const longBody = el("body", {}, [
+    el("button", { role: "tab", "aria-selected": "true" }, `Übersicht_${"filter_".repeat(25)}all`),
+    el("main", {}, [list])
+  ]);
+  const longStood = page(longBody);
+  try {
+    const longValue = activeFilterPlaceValue(asElements(rows));
+    assert.match(longValue ?? "", /^t~[0-9a-f]{32}$/u);
+  } finally {
+    longStood.restore();
+  }
 });

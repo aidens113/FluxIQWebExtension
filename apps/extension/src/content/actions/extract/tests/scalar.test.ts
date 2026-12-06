@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { environmentDataResultSchema } from "@fluxiq/contracts/environment-nodes";
+import { WEB_AUTOMATION_FAILURE_CODES, webAutomationFailureRecord } from "@fluxiq-web-extension/domain/client";
 import { extractAction } from "../scalar";
 import { actionReadCapture } from "./read-capture";
 import type { ActionResultEvidence, ExtractedElementValue, ResolvedTarget } from "../../../action-runtime";
@@ -130,4 +131,116 @@ test("web-automation.read works without readCapture, returning inline Environmen
   assert.deepEqual(parsed.data.columns, [{ key: "value" }]);
   assert.deepEqual(parsed.data.rows, [{ value: "Stock: 12" }]);
   assert.deepEqual(parsed.data.coverage, { complete: true });
+});
+
+test("web-automation.read with fields extracts multi-column row with stable sorted listKey, encoded URL place, and fallback support", async (t) => {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevLocation = scope.location;
+  scope.location = { href: "https://arxiv.org/abs/2501.00001" };
+  t.after(() => {
+    if (prevLocation === undefined) delete scope.location;
+    else scope.location = prevLocation;
+  });
+
+  const resolvedTargets = new Map<string, Element>([
+    ["0:h1", { tagName: "H1", id: "title" } as unknown as Element],
+    ["0:authors", { tagName: "DIV", id: "authors" } as unknown as Element]
+  ]);
+  const calls: Array<{ builder: string; evidence: ActionResultEvidence | undefined }> = [];
+  const deps = {
+    resolveTarget: (action: BrowserActionCommand): ResolvedTarget => {
+      const ref = action.target?.ref ?? "";
+      const found = resolvedTargets.get(ref);
+      if (!found) {
+        const err = new Error("missing target");
+        err.name = "TargetResolutionError";
+        throw err;
+      }
+      return { element: found, resolution: { strategy: "ref" as ResolvedTarget["resolution"]["strategy"], candidateCount: 1 } };
+    },
+    describeElement: (el: Element) => ({ selector: `#${(el as { id?: string }).id ?? "x"}` } as DomElementDescriptor),
+    extractElement: (el: Element): ExtractedElementValue => {
+      const id = (el as { id?: string }).id;
+      if (id === "title") return { ok: true, value: "Paper Title One" };
+      if (id === "authors") return { ok: true, value: "Ada Lovelace" };
+      return { ok: true, value: "" };
+    },
+    success: (action: BrowserActionCommand, startedAt: number, _msg: string, validation: BrowserActionValidation, evidence: ActionResultEvidence | undefined) => {
+      calls.push({ builder: "success", evidence });
+      return { commandId: action.commandId, actionType: action.actionType, status: "succeeded", validation, startedAt, finishedAt: startedAt + 1 };
+    }
+  } as unknown as ContentActionDependencies;
+
+  // Test fallback when target ref is missing on one page (must still resolve via fallback, not throw TargetResolutionError)
+  const { TargetResolutionError } = await import("../../../action-runtime");
+  (deps as { resolveTarget: (action: BrowserActionCommand) => ResolvedTarget }).resolveTarget = (action: BrowserActionCommand) => {
+    const ref = action.target?.ref ?? "";
+    const found = resolvedTargets.get(ref);
+    if (!found) {
+      throw new TargetResolutionError(
+        "missing target",
+        webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_FOUND, {
+          expected: "target",
+          actual: "missing"
+        }),
+        { strategy: "ref" as ResolvedTarget["resolution"]["strategy"], candidateCount: 0 }
+      );
+    }
+    return { element: found, resolution: { strategy: "ref" as ResolvedTarget["resolution"]["strategy"], candidateCount: 1 } };
+  };
+
+  const result = await extractAction({
+    commandId: "cmd-env-multi-read",
+    actionType: "web-automation.read",
+    parameters: {
+      fields: [
+        { name: "title", target: "0:h1" },
+        { name: "authors", target: "0:authors" },
+        { name: "license", target: "0:missing", fallback: "CC-BY-4.0" }
+      ]
+    }
+  } as unknown as BrowserActionCommand, deps, 1);
+
+  assert.equal(result.status, "succeeded");
+  const parsed = environmentDataResultSchema.safeParse(calls[0]?.evidence?.data);
+  assert.equal(parsed.success, true, parsed.success ? undefined : JSON.stringify(parsed.error.issues));
+  if (!parsed.success) return;
+  assert.deepEqual(parsed.data.columns, [{ key: "title" }, { key: "authors" }, { key: "license" }]);
+  assert.deepEqual(parsed.data.rows, [{ title: "Paper Title One", authors: "Ada Lovelace", license: "CC-BY-4.0" }]);
+  assert.equal(parsed.data.list?.key, "record:authors,license,title");
+  assert.match(parsed.data.list?.place ?? "", /^url=arxiv\.org_abs_2501\.00001~[0-9a-f]{16}$/u);
+  assert.deepEqual(parsed.data.coverage, { complete: true });
+
+  // Second detail page gets distinct place with same listKey so Core appends into an N-row table.
+  scope.location = { href: "https://arxiv.org/abs/2501.00002" };
+  const result2 = await extractAction({
+    commandId: "cmd-env-multi-read-2",
+    actionType: "web-automation.read",
+    parameters: {
+      fields: {
+        license: { fallback: "MIT" },
+        title: "0:h1",
+        authors: { target: "0:authors" }
+      }
+    }
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result2.status, "succeeded");
+  const parsed2 = environmentDataResultSchema.safeParse(calls[1]?.evidence?.data);
+  assert.equal(parsed2.success, true);
+  if (!parsed2.success) return;
+  assert.equal(parsed2.data.list?.key, "record:authors,license,title");
+  assert.notEqual(parsed2.data.list?.place, parsed.data.list?.place);
+
+  // URLs longer than 128 chars still emit a collision-resistant schema-valid place key without truncation errors.
+  scope.location = { href: `https://arxiv.org/abs/${"long_segment_".repeat(12)}2501` };
+  const result3 = await extractAction({
+    commandId: "cmd-env-multi-read-3",
+    actionType: "web-automation.read",
+    parameters: { fields: [{ name: "title", target: "0:h1" }] }
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result3.status, "succeeded");
+  const parsed3 = environmentDataResultSchema.safeParse(calls[2]?.evidence?.data);
+  assert.equal(parsed3.success, true, parsed3.success ? undefined : JSON.stringify(parsed3.error.issues));
+  if (!parsed3.success) return;
+  assert.match(parsed3.data.list?.place ?? "", /^url=u~[0-9a-f]{32}$/u);
 });

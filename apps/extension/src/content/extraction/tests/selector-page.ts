@@ -58,7 +58,7 @@ export class PageElement {
     return this.children.length;
   }
 
-  getClientRects(): Array<Record<string, number>> {
+  getClientRects(): unknown[] {
     return this.getAttribute("hidden") !== null ? [] : [{ width: 100, height: 20 }];
   }
 

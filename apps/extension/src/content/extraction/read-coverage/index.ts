@@ -9,4 +9,5 @@ export type { ListWayOn } from "./list-way-on";
 export { loaderNoticeOf } from "./loader-notice";
 export { sessionWallOf } from "./session-wall";
 export type { SessionWall } from "./session-wall";
+export { hasOverlayCoveringItems } from "./overlay-covered";
 export { hasUnopenedReplies } from "./unopened-replies";

@@ -22,6 +22,9 @@ function addCandidate(shown: Set<string>, raw: unknown, base: URL, truncatedLink
 
 function collectShownAddressKeys(view: EnvironmentView, base: URL): Set<string> {
   const shown = new Set<string>([normalizeAddressKey(base, { keepRouteFragment: true })]);
+  for (const visited of parseVisitedUrls(view.context?.visited)) {
+    addCandidate(shown, visited, base, true);
+  }
   visitEnvironmentNodes(view, (node) => {
     if (node.hidden) return;
     const secret = new Set(Array.isArray(node.secret) ? node.secret : []);
@@ -29,6 +32,21 @@ function collectShownAddressKeys(view: EnvironmentView, base: URL): Set<string> 
     if (!secret.has("link")) addCandidate(shown, node.attributes.link, base, true);
   });
   return shown;
+}
+
+function parseVisitedUrls(raw: unknown): string[] {
+  if (typeof raw !== "string") return [];
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed.filter((item): item is string => typeof item === "string");
+    } catch {
+      /* best-effort: malformed visited context falls back to whitespace splitting */
+    }
+  }
+  return trimmed.split(/\s+/u).filter(Boolean);
 }
 
 /** Refuses `navigate` unless an http(s) target is shown in `view` or `view.context.url` is absent/blank for start arrival. */

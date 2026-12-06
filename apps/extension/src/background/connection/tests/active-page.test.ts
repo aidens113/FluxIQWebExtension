@@ -395,3 +395,98 @@ test("sendBrowserState suppresses 0-node settled:false stubs, arms noteUnsettled
   await page.noteObservedEnvironmentView(33, settledLateView);
   assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 1);
 });
+
+test("repeated noteUnsettledView preserves active timer and checkSettledView reschedules when skipped on concurrent capture", async (t) => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  let captureCount = 0;
+  let releaseExternal!: () => void;
+  let externalPending = true;
+  const externalPromise = new Promise<void>((resolve) => {
+    releaseExternal = () => {
+      externalPending = false;
+      resolve();
+    };
+  });
+  const settledView: EnvironmentView = {
+    settled: true,
+    context: { url: "https://en.wikipedia.org/wiki/Apollo_11", title: "Apollo 11" },
+    nodes: [{ ref: "0:h1", attributes: { kind: "heading", tag: "h1", text: "Apollo 11" } }]
+  };
+  const page = new ActivePage({
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "recording",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => ({ tabId: 44, url: "https://en.wikipedia.org/wiki/Apollo_11" }),
+    allTabs: async () => [{ tabId: 44, url: "https://en.wikipedia.org/wiki/Apollo_11", status: "loading" }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    isEnvironmentViewCapturePending: (tabId) => tabId === 44 && externalPending,
+    awaitPendingEnvironmentViewCapture: async () => externalPromise,
+    captureEnvironmentView: async () => {
+      captureCount += 1;
+      return settledView;
+    },
+    settledViewPollMs: 15,
+    settledViewQuietMs: 5
+  });
+  t.after(() => page.dispose());
+
+  page.noteUnsettledView(44);
+  await new Promise((r) => setTimeout(r, 8));
+  // Calling noteUnsettledView again before the first poll fires must NOT reset/cancel the active watch timer.
+  page.noteUnsettledView(44);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(captureCount, 0, "poll waits when concurrent external capture is in flight");
+
+  releaseExternal();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(captureCount, 1, "rescheduled poll runs once the concurrent capture finishes");
+  const pushed = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
+  assert.equal(pushed.length, 1);
+});
+
+test("noteObservedEnvironmentView promotes quiet painted onLateView views with passive loading to settled: true", async (t) => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  const page = new ActivePage({
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "recording",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => ({ tabId: 55, url: "https://en.wikipedia.org/wiki/Apollo_11" }),
+    allTabs: async () => [{ tabId: 55, url: "https://en.wikipedia.org/wiki/Apollo_11", status: "loading" }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async () => undefined,
+    settledViewPollMs: 60_000,
+    settledViewQuietMs: 60_000
+  });
+  t.after(() => page.dispose());
+
+  page.noteUnsettledView(55);
+  await page.noteObservedEnvironmentView(55, {
+    settled: false,
+    context: { url: "https://en.wikipedia.org/wiki/Apollo_11", title: "Apollo 11", loading: "interactive" },
+    nodes: [{ ref: "0:h1", attributes: { kind: "heading", tag: "h1", text: "Apollo 11" } }]
+  });
+
+  const pushed = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
+  assert.equal(pushed.length, 1);
+  assert.deepEqual((pushed[0]!.payload.state as Record<string, unknown>).view, {
+    settled: true,
+    context: { url: "https://en.wikipedia.org/wiki/Apollo_11", title: "Apollo 11" },
+    nodes: [{ ref: "0:h1", attributes: { kind: "heading", tag: "h1", text: "Apollo 11" } }]
+  });
+});

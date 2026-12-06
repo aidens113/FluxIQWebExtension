@@ -13,7 +13,7 @@ import {
 } from "./types";
 
 const TARGET_REQUIRED_ACTIONS: ReadonlySet<WebAutomationEnvironmentActionName> = new Set([
-  "click", "hover", "type", "clear", "select", "check", "upload", "read", "download"
+  "click", "hover", "type", "clear", "select", "check", "upload", "download"
 ]);
 
 /**
@@ -112,6 +112,18 @@ function resolveCommandRef(
     }
     return { ok: true, ref: rawList as string, frameId: parsedList.frameId };
   }
+  if (actionName === "read") {
+    const raw = targetRef ?? parameters.target;
+    if (raw !== undefined) {
+      const parsed = parseEnvironmentRef(raw);
+      if (!parsed) return { ok: false, expected: "a valid environment node ref for read", actual: "target ref was malformed" };
+      return { ok: true, ref: raw as string, frameId: parsed.frameId };
+    }
+    if (parameters.fields === undefined) {
+      return { ok: false, expected: "target ref or fields for read", actual: "target ref and fields were both missing" };
+    }
+    return resolveReadFieldsFrame(parameters.fields);
+  }
   if (TARGET_REQUIRED_ACTIONS.has(actionName)) {
     const raw = targetRef ?? parameters.target;
     const parsed = parseEnvironmentRef(raw);
@@ -123,6 +135,42 @@ function resolveCommandRef(
   const parsed = parseEnvironmentRef(optionalRaw);
   if (!parsed) return { ok: false, expected: `a valid environment node ref for ${actionName}`, actual: "target ref was malformed" };
   return { ok: true, ref: optionalRaw as string, frameId: parsed.frameId };
+}
+
+function resolveReadFieldsFrame(fields: unknown): RefResolution {
+  const entries = Array.isArray(fields)
+    ? fields
+    : fields && typeof fields === "object"
+      ? Object.entries(fields).map(([name, spec]) =>
+        typeof spec === "string"
+          ? { name, target: spec }
+          : spec && typeof spec === "object" && !Array.isArray(spec)
+            ? { name, ...(spec as Record<string, unknown>) }
+            : null
+      )
+      : undefined;
+  if (!entries || entries.length === 0) {
+    return { ok: false, expected: "non-empty fields for read", actual: "read fields were empty or malformed" };
+  }
+  let frameId: number | undefined;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      return { ok: false, expected: "valid read field objects", actual: "read field entry was malformed" };
+    }
+    const record = entry as Record<string, unknown>;
+    const name = typeof record.name === "string" ? record.name.trim() : "";
+    if (!name) return { ok: false, expected: "non-empty read field name", actual: "read field name was missing" };
+    if (record.target !== undefined) {
+      const parsed = parseEnvironmentRef(record.target);
+      if (!parsed) {
+        return { ok: false, expected: `a valid environment node ref for read field ${name}`, actual: "field target ref was malformed" };
+      }
+      if (frameId === undefined) frameId = parsed.frameId;
+    } else if (typeof record.fallback !== "string") {
+      return { ok: false, expected: `target or fallback for read field ${name}`, actual: "field had neither target nor fallback" };
+    }
+  }
+  return frameId === undefined ? { ok: true } : { ok: true, frameId };
 }
 
 function readTabRequest(parameters: JsonObject): { ok: true; tab: WebAutomationTabRequest } | { ok: false; expected: string; actual: string } {

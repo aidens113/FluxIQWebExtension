@@ -32,6 +32,7 @@ import type { WebAutomationFactAnswer, WebAutomationFactQuery, WebAutomationFact
 import type { BrowserActionCommand } from "../../shared/protocol";
 import { runFactCheck } from "../fact-check-runner";
 import type { LandedTabAccess } from "../landed-check-wait";
+import { rememberedTabTarget } from "./ref-target-cache";
 
 /** How long the new document is asked, again and again, before its last answer stands. */
 const STATE_READ_MS = 2_500;
@@ -56,7 +57,7 @@ export async function readRequestedState(
   access: LandedTabAccess,
   budgetMs = STATE_READ_MS
 ): Promise<RequestedStateReading> {
-  const asked = requestedStateQuery(action);
+  const asked = requestedStateQuery(action, tabId);
   if ("unaskable" in asked) return { kind: "unknown", actual: asked.unaskable };
   await access.settle(tabId);
   const deadline = Date.now() + budgetMs;
@@ -71,11 +72,11 @@ export async function readRequestedState(
 /** The claim to ask the page, with the words its answer is said in; or why the page cannot be asked. */
 type AskedState = { query: WebAutomationFactQuery; subject: string; state: string; notState: string } | { unaskable: string };
 
-function requestedStateQuery(action: BrowserActionCommand): AskedState {
-  const target = factTarget(action);
+function requestedStateQuery(action: BrowserActionCommand, tabId?: number): AskedState {
+  const target = factTarget(action, tabId);
   if (target === undefined) return { unaskable: "the action names no element the page it landed on can be asked about" };
-  if (action.actionType === "web.dom.check") {
-    const requested = action.checked ?? true;
+  if (action.actionType === "web.dom.check" || action.actionType === "web-automation.check") {
+    const requested = action.checked ?? (typeof action.parameters?.checked === "boolean" ? action.parameters.checked : true);
     return {
       query: { kind: "checked", target, expected: requested },
       subject: "the control is",
@@ -83,8 +84,8 @@ function requestedStateQuery(action: BrowserActionCommand): AskedState {
       notState: requested ? "unchecked" : "checked"
     };
   }
-  if (action.actionType === "web.dom.select") {
-    const named = action.option ?? (action.value !== undefined ? { by: "value" as const, value: action.value } : undefined);
+  if (action.actionType === "web.dom.select" || action.actionType === "web-automation.select") {
+    const named = requestedSelectOption(action);
     if (named === undefined) return { unaskable: "the action names no option" };
     if (named.by === "index") return { unaskable: "the option is named by its position, which the page it landed on cannot be asked about" };
     const expected = named.by === "value" ? named.value : named.label;
@@ -98,14 +99,45 @@ function requestedStateQuery(action: BrowserActionCommand): AskedState {
   return { unaskable: `${action.actionType} sets no state the page it landed on can be asked about` };
 }
 
-/** The recorded element's identity and selector, as the action's own resolver reads them. */
-function factTarget(action: BrowserActionCommand): WebAutomationFactTarget | undefined {
-  const element = describedElement(action.element) ?? describedElement(action.options?.element);
-  if (element === undefined && !action.selector) return undefined;
+function requestedSelectOption(action: BrowserActionCommand): BrowserActionCommand["option"] {
+  if (action.option !== undefined) return action.option;
+  const paramOption = action.parameters?.option;
+  if (typeof paramOption === "string" && paramOption.length > 0) return { by: "label", label: paramOption };
+  if (paramOption && typeof paramOption === "object" && !Array.isArray(paramOption)) {
+    const record = paramOption as Record<string, unknown>;
+    if (record.by === "value" && typeof record.value === "string") return { by: "value", value: record.value };
+    if (record.by === "label" && typeof record.label === "string") return { by: "label", label: record.label };
+    if (record.by === "index" && typeof record.index === "number" && Number.isInteger(record.index)) return { by: "index", index: record.index };
+  }
+  if (action.value !== undefined) return { by: "value", value: action.value };
+  return typeof action.parameters?.value === "string" ? { by: "value", value: action.parameters.value } : undefined;
+}
+
+/** The recorded element's identity, ref and selector, as the action's own resolver reads them. */
+function factTarget(action: BrowserActionCommand, tabId?: number): WebAutomationFactTarget | undefined {
+  const paramTarget = action.parameters?.target;
+  const paramTargetObj = paramTarget && typeof paramTarget === "object" && !Array.isArray(paramTarget)
+    ? paramTarget as Record<string, unknown>
+    : undefined;
+  const ref = nonEmptyString(action.target?.ref) ?? nonEmptyString(paramTarget) ?? nonEmptyString(paramTargetObj?.ref);
+  const remembered = ref !== undefined && tabId !== undefined ? rememberedTabTarget(tabId, ref) : undefined;
+  const selector = nonEmptyString(action.selector) ?? nonEmptyString(paramTargetObj?.selector) ?? remembered?.selector;
+  const element = describedElement(action.element)
+    ?? describedElement(action.options?.element)
+    ?? describedElement(action.parameters?.element)
+    ?? describedElement(paramTargetObj?.element);
+  if (ref === undefined && element === undefined && selector === undefined) return undefined;
   return {
-    ...(action.selector ? { selector: action.selector } : {}),
+    ...(ref !== undefined ? { ref } : {}),
+    ...(selector !== undefined ? { selector } : {}),
     ...(element !== undefined ? { element } : {})
   };
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 /** A wire value that is an element description: an object carrying at least one signal. */

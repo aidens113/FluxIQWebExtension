@@ -72,4 +72,9 @@ test("each query kind is rebuilt, and one that names nothing askable stays an em
   assert.deepEqual(reading?.queries.slice(5), [undefined, undefined, undefined, undefined]);
   assert.equal(webAutomationFactCheckRequestValue({ queries: "all" }), undefined);
   assert.equal(webAutomationFactQueryValue({ kind: "checked", target: { selector: "#a" }, expected: "yes" }), undefined);
+  assert.deepEqual(webAutomationFactQueryValue({ kind: "checked", target: { ref: "e12" }, expected: true }), {
+    kind: "checked",
+    target: { ref: "e12" },
+    expected: true
+  });
 });

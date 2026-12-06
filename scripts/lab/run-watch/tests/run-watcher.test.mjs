@@ -157,3 +157,23 @@ test("replaySteps raises judged_no_unchanged and identical_offline_failure from 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("read_list and failed or non-effective run_node calls do not count as acts and do not mask no_act_after_loop", async () => {
+  const root = await temp();
+  try {
+    const evidence = path.join(root, "run-no-effective-act");
+    const steps = path.join(evidence, "steps");
+    await step(steps, 1, "loop", { meta: { pattern: "cycle" } });
+    await step(steps, 2, "decide");
+    await step(steps, 3, "tool", { toolId: "core.run_node", input: { node: "web-automation.read_list", parameters: { list: "n1" } }, result: { ok: true } });
+    await step(steps, 4, "tool", { toolId: "core.run_node", input: { node: "web-automation.click", parameters: { target: "n2" } }, result: { ok: false, effectApplied: false }, meta: { effectApplied: false } });
+    await step(steps, 5, "tool", { toolId: "core.run_node", input: { node: "web-automation.navigate", parameters: { url: "https://example.test" } }, result: { ok: true, effectApplied: false } });
+    await step(steps, 6, "tool", { toolId: "core.run_node", input: { node: "web-automation.click", parameters: { target: "n3" } }, meta: { effectApplied: false }, result: { ok: true } });
+    await step(steps, 7, "decide");
+    const { alerts, snapshot } = await replaySteps({ stepsDirectory: steps, evidenceDirectory: evidence, thresholds: THRESHOLDS });
+    assert.equal(snapshot.acts, 0);
+    assert.ok(alerts.some((a) => a.pattern === "no_act_after_loop"));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

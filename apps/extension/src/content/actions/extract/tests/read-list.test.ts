@@ -657,3 +657,100 @@ test("web-automation.read_list on Circleway feed preserves full aria-label/datet
   assert.equal(singleCharSpanColumns.length, 0, JSON.stringify(parsed.data.columns));
   assert.ok(parsed.data.columns.some((column) => column.key === "span_spdecoy"), JSON.stringify(parsed.data.columns));
 });
+
+test("web-automation.read_list includes active filter tab in place so same-URL tab switches do not collide on offset=0", async (t) => {
+  const runTab = async (selectedTab: "Hollins Cross" | "Eastmoor", jobs: string[]) => {
+    const cards = jobs.map((title, index) => strictEl("li", { class: "job-card", id: `job-${index}` }, [
+      strictEl("h3", { class: "job-title" }, title),
+      strictEl("span", { class: "job-office" }, selectedTab)
+    ]));
+    const listEl = strictEl("ul", { class: "jobs-list", id: "open-roles" }, cards);
+    const tabs = strictEl("div", { role: "tablist" }, [
+      strictEl("button", { role: "tab", "aria-selected": String(selectedTab === "Hollins Cross") }, "Hollins Cross"),
+      strictEl("button", { role: "tab", "aria-selected": String(selectedTab === "Eastmoor") }, "Eastmoor")
+    ]);
+    const body = strictEl("body", {}, [strictEl("main", {}, [tabs, listEl])]);
+    const stood = strictPage(body);
+    stood.document.URL = "https://company.test/careers";
+    try {
+      const listRef = mintElementRef(listEl as unknown as Element, 0);
+      const { deps, calls } = strictExtractionDeps(t);
+      const result = await extractListAction({
+        commandId: `cmd-tab-${selectedTab}`,
+        actionType: "web-automation.read_list",
+        parameters: { list: listRef },
+        frameId: 0
+      } as unknown as BrowserActionCommand, deps, 1);
+      assert.equal(result.status, "succeeded");
+      const parsed = environmentDataResultSchema.safeParse(calls[0]?.evidence?.data);
+      assert.equal(parsed.success, true);
+      if (!parsed.success) throw new Error("invalid evidence");
+      return parsed.data;
+    } finally {
+      stood.restore();
+    }
+  };
+
+  const tabA = await runTab("Hollins Cross", ["Engineer A", "Engineer B"]);
+  const tabB = await runTab("Eastmoor", ["Designer C", "Analyst D"]);
+  assert.equal(tabA.list?.place, "tab=Hollins_Cross&offset=0");
+  assert.equal(tabB.list?.place, "tab=Eastmoor&offset=0");
+  assert.notEqual(tabA.list?.place, tabB.list?.place);
+  assert.equal(tabA.coverage?.complete, true);
+});
+
+test("web-automation.read_list refuses coverage.complete=true when an overlay covers list items", async (t) => {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevWin = scope.window;
+  const consentBanner = strictEl("div", { role: "dialog", "aria-modal": "true", id: "cookie-consent" }, [
+    strictEl("p", {}, "Accept cookies to continue"),
+    strictEl("button", { id: "accept-cookies" }, "Accept all")
+  ]);
+  const cards = Array.from({ length: 3 }, (_, index) => strictEl("li", { class: "job-card" }, [
+    strictEl("a", { href: `/jobs/${index}`, class: "job-link" }, `Role ${index + 1}`)
+  ]));
+  const listEl = strictEl("ul", { class: "jobs-list" }, cards);
+  const body = strictEl("body", {}, [strictEl("main", {}, [listEl]), consentBanner]);
+  const stood = strictPage(body);
+  t.after(() => stood.restore());
+  for (const elNode of [consentBanner, ...cards, ...cards.map((c) => c.children[0]!)]) {
+    Object.defineProperty(elNode, "getBoundingClientRect", {
+      value: () => ({ left: 40, top: 40, width: 300, height: 80, right: 340, bottom: 120 }),
+      configurable: true
+    });
+  }
+  const origComputedStyle = globalThis.getComputedStyle;
+  (globalThis as unknown as Record<string, unknown>).getComputedStyle = (node: unknown) => ({
+    display: "block",
+    visibility: "visible",
+    opacity: "1",
+    position: node === consentBanner ? "fixed" : "static",
+    overflow: "visible",
+    overflowX: "visible",
+    overflowY: "visible",
+    clipPath: "none",
+    zIndex: node === consentBanner ? "9999" : "auto"
+  });
+  scope.window = { innerWidth: 1280, innerHeight: 800, scrollX: 0, scrollY: 0 };
+  (stood.document as unknown as { elementFromPoint?: (x: number, y: number) => unknown }).elementFromPoint = () => consentBanner;
+  t.after(() => {
+    (globalThis as unknown as Record<string, unknown>).getComputedStyle = origComputedStyle;
+    if (prevWin === undefined) delete scope.window;
+    else scope.window = prevWin;
+  });
+
+  const listRef = mintElementRef(listEl as unknown as Element, 0);
+  const { deps, calls } = strictExtractionDeps(t);
+  const result = await extractListAction({
+    commandId: "cmd-covered-list",
+    actionType: "web-automation.read_list",
+    parameters: { list: listRef },
+    frameId: 0
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result.status, "succeeded");
+  const parsed = environmentDataResultSchema.safeParse(calls[0]?.evidence?.data);
+  assert.equal(parsed.success, true);
+  if (!parsed.success) return;
+  assert.equal(parsed.data.coverage?.complete, false);
+  assert.equal(parsed.data.coverage?.reason, "covered_by_overlay");
+});

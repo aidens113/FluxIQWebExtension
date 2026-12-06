@@ -28,7 +28,7 @@ import {
 } from "@fluxiq-web-extension/domain/client";
 import type { ContentActionDependencies } from "../types";
 import type { AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
-import { paginationBound } from "../../extraction";
+import { activeFilterPlaceValue, paginationBound } from "../../extraction";
 import { parameterRef, resolveActionRef } from "../action-parameters";
 import { environmentAttributeForRead, inferredListPlan, scopedListKey, type InferredListColumn } from "./inferred-list";
 
@@ -575,13 +575,15 @@ function projectDeclaredRows(
 }
 
 function buildCoverage(outcome: Outcome): EnvironmentDataCoverage {
-  const complete = !outcome.truncated && !outcome.timedOut && !outcome.captureFailed && !outcome.pageFault;
+  const complete = !outcome.truncated && !outcome.timedOut && !outcome.captureFailed && !outcome.pageFault && !outcome.coveredByOverlay;
   const more = outcome.truncated || outcome.listContinues !== undefined ? true : undefined;
   const rawReason = outcome.timedOut
     ? "timed_out"
     : outcome.pageFault
       ? "page_fault"
-      : outcome.paginationStop ?? (outcome.truncated ? "truncated" : undefined);
+      : outcome.coveredByOverlay
+        ? "covered_by_overlay"
+        : outcome.paginationStop ?? (outcome.truncated ? "truncated" : undefined);
   const reason = rawReason && COVERAGE_REASON_RE.test(rawReason) ? rawReason : undefined;
   return {
     complete,
@@ -591,10 +593,15 @@ function buildCoverage(outcome: Outcome): EnvironmentDataCoverage {
 }
 
 function buildListDescriptor(listKey: string, outcome: Outcome): EnvironmentDataList {
-  const formattedPlace = outcome.place
+  const activeTab = outcome.activeTab ?? activeFilterPlaceValue();
+  const basePlace = outcome.place
     ? `${outcome.place.kind}=${String(outcome.place.value).replace(/[^A-Za-z0-9_.~-]/gu, "_")}`
     : undefined;
-  const place = formattedPlace && LIST_PLACE_RE.test(formattedPlace) ? formattedPlace : undefined;
+  const candidates: string[] = [];
+  if (activeTab !== undefined && basePlace !== undefined) candidates.push(`tab=${activeTab}&${basePlace}`);
+  else if (activeTab !== undefined) candidates.push(`tab=${activeTab}`);
+  if (basePlace !== undefined) candidates.push(basePlace);
+  const place = candidates.find((candidate) => LIST_PLACE_RE.test(candidate));
   return {
     key: listKey,
     ...(place !== undefined ? { place } : {})

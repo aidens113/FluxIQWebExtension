@@ -33,3 +33,5 @@ export { detectStructure, detectStructureWhenPresent } from "./detect-structure"
 
 // Read feedback uses the same clamped bound as the reader.
 export { paginationBound } from "./pagination";
+export { activeFilterPlaceValue } from "./list-place";
+export { hasOverlayCoveringItems } from "./read-coverage";

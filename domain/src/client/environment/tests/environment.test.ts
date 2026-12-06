@@ -125,3 +125,45 @@ test("createWebAutomationRecordingEvent forwards sanitized environmentNode on ta
   assert.equal(JSON.stringify(event).includes("card-secret"), false);
   assert.deepEqual(event.target, { ref: "0:btn", attributes: { text: "Pay" }, secret: ["value"], actions: ["click"] });
 });
+
+test("webAutomationActionFromGatewayCommand accepts multi-field read and back commands and validates field refs", () => {
+  const multiRead = webAutomationActionFromGatewayCommand({
+    commandId: "cmd-multi-read",
+    actionType: "web-automation.read",
+    parameters: {
+      fields: [
+        { name: "title", target: "0:h1" },
+        { name: "stars", fallback: "0" }
+      ]
+    }
+  });
+  assert.equal("actionType" in multiRead && multiRead.actionType, "web-automation.read");
+  if (!("status" in multiRead)) assert.equal(multiRead.frameId, 0);
+
+  const recordRead = webAutomationActionFromGatewayCommand({
+    commandId: "cmd-rec-read",
+    actionType: "web-automation.read",
+    parameters: {
+      fields: {
+        title: "2:h1",
+        summary: { fallback: "n/a" }
+      }
+    }
+  });
+  assert.equal("actionType" in recordRead && recordRead.actionType, "web-automation.read");
+  if (!("status" in recordRead)) assert.equal(recordRead.frameId, 2);
+
+  const backCmd = webAutomationActionFromGatewayCommand({
+    commandId: "cmd-back",
+    actionType: "web-automation.back",
+    parameters: {}
+  });
+  assert.equal("actionType" in backCmd && backCmd.actionType, "web-automation.back");
+
+  const badFieldRef = webAutomationActionFromGatewayCommand({
+    commandId: "cmd-bad-field",
+    actionType: "web-automation.read",
+    parameters: { fields: [{ name: "title", target: "not-a-ref" }] }
+  });
+  assert.equal("status" in badFieldRef && badFieldRef.status === "rejected", true);
+});

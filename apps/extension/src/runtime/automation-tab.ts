@@ -23,6 +23,7 @@
 import { activateTab, navigateTab, openTab, reloadTab, tabReads } from "../background/tab-gate";
 import { pageWorkSettled, refreshDeclaredSoon, tabNavigationEpochs } from "./navigation-events";
 import { reportedWait, type ActionProgressPort } from "../shared/action-progress";
+import { notifyTabForgotten } from "../shared/tab-forget";
 
 const DEFAULT_AUTOMATION_URL = "about:blank";
 
@@ -150,6 +151,7 @@ export function setAutomationTab(tabId: number): void {
  */
 export function forgetAutomationTab(tabId?: number): void {
   automationTabs = tabId === undefined ? [] : automationTabs.filter((id) => id !== tabId);
+  notifyTabForgotten(tabId);
   void clearSnapshotReadiness();
 }
 
