@@ -42,7 +42,7 @@ export function kindConditions(own: readonly ElementKind[], others: readonly Ele
     if (first.role === undefined) conditions.push(":not([role])");
     else if (PLAIN_ROLE.test(first.role)) conditions.push(`[role="${first.role}"]`);
   }
-  if (others.some((kind) => kind.href !== first.href)) {
+  if (own.every((kind) => kind.href === first.href) && others.some((kind) => kind.href !== first.href)) {
     if (first.href === undefined) conditions.push(":not([href])");
     else if (first.href !== "") conditions.push(`[href^="${first.href.replace(/\\/gu, "\\\\").replace(/"/gu, '\\"')}"]`);
   }

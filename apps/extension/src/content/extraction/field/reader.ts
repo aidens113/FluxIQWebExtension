@@ -70,7 +70,7 @@ import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../../se
 import type { ExtractFieldReader } from "./spec";
 import { flagValue, shownValue } from "../item-mark";
 import { recordControlType } from "../record-control";
-import { tightestStatedValue } from "../value-statement";
+import { tightestStatedValue, pairedRedundantChild } from "../value-statement";
 import { trackingFreeLinkIdentity } from "../link-identity";
 import { assertTextDisclosed } from "../text-disclosure";
 import { definitionAssociations } from "../definition-field";
@@ -135,35 +135,191 @@ function readColumn(item: Element, name: string, header: string, completeness: "
   return readText(cell, source);
 }
 
+function rawReadText(element: Element, source?: WebHierarchySourceWatch): string {
+  const ordinary = () => tightestStatedValue(element) ?? readPlainText(element);
+  return source ? readCaptureSourceText(element, source, ordinary) : ordinary();
+}
+
+function readPlainText(element: Element): string {
+  if (hasAriaHiddenDescendant(element)) return readableWithoutPairedDuplicates(element);
+  return hostsOpenShadowRoot(element) ? drawnText(element) : textOutsideSensitiveControls(element, "readable");
+}
+
 function readText(element: Element, source?: WebHierarchySourceWatch): string {
-  const ordinary = () => tightestStatedValue(element)
-    ?? normalizeText(hostsOpenShadowRoot(element) ? drawnText(element) : textOutsideSensitiveControls(element, "readable"));
-  return source ? normalizeText(readCaptureSourceText(element, source, ordinary)) : ordinary();
+  return normalizeText(rawReadText(element, source));
 }
 
 /**
- * A container's lines, each read on its own and joined in document order. The
- * children are the ones the page draws (`drawnChildren`), so a container that
- * hosts a shadow root reads the lines drawn there.
+ * A container's lines, each read on its own and joined in document order.
+ * Inline phrasing elements flow together as part of the surrounding line so
+ * highlighted terms (`<em>`, `<strong>`, inline `<span>`) are not split across
+ * `" · "` separators; explicit `<br>` breaks and non-inline children start their
+ * own lines. The children are the ones the page draws (`drawnChildren`), so a
+ * container that hosts a shadow root reads the lines drawn there.
  */
 function readLines(element: Element, source?: WebHierarchySourceWatch): string {
+  const view = element.ownerDocument?.defaultView ?? undefined;
   const lines: string[] = [];
+  let inline = "";
+  let spaceBeforeNext = false;
+  const appendInline = (chunk: string, before: boolean, after: boolean): void => {
+    if (!chunk) {
+      if (after && inline !== "") spaceBeforeNext = true;
+      return;
+    }
+    if ((before || spaceBeforeNext) && inline !== "" && !/\s$/u.test(inline) && !/^\s/u.test(chunk)) {
+      inline += " ";
+    }
+    inline += chunk;
+    spaceBeforeNext = after;
+  };
+  const flushInline = (): void => {
+    const normalized = normalizeText(inline);
+    inline = "";
+    spaceBeforeNext = false;
+    if (normalized !== "") lines.push(normalized);
+  };
   for (const child of drawnChildren(element)) {
     if (source?.excluded(child)) continue;
-    let line = "";
-    if (child.nodeType === Node.TEXT_NODE) line = normalizeText(child.nodeValue ?? "");
-    else if (child.nodeType === Node.ELEMENT_NODE) {
-      const inner = child as Element;
-      if (UNDRAWN_TAGS.has(inner.tagName.toUpperCase()) || isWithinSensitiveControl(inner)) continue;
-      line = readText(inner, source);
+    if (child.nodeType === Node.TEXT_NODE) {
+      appendInline(child.nodeValue ?? "", false, false);
+      continue;
     }
-    if (line !== "") lines.push(line);
+    if (child.nodeType !== Node.ELEMENT_NODE) continue;
+    const inner = child as Element;
+    const tag = inner.tagName.toUpperCase();
+    if (UNDRAWN_TAGS.has(tag) || isWithinSensitiveControl(inner)) continue;
+    if (isInlinePhrasing(inner, view)) {
+      const apart = inlineSpacing(inner, view);
+      appendInline(rawReadText(inner, source), apart.before, apart.after);
+      continue;
+    }
+    flushInline();
+    if (tag !== "BR") {
+      const line = readText(inner, source);
+      if (line !== "") lines.push(line);
+    }
   }
+  flushInline();
   return lines.join(WEB_AUTOMATION_EXTRACT_LINE_SEPARATOR);
 }
 
 /** Elements whose text is never drawn, which a shadow root routinely carries -- a component's own stylesheet above all. */
 const UNDRAWN_TAGS: ReadonlySet<string> = new Set(["STYLE", "SCRIPT", "TEMPLATE", "NOSCRIPT"]);
+
+/** Inline phrasing elements that belong to the surrounding text flow unless laid out as their own box or holding line breaks/blocks. */
+const INLINE_PHRASING_TAGS: ReadonlySet<string> = new Set([
+  "A", "ABBR", "B", "BDI", "BDO", "CITE", "CODE", "DATA", "DEL", "DFN",
+  "EM", "I", "INS", "KBD", "LABEL", "MARK", "Q", "RP", "RT", "RUBY",
+  "S", "SAMP", "SMALL", "SPAN", "STRONG", "SUB", "SUP", "TIME", "U", "VAR", "WBR"
+]);
+
+const NO_APART = { before: false, after: false } as const;
+const BOTH_APART = { before: true, after: true } as const;
+const WORD_GAP_RATIO = 0.25;
+const BASE_FONT_PIXELS = 16;
+
+function isInlinePhrasing(element: Element, view: Window | undefined): boolean {
+  const tag = element.tagName.toUpperCase();
+  if (tag === "BR") return false;
+  const style = view && typeof view.getComputedStyle === "function" ? view.getComputedStyle(element) : undefined;
+  const display = style?.display;
+  if (typeof display === "string" && display !== "" && display !== "contents" && display !== "none") {
+    if (!display.startsWith("inline")) return false;
+  } else if (!INLINE_PHRASING_TAGS.has(tag)) {
+    return false;
+  }
+  for (const child of drawnChildren(element)) {
+    if (child.nodeType === Node.ELEMENT_NODE && !isInlinePhrasing(child as Element, view)) return false;
+  }
+  return true;
+}
+
+function elementBreakEdges(element: Element, view: Window | undefined): { before: boolean; after: boolean } {
+  if (element.tagName.toUpperCase() === "BR") return BOTH_APART;
+  if (!view || typeof view.getComputedStyle !== "function") return NO_APART;
+  const style = view.getComputedStyle(element);
+  const display = style?.display;
+  if (typeof display !== "string" || display === "" || display === "contents" || display === "none") return NO_APART;
+  return display.startsWith("inline") ? inlineSpacing(element, view, style) : BOTH_APART;
+}
+
+function inlineSpacing(element: Element, view: Window | undefined, resolved?: CSSStyleDeclaration): { before: boolean; after: boolean } {
+  if (!view || typeof view.getComputedStyle !== "function") return NO_APART;
+  const style = resolved ?? view.getComputedStyle(element);
+  if (!style || typeof style.display !== "string" || !style.display.startsWith("inline")) return NO_APART;
+  const font = pixels(style.fontSize) || BASE_FONT_PIXELS;
+  const gap = (side: "Left" | "Right"): boolean =>
+    pixels(style[`margin${side}`]) + pixels(style[`border${side}Width`]) + pixels(style[`padding${side}`]) >= WORD_GAP_RATIO * font;
+  const left = gap("Left");
+  const right = gap("Right");
+  return style.direction === "rtl" ? { before: right, after: left } : { before: left, after: right };
+}
+
+function pixels(value: string | undefined): number {
+  const parsed = Number.parseFloat(value ?? "");
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function hasAriaHiddenDescendant(element: Element): boolean {
+  const visited = new Set<Node>();
+  const pending: Element[] = [element];
+  for (let current = pending.pop(); current; current = pending.pop()) {
+    if (visited.has(current)) continue;
+    visited.add(current);
+    for (const child of Array.from(current.children)) {
+      if (child.getAttribute("aria-hidden") === "true") return true;
+      pending.push(child);
+    }
+    if (current.shadowRoot) {
+      for (const child of Array.from(current.shadowRoot.children)) {
+        if (child.getAttribute("aria-hidden") === "true") return true;
+        pending.push(child);
+      }
+    }
+  }
+  return false;
+}
+
+/** Readable text in document order while skipping any decorative partner of a paired value statement. */
+function readableWithoutPairedDuplicates(root: Element): string {
+  if (isWithinSensitiveControl(root)) return "";
+  const view = root.ownerDocument?.defaultView ?? undefined;
+  const visited = new Set<Node>();
+  let text = "";
+  let breakBefore = false;
+  const add = (piece: string): void => {
+    if (!piece) return;
+    if (breakBefore && text !== "" && !/\s$/u.test(text) && !/^\s/u.test(piece)) text += " ";
+    breakBefore = false;
+    text += piece;
+  };
+  const walk = (node: Element, isRoot: boolean): void => {
+    if (visited.has(node)) return;
+    visited.add(node);
+    if (!isRoot && (UNDRAWN_TAGS.has(node.tagName.toUpperCase()) || isSensitiveFormControl(node))) return;
+    const apart = isRoot ? NO_APART : elementBreakEdges(node, view);
+    if (apart.before) breakBefore = true;
+    const redundant = pairedRedundantChild(node);
+    const hasChildNodes = Boolean(node.shadowRoot) || (node as { childNodes?: unknown }).childNodes !== undefined;
+    if (hasChildNodes) {
+      for (const child of drawnChildren(node)) {
+        if (child === redundant) continue;
+        if (child.nodeType === Node.TEXT_NODE) add(child.nodeValue ?? "");
+        else if (child.nodeType === Node.ELEMENT_NODE) walk(child as Element, false);
+      }
+    } else if (redundant !== undefined || node.children.length > 0) {
+      for (const child of Array.from(node.children)) {
+        if (child !== redundant) walk(child, false);
+      }
+    } else {
+      add(textOutsideSensitiveControls(node, "readable"));
+    }
+    if (apart.after) breakBefore = true;
+  };
+  walk(root, true);
+  return text;
+}
 
 /** Whether the element, or anything inside it, hosts an open shadow root. A closed root is unreachable and reads as its host's light text. */
 function hostsOpenShadowRoot(element: Element): boolean {

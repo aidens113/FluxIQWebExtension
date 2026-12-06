@@ -147,7 +147,8 @@ import { recordControlType } from "./record-control";
 import { statedAttributes } from "./stated-name";
 import { separateKinds } from "./template-kind";
 import { valueShape } from "./value-shape";
-import { statedMoreTightly } from "./value-statement";
+import { collectCompanionFieldSources } from "./table-stride";
+import { hasPairedValue, statedMoreTightly } from "./value-statement";
 import { definitionAssociations, definitionFieldSources } from "./definition-field";
 
 /**
@@ -226,7 +227,7 @@ const MAX_STEP_CLASSES = 3;
  * The fields the run exposes, keyed and measured, in the order the page offers
  * them. Empty when the item exposes nothing a record could read.
  */
-export function inferFields(item: Element, run: readonly Element[]): WebAutomationExtractionProposalField[] {
+export function inferFields(item: Element, run: readonly Element[], companionOffsets: readonly number[] = []): WebAutomationExtractionProposalField[] {
   // Coverage, after a few places for partial controls and marks, decides which
   // sources survive the bound, not the order the page offers them in: an item's
   // first descendants are its chrome and its value is further down. The kept
@@ -234,7 +235,22 @@ export function inferFields(item: Element, run: readonly Element[]): WebAutomati
   // A state column's selector names its element only while on, so the split by kind, which widens selectors, never sees it (`item-mark/`).
   const marks = wordMarks(run);
   const found = fieldSources(item, run, marks);
-  const sources = [...separateKinds(found.filter((source) => source.mark !== "state"), run, (owner, element) => pathWithinItem(owner, element)?.label), ...found.filter((source) => source.mark === "state")];
+  const sources: FieldSource[] = [
+    ...separateKinds(found.filter((source) => source.mark !== "state"), run, (owner, element) => pathWithinItem(owner, element)?.label),
+    ...found.filter((source) => source.mark === "state"),
+    ...collectCompanionFieldSources(run, companionOffsets, {
+      collect: (first, companions) => fieldSources(first, companions, wordMarks(companions)),
+      rewrite: (discovered, companions) => {
+        const companionMarks = wordMarks(companions);
+        const split = separateKinds(discovered.filter((source) => source.mark !== "state"), companions, (owner, element) => pathWithinItem(owner, element)?.label);
+        const marked = split.map((source) => {
+          const badge = source.mark === undefined ? wordMark(source, companionMarks) : undefined;
+          return badge === undefined ? source : { ...source, mark: badge };
+        });
+        return [...marked, ...discovered.filter((source) => source.mark === "state")];
+      }
+    })
+  ];
   const measured = sources.map((source, position) => ({ source, position, coverage: coverageOf(source, run) }));
   const kept = keptSources(measured);
   const taken = new Set<string>();
@@ -462,7 +478,7 @@ function elementSources(item: Element, peers: readonly Element[], marks: WordMar
       // leaf is never a badge: the two branches cannot both apply.
       const badge = badgeSource(item, element, named, sensitive, peers);
       if (badge !== undefined) sources.push(badge);
-      else if ((isTextLeaf(element) || composesValue(element) || drawsShadowText(item, element, selector, label, sensitive)) && !statedMoreTightly(item, element)) {
+      else if ((isTextLeaf(element) || composesValue(element) || hasPairedValue(element) || drawsShadowText(item, element, selector, label, sensitive)) && !statedMoreTightly(item, element)) {
         const line = positionalLine(item, element, selector, (container) => selectorWithinItem(item, container, peers), containers);
         if (line?.group !== undefined) sources.push({ kind: "text", ...line.group, sensitive: false, lines: true });
         sources.push({ kind: "text", label, selector, sensitive, pathLabel, ...(line === undefined ? {} : { lineOf: line.lineOf }), ...pressableMark(element) });

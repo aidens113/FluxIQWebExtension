@@ -16,24 +16,50 @@
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 
+class PageText {
+  readonly nodeType = 3;
+  parentElement: PageElement | null = null;
+  constructor(public readonly nodeValue: string) {}
+  get textContent(): string {
+    return this.nodeValue;
+  }
+}
+
 /** An element, as much of one as detection, `selectorFor` and the label reader ask for. */
 export class PageElement {
   readonly nodeType = 1;
   readonly namespaceURI = HTML_NAMESPACE;
+  readonly baseURI = "http://page.test/results";
   readonly tagName: string;
   parentElement: PageElement | null = null;
   readonly children: PageElement[] = [];
+  readonly childNodes: Array<PageElement | PageText> = [];
+  readonly shadowRoot: PageElement | null = null;
   private readonly attributes: Map<string, string>;
-  private readonly ownText: string;
 
-  constructor(tag: string, attributes: Record<string, string> = {}, content: string | PageElement[] = []) {
+  constructor(tag: string, attributes: Record<string, string> = {}, content: string | Array<PageElement | string> = []) {
     this.tagName = tag.toUpperCase();
     this.attributes = new Map(Object.entries(attributes));
-    this.ownText = typeof content === "string" ? content : "";
-    for (const child of typeof content === "string" ? [] : content) {
-      child.parentElement = this;
-      this.children.push(child);
+    const items = typeof content === "string" ? (content === "" ? [] : [content]) : content;
+    for (const item of items) {
+      if (typeof item === "string") {
+        const text = new PageText(item);
+        text.parentElement = this;
+        this.childNodes.push(text);
+      } else {
+        item.parentElement = this;
+        this.children.push(item);
+        this.childNodes.push(item);
+      }
     }
+  }
+
+  get childElementCount(): number {
+    return this.children.length;
+  }
+
+  getClientRects(): Array<Record<string, number>> {
+    return this.getAttribute("hidden") !== null ? [] : [{ width: 100, height: 20 }];
   }
 
   get localName(): string {
@@ -59,11 +85,11 @@ export class PageElement {
   }
 
   get textContent(): string {
-    return this.ownText + this.children.map((child) => child.textContent).join("");
+    return this.childNodes.map((child) => child.textContent).join("");
   }
 
   get firstChild(): unknown {
-    return this.children[0] ?? (this.ownText === "" ? null : {});
+    return this.childNodes[0] ?? null;
   }
 
   get isConnected(): boolean {
@@ -94,7 +120,7 @@ export class PageElement {
   }
 
   matches(selector: string): boolean {
-    return parseList(selector).some((complex) => matchesComplex(this, complex, complex.length - 1));
+    return parseList(selector).some((complex) => matchesComplex(this, complex, complex.length - 1, this));
   }
 
   closest(selector: string): PageElement | null {
@@ -104,7 +130,10 @@ export class PageElement {
 
   querySelectorAll(selector: string): PageElement[] {
     const list = parseList(selector);
-    return descendants(this).filter((element) => list.some((complex) => matchesComplex(element, complex, complex.length - 1)));
+    const candidates = selector.includes(":scope +") && this.parentElement
+      ? [...descendants(this.parentElement)]
+      : descendants(this);
+    return candidates.filter((element) => list.some((complex) => matchesComplex(element, complex, complex.length - 1, this)));
   }
 
   querySelector(selector: string): PageElement | null {
@@ -119,7 +148,7 @@ export class PageElement {
 }
 
 /** Builds an element: `el("a", { class: "page" }, "2")`, or with children in place of the text. */
-export const el = (tag: string, attributes: Record<string, string> = {}, content: string | PageElement[] = []): PageElement => new PageElement(tag, attributes, content);
+export const el = (tag: string, attributes: Record<string, string> = {}, content: string | Array<PageElement | string> = []): PageElement => new PageElement(tag, attributes, content);
 
 /** The tree as a list of elements, typed as the modules under test take them. */
 export const asElements = (elements: readonly PageElement[]): Element[] => elements as unknown as Element[];
@@ -130,7 +159,7 @@ let current: Stood | undefined;
 /** Stands `body` up, inside an `html` root, as the document until `restore`. */
 export function page(body: PageElement): { document: Record<string, unknown>; restore(): void } {
   const root = el("html", {}, [body]);
-  const names = ["document", "CSS", "HTMLInputElement", "HTMLElement"] as const;
+  const names = ["document", "CSS", "HTMLInputElement", "HTMLElement", "Node"] as const;
   const global = globalThis as Record<string, unknown>;
   const saved = names.map((name) => global[name]);
   const document: Record<string, unknown> = {
@@ -146,6 +175,7 @@ export function page(body: PageElement): { document: Record<string, unknown>; re
   global.CSS = { escape: (value: string) => value };
   global.HTMLInputElement = class {};
   global.HTMLElement = PageElement;
+  global.Node ??= { ELEMENT_NODE: 1, TEXT_NODE: 3 };
   return {
     document,
     restore: () => {
@@ -156,17 +186,41 @@ export function page(body: PageElement): { document: Record<string, unknown>; re
 }
 
 function descendants(root: PageElement): PageElement[] {
-  return root.children.flatMap((child) => [child, ...descendants(child)]);
+  const result: PageElement[] = [];
+  const stack: PageElement[] = [...root.children].reverse();
+  for (let current = stack.pop(); current; current = stack.pop()) {
+    result.push(current);
+    const children = current.children;
+    for (let index = children.length - 1; index >= 0; index -= 1) {
+      const child = children[index];
+      if (child) stack.push(child);
+    }
+  }
+  return result;
 }
 
 // ## The matcher
 
-type Compound = { tag?: string; id?: string; classes: string[]; attributes: Array<{ name: string; operator: "" | "^" | "has"; value: string }>; nth?: number; root: boolean };
-/** A complex selector, left to right: each compound with the combinator that joins it to the one before (`" "` or `">"`; the first's is ignored). */
-type Complex = Array<{ compound: Compound; combinator: " " | ">" }>;
+type Compound = {
+  tag?: string;
+  id?: string;
+  classes: string[];
+  attributes: Array<{ name: string; operator: "" | "^" | "~" | "has" | "absent"; value: string }>;
+  nth?: number;
+  root: boolean;
+  scope: boolean;
+};
+/** A complex selector, left to right: each compound with the combinator that joins it to the one before (`" "`, `">"`, or `"+"`; the first's is ignored). */
+type Complex = Array<{ compound: Compound; combinator: " " | ">" | "+" }>;
+
+const parsedListCache = new Map<string, Complex[]>();
 
 function parseList(selector: string): Complex[] {
-  return splitTopLevel(selector, ",").map((part) => parseComplex(part.trim()));
+  const cached = parsedListCache.get(selector);
+  if (cached) return cached;
+  const parsed = splitTopLevel(selector, ",").map((part) => parseComplex(part.trim()));
+  parsedListCache.set(selector, parsed);
+  return parsed;
 }
 
 function splitTopLevel(text: string, separator: string): string[] {
@@ -191,12 +245,12 @@ function splitTopLevel(text: string, separator: string): string[] {
 function parseComplex(selector: string): Complex {
   const complex: Complex = [];
   let rest = selector;
-  let combinator: " " | ">" = " ";
+  let combinator: " " | ">" | "+" = " ";
   while (rest.length > 0) {
     const [compound, remaining] = parseCompound(rest, selector);
     complex.push({ compound, combinator });
-    const joint = /^\s*(>)?\s*/u.exec(remaining)!;
-    combinator = joint[1] === ">" ? ">" : " ";
+    const joint = /^\s*([>+])?\s*/u.exec(remaining)!;
+    combinator = joint[1] === ">" ? ">" : joint[1] === "+" ? "+" : " ";
     rest = remaining.slice(joint[0].length);
     if (joint[0].length === 0 && rest.length > 0) throw new Error(`The test page does not read the selector ${JSON.stringify(selector)}.`);
   }
@@ -205,7 +259,7 @@ function parseComplex(selector: string): Complex {
 }
 
 function parseCompound(text: string, whole: string): [Compound, string] {
-  const compound: Compound = { classes: [], attributes: [], root: false };
+  const compound: Compound = { classes: [], attributes: [], root: false, scope: false };
   let rest = text;
   const tag = /^(\*|[a-zA-Z][\w-]*)/u.exec(rest);
   if (tag) {
@@ -214,14 +268,16 @@ function parseCompound(text: string, whole: string): [Compound, string] {
   }
   for (let parsed = true; parsed;) {
     parsed = false;
-    const simple = /^#([\w-]+)|^\.([\w-]+)|^\[([\w-]+)(?:(\^?)="((?:[^"\\]|\\.)*)")?\]|^:nth-of-type\((\d+)\)|^:root/u.exec(rest);
+    const simple = /^#([\w-]+)|^\.([\w-]+)|^\[([\w-]+)(?:([~^]?)="((?:[^"\\]|\\.)*)")?\]|^:not\(\[([\w-]+)\]\)|^:nth-of-type\((\d+)\)|^:root|^:scope/u.exec(rest);
     if (!simple) break;
     parsed = true;
-    const [all, id, className, attribute, operator, value, nth] = simple;
+    const [all, id, className, attribute, operator, value, absentAttr, nth] = simple;
     if (id !== undefined) compound.id = id;
     else if (className !== undefined) compound.classes.push(className);
-    else if (attribute !== undefined) compound.attributes.push({ name: attribute, operator: value === undefined ? "has" : operator === "^" ? "^" : "", value: (value ?? "").replace(/\\(.)/gu, "$1") });
+    else if (attribute !== undefined) compound.attributes.push({ name: attribute, operator: value === undefined ? "has" : operator === "^" ? "^" : operator === "~" ? "~" : "", value: (value ?? "").replace(/\\(.)/gu, "$1") });
+    else if (absentAttr !== undefined) compound.attributes.push({ name: absentAttr, operator: "absent", value: "" });
     else if (nth !== undefined) compound.nth = Number(nth);
+    else if (all === ":scope") compound.scope = true;
     else compound.root = true;
     rest = rest.slice(all.length);
   }
@@ -229,17 +285,23 @@ function parseCompound(text: string, whole: string): [Compound, string] {
   return [compound, rest];
 }
 
-function matchesCompound(element: PageElement, compound: Compound): boolean {
+function matchesCompound(element: PageElement, compound: Compound, scopeRoot?: PageElement): boolean {
   if (compound.tag !== undefined && element.tagName !== compound.tag) return false;
   if (compound.id !== undefined && element.getAttribute("id") !== compound.id) return false;
   if (!compound.classes.every((name) => element.classList.includes(name))) return false;
   for (const { name, operator, value } of compound.attributes) {
     const actual = element.getAttribute(name);
+    if (operator === "absent") {
+      if (actual !== null) return false;
+      continue;
+    }
     if (actual === null) return false;
     if (operator === "" && actual !== value) return false;
     if (operator === "^" && !actual.startsWith(value)) return false;
+    if (operator === "~" && !actual.split(/\s+/u).includes(value)) return false;
   }
   if (compound.root && element !== current?.root) return false;
+  if (compound.scope && element !== scopeRoot) return false;
   if (compound.nth !== undefined) {
     const sameTag = (element.parentElement?.children ?? [element]).filter((sibling) => sibling.tagName === element.tagName);
     if (sameTag.indexOf(element) !== compound.nth - 1) return false;
@@ -248,13 +310,14 @@ function matchesCompound(element: PageElement, compound: Compound): boolean {
 }
 
 /** Whether `element` matches the complex selector's compounds up to `index`, right to left. */
-function matchesComplex(element: PageElement, complex: Complex, index: number): boolean {
+function matchesComplex(element: PageElement, complex: Complex, index: number, scopeRoot?: PageElement): boolean {
   const step = complex[index]!;
-  if (!matchesCompound(element, step.compound)) return false;
+  if (!matchesCompound(element, step.compound, scopeRoot)) return false;
   if (index === 0) return true;
-  if (step.combinator === ">") return element.parentElement !== null && matchesComplex(element.parentElement, complex, index - 1);
+  if (step.combinator === ">") return element.parentElement !== null && matchesComplex(element.parentElement, complex, index - 1, scopeRoot);
+  if (step.combinator === "+") return element.previousElementSibling !== null && matchesComplex(element.previousElementSibling, complex, index - 1, scopeRoot);
   for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
-    if (matchesComplex(ancestor, complex, index - 1)) return true;
+    if (matchesComplex(ancestor, complex, index - 1, scopeRoot)) return true;
   }
   return false;
 }

@@ -71,8 +71,12 @@ export function itemSelectorCandidates(parts: ItemSelectorParts): ItemSelectorCa
   if (sharedId) candidates.push({ selector: attributeSelector(sharedId.attribute, sharedId.value), confidence: 1 });
   const shape = sharedTestIdPrefix(parts.testIds);
   if (shape) candidates.push({ selector: attributeSelector(shape.attribute, shape.value, "^"), confidence: 0.9 });
-  candidates.push({ selector: `${parts.container} > ${tag}${classSuffix(parts.classes)}`, confidence: 0.75 });
-  candidates.push({ selector: `${parts.container} ${tag}${classSuffix(parts.classes)}`, confidence: 0.7 });
+  const classes = [...parts.classes];
+  candidates.push({ selector: `${parts.container} > ${tag}${classSuffix(classes)}`, confidence: 0.75 });
+  candidates.push({ selector: `${parts.container} ${tag}${classSuffix(classes)}`, confidence: 0.7 });
+  if (classes.length === 0) {
+    candidates.push({ selector: `${parts.container} > ${tag}:not([class])`, confidence: 0.65 });
+  }
   const role = parts.role?.trim();
   if (role) candidates.push({ selector: `${parts.container} > [role="${quoted(role)}"]`, confidence: 0.6 });
   return candidates;
@@ -87,14 +91,36 @@ export function itemSelectorCandidates(parts: ItemSelectorParts): ItemSelectorCa
 export function generalizedItemSelector(run: readonly Element[], container: string): ItemSelectorCandidate | undefined {
   const first = run[0];
   if (!first || run.length === 0) return undefined;
+  const shared = sharedClasses(run);
   const parts: ItemSelectorParts = {
     container,
     tagName: first.tagName,
     role: first.getAttribute("role") ?? undefined,
     testIds: run.map(testIdOf),
-    classes: sharedClasses(run)
+    classes: shared
   };
-  return itemSelectorCandidates(parts).find((candidate) => selects(candidate.selector, run));
+  const direct = itemSelectorCandidates(parts).find((candidate) => selects(candidate.selector, run));
+  if (direct !== undefined) return direct;
+  // When shared utility classes crowd out item-specific classes under the class cap,
+  // prefer shared classes absent from non-run siblings in the same container.
+  const distinct = distinctRunClasses(run, shared);
+  if (distinct.length > 0 && distinct.length < shared.length) {
+    const narrowed = itemSelectorCandidates({ ...parts, classes: distinct }).find((candidate) => selects(candidate.selector, run));
+    if (narrowed !== undefined) return narrowed;
+  }
+  return undefined;
+}
+
+function distinctRunClasses(run: readonly Element[], shared: readonly string[]): string[] {
+  const parent = run[0]?.parentElement;
+  if (!parent) return [];
+  const runSet = new Set(run);
+  const otherClasses = new Set<string>();
+  for (const child of Array.from(parent.children)) {
+    if (runSet.has(child)) continue;
+    for (const name of child.classList) otherClasses.add(name);
+  }
+  return shared.filter((name) => !otherClasses.has(name));
 }
 
 /**

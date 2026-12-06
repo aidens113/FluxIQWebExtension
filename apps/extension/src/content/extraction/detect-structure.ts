@@ -210,7 +210,10 @@ function detectAround(selector: string): Attempt {
   if (elements.some(isWithinSensitiveControl)) return attemptOf(refused("sensitive_region"));
   const run = runAround(first, elements);
   if (run && !run.ok) return attemptOf(run);
-  if (run && allInsideItems([first], queryAll(run.proposal.item))) return attemptOf(run);
+  if (run) {
+    const items = queryAll(run.proposal.item);
+    if (allInsideItems([first], items) || allContainersOf([first], items)) return attemptOf(run);
+  }
   const lone = loneRecordAround(first);
   const record = lone && allInsideItems(elements, queryAll(lone.item)) ? detected(lone) : undefined;
   const readable = record?.ok === true ? record.proposal : undefined;
@@ -242,11 +245,16 @@ function withRecord(run: Detected, record: WebAutomationExtractionProposal): Det
  * and more.
  */
 function nearestRichRun(target: Element, inferred: Inferences): Detected | undefined {
-  for (let region = target.parentElement; region && region !== document.documentElement; region = region.parentElement) {
+  for (let region: Element | null = target; region && region !== document.documentElement; region = region.parentElement) {
     const best = bestRunUnder(region, inferred).best;
     if (best && !isThin(best.proposal)) return best;
   }
   return undefined;
+}
+
+/** Whether every target element encloses the run's items (`t781` `<tbody>` or `t536` `#contents` container target). */
+function allContainersOf(elements: readonly Element[], items: readonly Element[]): boolean {
+  return items.length > 0 && elements.every((element) => items.every((item) => element.contains(item)));
 }
 
 /** Whether every element is one of the items, or sits inside one. */

@@ -610,3 +610,34 @@ test("a run whose every row carries the control proposes it as a required column
   assert.equal(control.length, 1);
   assert.equal(control[0]!.spec.required, true);
 });
+
+test("positional links pointing across distinct external domains share one column instead of a per-row diagonal", () => {
+  const domains = ["github.com/openssh", "microsoft.ai/news", "rust-lang.org/blog", "sqlite.org/docs", "nixos.org/wiki", "kernel.org/pub", "postgresql.org/docs", "webkit.org/blog", "llvm.org/dev", "ziglang.org/news"];
+  const stories = domains.map((domain, index) => dom.el("tr", { class: "athing" },
+    dom.el("td", { class: "title" }, dom.el("span", { class: "rank" }, `${index + 1}.`)),
+    dom.el("td", { class: "votelinks" }, dom.el("a", { href: `vote?id=${index}` }, "▲")),
+    dom.el("td", { class: "title" }, dom.el("span", { class: "titleline" }, dom.el("a", { href: `https://${domain}/story-${index}` }, `Story ${index}`)))));
+  const fields = inferFields(stories[0]!, stories);
+  const storyTexts = fields.filter((field) => field.spec.kind === "text" && field.spec.selector?.includes("titleline") && field.spec.selector?.includes("a"));
+  const storyLinks = fields.filter((field) => field.spec.kind === "link" && field.spec.selector?.includes("titleline"));
+  assert.equal(storyTexts.length, 1, JSON.stringify(storyTexts));
+  assert.equal(storyLinks.length, 1, JSON.stringify(storyLinks));
+  assert.equal(storyTexts[0]!.coverage, 1);
+  assert.equal(storyLinks[0]!.coverage, 1);
+  assert.deepEqual(
+    stories.map((row) => readRecord(row, { [storyTexts[0]!.key]: storyTexts[0]!.spec })[storyTexts[0]!.key]),
+    domains.map((_, index) => `Story ${index}`)
+  );
+});
+
+test("github search results keep inline em highlights intact inside positional lines without · splitting", () => {
+  const repos = [1, 2, 3].map((index) => dom.el("div", { class: "repo-item" },
+    dom.el("h3", {}, dom.el("a", { href: `/org/playwright-${index}` }, dom.el("span", {}, "org/"), dom.el("em", {}, "playwright"), dom.el("span", {}, `-${index}`))),
+    dom.el("p", { class: "desc" }, "Playwright ", dom.el("em", {}, "is"), " a framework ", dom.el("em", {}, "for"), " Web Testing.")));
+  const fields = inferFields(repos[0]!, repos);
+  const titleGroup = fields.find((field) => field.spec.lines === true && field.spec.selector?.includes("h3"));
+  const descGroup = fields.find((field) => field.spec.lines === true && field.spec.selector?.includes("desc"));
+  assert.ok(titleGroup && descGroup, JSON.stringify(fields.map((field) => [field.label, field.spec])));
+  assert.equal(readRecord(repos[0]!, { [titleGroup.key]: titleGroup.spec })[titleGroup.key], "org/playwright-1");
+  assert.equal(readRecord(repos[0]!, { [descGroup.key]: descGroup.spec })[descGroup.key], "Playwright is a framework for Web Testing.");
+});
