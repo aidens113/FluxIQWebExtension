@@ -174,6 +174,11 @@ export function hasPairedValue(element: Element): boolean {
   return pairedChildren(element) !== undefined;
 }
 
+/** Whether `child` is the chosen tighter rendering inside a paired container `parent`. */
+export function isTighterPairedChild(parent: Element, child: Element): boolean {
+  return pairedChildren(parent)?.child === child;
+}
+
 /**
  * The element's direct children that render one value twice -- one copy marked
  * `aria-hidden="true"` and the other not -- choosing whichever states the value
@@ -194,6 +199,7 @@ function pairedChildren(element: Element): { child: Element; text: string; redun
       if (!left || !right || left.decorative === right.decorative || !left.text || !right.text) continue;
       const compactLeft = compactText(left.text);
       const compactRight = compactText(right.text);
+      if (Math.min(compactLeft.length, compactRight.length) <= 1 && !/^\d$/u.test(compactLeft) && !/^\d$/u.test(compactRight)) continue;
       if (!compactLeft.includes(compactRight) && !compactRight.includes(compactLeft)) continue;
       const chosen = compactLeft.length === compactRight.length
         ? (!left.decorative ? left : right)

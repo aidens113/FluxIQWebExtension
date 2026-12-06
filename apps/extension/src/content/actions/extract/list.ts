@@ -30,7 +30,7 @@ import type { ContentActionDependencies } from "../types";
 import type { AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
 import { paginationBound } from "../../extraction";
 import { parameterRef, resolveActionRef } from "../action-parameters";
-import { inferredListPlan, type InferredListColumn } from "./inferred-list";
+import { environmentAttributeForRead, inferredListPlan, scopedListKey, type InferredListColumn } from "./inferred-list";
 
 type Outcome = Awaited<ReturnType<ContentActionDependencies["extractList"]>>;
 type ExtractionSummary = NonNullable<BrowserActionResult["extraction"]>;
@@ -496,10 +496,11 @@ function resolveListRequest(
 ): ResolvedListPlan {
   if (action.extractList) {
     const trimmed = action.extractList.item.trim();
+    const documentUrl = typeof document !== "undefined" ? document.URL : undefined;
     return {
       ok: true,
       request: action.extractList,
-      listKey: trimmed || undefined,
+      listKey: trimmed ? scopedListKey(trimmed, documentUrl) : undefined,
       inferredColumns: undefined
     };
   }
@@ -550,12 +551,12 @@ function attributeForFieldSpec(spec: string | WebAutomationExtractFieldSpec): st
     const at = spec.lastIndexOf("@");
     if (at >= 0) {
       const attr = spec.slice(at + 1).trim();
-      return attr || undefined;
+      return attr ? environmentAttributeForRead(attr) : undefined;
     }
     return undefined;
   }
   if (spec.kind === "link") return "link";
-  if (spec.kind === "attribute" && spec.attribute?.trim()) return spec.attribute.trim();
+  if (spec.kind === "attribute" && spec.attribute?.trim()) return environmentAttributeForRead(spec.attribute);
   return undefined;
 }
 

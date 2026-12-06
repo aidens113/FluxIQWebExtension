@@ -8,9 +8,34 @@ import {
 } from "@fluxiq-web-extension/domain/client";
 import { directListProposal, inferListFromElement, inwardListProposal, isThinProposal, itemTemplateSignature, outranksProposal } from "../../extraction";
 import { selectorFor } from "../../selector";
+import { parsedUrl } from "../../../shared/parsed-url";
 import type { WebAutomationExtractListRequest } from "../../types";
 
 const SKIPPED_CHILD_TAGS = new Set(["thead", "tfoot", "colgroup", "script", "style", "template"]);
+const PAGINATION_QUERY_PARAMS = new Set([
+  "page", "pg", "pgn", "_pgn", "pagenum", "pagenumber", "paged", "p",
+  "offset", "start", "skip", "cursor", "after", "page_token", "pagetoken"
+]);
+
+/** Scopes a list key to origin, path, and sorted non-pagination query params so filter changes never merge pages. */
+export function scopedListKey(baseKey: string, documentUrl?: string): string {
+  const url = documentUrl ? parsedUrl(documentUrl) : undefined;
+  if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) return baseKey;
+  const kept: [string, string][] = [];
+  for (const [name, value] of url.searchParams) {
+    if (!PAGINATION_QUERY_PARAMS.has(name.toLowerCase())) kept.push([name, value]);
+  }
+  kept.sort(([aKey, aVal], [bKey, bVal]) => aKey.localeCompare(bKey) || aVal.localeCompare(bVal));
+  const query = new URLSearchParams(kept).toString();
+  return `${url.origin}${url.pathname}${query ? `?${query}` : ""}#${baseKey}`;
+}
+
+function documentUrlOf(element: Element): string | undefined {
+  const ownUrl = element.ownerDocument?.URL;
+  if (ownUrl && ownUrl !== "about:blank") return ownUrl;
+  const globalUrl = typeof document !== "undefined" ? document.URL : undefined;
+  return globalUrl && globalUrl !== "about:blank" ? globalUrl : (ownUrl || globalUrl);
+}
 
 export type InferredListColumn = {
   readonly key: string;
@@ -48,8 +73,9 @@ export function inferredListPlan(listElement: Element, controlElement?: Element)
         };
       });
     const nextWay = explicitControl ?? (proposal.pagination ? toNextPageWay(proposal.pagination) : undefined);
+    const listUrl = documentUrlOf(listElement);
     return {
-      listKey: `${proposal.container}::${proposal.item}`,
+      listKey: scopedListKey(`${proposal.container}::${proposal.item}`, listUrl),
       extractList: {
         item: proposal.item,
         fields,
@@ -69,7 +95,7 @@ export function inferredListPlan(listElement: Element, controlElement?: Element)
     text: { kind: "text" }
   };
   return {
-    listKey: `${containerSelector}::${itemSelector}`,
+    listKey: scopedListKey(`${containerSelector}::${itemSelector}`, documentUrlOf(listElement)),
     extractList: {
       item: itemSelector,
       fields,
@@ -186,8 +212,23 @@ function toNextPageWay(
   return undefined;
 }
 
+const SHOWN_ENVIRONMENT_ATTRIBUTES: Readonly<Record<string, string>> = {
+  "aria-label": "name",
+  title: "title",
+  datetime: "text",
+  alt: "description",
+  href: "link"
+};
+
+/** Maps a read HTML attribute name onto the webEnvironment attribute name Core treats as shown. */
+export function environmentAttributeForRead(attribute: string): string {
+  const trimmed = attribute.trim();
+  if (!trimmed) return "";
+  return SHOWN_ENVIRONMENT_ATTRIBUTES[trimmed.toLowerCase()] ?? trimmed;
+}
+
 function readSpecAttribute(spec: { kind?: string | undefined; attribute?: string | undefined }): string | undefined {
   if (spec.kind === "link") return "link";
-  if (spec.kind === "attribute" && spec.attribute?.trim()) return spec.attribute.trim();
+  if (spec.kind === "attribute" && spec.attribute?.trim()) return environmentAttributeForRead(spec.attribute);
   return undefined;
 }

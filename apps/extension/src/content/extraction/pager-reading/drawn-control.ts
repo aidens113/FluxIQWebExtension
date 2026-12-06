@@ -29,7 +29,7 @@ const MAX_CHILDREN = 2;
 /** The page-drawn controls under `level` that `says` accepts, in document order; see the header. */
 export function pageDrawnControls(level: Element, says: (element: Element) => boolean): Element[] {
   return Array.from(level.querySelectorAll("*")).filter((element) =>
-    element.children.length <= MAX_CHILDREN && says(element) && !matchesSemantic(element) && pageMadePressable(element));
+    element.children.length <= MAX_CHILDREN && !matchesSemantic(element) && says(element) && pageMadePressable(element));
 }
 
 function matchesSemantic(element: Element): boolean {

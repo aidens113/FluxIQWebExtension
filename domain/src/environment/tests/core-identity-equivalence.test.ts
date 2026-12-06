@@ -253,3 +253,43 @@ test("Core matchEnvironmentNode resolves Bigbox div grid vs child div card and p
   assert.equal(m2.status, "matched", JSON.stringify(m2));
   assert.equal(m3.status, "matched", JSON.stringify(m3));
 });
+
+test("Core matchEnvironmentNode resolves sibling MDN prose <p> and <pre> blocks in offline simulation via structural prose labels", () => {
+  const savedP = nodeOf("nfpvj", {
+    tag: "p",
+    label: "hdSyntax main1section1div1p1 hdsyntaxdiv1p1 Returns the decoded value",
+    selector: "main > section > div > p:nth-of-type(1)",
+    xpath: "/html[1]/body[1]/main[1]/section[1]/div[1]/p[1]"
+  });
+  const siblingP = nodeOf("other-p", {
+    tag: "p",
+    label: "hdSyntax main1section1div1p2 hdsyntaxdiv1p2 Throws TypeError when malformed",
+    selector: "main > section > div > p:nth-of-type(2)",
+    xpath: "/html[1]/body[1]/main[1]/section[1]/div[1]/p[2]"
+  });
+  const laterSectionP = nodeOf("later-p", {
+    tag: "p",
+    label: "hdParameters main1section2div1p1 hdparametersdiv1p1 A string encoding name",
+    selector: "main > section:nth-of-type(2) > div > p:nth-of-type(1)",
+    xpath: "/html[1]/body[1]/main[1]/section[2]/div[1]/p[1]"
+  });
+  const res = matchEnvironmentNode(rules, savedP, [savedP, siblingP, laterSectionP]);
+  assert.equal(res.status, "matched", JSON.stringify(res));
+  if (res.status === "matched") assert.equal(res.node.ref, "nfpvj");
+
+  const savedPre = nodeOf("pre-1", {
+    tag: "pre",
+    label: "hdExamples main1section3div1pre1 hdexamplesdiv1pre1 const result decode",
+    selector: "main > section:nth-of-type(3) > div > pre:nth-of-type(1)",
+    xpath: "/html[1]/body[1]/main[1]/section[3]/div[1]/pre[1]"
+  });
+  const siblingPre = nodeOf("pre-2", {
+    tag: "pre",
+    label: "hdExamples main1section3div1pre2 hdexamplesdiv1pre2 try decodeURIComponent value",
+    selector: "main > section:nth-of-type(3) > div > pre:nth-of-type(2)",
+    xpath: "/html[1]/body[1]/main[1]/section[3]/div[1]/pre[2]"
+  });
+  const preRes = matchEnvironmentNode(rules, savedPre, [savedPre, siblingPre]);
+  assert.equal(preRes.status, "matched", JSON.stringify(preRes));
+  if (preRes.status === "matched") assert.equal(preRes.node.ref, "pre-1");
+});

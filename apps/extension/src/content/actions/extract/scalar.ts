@@ -19,6 +19,7 @@
 import type { EnvironmentDataColumn, EnvironmentDataResult } from "@fluxiq/contracts/environment-nodes";
 import type { BrowserActionCommand, BrowserActionResult, JsonObject, JsonValue } from "../../types";
 import type { ContentActionDependencies } from "../types";
+import { environmentAttributeForRead } from "./inferred-list";
 import { parameterString } from "../action-parameters";
 import { webAutomationReadSample } from "@fluxiq-web-extension/domain/client";
 import type { AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
@@ -105,7 +106,7 @@ export async function extractAction(action: BrowserActionCommand, deps: ContentA
 function declaredScalarColumns(req: JsonObject | undefined): EnvironmentDataColumn[] {
   const mode = typeof req?.mode === "string" ? req.mode : undefined;
   const attribute = mode === "attribute" && typeof req?.attribute === "string" && req.attribute.trim()
-    ? req.attribute.trim()
+    ? environmentAttributeForRead(req.attribute)
     : undefined;
   return [{ key: "value", ...(attribute !== undefined ? { attribute } : {}) }];
 }

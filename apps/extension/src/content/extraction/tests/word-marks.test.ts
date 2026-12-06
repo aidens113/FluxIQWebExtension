@@ -154,15 +154,15 @@ test("a label every story carries, and a constant amount, are columns but not ma
   assert.equal(fee[0]!.spec.mark, undefined);
 });
 
-test("a label drawn one letter per span is no mark letter by letter, while a label in words beside it is", () => {
-  // A promoted story spells its tag one letter per span, which no column should read as several marks.
+test("a label drawn one letter per span collapses into one joined column rather than separate letter columns", () => {
+  // A promoted story spells its tag one letter per span; inference reads the joined span once alongside Breaking.
   const spelled = () => dom.el("span", { class: "promo" }, ...[..."Promoted"].map((letter) => dom.el("span", {}, letter)));
   const items = HEADLINES.map((headline, index) => dom.el("li", { class: "story" },
     dom.el("a", { class: "headline", href: `/story/${index + 1}` }, dom.el("span", {}, headline)),
     ...(BREAKING_AT.has(index) ? [spelled(), dom.el("span", { class: "flag" }, "Breaking")] : [])));
   const fields = inferFields(items[0]!, items);
   const marked = fields.filter((field) => field.spec.mark === "badge");
-  assert.deepEqual(marked.map((field) => read(items[2]!, field)), ["Breaking"], shown(fields));
+  assert.deepEqual(marked.map((field) => read(items[2]!, field)), ["Promoted", "Breaking"], shown(fields));
 });
 
 // The field reader joins a field's pieces the way the page draws them

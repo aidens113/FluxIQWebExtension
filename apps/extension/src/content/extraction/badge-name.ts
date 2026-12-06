@@ -29,6 +29,7 @@
 // technology (`aria-hidden="true"`) has no accessible name and is not a badge.
 
 import { fieldElement } from "./field-element";
+import { visibleElementText } from "./hidden-element";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
 
 /** How a badge states its name: an attribute of the element, or the `<title>` child of an `<svg>`. */
@@ -75,7 +76,11 @@ export function constantBadgeName(run: readonly Element[], selector: string, att
     const element = fieldElement(item, selector);
     if (element === null) continue;
     if (isWithinSensitiveControl(element)) return undefined;
-    const stated = collapsed(attribute === undefined ? textOutsideSensitiveControls(element) : element.getAttribute(attribute) ?? "");
+    const stated = collapsed(
+      attribute === undefined
+        ? visibleElementText(element)
+        : (element.getAttribute(attribute) ?? "")
+    );
     if (stated === "" || (name !== undefined && stated !== name)) return undefined;
     name = stated;
     named += 1;

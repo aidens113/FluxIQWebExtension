@@ -3,4 +3,4 @@
 // which elements are its pieces. `infer-fields.ts` offers the whole as one
 // column and leaves the pieces out.
 
-export { composesValue, isComposedPiece } from "./composed-value";
+export { composesValue, isComposedPiece, isSingleCharInlinePiece, isSingleCharInlineRun } from "./composed-value";

@@ -40,3 +40,34 @@ test("expanded, hidden and unrelated controls and ordinary prose do not refuse a
   dom.el("article", {}, text, dom.el("button", {}, "See more"));
   assert.doesNotThrow(() => assertTextDisclosed(text, "description"));
 });
+
+test("incomplete_text refusal includes accessible disclosure control target and item context without quoting field prose", () => {
+  const row1 = dom.el("article", {},
+    dom.el("h3", {}, "First Author"),
+    dom.el("p", {}, "Short summary.")
+  );
+  const body2 = dom.el("div", { class: "post_body" },
+    dom.el("p", {}, "Partial description here… "),
+    dom.el("div", { role: "button", "aria-label": "See more" }, "See more")
+  );
+  const row2 = dom.el("article", {},
+    dom.el("h3", {}, "Hannah Okafor"),
+    body2
+  );
+  dom.el("div", { role: "feed" }, row1, row2);
+
+  for (const explicitActions of [false, true]) {
+    assert.throws(() => assertTextDisclosed(body2, "body", explicitActions), (error: unknown) => {
+      const failure = (error as { failure: { code: string; actual: string } }).failure;
+      assert.equal(failure.code, "web.validation.output_not_observed");
+      assert.match(failure.actual, /button "See more" in item #2 \("Hannah Okafor"\)/u);
+      assert.doesNotMatch(failure.actual, /Partial description/u);
+      if (explicitActions) {
+        assert.match(failure.actual, /^incomplete_text: field body requires source-changing disclosure/u);
+      } else {
+        assert.match(failure.actual, /^incomplete_text: field body contains unexpanded text/u);
+      }
+      return true;
+    });
+  }
+});

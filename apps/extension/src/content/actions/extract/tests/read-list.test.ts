@@ -4,7 +4,7 @@ import { environmentDataResultSchema } from "@fluxiq/contracts/environment-nodes
 import { captureEnvironmentView, describeElementAsEnvironmentNode, mintElementRef } from "../../../environment-view";
 import { resolveTargetByRef, type ActionResultEvidence } from "../../../action-runtime";
 import { extractList, type ListExtractionOutcome } from "../../../extraction";
-import { el as strictEl, page as strictPage } from "../../../extraction/tests/selector-page";
+import { el as strictEl, page as strictPage, PageElement } from "../../../extraction/tests/selector-page";
 import { el, installStubDocument, stubDocument, type StubElement } from "../../../tests/stub-dom";
 import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation } from "../../../types";
 import type { ContentActionDependencies } from "../../types";
@@ -530,4 +530,128 @@ test("web-automation.read_list on YouTube [n5ofs] extracts 20 organic videos eve
   assert.ok(Object.values(extractedRows[19]!).includes("TypeScript Tutorial 20"));
   assert.equal(JSON.stringify(extractedRows).includes("Sponsored Tool"), false);
   assert.equal(JSON.stringify(extractedRows).includes("Hidden Template Video"), false);
+});
+
+test("web-automation.read_list scopes listKey by non-pagination query parameters and reports page=2 on Auction Marketplace last page", async (t) => {
+  const makeResults = (lastPage: boolean, query: string) => {
+    const cards = Array.from({ length: 4 }, (_, index) => strictEl("li", { class: "css-card", id: `card-${index}` }, [
+      strictEl("a", { class: "css-cardTitle", href: `/itm/${index}` }, `Kestrel 35 #${index + 1}`),
+      strictEl("span", { class: "css-cardPrice" }, `£${80 + index}.00`)
+    ]));
+    const pagerControls = lastPage
+      ? [
+          strictEl("a", { class: "pager-prev", href: `http://auction.test/results${query}&_pgn=1`, "aria-label": "Go to previous search page" }, "‹"),
+          strictEl("a", { class: "pager-num", href: `http://auction.test/results${query}&_pgn=1` }, "1"),
+          strictEl("a", { class: "pager-num", "aria-current": "page" }, "2"),
+          strictEl("span", { class: "pager-next", "aria-disabled": "true" }, "›")
+        ]
+      : [
+          strictEl("span", { class: "pager-prev", "aria-disabled": "true" }, "‹"),
+          strictEl("a", { class: "pager-num", "aria-current": "page" }, "1"),
+          strictEl("a", { class: "pager-num", href: `http://auction.test/results${query}&_pgn=2` }, "2"),
+          strictEl("a", { class: "pager-next", href: `http://auction.test/results${query}&_pgn=2`, "aria-label": "Go to next search page" }, "›")
+        ];
+    const listEl = strictEl("ul", { class: "css-list", id: "results-list" }, cards);
+    const body = strictEl("body", {}, [strictEl("main", {}, [listEl, strictEl("nav", { class: "pagination" }, pagerControls)])]);
+    return { listEl, body };
+  };
+
+  const runOnUrl = async (url: string, lastPage: boolean, query: string) => {
+    const { listEl, body } = makeResults(lastPage, query);
+    const stood = strictPage(body);
+    stood.document.URL = url;
+    try {
+      const listRef = mintElementRef(listEl as unknown as Element, 0);
+      const { deps, calls } = strictExtractionDeps(t);
+      const result = await extractListAction({
+        commandId: `cmd-${lastPage ? "p2" : "p1"}`,
+        actionType: "web-automation.read_list",
+        parameters: { list: listRef },
+        frameId: 0
+      } as unknown as BrowserActionCommand, deps, 1);
+      assert.equal(result.status, "succeeded");
+      const parsed = environmentDataResultSchema.safeParse(calls[0]?.evidence?.data);
+      assert.equal(parsed.success, true);
+      if (!parsed.success) throw new Error("invalid evidence");
+      return parsed.data.list;
+    } finally {
+      stood.restore();
+    }
+  };
+
+  const origMatches = PageElement.prototype.matches;
+  PageElement.prototype.matches = function (this: PageElement, selector: string): boolean {
+    return selector === ":disabled" ? false : origMatches.call(this, selector);
+  };
+  try {
+    const allP1 = await runOnUrl("http://auction.test/results?_nkw=kestrel+35", false, "?_nkw=kestrel+35");
+    const allP2 = await runOnUrl("http://auction.test/results?_nkw=kestrel+35&_pgn=2", true, "?_nkw=kestrel+35");
+    const aucP1 = await runOnUrl("http://auction.test/results?_nkw=kestrel+35&LH_Auction=1", false, "?_nkw=kestrel+35&LH_Auction=1");
+    const aucP2 = await runOnUrl("http://auction.test/results?LH_Auction=1&_pgn=2&_nkw=kestrel+35", true, "?_nkw=kestrel+35&LH_Auction=1");
+
+    assert.equal(allP1?.key, allP2?.key, "pagination query parameter should stay in the same listKey");
+    assert.equal(aucP1?.key, aucP2?.key, "filter query param order and _pgn should normalize to one listKey");
+    assert.notEqual(allP1?.key, aucP1?.key, "switching filter query parameters must produce a distinct listKey");
+    assert.equal(allP1?.place, "page=1");
+    assert.equal(allP2?.place, "page=2");
+    assert.equal(aucP2?.place, "page=2");
+  } finally {
+    PageElement.prototype.matches = origMatches;
+  }
+});
+
+test("web-automation.read_list on Circleway feed preserves full aria-label/datetime timestamps, maps attributes to shown names, collapses Sponsored spans, and strips FNV hashes", async (t) => {
+  const posts = Array.from({ length: 4 }, (_, index) => {
+    const children = [
+      strictEl("h3", { class: "x08wcgyj x1a2b3c4" }, `Hannah Okafor ${index + 1}`),
+      strictEl("a", {
+        class: "x9f619 x1s85apg",
+        href: `/feed/post-${index + 1}`,
+        "aria-label": `Monday 21 September 2026 at 14:3${index}`
+      }, "1h"),
+      strictEl("time", {
+        class: "x78zum5 x1n2onr6",
+        datetime: `2026-09-21T14:3${index}:00Z`
+      }, "1h"),
+      strictEl("div", { class: "x08wcgyj post-body" }, `Post update number ${index + 1} covering platform reliability notes.`)
+    ];
+    if (index === 1) {
+      children.push(strictEl("span", { class: "spDecoy" }, [..."Sponsored"].map((ch) => strictEl("span", {}, ch))));
+    }
+    return strictEl("article", { class: "x08wcgyj x1a2b3c4 feed-post" }, children);
+  });
+  const feedEl = strictEl("div", { role: "feed", class: "x78zum5 feed-stream" }, posts);
+  const stood = strictPage(strictEl("body", {}, [strictEl("main", {}, [feedEl])]));
+  t.after(() => stood.restore());
+  const listRef = mintElementRef(feedEl as unknown as Element, 0);
+  const extractedRows: Array<Record<string, unknown>> = [];
+  const { deps, calls } = strictExtractionDeps(t, extractedRows);
+  const result = await extractListAction({
+    commandId: "cmd-circleway-feed",
+    actionType: "web-automation.read_list",
+    parameters: { list: listRef },
+    frameId: 0
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result.status, "succeeded");
+  assert.equal(extractedRows.length, 4);
+  const row0Values = Object.values(extractedRows[0]!);
+  assert.ok(row0Values.includes("Monday 21 September 2026 at 14:30"), `missing aria-label timestamp: ${JSON.stringify(extractedRows[0])}`);
+  assert.ok(row0Values.includes("2026-09-21T14:30:00Z"), `missing datetime timestamp: ${JSON.stringify(extractedRows[0])}`);
+
+  const parsed = environmentDataResultSchema.safeParse(calls[0]?.evidence?.data);
+  assert.equal(parsed.success, true);
+  if (!parsed.success) return;
+  const attributes = parsed.data.columns.map((column) => column.attribute).filter(Boolean);
+  assert.ok(attributes.includes("name"), `aria-label column should map to shown attribute "name": ${JSON.stringify(parsed.data.columns)}`);
+  assert.ok(attributes.includes("text"), `datetime column should map to shown attribute "text": ${JSON.stringify(parsed.data.columns)}`);
+  assert.equal(attributes.includes("aria-label"), false);
+  assert.equal(attributes.includes("datetime"), false);
+
+  for (const column of parsed.data.columns) {
+    assert.doesNotMatch(column.key, /\bx[a-z0-9]*\d[a-z0-9]*\b/iu, `raw hash leaked into key: ${column.key}`);
+    if (column.label) assert.doesNotMatch(column.label, /\bx[a-z0-9]*\d[a-z0-9]*\b/iu, `raw hash leaked into label: ${column.label}`);
+  }
+  const singleCharSpanColumns = parsed.data.columns.filter((column) => column.label !== "a" && (column.label?.length ?? 0) === 1);
+  assert.equal(singleCharSpanColumns.length, 0, JSON.stringify(parsed.data.columns));
+  assert.ok(parsed.data.columns.some((column) => column.key === "span_spdecoy"), JSON.stringify(parsed.data.columns));
 });

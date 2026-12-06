@@ -20,8 +20,23 @@
 // rather than a value of the record, and a column reading "16" labelled
 // `(number)` is a trap for a model looking for the price.
 
-import { textOutsideSensitiveControls } from "../../sensitive-text";
+import { hasReadableElementGap, textOutsideSensitiveControls } from "../../sensitive-text";
+import { isExtractionHidden } from "../hidden-element";
 import { valueShape } from "../value-shape";
+
+const TEXT_NODE = 3;
+const TWO_LETTERS = /\p{L}{2}/u;
+const INLINE_CHAR_HOST_EXCLUDED_TAGS: ReadonlySet<string> = new Set([
+  "a", "button", "input", "select", "option", "textarea", "label",
+  "ul", "ol", "table", "thead", "tbody", "tfoot", "tr",
+  "script", "style", "noscript", "template"
+]);
+const INLINE_CHAR_CHILD_TAGS: ReadonlySet<string> = new Set([
+  "span", "b", "i", "em", "strong", "mark", "small", "u", "s", "sub", "sup"
+]);
+const INTERACTIVE_ROLES: ReadonlySet<string> = new Set([
+  "button", "link", "checkbox", "radio", "switch", "menuitem", "tab", "option", "textbox", "combobox"
+]);
 
 /**
  * Whether the element states one value its children draw in pieces: it has at
@@ -45,4 +60,45 @@ export function composesValue(element: Element): boolean {
 export function isComposedPiece(item: Element, element: Element): boolean {
   const parent = element.parentElement;
   return parent !== null && parent !== item && item.contains(parent) && composesValue(parent);
+}
+
+/**
+ * Whether `element` is an inline wrapper spelling one word across visible
+ * single-character inline phrasing leaves (e.g. obfuscated `Sponsored` badges
+ * interleaved with CSS-hidden decoy spans), so the container is offered once
+ * as a single text column rather than exploding into per-letter columns.
+ */
+export function isSingleCharInlineRun(element: Element): boolean {
+  const tag = element.tagName.toLowerCase();
+  if (INLINE_CHAR_HOST_EXCLUDED_TAGS.has(tag)) return false;
+  const hostRole = element.getAttribute("role")?.trim().toLowerCase();
+  if (hostRole !== undefined && INTERACTIVE_ROLES.has(hostRole)) return false;
+  if (isExtractionHidden(element)) return false;
+  for (const childNode of element.childNodes) {
+    if (childNode.nodeType === TEXT_NODE && (childNode.textContent ?? "").trim() !== "") return false;
+  }
+  const view = element.ownerDocument?.defaultView ?? undefined;
+  const visibleChildren = Array.from(element.children).filter((child) => !isExtractionHidden(child, element));
+  if (visibleChildren.length < 2) return false;
+  let singleCharCount = 0;
+  let joined = "";
+  for (const child of visibleChildren) {
+    if (!INLINE_CHAR_CHILD_TAGS.has(child.tagName.toLowerCase())) return false;
+    const role = child.getAttribute("role")?.trim().toLowerCase();
+    if (role !== undefined && INTERACTIVE_ROLES.has(role)) return false;
+    if (child.children.length > 0 || hasReadableElementGap(child, view)) return false;
+    const piece = textOutsideSensitiveControls(child).replace(/\s+/gu, " ").trim();
+    if (piece.length > 1) return false;
+    if (piece.length === 1) singleCharCount += 1;
+    joined += piece;
+  }
+  return singleCharCount >= 2 && TWO_LETTERS.test(joined);
+}
+
+/** Whether `element` sits inside a descendant container already collapsed as a single-char inline run. */
+export function isSingleCharInlinePiece(item: Element, element: Element): boolean {
+  for (let current = element.parentElement; current && current !== item && item.contains(current); current = current.parentElement) {
+    if (isSingleCharInlineRun(current)) return true;
+  }
+  return false;
 }
