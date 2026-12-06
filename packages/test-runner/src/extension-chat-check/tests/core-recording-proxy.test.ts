@@ -66,3 +66,27 @@ test("any other route is forwarded but not recorded, and a call without a creden
     await core.close();
   }
 });
+
+test("closing proxy or resetting upstream socket during an in-flight request settles without unhandled ECONNRESET", async () => {
+  let serverSocket: import("node:net").Socket | undefined;
+  const slowCore = createServer((req, res) => {
+    serverSocket = req.socket;
+    // Hold response open without replying to simulate long-running build/SSE call.
+    void res;
+  });
+  await new Promise<void>((resolve) => slowCore.listen(0, "127.0.0.1", () => resolve()));
+  const origin = `http://127.0.0.1:${(slowCore.address() as AddressInfo).port}`;
+  const proxy = await startCoreRecordingProxy(origin);
+
+  const pending = fetch(`${proxy.origin}/api/programs/automation-studio/append-turn`, {
+    method: "POST",
+    body: JSON.stringify({ text: "slow" })
+  }).catch((error: unknown) => error);
+
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  if (serverSocket) serverSocket.resetAndDestroy?.();
+  await proxy.close();
+  await new Promise<void>((resolve) => slowCore.close(() => resolve()));
+  const settled = await pending;
+  assert.ok(settled !== undefined);
+});

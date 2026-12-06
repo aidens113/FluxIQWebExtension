@@ -23,7 +23,8 @@ export type { ListExtractionConditionReport } from "./filtered-answer";
 // rows a sort key could not read, which go last.
 export type { ListExtractionOrderReport } from "./order-rows";
 
-export { inferListFromElement, inwardListProposal, itemTemplateSignature, outranksProposal } from "./infer-list";
+export { directListProposal, inferListFromElement, inwardListProposal, isThinProposal, itemTemplateSignature, outranksProposal } from "./infer-list";
+export { detectPagination } from "./detect-pagination";
 
 // And without a pick: the domain's authoring runtime asks `capture_snapshot`
 // to detect a structure around an element it names, or the page's largest.

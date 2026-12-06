@@ -50,6 +50,8 @@ function hasVisibleBox(element: Element): boolean {
   if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
   const rect = element.getBoundingClientRect();
   if (!(rect.width >= 1 && rect.height >= 1)) return false;
+  if (typeof rect.right === "number" && rect.right <= 0) return false;
+  if (typeof rect.bottom === "number" && rect.bottom <= 0) return false;
   if (isScreenReaderClipped(style, rect)) return false;
   return !hasHiddenAncestor(element);
 }

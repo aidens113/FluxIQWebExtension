@@ -59,15 +59,19 @@ export function detectTableRowStride(
   const contentRows = allRows.filter((row) => !isEmptySpacerRow(row));
   if (contentRows.length < 4) return undefined;
 
-  const groups: Array<{ signature: string; cellSig: string; rows: Element[] }> = [];
+  const groups: Array<{ baseSig: string; signature: string; cellSig: string; rows: Element[] }> = [];
   for (const row of contentRows) {
-    const signature = rowStructureSignature(row, signatureOf);
+    const baseSig = signatureOf(row);
+    const signature = `${baseSig}|${cellStructure(row)}`;
     const cellSig = cellStructure(row);
     const existing = groups.find(
-      (group) => group.signature === signature || (compatibleTemplate !== undefined && group.cellSig === cellSig && compatibleTemplate(group.rows[0]!, row))
+      (group) =>
+        group.signature === signature
+        || (compatibleTemplate !== undefined && group.cellSig === cellSig && compatibleTemplate(group.rows[0]!, row))
+        || (hasNamedRowTemplate(row, baseSig) && group.baseSig === baseSig && compatibleRowVariant(group.rows[0]!, row))
     );
     if (existing) existing.rows.push(row);
-    else groups.push({ signature, cellSig, rows: [row] });
+    else groups.push({ baseSig, signature, cellSig, rows: [row] });
   }
 
   // Primary row is the first repeating non-spacer template in document order so forward `:scope + tr`
@@ -85,16 +89,15 @@ export function detectTableRowStride(
     let offset = 1;
     for (let cursor = start.nextElementSibling; cursor && cursor !== boundary; cursor = cursor.nextElementSibling) {
       if (cursor.tagName.toUpperCase() === "TR" && !isEmptySpacerRow(cursor)) {
-        const signature = rowStructureSignature(cursor, signatureOf);
         const cellSig = cellStructure(cursor);
         let atOffset = byOffset.get(offset);
         if (!atOffset) {
           atOffset = new Map();
           byOffset.set(offset, atOffset);
         }
-        const entry = atOffset.get(signature);
+        const entry = atOffset.get(cellSig);
         if (entry) entry.rows.push(cursor);
-        else atOffset.set(signature, { cellSig, rows: [cursor] });
+        else atOffset.set(cellSig, { cellSig, rows: [cursor] });
       }
       offset += 1;
     }
@@ -131,6 +134,36 @@ export function companionRowAt(primary: Element, offset: number, primarySet: Rea
   return isEmptySpacerRow(cursor) ? undefined : cursor;
 }
 
+function hasNamedRowTemplate(row: Element, baseSig: string): boolean {
+  if (row.querySelector("th") !== null) return false;
+  return baseSig !== row.tagName.toLowerCase();
+}
+
+function compatibleRowVariant(anchor: Element, candidate: Element): boolean {
+  if (candidate.querySelector("th") !== null) return false;
+  const anchorCells = anchor.children.length;
+  const candidateCells = candidate.children.length;
+  if (anchorCells === 0 || candidateCells === 0) return false;
+  const anchorSignatures = new Set(Array.from(anchor.children).map((cell) => `${cell.tagName.toLowerCase()}.${[...cell.classList].sort().join(".")}`));
+  return Array.from(candidate.children).some((cell) => anchorSignatures.has(`${cell.tagName.toLowerCase()}.${[...cell.classList].sort().join(".")}`));
+}
+
+function dominantCompanionSample(companions: readonly Element[]): Element | undefined {
+  if (companions.length === 0) return undefined;
+  const counts = new Map<string, { first: Element; count: number }>();
+  for (const row of companions) {
+    const key = cellStructure(row);
+    const entry = counts.get(key);
+    if (entry) entry.count += 1;
+    else counts.set(key, { first: row, count: 1 });
+  }
+  let best: { first: Element; count: number } | undefined;
+  for (const entry of counts.values()) {
+    if (!best || entry.count > best.count) best = entry;
+  }
+  return best?.first;
+}
+
 /** Prefixes a field selector discovered inside a companion row so it resolves from the primary row `:scope`. */
 export function prefixCompanionSelector(selector: string | undefined, offset: number): string {
   const scopePrefix = `:scope${" + tr".repeat(offset)}`;
@@ -159,7 +192,7 @@ export function collectCompanionFieldSources<T extends { selector?: string | und
   const collected: T[] = [];
   for (const offset of offsets) {
     const companions = run.map((primary) => companionRowAt(primary, offset, primarySet)).filter((row): row is Element => row !== undefined);
-    const first = companions[0];
+    const first = dominantCompanionSample(companions) ?? companions[0];
     if (!first) continue;
     for (const source of spec.rewrite(spec.collect(first, companions), companions)) {
       collected.push({

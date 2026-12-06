@@ -1,6 +1,5 @@
-import { layerKind } from "../action-runtime/interference/layer-kind";
-import { wayOutIntent } from "../action-runtime/interference/way-out";
-import { frontLayerTest } from "../evidence/front-layer";
+import { layerKind, wayOutIntent } from "../action-runtime/interference";
+import { frontLayerTest } from "../evidence";
 import { isExtensionUiNode } from "../picker-host";
 import { deepElementFromPoint } from "../selector";
 import { composedContains, composedParent, shadowHostsOf } from "../shadow-dom";

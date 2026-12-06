@@ -63,6 +63,7 @@ import { detectPagination } from "./detect-pagination";
 import { inferFields } from "./infer-fields";
 import { generalizedItemSelector, type ItemSelectorCandidate } from "./item-selector";
 import { contentFieldCount } from "./content-fields";
+import { isRenderedItem } from "./item-record";
 import { withNestedItems } from "./nested-run";
 import { groupRecordsStart } from "./record-group";
 import { isRecordPair } from "./record-pair";
@@ -77,6 +78,8 @@ const MIN_RECORD_VALUES = 2;
 
 const HALF_COVERAGE_THRESHOLD = 0.51;
 const SKIPPED_INWARD_TAGS = new Set(["HEAD", "SCRIPT", "STYLE", "TEMPLATE", "SELECT", "DATALIST", "OPTGROUP", "NOSCRIPT", "SVG"]);
+const INLINE_SOUP_TAGS = new Set(["SPAN", "I", "B", "EM", "STRONG", "SMALL", "LABEL", "U", "S", "SUB", "SUP", "MARK", "CODE", "ABBR", "TIME", "WBR", "BR"]);
+const RECORD_SUBSTRUCTURE_TAGS = new Set(["A", "H1", "H2", "H3", "H4", "H5", "H6", "ARTICLE", "LI", "TR", "IMG", "INPUT", "SELECT", "TEXTAREA", "BUTTON", "DIV", "P", "SECTION"]);
 const SKIPPED_INWARD_REGIONS = "nav,footer,svg,select,datalist,[role~=\"navigation\"],[role~=\"contentinfo\"],[role~=\"menu\"],[role~=\"menubar\"],[role~=\"listbox\"],[role~=\"tablist\"],[role~=\"tree\"]";
 
 /** The elements that are a record's columns, never the record. */
@@ -197,30 +200,33 @@ function runProposal(
   container: Element,
   companionOffsets: readonly number[] = []
 ): WebAutomationExtractionProposal | undefined {
-  const pair = run.length < MIN_ITEMS_PER_RUN;
-  if (pair && !isRecordPair(run)) return undefined;
+  const visibleRun = run.filter(isVisibleCandidate);
+  if (visibleRun.length === 0) return undefined;
+  const pair = visibleRun.length < MIN_ITEMS_PER_RUN;
+  if (pair && !isRecordPair(visibleRun)) return undefined;
+  if (isInlineSoupRun(visibleRun)) return undefined;
 
   const containerSelector = selectorFor(container);
-  const item = generalizedItemSelector(run, containerSelector);
+  const item = generalizedItemSelector(visibleRun, containerSelector);
   if (!item) return undefined;
-  const first = run[0];
+  const first = visibleRun[0];
   if (!first) return undefined;
-  const fields = inferFields(first, run, companionOffsets);
+  const fields = inferFields(first, visibleRun, companionOffsets);
   if (fields.length === 0) return undefined;
-  if (pair && !isRecordPair(run, fields)) return undefined;
+  if (pair && !isRecordPair(visibleRun, fields)) return undefined;
 
-  const pagination = detectPagination(run, container);
+  const pagination = detectPagination(visibleRun, container);
   return {
     container: containerSelector,
     item: item.selector,
-    itemCount: run.length,
+    itemCount: visibleRun.length,
     fields,
     ...(pagination === undefined ? {} : { pagination }),
     confidence: Math.round(item.confidence * meanCoverage(withoutLineGroups(fields)) * 100) / 100
   };
 }
 
-function isThinProposal(proposal: WebAutomationExtractionProposal): boolean {
+export function isThinProposal(proposal: WebAutomationExtractionProposal): boolean {
   return contentFieldCount(proposal.fields) <= 1;
 }
 
@@ -235,17 +241,47 @@ export function outranksProposal(candidate: WebAutomationExtractionProposal, inc
   return candidate.confidence > incumbent.confidence;
 }
 
+/**
+ * Evaluates repeating child runs directly hosted by `root` (or direct `tbody` rows when
+ * `root` is a `<table>`) without descending into individual cards' internal descendants.
+ */
+export function directListProposal(
+  root: Element,
+  runs?: Map<Element, WebAutomationExtractionProposal | undefined>
+): WebAutomationExtractionProposal | undefined {
+  if (!isVisibleCandidate(root)) return undefined;
+  let best: WebAutomationExtractionProposal | undefined;
+  const consider = (proposal: WebAutomationExtractionProposal | undefined): void => {
+    if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+  };
+  const directContainers: Element[] = root.tagName.toUpperCase() === "TABLE"
+    ? [root, ...Array.from(root.children).filter((child) => child.tagName.toUpperCase() === "TBODY")]
+    : [root];
+  for (const container of directContainers) {
+    if (!isVisibleCandidate(container)) continue;
+    const stride = detectTableRowStride(container, undefined, itemTemplateSignature, sameBaseClassTemplate);
+    if (stride !== undefined) consider(strideProposal(stride, runs));
+    for (const group of compatibleTemplateRuns(container)) {
+      const lead = group[0];
+      if (!lead) continue;
+      consider(groupRecordsAt(lead, runs) ?? runProposalCached(group, container, runs));
+    }
+  }
+  return best;
+}
+
 export function inwardListProposal(
   root: Element,
   runs?: Map<Element, WebAutomationExtractionProposal | undefined>
 ): WebAutomationExtractionProposal | undefined {
   let best: WebAutomationExtractionProposal | undefined;
   const seenContainers = new Set<Element>();
+  const matchedCardItems = new Set<Element>();
   const queue: Array<Element | ShadowRoot> = [root];
   while (queue.length > 0) {
     const current = queue.shift()!;
     if ("tagName" in current) {
-      if (SKIPPED_INWARD_TAGS.has(current.tagName.toUpperCase()) || (current !== root && current.closest(SKIPPED_INWARD_REGIONS) !== null)) continue;
+      if (SKIPPED_INWARD_TAGS.has(current.tagName.toUpperCase()) || (current !== root && (matchedCardItems.has(current) || INLINE_SOUP_TAGS.has(current.tagName.toUpperCase()) || !isVisibleCandidate(current) || current.closest(SKIPPED_INWARD_REGIONS) !== null))) continue;
       if (current.shadowRoot != null) queue.push(current.shadowRoot);
       if (!seenContainers.has(current)) {
         seenContainers.add(current);
@@ -259,6 +295,9 @@ export function inwardListProposal(
           if (!lead) continue;
           const proposal = groupRecordsAt(lead, runs) ?? runProposalCached(group, current, runs);
           if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+          if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN && !isThinProposal(proposal) && contentFieldCount(proposal.fields, HALF_COVERAGE_THRESHOLD) >= MIN_RECORD_VALUES) {
+            for (const member of group) matchedCardItems.add(member);
+          }
         }
       }
     }
@@ -395,6 +434,35 @@ export function itemTemplateSignature(element: Element): string {
     testId: testIdFor(element),
     classes: element.classList
   });
+}
+
+function isVisibleCandidate(element: Element): boolean {
+  for (let current: Element | null = element; current; current = current.parentElement) {
+    if (current.hasAttribute("hidden")) return false;
+  }
+  return isRenderedItem(element);
+}
+
+function isInlineSoupRun(run: readonly Element[]): boolean {
+  if (run.length === 0 || !run.every((el) => INLINE_SOUP_TAGS.has(el.tagName.toUpperCase()))) return false;
+  return !run.some(hasRecordSubstructure);
+}
+
+function hasRecordSubstructure(root: Element): boolean {
+  const queue = Array.from(root.children);
+  let visited = 0;
+  while (queue.length > 0 && visited < 40) {
+    const el = queue.shift()!;
+    visited += 1;
+    const tag = el.tagName.toUpperCase();
+    if (tag === "A") {
+      if (el.hasAttribute("href")) return true;
+    } else if (RECORD_SUBSTRUCTURE_TAGS.has(tag)) {
+      return true;
+    }
+    for (const child of Array.from(el.children)) queue.push(child);
+  }
+  return false;
 }
 
 /** The fields less any group of lines, which restates lines already measured (`line-group/`), so a group leaves the confidence as it was. */

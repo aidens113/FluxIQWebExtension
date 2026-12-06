@@ -66,7 +66,7 @@ export async function extractAction(action: BrowserActionCommand, deps: ContentA
   const original = await capture.hierarchy([element]);
   datasetCaptures.push(original);
   source.check("phase");
-  if (original.state !== "complete") return deps.success(action, startedAt, "Original capture is incomplete.", { status: "failed", expected: "complete durable original capture", actual: original.state }, { datasetCaptures: [original], resolution });
+  if (original.state !== "complete" && original.state !== "incomplete") return deps.success(action, startedAt, "Original capture is incomplete.", { status: "failed", expected: "complete durable original capture", actual: original.state }, { datasetCaptures: [original], resolution });
   const read = deps.extractElement(element, req, source);
   source.check("phase");
   if (!read.ok) {
@@ -82,7 +82,7 @@ export async function extractAction(action: BrowserActionCommand, deps: ContentA
   const records = await capture.records([{ value: read.value }], source.check);
   datasetCaptures.push(records);
   source.check("phase");
-  if (records.state !== "complete") return deps.success(action, startedAt, "Value capture is incomplete.", { status: "failed", expected: "complete durable value capture", actual: records.state }, { datasetCaptures, resolution });
+  if (records.state !== "complete" && records.state !== "incomplete") return deps.success(action, startedAt, "Value capture is incomplete.", { status: "failed", expected: "complete durable value capture", actual: records.state }, { datasetCaptures, resolution });
   const recordsCapture = { version: 1 as const, captureId: records.captureId, datasetId: records.datasetId };
   const data: EnvironmentDataResult = {
     columns,

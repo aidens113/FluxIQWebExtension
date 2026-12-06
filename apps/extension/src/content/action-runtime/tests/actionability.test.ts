@@ -164,3 +164,12 @@ test("a target whose centre hits it is accepted at the centre, with the same wor
   assert.equal(report.detail, "the point 220,451 landed on the target");
   assert.equal(page.hitTests.length, 1);
 });
+
+test("covered failure detail never exposes raw internal client refs (e.g. ref 0:322)", () => {
+  const { link } = cartLine(470);
+  const report = checkActionability(link as unknown as Element);
+  assert.equal(report.actionable, false);
+  if (!report.actionable) {
+    assert.doesNotMatch(report.detail, /\bref\s+\d+:/u);
+  }
+});

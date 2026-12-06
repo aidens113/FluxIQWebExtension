@@ -164,7 +164,9 @@ function proposalAmong(controls: readonly Element[], ended: Element | undefined)
   if (loadMore) return { mode: "loadMore", control: selectorFor(loadMore), maxPages: PROPOSED_MAX_PAGES };
   const numbered = numberedControls(controls);
   const pages = numbered && numbered.controls.length > 1 ? generalizedItemSelector(numbered.controls, `${selectorFor(numbered.holder)}${numbered.via}`) : undefined;
-  return pages ? { mode: "numbered", pages: pages.selector, maxPages: PROPOSED_MAX_PAGES } : undefined;
+  if (pages) return { mode: "numbered", pages: pages.selector, maxPages: PROPOSED_MAX_PAGES };
+  const nextByPager = controls.find((control) => isPagerNext(control) || isPaginationArrowNext(control));
+  return nextByPager ? { mode: "next", next: selectorFor(nextByPager), maxPages: PROPOSED_MAX_PAGES } : undefined;
 }
 
 /** What a drawn element's short label says, read only to recognize it (D3); `undefined` for a long or silent one. */
@@ -309,7 +311,16 @@ const PAGER_CONTROL_SELECTOR = `${CONTROL_SELECTOR},[aria-disabled="true"]`;
  * chose: "Next page", "Go to next page, page 2", "Next" and "Next ›" are a
  * pager's; "Next day delivery" and "Next slide" are not.
  */
-const PAGER_NEXT_LABEL = /\bnext\s+page\b|^next\b[^\p{L}\p{N}]*$/u;
+const PAGER_NEXT_LABEL = /\bnext\s+(?:(?:\p{L}+\s+){0,2})?page\b|^next\b[^\p{L}\p{N}]*$/u;
+
+const ARROW_NEXT_GLYPHS = new Set(["›", "»", "→", ">"]);
+
+function isPaginationArrowNext(control: Element): boolean {
+  if (control.getAttribute("aria-disabled") === "true" || control.hasAttribute("disabled")) return false;
+  const text = textOutsideSensitiveControls(control).replace(/\s+/gu, " ").trim();
+  if (!ARROW_NEXT_GLYPHS.has(text)) return false;
+  return control.closest('nav[aria-label*="pagination" i],[role="navigation"][aria-label*="pagination" i],.pagination,[class*="pagination"]') !== null;
+}
 
 /**
  * A label that plainly names another page: a number, the current or a numbered

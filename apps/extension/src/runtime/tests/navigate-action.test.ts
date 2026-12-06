@@ -530,3 +530,67 @@ test("a robot check served HTTP 429 is still the person's, and is not told to th
   assert.equal(run.result.failure?.code, "web.intervention.required");
   assert.equal(pace.refusalsOf(STORE_ORIGIN), 0);
 });
+
+test("web-automation.type navigating to a new document re-captures settled destination EnvironmentView", async () => {
+  forgetAutomationTab();
+  const stalePreNavView = { settled: false, context: { url: "https://en.wikipedia.org/wiki/Main_Page", loading: "loading" }, nodes: [] };
+  const landedView = { settled: true, context: { url: "https://en.wikipedia.org/wiki/Apollo_11" }, nodes: [] };
+  let captureCount = 0;
+  const previous = (globalThis as { chrome?: unknown }).chrome;
+  type Listener = (details: Record<string, unknown>) => void;
+  const listeners = { before: new Set<Listener>(), committed: new Set<Listener>(), error: new Set<Listener>() };
+  const ev = (set: Set<Listener>) => ({ addListener: (l: Listener) => void set.add(l), removeListener: (l: Listener) => void set.delete(l) });
+  (globalThis as { chrome?: unknown }).chrome = {
+    runtime: {},
+    tabs: {
+      get: async (tabId: number) => ({ id: tabId, url: landedView.context.url, status: "complete" }),
+      onUpdated: { addListener: () => undefined, removeListener: () => undefined },
+      sendMessage: (_tabId: number, message: unknown, third?: unknown, fourth?: unknown) => {
+        const cb = (typeof third === "function" ? third : fourth) as ((r: unknown) => void) | undefined;
+        const kind = (message as { type?: string }).type;
+        if (kind === "fluxiq.pageChallenge") {
+          cb?.({ challenge: null });
+          return;
+        }
+        if (kind === "fluxiq.ping") {
+          cb?.({ ok: true, active: true, version: 2 });
+          return;
+        }
+        for (const l of listeners.before) l({ tabId: 41, frameId: 0, url: landedView.context.url });
+        for (const l of listeners.committed) l({ tabId: 41, frameId: 0, url: landedView.context.url, documentId: "doc-apollo" });
+        cb?.({
+          commandId: "type-nav",
+          actionType: "web-automation.type",
+          status: "succeeded",
+          validation: { status: "passed", expected: "entered", actual: "entered" },
+          navigation: { began: true },
+          view: stalePreNavView,
+          startedAt: 1,
+          finishedAt: 2
+        });
+      }
+    },
+    scripting: { executeScript: async () => [{ frameId: 0, result: 200 }] },
+    webNavigation: {
+      getAllFrames: (_details: { tabId: number }, cb: (f: unknown[]) => void) => cb([{ frameId: 0 }]),
+      onBeforeNavigate: ev(listeners.before),
+      onCommitted: ev(listeners.committed),
+      onErrorOccurred: ev(listeners.error)
+    }
+  };
+  try {
+    const typed = await runBrowserActionCommand({
+      action: { commandId: "type-nav", actionType: "web-automation.type", target: { ref: "0:search" }, parameters: { target: "0:search", value: "Apollo 11", submit: true }, tabId: 41 },
+      attachTabForRecording: async () => undefined,
+      captureEnvironmentView: async () => {
+        captureCount += 1;
+        return landedView;
+      }
+    });
+    assert.equal(captureCount, 1);
+    assert.deepEqual(typed.result.view, landedView);
+  } finally {
+    forgetAutomationTab();
+    (globalThis as { chrome?: unknown }).chrome = previous;
+  }
+});

@@ -6,7 +6,7 @@ import {
   type WebAutomationNextPageRequest,
   type WebAutomationNextPageWay
 } from "@fluxiq-web-extension/domain/client";
-import { inferListFromElement, inwardListProposal, itemTemplateSignature, outranksProposal } from "../../extraction";
+import { directListProposal, inferListFromElement, inwardListProposal, isThinProposal, itemTemplateSignature, outranksProposal } from "../../extraction";
 import { selectorFor } from "../../selector";
 import type { WebAutomationExtractListRequest } from "../../types";
 
@@ -85,14 +85,22 @@ export function inferredListPlan(listElement: Element, controlElement?: Element)
 
 function findProposalForList(listElement: Element): WebAutomationExtractionProposal | undefined {
   const runs = new Map<Element, WebAutomationExtractionProposal | undefined>();
+  // Evaluate `listElement`'s own direct child runs first so a rich outer card list
+  // (e.g. 25 product `<li>` cards) is never displaced by one card's inner metadata soup.
+  const direct = directListProposal(listElement, runs);
+  if (direct !== undefined && !isThinProposal(direct) && direct.itemCount >= 3 && matchesWithinList(listElement, direct.item, true)) {
+    return direct;
+  }
+
   let best: WebAutomationExtractionProposal | undefined;
   const consider = (proposal: WebAutomationExtractionProposal | undefined, strictDescendant: boolean): void => {
     if (!proposal || !matchesWithinList(listElement, proposal.item, strictDescendant)) return;
     if (best === undefined || outranksProposal(proposal, best)) best = proposal;
   };
+  if (direct !== undefined) consider(direct, true);
 
-  // Search inward first so heterogeneous containers (e.g. leading ads before
-  // organic cards) select the richest repeating child run across all members.
+  // Wrapper containers (e.g. YouTube `<ytd-section-list-renderer>` or `#section-contents`
+  // with mostly empty shells) hold the actual repeating record run inside a descendant.
   consider(inwardListProposal(listElement, runs), true);
   const seenSignatures = new Set<string>();
   for (const seed of childSeedCandidates(listElement)) {

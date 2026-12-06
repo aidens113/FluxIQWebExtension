@@ -1,4 +1,5 @@
 import { ADDRESS_SETTLE_DEADLINE_MS, askPageQuiet } from "../action-runtime/page-work";
+import { PAGE_WORK_BUSY_EVENT, PAGE_WORK_WATCHED_EVENT } from "../../shared/scheduled-work-event";
 import type { BrowserActionCommand } from "../types";
 
 const TRANSITION_REPLY_MARGIN_MS = 1_500;
@@ -65,7 +66,8 @@ export function watchActionTransition(view: Window | undefined = typeof window =
       if (leaving) return { settled: false, leaving: true };
 
       const moved = movedBeforeFrames || sameDocumentMoved || (beforeHref !== undefined && currentHref(view) !== beforeHref);
-      if (!moved) return { settled: true, leaving: false };
+      const pendingWork = !moved && isPageWorkBusy(view!);
+      if (!moved && !pendingWork) return { settled: true, leaving: false };
 
       const budget = transitionBudgetMs(action, startedAt);
       if (budget <= 0) return { settled: false, leaving: false };
@@ -121,6 +123,13 @@ function transitionBudgetMs(action: BrowserActionCommand, startedAt: number): nu
     return ADDRESS_SETTLE_DEADLINE_MS;
   }
   return Math.max(0, timeoutMs - (Date.now() - startedAt) - TRANSITION_REPLY_MARGIN_MS);
+}
+
+function isPageWorkBusy(view: Window): boolean {
+  if (typeof view.dispatchEvent !== "function" || typeof CustomEvent !== "function") return false;
+  const watched = !view.dispatchEvent(new CustomEvent(PAGE_WORK_WATCHED_EVENT, { cancelable: true }));
+  if (!watched) return false;
+  return !view.dispatchEvent(new CustomEvent(PAGE_WORK_BUSY_EVENT, { cancelable: true }));
 }
 
 function currentHref(view: Window | undefined): string | undefined {

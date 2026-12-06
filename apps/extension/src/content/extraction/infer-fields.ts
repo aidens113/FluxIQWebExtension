@@ -131,6 +131,7 @@ import {
 } from "@fluxiq-web-extension/domain/client";
 import { testIdFor } from "../describe-element";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
+import { cleanClassFieldStep } from "./clean-class-label";
 import { badgeNaming, constantBadgeName } from "./badge-name";
 import { composesValue, isComposedPiece } from "./composed-value";
 import { readField } from "./field";
@@ -429,6 +430,7 @@ function elementSources(item: Element, peers: readonly Element[], marks: WordMar
   const containers = new Map<Element, string | undefined>();
   for (const element of item.querySelectorAll("*")) {
     if (sources.length >= MAX_CANDIDATE_FIELDS) break;
+    if (insideHiddenSubtree(item, element)) continue;
     const tag = element.tagName.toLowerCase();
     // Definition-list text belongs to its semantic pair. Offering its leaves
     // again by an ordinal path would let a later row substitute another term.
@@ -539,6 +541,13 @@ function withinValueControl(item: Element, element: Element): boolean {
   return false;
 }
 
+function insideHiddenSubtree(item: Element, element: Element): boolean {
+  for (let current: Element | null = element; current && current !== item; current = current.parentElement) {
+    if (current.hasAttribute("hidden")) return true;
+  }
+  return false;
+}
+
 /**
  * How an element is named inside its item: the selector a field reads it by,
  * and the label the field is shown under. Both are page structure.
@@ -597,8 +606,8 @@ function selectorWithinItem(item: Element, element: Element, peers: readonly Ele
 function ownName(item: Element, element: Element, peers: readonly Element[]): FieldName | undefined {
   const tag = element.tagName.toLowerCase();
   if (!PLAIN_TAG.test(tag)) return undefined;
-  const classes = stepClasses(element);
-  for (const step of [itemProperty(element), classes === "" ? undefined : named(`${tag}${classes}`)]) {
+  const classStep = classFieldStep(element, tag);
+  for (const step of [itemProperty(element), classStep]) {
     if (step === undefined) continue;
     const selector = `:scope ${step.selector}`;
     if (namesOnly(item, selector, element) && peers.every((peer) => namesAtMostOne(peer, selector))) return { selector, label: step.label };
@@ -692,7 +701,8 @@ function pathStep(element: Element): FieldName | undefined {
   const testId = testIdName(element);
   const property = itemProperty(element);
   const unclassed = element.hasAttribute("class") ? undefined : { selector: `${tag}:not([class])`, label: tag };
-  for (const candidate of [testId, property, unclassed, named(`${tag}${stepClasses(element)}`), named(tag)]) {
+  const classCandidate = classFieldStep(element, tag);
+  for (const candidate of [testId, property, unclassed, classCandidate, named(tag)]) {
     if (candidate !== undefined && namesOnlyChild(element, candidate.selector)) return candidate;
   }
   const siblings = Array.from(element.parentElement?.children ?? []).filter((child) => child.tagName === element.tagName);
@@ -713,14 +723,10 @@ function named(selector: string): FieldName {
   return { selector, label: selector };
 }
 
-/** `.a.b` for the classes a step can name without escaping, capped as the item signature caps its own. */
-function stepClasses(element: Element): string {
-  return [...element.classList]
-    .filter((name) => PLAIN_CLASS.test(name))
-    .sort()
-    .slice(0, MAX_STEP_CLASSES)
-    .map((name) => `.${name}`)
-    .join("");
+function classFieldStep(element: Element, tag: string): FieldName | undefined {
+  const plain = [...element.classList].filter((name) => PLAIN_CLASS.test(name)).sort().slice(0, MAX_STEP_CLASSES);
+  if (plain.length === 0) return undefined;
+  return cleanClassFieldStep(element, tag, plain.map((name) => `.${name}`).join(""), plain);
 }
 
 /** Whether the candidate names this element among its parent's children and nothing else there. */

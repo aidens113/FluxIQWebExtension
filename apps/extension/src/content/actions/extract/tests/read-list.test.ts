@@ -329,3 +329,113 @@ test("web-automation.read_list on HN 2-row table stride extracts non-null title,
     assert.ok(values.includes(`${42 + index} comments`), `missing comments on row ${index}: ${JSON.stringify(row)}`);
   }
 });
+
+test("web-automation.read_list on Auction Marketplace (ntvhm) picks 25 li product cards over Card #3 obfuscated 18-span Sponsored badge", async (t) => {
+  const obfuscatedSponsored = strictEl("div", { class: "su-sponsored-badge" },
+    Array.from({ length: 18 }, (_, i) => strictEl("span", { class: `glyph-slot-${i % 3}`, "data-g": `c${i}` }, "Spon"[i % 4] ?? "s"))
+  );
+  const items = Array.from({ length: 25 }, (_, index) => {
+    const kids: ReturnType<typeof strictEl>[] = [
+      strictEl("a", { class: "s-card__link", href: `https://auction.test/itm/${index + 1}` }, `Mechanical Keyboard ${index + 1}`),
+      strictEl("span", { class: "s-card__price" }, `$${50 + index}.00`)
+    ];
+    if (index === 2) kids.push(obfuscatedSponsored);
+    return strictEl("li", { class: "s-card" }, kids);
+  });
+  const listEl = strictEl("ul", { class: "srp-results", id: "srp-river-results" }, items);
+  const stood = strictPage(strictEl("body", {}, [listEl]));
+  t.after(() => stood.restore());
+  const listRef = mintElementRef(listEl as unknown as Element, 0);
+  const extractedRows: Array<Record<string, unknown>> = [];
+  const { deps } = strictExtractionDeps(t, extractedRows);
+  const result = await extractListAction({
+    commandId: "cmd-auction-read-list",
+    actionType: "web-automation.read_list",
+    parameters: { list: listRef },
+    frameId: 0
+  } as unknown as BrowserActionCommand, deps, 1);
+  assert.equal(result.status, "succeeded");
+  assert.equal(extractedRows.length, 25);
+  assert.equal(Object.values(extractedRows[0]!).includes("Mechanical Keyboard 1"), true);
+  assert.equal(Object.values(extractedRows[24]!).includes("$74.00"), true);
+});
+
+test("web-automation.read_list skips hidden #details macro markers on YouTube and accepts incomplete source captures (cross-origin iframe)", async (t) => {
+  const videos = Array.from({ length: 4 }, (_, index) => {
+    const hiddenChapters = strictEl("div", { id: `details-${index}`, hidden: "" },
+      Array.from({ length: 7 }, (_, c) => strictEl("ytd-macro-markers-list-item-renderer", {}, [
+        strictEl("h4", {}, `Chapter ${c + 1}`),
+        strictEl("div", { id: "time" }, `0${c}:00`),
+        strictEl("a", { href: `/watch?v=${index}&t=${c}` }, `Jump ${c + 1}`)
+      ]))
+    );
+    return strictEl("ytd-video-renderer", {}, [
+      strictEl("a", { class: "video-title", href: `/watch?v=yt-${index + 1}` }, `Apollo Documentary ${index + 1}`),
+      strictEl("span", { class: "channel" }, `Science Channel ${index + 1}`),
+      hiddenChapters
+    ]);
+  });
+  const listEl = strictEl("div", { id: "contents" }, videos);
+  const stood = strictPage(strictEl("body", {}, [listEl]));
+  t.after(() => stood.restore());
+  const listRef = mintElementRef(listEl as unknown as Element, 0);
+  const extractedRows: Array<Record<string, unknown>> = [];
+  const { deps } = strictExtractionDeps(t, extractedRows);
+  const baseCapture = actionReadCapture();
+  const incompleteDeps: ContentActionDependencies = {
+    ...deps,
+    readCapture: {
+      ...baseCapture.port,
+      hierarchy: async () => ({ ...baseCapture.original, state: "incomplete", issues: ["source.frame_unavailable"] }),
+      records: async () => ({ ...baseCapture.original, captureId: "capture.rows.1", state: "incomplete", issues: ["source.derived_incomplete"] })
+    }
+  };
+  const result = await extractListAction({
+    commandId: "cmd-yt-no7dy-incomplete",
+    actionType: "web-automation.read_list",
+    parameters: { list: listRef },
+    frameId: 0
+  } as unknown as BrowserActionCommand, incompleteDeps, 1);
+  assert.equal(result.status, "succeeded");
+  assert.equal(extractedRows.length, 4);
+  assert.equal(JSON.stringify(extractedRows).includes("Apollo Documentary 1"), true);
+  assert.equal(JSON.stringify(extractedRows).includes("Chapter 1"), false);
+});
+
+test("extractListAction validation failure does not emit misleading 'List extracted.' message", async (t) => {
+  const doc = stubDocument();
+  const ul = el("ul", { id: "empty-list" });
+  doc.append(el("html", {}, el("body", {}, ul)));
+  wireStubDom(t, doc);
+  installStubDocument(t, doc);
+  let recordedMessage = "";
+  const { deps } = createDeps({
+    records: [],
+    itemsSeen: 0,
+    pagesRead: 1,
+    truncated: false,
+    timedOut: false,
+    missingFields: [],
+    filtered: 0
+  }, true);
+  const customDeps = Object.create(deps, {
+    success: {
+      value: (
+        action: BrowserActionCommand,
+        startedAt: number,
+        message: string,
+        validation: BrowserActionValidation,
+        evidence?: ActionResultEvidence
+      ) => {
+        recordedMessage = message;
+        return deps.success(action, startedAt, message, validation, evidence);
+      }
+    }
+  }) as ContentActionDependencies;
+  await extractListAction({
+    commandId: "cmd-empty-fail",
+    actionType: "web.dom.extract_list",
+    extractList: { item: "#empty-list > li", fields: { name: ".name" } }
+  } as unknown as BrowserActionCommand, customDeps, 1);
+  assert.notEqual(recordedMessage, "List extracted.");
+});

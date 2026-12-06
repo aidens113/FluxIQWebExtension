@@ -72,3 +72,46 @@ test("zebra-striped peer rows with identical cell schemas stay separate single-r
   );
   assert.equal(detectTableRowStride(tbody, undefined, signatureOf), undefined);
 });
+
+test("HN page 5 multi-row stride keeps YC job row lacking votelinks and subline in the 2-row stride", () => {
+  const rows: Element[] = [];
+  for (let index = 1; index <= 29; index += 1) {
+    rows.push(
+      dom.el("tr", { class: "athing submission" },
+        dom.el("td", { class: "title" }, dom.el("span", { class: "rank" }, `${index}.`)),
+        dom.el("td", { class: "votelinks" }, dom.el("a", { href: `vote?id=${index}` }, "▲")),
+        dom.el("td", { class: "title" }, dom.el("span", { class: "titleline" }, dom.el("a", { href: `https://story-${index}.example` }, `HN Story ${index}`)))),
+      dom.el("tr", {},
+        dom.el("td", { colspan: "2" }),
+        dom.el("td", { class: "subtext" },
+          dom.el("span", { class: "subline" },
+            dom.el("span", { class: "score" }, `${index + 10} points`),
+            dom.el("a", { class: "hnuser", href: `user?id=u${index}` }, `user${index}`)))),
+      dom.el("tr", { class: "spacer", style: "height:5px" })
+    );
+  }
+  // Single YC job row lacking td.votelinks (2 tds instead of 3) and lacking .subline.
+  rows.push(
+    dom.el("tr", { class: "athing submission" },
+      dom.el("td", { class: "title" }),
+      dom.el("td", { class: "title" }, dom.el("span", { class: "titleline" }, dom.el("a", { href: "item?id=999" }, "YC Company Is Hiring Engineers")))),
+    dom.el("tr", {},
+      dom.el("td", { colspan: "1" }),
+      dom.el("td", { class: "subtext" }, dom.el("span", { class: "age" }, dom.el("a", { href: "item?id=999" }, "3 hours ago")))),
+    dom.el("tr", { class: "spacer", style: "height:5px" }),
+    dom.el("tr", { class: "morespace", style: "height:10px" }),
+    dom.el("tr", {}, dom.el("td", { colspan: "2" }), dom.el("td", { class: "title" }, dom.el("a", { class: "morelink", href: "?p=6" }, "More")))
+  );
+  const tbody = dom.el("tbody", {}, ...rows);
+  const stride = detectTableRowStride(tbody, undefined, signatureOf);
+  assert.ok(stride);
+  assert.equal(stride.primary.length, 30);
+  assert.deepEqual(stride.companionOffsets, [1]);
+  const fields = inferFields(stride.primary[0]!, stride.primary, stride.companionOffsets);
+  const title = fields.find((f) => f.spec.kind === "text" && f.spec.selector?.includes("titleline"));
+  const score = fields.find((f) => f.spec.selector?.includes("span.score"));
+  assert.ok(title && score);
+  assert.equal(readField(stride.primary[29]!, title.key, { kind: "text", selector: title.spec.selector!, required: true }), "YC Company Is Hiring Engineers");
+  assert.equal(readField(stride.primary[0]!, score.key, { kind: "text", selector: score.spec.selector!, required: false }), "11 points");
+  assert.equal(readField(stride.primary[29]!, score.key, { kind: "text", selector: score.spec.selector!, required: false }), null);
+});

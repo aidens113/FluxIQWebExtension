@@ -1,5 +1,5 @@
 // Covering layer and way-out control tests: covered-layer sentences name the
-// cover's ref and controls when describable, and ref resolution binds directly
+// cover and its controls without leaking raw client refs, and ref resolution binds directly
 // by EnvironmentView ref.
 
 import assert from "node:assert/strict";
@@ -91,7 +91,7 @@ test("environment-view ref resolves the live element directly via resolveTarget 
   assert.equal(resolved.resolution.strategy, "ref");
 });
 
-test("coveringLayerSentence names the covering node's ref and controls when describable", (t) => {
+test("coveringLayerSentence names the covering node and its controls without leaking raw refs", (t) => {
   const doc = stubDocument();
   const later = el("button", { type: "button" }, "Maybe later");
   const offerBtn = el("button", { type: "button" }, "Accept offer");
@@ -106,7 +106,9 @@ test("coveringLayerSentence names the covering node's ref and controls when desc
   const sentence = coveringLayerSentence(underlying as unknown as Element, { x: 10, y: 10 });
   assert.ok(sentence);
   assert.ok(view.nodes.length >= 1);
-  assert.match(sentence, /\[ref 0:/u);
+  assert.match(sentence, /Newsletter/u);
+  assert.match(sentence, /Maybe later/u);
+  assert.doesNotMatch(sentence, /\bref\s+0:/u);
 });
 
 test("coveringLayerSentence still names way-out controls cleanly on minimal fake layers", () => {

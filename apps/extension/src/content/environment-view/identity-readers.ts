@@ -1,6 +1,6 @@
 import type { EnvironmentNodeAttributeMap } from "@fluxiq/contracts/environment-nodes";
 import { elementAttributes } from "../descriptor-attributes";
-import { setApartClasses } from "../evidence/set-apart";
+import { setApartClasses } from "../evidence";
 import {
   accessibleNameFor,
   associatedLabel,
@@ -41,14 +41,16 @@ export function identityAttributes(
   const tag = element.tagName.toLowerCase();
   out.tag = tag;
 
-  const role = writtenRole(element) ?? implicitRole(element);
+  const isList = facts.isList === true;
+  const role = writtenRole(element) ?? implicitRole(element) ?? (isList ? "list" : undefined);
   if (role) out.role = role;
 
-  const isList = facts.isList === true;
   const accessibleName = isList ? authoredListName(element) : accessibleNameFor(element);
   if (accessibleName) out.accessibleName = accessibleName;
 
-  const label = facts.sensitive ? undefined : (labelText(element) ?? facts.labelOverride);
+  const label = facts.sensitive
+    ? undefined
+    : (labelText(element) ?? facts.labelOverride ?? (isList ? (enclosingListHeading(element) ?? (!authoredNameAttribute(element) ? listStructuralSignature(element) : undefined)) : undefined));
   if (label) out.label = label;
 
   const stableName = facts.sensitive || (isList && !authoredNameAttribute(element))
@@ -195,6 +197,67 @@ function authoredListName(element: Element): string | undefined {
   const authored = normalizedText(authoredNameAttribute(element));
   if (authored) return authored;
   return associatedLabel(element) ?? normalizedText(element.getAttribute("placeholder"));
+}
+
+const SECTION_CONTEXT_TAGS = new Set(["section", "aside", "article", "main", "nav"]);
+const LIST_HEADING_SELECTOR = "h1,h2,h3,h4,h5,h6,[role='heading']";
+
+function enclosingListHeading(element: Element): string | undefined {
+  let cursor = element.parentElement;
+  for (let depth = 0; cursor && depth < 4; depth += 1, cursor = cursor.parentElement) {
+    const section = cursor;
+    const tag = section.tagName.toLowerCase();
+    if (tag === "body" || tag === "html") break;
+    const role = writtenRole(section);
+    if (SECTION_CONTEXT_TAGS.has(tag) || role === "region") {
+      const aria = normalizedText(authoredNameAttribute(section));
+      if (aria) return aria;
+      const headings = typeof section.querySelectorAll === "function" ? Array.from(section.querySelectorAll(LIST_HEADING_SELECTOR)) : [];
+      const outside = headings.find((h) => !element.contains(h) && isDirectSectionHeading(h, section));
+      const text = outside ? normalizedText(outside.textContent) : undefined;
+      if (text && !/\d/.test(text) && text.length <= 80) return text;
+      break;
+    }
+  }
+  return undefined;
+}
+
+function isDirectSectionHeading(heading: Element, section: Element): boolean {
+  for (let current = heading.parentElement; current; current = current.parentElement) {
+    if (current === section) return true;
+    const tag = current.tagName.toLowerCase();
+    if (SECTION_CONTEXT_TAGS.has(tag) || writtenRole(current) === "region") return false;
+  }
+  return false;
+}
+
+function listStructuralSignature(element: Element): string | undefined {
+  const steps: string[] = [];
+  let current: Element | null = element;
+  for (let depth = 0; current && depth < 5; depth += 1, current = current.parentElement) {
+    const tag = current.tagName.toLowerCase();
+    if (tag === "html" || tag === "body") break;
+    const rawId = current.getAttribute("id")?.trim();
+    if (rawId && !isVolatileIdentifier(rawId)) {
+      const cleanId = rawId.toLowerCase().replace(/[^a-z0-9]/gu, "");
+      if (cleanId) {
+        steps.unshift(cleanId);
+        break;
+      }
+    }
+    const { index } = siblingPosition(current, current.parentElement, "tag-name");
+    steps.unshift(`${tag}${index}`);
+    if (tag === "main") break;
+  }
+  if (steps.length === 0) return undefined;
+  const tokens = [steps.join("")];
+  const selfStep = steps.at(-1);
+  const parentStep = steps.length > 1 ? steps.at(-2) : undefined;
+  if (parentStep !== undefined && selfStep !== undefined) {
+    tokens.push(`${parentStep}${selfStep}`, parentStep);
+  }
+  if (selfStep !== undefined) tokens.push(selfStep);
+  return [...new Set(tokens)].join(" ");
 }
 
 function listLabelledByName(element: Element): string | undefined {

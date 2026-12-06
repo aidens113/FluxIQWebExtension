@@ -1,5 +1,5 @@
 import type { EnvironmentNodeAttributeMap } from "@fluxiq/contracts/environment-nodes";
-import { setApartFromLikeSiblings } from "../evidence/set-apart";
+import { setApartFromLikeSiblings } from "../evidence";
 import { normalizedText } from "./identity-readers";
 import { isEditable, isField } from "./roles";
 
