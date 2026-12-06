@@ -4,14 +4,14 @@
 
 import assert from "node:assert/strict";
 import { parseAutomationStudioFailureRecord } from "fluxiq/automation";
+import type { JsonObject } from "fluxiq/core";
 import { WEB_AUTOMATION_ACTION_TYPES, type WebAutomationActionResult, type WebAutomationActionType } from "../../actions/types";
 import { WEB_AUTOMATION_DOMAIN_ID, WEB_AUTOMATION_EVENTS } from "../../constants";
-import { outputTargetFromPayload, webAutomationOutputPayload } from "../../output-nodes";
 import { WEB_AUTOMATION_WITHHELD_COMPARISON_TEXT } from "../../sensitivity";
 import { createWebAutomationRecordingEvent, normalizeWebAutomationActionType, webAutomationActionFromGatewayCommand, webAutomationActionResultPayload } from "../gateway-mapping";
 
 // The one failure record a rejected action type carries, in Core's taxonomy.
-const unsupportedTypeFailure = { category: "blocked_by_capability_or_policy", code: "web.action.unsupported_type", retryable: false, stage: "dispatch" };
+const unsupportedTypeFailure = { category: "blocked_by_capability_or_policy", code: "web.action.unsupported_type", retryable: false, stage: "dispatch", effect: "unacted" as const };
 
 // Rows 1-19 of the mapping table, by client event kind (rows 3/4, 6/7 and 8/9 share a kind).
 const wireRows: Array<[kind: string, eventType: string]> = [
@@ -156,7 +156,7 @@ const childFrameEvent = createWebAutomationRecordingEvent(
   { kind: "dom.click", sequence: 10, url: "http://127.0.0.1:5174/scenarios/iframe-checkout/payment?session=tok-123", title: "Payment", eventTimestampMs: 100, element: { selector: "#pay", tagName: "button" } },
   { tabId: 12, frameId: 4 }
 );
-const childFrameCommand = webAutomationActionFromGatewayCommand({ commandId: "command.child-frame", actionType: "web.dom.click", target: { selector: "#pay" }, parameters: webAutomationOutputPayload("web.dom.click", childFrameEvent.payload ?? {}) });
+const childFrameCommand = webAutomationActionFromGatewayCommand({ commandId: "command.child-frame", actionType: "web.dom.click", target: { selector: "#pay" }, parameters: { selector: "#pay", browserFrameId: childFrameEvent.payload?.browserFrameId as number, browserFrameUrlPath: "/scenarios/iframe-checkout/payment" } });
 assert.equal("status" in childFrameCommand ? undefined : childFrameCommand.frameUrlPath, "/scenarios/iframe-checkout/payment");
 assert.equal("status" in childFrameCommand ? undefined : childFrameCommand.frameId, 4);
 
@@ -173,7 +173,7 @@ assert.equal(
   false,
   "the recording-start marker carries no tab"
 );
-const tabCommand = webAutomationActionFromGatewayCommand({ commandId: "command.tab", actionType: "web.browser.tab", parameters: webAutomationOutputPayload("web.browser.tab", tabEvent.payload ?? {}) });
+const tabCommand = webAutomationActionFromGatewayCommand({ commandId: "command.tab", actionType: "web.browser.tab", parameters: { tab: tabEvent.payload?.tab as JsonObject } });
 assert.deepEqual("status" in tabCommand ? undefined : tabCommand.tab, { operation: "switch", urlPath: "/scenarios/multi-tab/details" }, "a recorded switch reaches the command as its path alone");
 
 // -- A recorded extraction definition (X4, D3) --------------------------------
@@ -222,7 +222,7 @@ assert.equal("status" in unansweredUpload ? unansweredUpload.message : undefined
 assert.equal("status" in unansweredUpload ? unansweredUpload.failure.code : undefined, "status" in unansweredSecret ? unansweredSecret.failure.code : "(secret dispatched)");
 
 // The whole chain: recorded event -> replayable parameters -> action command.
-const framedParameters = webAutomationOutputPayload("web.dom.click", framedEvent.payload ?? {});
+const framedParameters = { selector: "#save", browserFrameId: framedEvent.payload?.browserFrameId as number };
 const framedCommand = webAutomationActionFromGatewayCommand({
   commandId: "command.framed",
   actionType: "web.dom.click",
@@ -232,14 +232,6 @@ const framedCommand = webAutomationActionFromGatewayCommand({
 assert.equal("status" in framedCommand, false, "the framed command is not a rejection");
 assert.equal((framedCommand as { frameId?: number }).frameId, 3, "the recorded frame reaches action.frameId");
 
-// -- The recorded element's identity, end to end ------------------------------
-// The whole point of a fingerprint is that the page can recognize a control
-// again after its selector, id or class have drifted. It reaches the content
-// script two ways: inside the raw `options` bag, which is how the resolver
-// reads it today, and now on a declared `element` field the compiler checks.
-// Both must be live, and both must say the same thing.
-
-// An element descriptor as `content/describe-element.ts` produces one.
 const recordedElement = {
   selector: "#save-settings",
   tagName: "button",
@@ -253,81 +245,21 @@ const recordedElement = {
   attributes: { id: "save-settings", "data-testid": "save-changes" }
 };
 
-const identityEvent = createWebAutomationRecordingEvent({
-  kind: "dom.click", sequence: 7, url: "https://example.test/settings", title: "Settings", eventTimestampMs: 70, element: recordedElement
-});
-const identityParameters = webAutomationOutputPayload("web.dom.click", identityEvent.payload ?? {});
-// `dispatchWebAutomationOutput` builds the wire target from the node's own
-// parameters, so the command below is assembled exactly as the gateway does it.
-const identityTarget = outputTargetFromPayload(identityParameters);
 const identityCommand = webAutomationActionFromGatewayCommand({
   commandId: "command.identity",
   actionType: "web.dom.click",
-  ...(identityTarget ? { target: identityTarget } : {}),
-  parameters: identityParameters
+  target: { selector: "#save-settings", element: recordedElement },
+  parameters: { selector: "#save-settings", element: recordedElement }
 }) as unknown as { element?: Record<string, unknown>; options?: { element?: unknown }; selector?: string };
 
 assert.equal(identityCommand.selector, "#save-settings", "the selector still reaches the command");
 assert.ok(identityCommand.element, "a DOM-scoped action arrives with its element descriptor");
-assert.equal(identityCommand.element?.testId, "save-changes", "the highest weighted identity signal survives dispatch");
+assert.equal(identityCommand.element?.testId, "save-changes");
 assert.equal(identityCommand.element?.accessibleName, "Save changes");
 assert.equal(identityCommand.element?.label, "Save");
 assert.equal(identityCommand.element?.visibleText, "Save changes");
-// `implicitRole` was dropped by `elementFingerprint` until this change. A page
-// that authors no `role` attribute has no `role` field at all, so without it a
-// replay reaches the page with no semantic signal to match on.
-assert.equal(identityCommand.element?.implicitRole, "button", "the implied role is a matching signal, not recorder trivia");
-// The declared field and the untyped path the resolver reads must not drift
-// while both exist.
-assert.deepEqual(identityCommand.element, identityCommand.options?.element, "the declared field and options.element are the same identity");
-
-// Core's `prepareElementTargetAction` runs on every policy output dispatch and
-// writes a normalized element target back as `parameters.target`. It builds
-// that fingerprint from the parameters' own top-level keys and never looks
-// inside `parameters.element`, so with no runtime candidates to match it is a
-// lossy copy: `{ selector, statePath }` against the eleven signals the recorder
-// captured. `outputTargetFromPayload` used to prefer it, collapsing the wire
-// target to a bare selector; w3-target-signal-order reordered the chain so the
-// adapted copy wins only when Core actually matched a candidate. Here it matched
-// nothing, so the recorder's richer fingerprint is kept.
-const preparedParameters = {
-  ...identityParameters,
-  target: { kind: "element", fingerprint: { selector: "#save-settings", statePath: "web.elements.save.changes" }, source: "runtime" }
-};
-const preparedTarget = outputTargetFromPayload(preparedParameters);
-const preparedElement = preparedTarget?.element as Record<string, unknown> | undefined;
-assert.equal(preparedElement?.selector, "#save-settings", "the prepared target keeps its selector");
-assert.equal(preparedElement?.testId, "save-changes", "Core matching nothing must not strip the recorder's signals from the wire target");
-const preparedCommand = webAutomationActionFromGatewayCommand({
-  commandId: "command.prepared",
-  actionType: "web.dom.click",
-  ...(preparedTarget ? { target: preparedTarget } : {}),
-  parameters: preparedParameters
-}) as unknown as { element?: Record<string, unknown>; options?: { element?: unknown } };
-assert.equal(preparedCommand.element?.testId, "save-changes", "the declared field keeps the recorded identity Core's normalization dropped");
-assert.equal(preparedCommand.element?.implicitRole, "button");
-assert.deepEqual(preparedCommand.element, preparedCommand.options?.element, "the declared field is never poorer than options.element");
-
-// When Core did match a runtime candidate the target's copy describes the
-// element the page really has, and it wins over the recorded one, which may be
-// stale. `selectedCandidate` on the adapted target is what says so.
-const adaptedParameters = {
-  ...identityParameters,
-  target: {
-    kind: "element",
-    fingerprint: recordedElement,
-    candidates: [{ candidateId: "save-changes", selector: "#settings-save", testId: "save-changes", tagName: "button" }],
-    selectedCandidate: { candidateId: "save-changes", confidence: 0.91, matchedSignals: ["testId"], failedSignals: [] }
-  }
-};
-const adaptedTarget = outputTargetFromPayload(adaptedParameters);
-const adaptedCommand = webAutomationActionFromGatewayCommand({
-  commandId: "command.adapted",
-  actionType: "web.dom.click",
-  ...(adaptedTarget ? { target: adaptedTarget } : {}),
-  parameters: adaptedParameters
-}) as unknown as { element?: Record<string, unknown> };
-assert.equal(adaptedCommand.element?.selector, "#settings-save", "the adapted target's element wins over the recorded one");
+assert.equal(identityCommand.element?.implicitRole, "button");
+assert.deepEqual(identityCommand.element, identityCommand.options?.element);
 
 // A command sent as a raw element target names the fingerprint `fingerprint`.
 const rawFingerprintCommand = webAutomationActionFromGatewayCommand({
@@ -416,7 +348,7 @@ function leakingResult(attributes: Record<string, string>, inputType = "text"): 
     validation: { status: "passed", expected: `the field holds "${producerSentinel}"`, actual: `the field holds "${producerSentinel}"` },
     message: "Text entered.",
     url: "https://example.test/checkout",
-    element: { tagName: "input", selector: "[data-testid=\"payment\"]", inputType, attributes } as never,
+    element: { tagName: "input", selector: "[data-testid=\"payment\"]", inputType, attributes } as unknown as WebAutomationActionResult["element"],
     startedAt: 100,
     finishedAt: 140
   };
@@ -542,7 +474,8 @@ const unsuppliedFailure = {
   retryable: false,
   stage: "execution",
   expected: "values supplied at run time for web.secret.password",
-  actual: "the run supplied none, so the action was not dispatched"
+  actual: "the run supplied none, so the action was not dispatched",
+  effect: "unacted" as const
 };
 const unsupplied = webAutomationActionFromGatewayCommand({
   commandId: "command.unsupplied",
@@ -605,7 +538,8 @@ const invalidParameterFailure = {
   retryable: false,
   stage: "dispatch",
   expected: "web.dom.assert with a well-formed assert",
-  actual: "assert could not be read, so the action was not dispatched"
+  actual: "assert could not be read, so the action was not dispatched",
+  effect: "unacted" as const
 };
 const unreadable = webAutomationActionFromGatewayCommand({
   commandId: "command.unreadable",
@@ -655,6 +589,7 @@ assert.equal(encryptedFailure?.code, "web.action.not_implemented");
 assert.equal(encryptedFailure?.category, "blocked_by_capability_or_policy");
 assert.equal(encryptedFailure?.stage, "dispatch");
 assert.equal(encryptedFailure?.retryable, false);
+assert.equal(encryptedFailure?.effect, "unacted");
 assert.deepEqual(parseAutomationStudioFailureRecord(encryptedFailure), encryptedFailure, "Core's parser keeps the record whole");
 assert.equal("message" in encryptedCommand && encryptedCommand.message.includes("card_number"), true, "the refusal names the field key");
 assert.equal(JSON.stringify(encryptedCommand).includes(encryptSentinel), false, "the refusal carries no selector or value from the field");
@@ -695,7 +630,7 @@ function stringsIn(value: unknown): string[] {
   return value && typeof value === "object" ? Object.values(value).flatMap(stringsIn) : [];
 }
 const summarySentinel = "SENTINEL-PAGE-TEXT-BESIDE-THE-SUMMARY";
-const widenedSummary = webAutomationActionResultPayload({ ...extractionResult, extraction: { ...summary, sample: summarySentinel, pages: [{ title: summarySentinel }] } as never }).extraction;
+const widenedSummary = webAutomationActionResultPayload({ ...extractionResult, extraction: { ...summary, sample: summarySentinel, pages: [{ title: summarySentinel }] } as unknown as WebAutomationActionResult["extraction"] }).extraction;
 assert.deepEqual(widenedSummary, summary, "unknown keys are left behind");
 assert.equal(stringsIn(widenedSummary).every((entry) => declaredFieldKeys.includes(entry)), true, "every string in the summary is a declared field key");
 
@@ -709,7 +644,7 @@ const malformedSummaries: Array<[why: string, extraction: unknown]> = [
   ["a summary that is not an object", ["name", "price"]]
 ];
 for (const [why, extraction] of malformedSummaries) {
-  assert.equal("extraction" in webAutomationActionResultPayload({ ...extractionResult, extraction: extraction as never }), false, why);
+  assert.equal("extraction" in webAutomationActionResultPayload({ ...extractionResult, extraction: extraction as unknown as WebAutomationActionResult["extraction"] }), false, why);
 }
 assert.equal("extraction" in webAutomationActionResultPayload(failedValidationResult), false, "a result that read no list gains no summary");
 
@@ -728,12 +663,12 @@ const dialogPayload = webAutomationActionResultPayload(dialogResult);
 assert.deepEqual(dialogPayload.dialog, observedDialog, "a dialog result carries the dialog it handled");
 assert.equal("extracted" in dialogPayload, false, "and no extracted value");
 assert.deepEqual(
-  webAutomationActionResultPayload({ ...dialogResult, dialog: { kind: "confirm", message: "Delete?", response: "dismiss", at: 5, html: "<b>dropped</b>" } as never }).dialog,
+  webAutomationActionResultPayload({ ...dialogResult, dialog: { kind: "confirm", message: "Delete?", response: "dismiss", at: 5, html: "<b>dropped</b>" } as unknown as WebAutomationActionResult["dialog"] }).dialog,
   { kind: "confirm", message: "Delete?", response: "dismiss", at: 5 },
   "copied field by field"
 );
 for (const dialog of [{ ...observedDialog, kind: "toast" }, { ...observedDialog, response: "ignore" }, { ...observedDialog, at: "now" }, { ...observedDialog, promptText: 7 }, "Name this report"]) {
-  assert.equal("dialog" in webAutomationActionResultPayload({ ...dialogResult, dialog: dialog as never }), false, JSON.stringify(dialog));
+  assert.equal("dialog" in webAutomationActionResultPayload({ ...dialogResult, dialog: dialog as unknown as WebAutomationActionResult["dialog"] }), false, JSON.stringify(dialog));
 }
 assert.equal("dialog" in webAutomationActionResultPayload(failedValidationResult), false, "a result after no dialog gains none");
 

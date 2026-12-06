@@ -13,8 +13,9 @@ import { contentDatasetCapture } from "../dataset-capture";
 import { createWebReadCapture } from "../extraction/read-capture";
 import { captureSnapshot } from "../dom-snapshot";
 import { describeElement } from "../describe-element";
+import { captureEnvironmentView } from "../environment-view";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
-import { resolveTarget } from "./resolve-target";
+import { resolveTarget, resolveTargetByRef } from "./resolve-target";
 import { extractElement } from "./extract";
 import { scrollElementIntoView } from "./scroll-element-into-view";
 import { setElementValue } from "./set-element-value";
@@ -58,7 +59,9 @@ function executeWithProgress(action: BrowserActionCommand, extractionContinuatio
   return executeContentAction(action, {
     readCapture: access === undefined ? undefined : createWebReadCapture(access),
     captureSnapshot,
+    captureView: (options) => captureEnvironmentView({ ...(typeof action.frameId === "number" ? { frameId: action.frameId } : {}), ...options }),
     resolveTarget,
+    resolveRef: resolveTargetByRef,
     describeElement,
     extractElement,
     scrollElementIntoView,

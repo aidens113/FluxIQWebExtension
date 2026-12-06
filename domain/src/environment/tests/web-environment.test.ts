@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { checkEnvironmentView, defineEnvironment, environmentActionInputSchema, environmentActionNodeParams, type EnvironmentNode, type EnvironmentView } from "@fluxiq/contracts/environment-nodes";
 import { EnvironmentNodeIds, matchEnvironmentNode, renderEnvironmentView, type EnvironmentNodeRules } from "fluxiq/automation";
-import { WEB_ELEMENT_FINGERPRINT_WEIGHTS } from "../../element-fingerprint";
 import { webEnvironment } from "..";
+import { WEB_ENVIRONMENT_ACTION_NAMES, webEnvironmentActionRequiresDeclaration } from "../action-names";
 
 const KEY = new Uint8Array(32).fill(7);
 const rules: EnvironmentNodeRules = { environmentId: webEnvironment.id, attributes: webEnvironment.attributes, identity: webEnvironment.identity };
@@ -11,31 +11,27 @@ const rules: EnvironmentNodeRules = { environmentId: webEnvironment.id, attribut
 const page = (nodes: EnvironmentNode[], context?: Record<string, string>): EnvironmentView => ({ settled: true, nodes, ...(context === undefined ? {} : { context }) });
 const button = (ref: string, attributes: EnvironmentNode["attributes"]): EnvironmentNode => ({ ref, attributes: { kind: "button", role: "button", tag: "button", ...attributes }, actions: ["click"] });
 
-/** The web scorer's signal behind each attribute it already weighs. */
-const SIGNAL_OF = {
-  text: "visibleText",
-  accessibleName: "accessibleName",
-  label: "label",
-  testId: "testId",
-  elementId: "id",
-  role: "role",
-  tag: "tagName",
-  selector: "selector",
-  xpath: "xpath",
-  href: "url",
-  classNames: "classNames",
-  attributes: "attributes"
-} as const satisfies Record<string, keyof typeof WEB_ELEMENT_FINGERPRINT_WEIGHTS>;
-
-test("every attribute the web scorer weighs keeps the scorer's weight", () => {
-  for (const [name, signal] of Object.entries(SIGNAL_OF)) {
-    assert.equal(webEnvironment.attributes[name]?.weight, WEB_ELEMENT_FINGERPRINT_WEIGHTS[signal], name);
-  }
-});
-
 test("only what a person reads of a node is shown, and nothing that only tells nodes apart", () => {
   const shown = Object.entries(webEnvironment.attributes).filter(([, declaration]) => declaration.showToModel !== false).map(([name]) => name);
-  for (const hidden of ["accessibleName", "label", "testId", "elementId", "role", "tag", "selector", "xpath", "href", "classNames", "attributes", "drawing", "recordKey", "dialogName"]) {
+  for (const hidden of [
+    "accessibleName",
+    "stableName",
+    "label",
+    "testId",
+    "elementId",
+    "role",
+    "tag",
+    "selector",
+    "xpath",
+    "href",
+    "classNames",
+    "attributes",
+    "drawing",
+    "recordKey",
+    "dialogName",
+    "wayOut",
+    "offer"
+  ]) {
     assert.ok(Object.hasOwn(webEnvironment.attributes, hidden), hidden);
     assert.equal(webEnvironment.attributes[hidden]?.showToModel, false, hidden);
     assert.ok(!shown.includes(hidden), hidden);
@@ -109,6 +105,16 @@ test("every action's parameters are ones a model tool can take, and each action 
   assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.next_page)], ["list", "control"]);
   assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.keypress)], ["target"]);
   assert.deepEqual([...environmentActionNodeParams(webEnvironment.actions.navigate)], []);
+  assert.deepEqual(Object.keys(webEnvironment.actions), [...WEB_ENVIRONMENT_ACTION_NAMES]);
+  for (const [name, action] of Object.entries(webEnvironment.actions)) {
+    const consequences = "consequences" in action ? action.consequences : undefined;
+    assert.equal(webEnvironmentActionRequiresDeclaration(name, {}), consequences === "declared", name);
+    assert.equal(
+      webEnvironmentActionRequiresDeclaration(name, { submit: true }),
+      consequences === "declared" || (typeof consequences === "object" && consequences !== null && "declaredWhen" in consequences && consequences.declaredWhen === "submit"),
+      `${name}.submit`
+    );
+  }
 });
 
 test("the definition judges no press by its words: what lasts is the model's declaration", () => {

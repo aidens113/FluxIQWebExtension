@@ -1683,7 +1683,7 @@ token. Two fields carry a path:
   alone.
 
 Both are held to one rule, `webAutomationUrlPath`
-([`domain/src/output-nodes/url-path.ts`](../../domain/src/output-nodes/url-path.ts)),
+(`domain/src/output-nodes/url-path.ts` (retired in environment cutover)),
 which the extension imports from `@fluxiq-web-extension/domain/client` rather
 than copies. A path starts with `/`, its second character is not `/` or `\`,
 and it holds no `?` or `#`, so a full URL, a protocol-relative host, a query and
@@ -1741,7 +1741,7 @@ The URL case is how a replayed click fails when an expired session leaves it on
 the gate instead of the page it recorded landing on. The domain's expectation
 evaluator sends that claim as a `web.dom.assert`. It keeps the record the
 client reported, not a state mismatch of its own
-([`domain/src/runtime/expectation/evaluate.ts`](../../domain/src/runtime/expectation/evaluate.ts)).
+(`domain/src/runtime/expectation/evaluate.ts` (retired in environment cutover)).
 The record's `expected` is the Flow's claim and its `actual` is fixed words;
 neither holds the address the page is at. A URL claim that names no URL is a
 malformed Flow and still fails as `web.validation.state_mismatch`, as does a
@@ -2045,7 +2045,7 @@ output mapping remain non-executable even when they were captured during a
 recording. Registered input adapters also subscribe to the live gateway stream
 so runtime consumers can wait for browser confirmation events after dispatch.
 One domain function, `webAutomationRecordedAction`
-([`domain/src/io/input-model.ts`](../../domain/src/io/input-model.ts)), maps a
+([`domain/src/io/input-model.ts`](../../domain/src/client/input-model/input-model.ts)), maps a
 recorded event to its action input for both the live path and the
 recording-to-Subflow proposal mapper, and an event whose output would lack a
 required parameter stays evidence.
@@ -2814,7 +2814,7 @@ Core hands the mapper the same entries through the whole recording, and each
 call's `following` is the rest of the one list. So the mapper reads the list
 once, at its first call, and each later call finds its entry's place in that
 reading
-([`domain/src/recording/proposals/mapper-timeline.ts`](../../domain/src/recording/proposals/mapper-timeline.ts)):
+(`domain/src/recording/proposals/mapper-timeline.ts` (retired in environment cutover)):
 each entry is converted once, every click's landing is found in one walk of the
 entries, and every late-target wait in another. A recording of any length is
 read once. A call whose `following` is not the rest of an earlier reading (an
@@ -2824,7 +2824,7 @@ observation on.
 ### A Click's Landing
 
 A recorded click proposes the page it landed on as its expected state, built in
-[`domain/src/runtime/expectation/click-landing.ts`](../../domain/src/runtime/expectation/click-landing.ts).
+`domain/src/runtime/expectation/click-landing.ts` (retired in environment cutover).
 The mapper looks in `following` for explained landings that name the click, and
 takes the **last** one, since a client redirect can commit twice. The claim it
 adds is exactly:
@@ -2884,7 +2884,7 @@ A recording that saw the page add something just before a click proposes waiting
 for that click's target first. A replay that reaches the click before the page
 has added its target then waits for it, rather than failing to find it. The rule
 is `webAutomationLateTargetWaits`
-([`domain/src/recording/proposals/late-target-wait.ts`](../../domain/src/recording/proposals/late-target-wait.ts)).
+(`domain/src/recording/proposals/late-target-wait.ts` (retired in environment cutover)).
 
 It starts from a `dom.mutation` batch that added at least one node. Core hands the
 mapper that batch as an `input.event` observation whose payload is
@@ -2947,7 +2947,7 @@ from every other action's in three ways:
   request declares — the excluded ones included, carrying their `handling` — and
   `writeMode: "append"`, so each pass of a Flow's page loop adds to the rows
   the earlier passes stored
-  ([`domain/src/recording/proposals/record-output.ts`](../../domain/src/recording/proposals/record-output.ts)).
+  (`domain/src/recording/proposals/record-output.ts` (retired in environment cutover)).
   At run end Core processes the collected rows into the dataset's answer (each
   row kept once, then the read's declared `dedupe`, `sort` and limit), and the
   readers and exports read that answer.
@@ -3435,7 +3435,7 @@ Core's trace matcher may ask a reevaluator to answer a changed command from
 what the trace recorded (Core's `docs/architecture/automation-studio/client-gateway.md`,
 "Gateway traces and offline trials"). The web domain's reevaluator is
 `createWebOfflineReadReevaluator(page)`
-([`domain/src/runtime/offline-reads/`](../../domain/src/runtime/offline-reads/reevaluator.ts)),
+(`domain/src/runtime/offline-reads/` (retired in environment cutover)),
 which returns Core's `ClientGatewayTraceReevaluator`:
 
 - **Eligibility** (`read-eligibility.ts`): only an action `safe` in the
@@ -3470,7 +3470,7 @@ which returns Core's `ClientGatewayTraceReevaluator`:
   answer uses.
 
 The browser half is the `WebSnapshotPage` port
-([`domain/src/runtime/offline-reads/snapshot-page.ts`](../../domain/src/runtime/offline-reads/snapshot-page.ts)):
+(`domain/src/runtime/offline-reads/snapshot-page.ts` (retired in environment cutover)):
 `evaluate(snapshot, action)` answers the content code's own result with the
 sandbox's observations (`scriptsRan`, `requestsLeaked`, `navigationsHeld`,
 `requestsRefused`, `scrollsPastEnd`), or why it could not run. Its Playwright

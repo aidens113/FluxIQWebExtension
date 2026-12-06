@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WEB_LLM_DENIED_EVIDENCE_KEYS } from "@fluxiq-web-extension/domain/node";
 import { automationStudioScreenedNodeParameters } from "fluxiq/automation";
 import { createdFlowArtifactScreen } from "../artifact-screen.js";
+import { WEB_DENIED_EVIDENCE_KEYS } from "../authored-nodes.js";
 
 type ScreenInput = Parameters<typeof automationStudioScreenedNodeParameters>[0];
 
-const core = (parameters: ScreenInput) => automationStudioScreenedNodeParameters(parameters, WEB_LLM_DENIED_EVIDENCE_KEYS);
+const core = (parameters: ScreenInput) => automationStudioScreenedNodeParameters(parameters, WEB_DENIED_EVIDENCE_KEYS);
 const artifact = (parameters: ScreenInput) => createdFlowArtifactScreen(parameters as never, core(parameters) as never);
 
 test("a navigation's path and query reach the model but the artifact keeps only the origin, and says so", () => {

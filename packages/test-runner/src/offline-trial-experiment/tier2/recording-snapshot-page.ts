@@ -6,7 +6,7 @@
 // page, and never the page's free-text detail, which can quote an error raised
 // over page content.
 
-import type { WebSnapshotPage, WebSnapshotSandboxObservations } from "@fluxiq-web-extension/domain/node";
+import type { WebSnapshotPage, WebSnapshotSandboxObservations } from "../../offline-snapshot-page/index.js";
 
 export type SnapshotEvaluationSummary = Readonly<{
   commandId: string;

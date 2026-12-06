@@ -1,0 +1,169 @@
+import {
+  WEB_AUTOMATION_EXTRACT_MAX_PAGES,
+  type WebAutomationExtractFieldSpec,
+  type WebAutomationExtractListPagination,
+  type WebAutomationExtractionProposal,
+  type WebAutomationNextPageRequest,
+  type WebAutomationNextPageWay
+} from "@fluxiq-web-extension/domain/client";
+import { inferListFromElement } from "../../extraction";
+import { selectorFor } from "../../selector";
+import type { WebAutomationExtractListRequest } from "../../types";
+
+const SKIPPED_CHILD_TAGS = new Set(["thead", "tfoot", "colgroup", "script", "style", "template"]);
+
+export type InferredListColumn = {
+  readonly key: string;
+  readonly label?: string | undefined;
+  readonly attribute?: string | undefined;
+  readonly secret?: true | undefined;
+};
+
+export type InferredListPlan = {
+  readonly listKey: string;
+  readonly extractList: WebAutomationExtractListRequest;
+  readonly nextPage: WebAutomationNextPageRequest;
+  readonly columns: readonly InferredListColumn[];
+};
+
+/**
+ * Derives an executable list extraction and next-page plan from a live list
+ * container element (or list item element) and optional pagination control.
+ */
+export function inferredListPlan(listElement: Element, controlElement?: Element): InferredListPlan {
+  const proposal = findProposalForList(listElement);
+  const explicitControl = controlElement ? paginationWayForControl(controlElement) : undefined;
+  if (proposal) {
+    const fields = Object.fromEntries(
+      proposal.fields.map((field) => [field.key, field.spec as WebAutomationExtractFieldSpec])
+    );
+    const columns = proposal.fields
+      .filter((field) => field.spec.handling !== "exclude")
+      .map((field): InferredListColumn => {
+        const attribute = readSpecAttribute(field.spec);
+        return {
+          key: field.key,
+          ...(field.label ? { label: field.label } : {}),
+          ...(attribute ? { attribute } : {})
+        };
+      });
+    const nextWay = explicitControl ?? (proposal.pagination ? toNextPageWay(proposal.pagination) : undefined);
+    return {
+      listKey: `${proposal.container}::${proposal.item}`,
+      extractList: {
+        item: proposal.item,
+        fields,
+        ...(explicitControl ? { paginate: toExtractPagination(explicitControl) } : {})
+      },
+      nextPage: {
+        item: proposal.item,
+        ...(nextWay ? { pagination: nextWay } : {})
+      },
+      columns
+    };
+  }
+
+  const containerSelector = selectorFor(listElement);
+  const itemSelector = fallbackItemSelector(listElement, containerSelector);
+  const fields: Record<string, WebAutomationExtractFieldSpec> = {
+    text: { kind: "text" }
+  };
+  return {
+    listKey: `${containerSelector}::${itemSelector}`,
+    extractList: {
+      item: itemSelector,
+      fields,
+      ...(explicitControl ? { paginate: toExtractPagination(explicitControl) } : {})
+    },
+    nextPage: {
+      item: itemSelector,
+      ...(explicitControl ? { pagination: explicitControl } : {})
+    },
+    columns: [{ key: "text", label: "Text" }]
+  };
+}
+
+function findProposalForList(listElement: Element): WebAutomationExtractionProposal | undefined {
+  const seeds = seedCandidates(listElement);
+  for (const seed of seeds) {
+    const proposal = inferListFromElement(seed);
+    if (proposal && matchesWithinList(listElement, proposal.item)) {
+      return proposal;
+    }
+  }
+  return undefined;
+}
+
+function seedCandidates(listElement: Element): Element[] {
+  const tag = listElement.tagName.toLowerCase();
+  const seeds: Element[] = [];
+  if (tag === "table") {
+    for (const child of Array.from(listElement.children)) {
+      if (child.tagName.toLowerCase() === "tbody") {
+        for (const row of Array.from(child.children)) seeds.push(row);
+      } else if (!SKIPPED_CHILD_TAGS.has(child.tagName.toLowerCase())) {
+        seeds.push(child);
+      }
+    }
+  } else {
+    for (const child of Array.from(listElement.children)) {
+      if (!SKIPPED_CHILD_TAGS.has(child.tagName.toLowerCase())) seeds.push(child);
+    }
+  }
+  seeds.push(listElement);
+  return seeds;
+}
+
+function matchesWithinList(listElement: Element, itemSelector: string): boolean {
+  const doc = listElement.ownerDocument;
+  if (!doc) return false;
+  const matched = Array.from(doc.querySelectorAll(itemSelector));
+  return matched.some((candidate) => listElement === candidate || listElement.contains(candidate));
+}
+
+function fallbackItemSelector(listElement: Element, containerSelector: string): string {
+  const tag = listElement.tagName.toLowerCase();
+  if (tag === "table") {
+    const hasTbody = Array.from(listElement.children).some((child) => child.tagName.toLowerCase() === "tbody");
+    return hasTbody ? `${containerSelector} > tbody > tr` : `${containerSelector} > tr`;
+  }
+  const children = Array.from(listElement.children).filter(
+    (child) => !SKIPPED_CHILD_TAGS.has(child.tagName.toLowerCase())
+  );
+  if (children.length === 0) return containerSelector;
+  const firstTag = children[0]?.tagName.toLowerCase() ?? "*";
+  const uniformTag = children.every((child) => child.tagName.toLowerCase() === firstTag) ? firstTag : "*";
+  return `${containerSelector} > ${uniformTag}`;
+}
+
+function paginationWayForControl(controlElement: Element): WebAutomationNextPageWay {
+  const controlSelector = selectorFor(controlElement);
+  const label = (controlElement.textContent ?? "").replace(/\s+/gu, " ").trim().toLowerCase();
+  if (/\bload\s*more\b|\bshow\s*more\b|\bview\s*more\b/u.test(label)) {
+    return { mode: "loadMore", control: controlSelector };
+  }
+  return { mode: "next", next: controlSelector };
+}
+
+function toExtractPagination(way: WebAutomationNextPageWay): WebAutomationExtractListPagination {
+  if (way.mode === "loadMore") return { mode: "loadMore", control: way.control, maxPages: WEB_AUTOMATION_EXTRACT_MAX_PAGES };
+  if (way.mode === "scroll") return { mode: "scroll", maxScrolls: WEB_AUTOMATION_EXTRACT_MAX_PAGES };
+  if (way.mode === "numbered") return { mode: "numbered", pages: way.pages, maxPages: WEB_AUTOMATION_EXTRACT_MAX_PAGES };
+  return { mode: "next", next: way.next, maxPages: WEB_AUTOMATION_EXTRACT_MAX_PAGES };
+}
+
+function toNextPageWay(
+  way: NonNullable<WebAutomationExtractListRequest["paginate"]>
+): WebAutomationNextPageWay | undefined {
+  if (way.mode === "loadMore") return { mode: "loadMore", control: way.control };
+  if (way.mode === "scroll") return { mode: "scroll" };
+  if (way.mode === "numbered") return { mode: "numbered", pages: way.pages };
+  if (way.mode === undefined || way.mode === "next") return { mode: "next", next: way.next };
+  return undefined;
+}
+
+function readSpecAttribute(spec: { kind?: string | undefined; attribute?: string | undefined }): string | undefined {
+  if (spec.kind === "link") return "link";
+  if (spec.kind === "attribute" && spec.attribute?.trim()) return spec.attribute.trim();
+  return undefined;
+}

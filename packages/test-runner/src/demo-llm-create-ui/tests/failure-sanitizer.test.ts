@@ -14,9 +14,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AUTOMATION_STUDIO_LLM_RUN_NODE_TOOL_ID, CORE_SHOW_MORE_TOOL_ID } from "fluxiq/automation";
 import { readSanitizedGenerationFailure, readSanitizedSettingsSaveFailure, sanitizeGenerationFailureBody } from "../index.js";
 import { readCreateUiSource } from "./module-source.js";
-import { WEB_LLM_ACTION_RESULT_CODE, WEB_LLM_EVIDENCE_RESULT_CODES, WEB_LLM_EVIDENCE_TOOL_IDS, WEB_LLM_INSPECT_TOOL_ID } from "@fluxiq-web-extension/domain/node";
+import { WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES, WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/node";
 import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_MODEL } from "@fluxiq-web-extension/test-contracts";
 
 
@@ -194,11 +195,11 @@ test("generation failures retain only Core-validated bounded diagnostics", async
       retryable: false,
       providerInvocation: "attempted",
       providerResponse: "received",
-      evidenceLoop: { iterationCount: 2, decisionCount: 1, toolCallCount: 1, evidenceBytes: 1450, steps: [{ toolId: "web.inspect_current_page", effectApplied: false, resultCode: "web.inspect.succeeded" }] },
+      evidenceLoop: { iterationCount: 2, decisionCount: 1, toolCallCount: 1, evidenceBytes: 1450, steps: [{ toolId: CORE_SHOW_MORE_TOOL_ID, effectApplied: false, resultCode: "core.show_more.view" }] },
     } },
   })));
   assert.deepEqual(evidenceToolFailure.evidenceLoop, { iterationCount: 2, decisionCount: 1, toolCallCount: 1, evidenceBytes: 1450 });
-  assert.deepEqual(evidenceToolFailure.evidenceSteps, [{ toolId: "web.inspect_current_page", effectApplied: false, resultCode: "web.inspect.succeeded" }]);
+  assert.deepEqual(evidenceToolFailure.evidenceSteps, [{ toolId: CORE_SHOW_MORE_TOOL_ID, effectApplied: false, resultCode: "core.show_more.view" }]);
   assert.equal(JSON.stringify(evidenceToolFailure).includes("selector"), false);
   const unsafeEvidenceStep = await readSanitizedGenerationFailure(response(200, JSON.stringify({
     ok: false,
@@ -206,7 +207,7 @@ test("generation failures retain only Core-validated bounded diagnostics", async
     payload: { diagnostic: {
       code: "flow_bootstrap.evidence_tool_failed", stage: "provider_output_validation", retryable: false,
       providerInvocation: "attempted", providerResponse: "received",
-      evidenceLoop: { iterationCount: 2, decisionCount: 1, toolCallCount: 1, evidenceBytes: 1450, steps: [{ toolId: "web.inspect_current_page", input: { selector: "private-selector" } }] },
+      evidenceLoop: { iterationCount: 2, decisionCount: 1, toolCallCount: 1, evidenceBytes: 1450, steps: [{ toolId: CORE_SHOW_MORE_TOOL_ID, input: { selector: "private-selector" } }] },
     } },
   })));
   assert.equal(unsafeEvidenceStep.parsed, false);
@@ -325,12 +326,15 @@ test("the evidence-step sanitizer admits exactly the tools and result codes the 
     } },
   }));
   const admitted = [
-    ...WEB_LLM_EVIDENCE_TOOL_IDS.map(toolId => ({ toolId, effectApplied: true, resultCode: WEB_LLM_ACTION_RESULT_CODE })),
-    ...WEB_LLM_EVIDENCE_RESULT_CODES.map(resultCode => ({ toolId: WEB_LLM_INSPECT_TOOL_ID, effectApplied: false, resultCode })),
+    ...WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES.map((actionType) => ({ toolId: AUTOMATION_STUDIO_LLM_RUN_NODE_TOOL_ID, effectApplied: true, resultCode: `${actionType}.done` })),
+    ...Object.values(WEB_AUTOMATION_FAILURE_CODES).map((resultCode) => ({ toolId: CORE_SHOW_MORE_TOOL_ID, effectApplied: false, resultCode })),
   ];
-  const kept = await readSanitizedGenerationFailure(failure(admitted));
-  assert.equal(kept.parsed, true);
-  assert.deepEqual(kept.evidenceSteps, admitted);
+  for (let offset = 0; offset < admitted.length; offset += 12) {
+    const batch = admitted.slice(offset, offset + 12);
+    const kept = await readSanitizedGenerationFailure(failure(batch));
+    assert.equal(kept.parsed, true);
+    assert.deepEqual(kept.evidenceSteps, batch);
+  }
   // Core's own tests name `web.click_safe`, `web.fill_safe` and `web.select_safe`; no host in this
   // repository offers them, and a well-formed but unlisted result code is not evidence either.
   const dropped = [
@@ -339,6 +343,7 @@ test("the evidence-step sanitizer admits exactly the tools and result codes the 
     { toolId: "web.select_safe", effectApplied: false, resultCode: "web.action.succeeded" },
     { toolId: "web.inspect_current_page", effectApplied: false, resultCode: "action.recoverable" },
     { toolId: "web.press_control", effectApplied: false, resultCode: "web.action.rejected.private-reason" },
+    { toolId: CORE_SHOW_MORE_TOOL_ID, effectApplied: false, resultCode: "web.action.rejected.private-reason" },
   ];
   const refused = await readSanitizedGenerationFailure(failure(dropped));
   assert.equal(refused.parsed, true);
@@ -349,10 +354,14 @@ test("the evidence-step sanitizer admits exactly the tools and result codes the 
 // proves it cannot stop agreeing. A hand-kept copy that happens to be correct
 // would pass the first test and fail this one, which is the whole point: the
 // two copies that stood here drifted precisely because nothing forbade them.
-test("the sanitizer's allowlist is derived from the domain package, not restated beside it", async () => {
+test("the sanitizer's allowlist is derived from the domain package and Core, not restated beside them", async () => {
   const source = await readCreateUiSource();
-  assert.match(source, /import \{[^}]*WEB_LLM_EVIDENCE_RESULT_CODES[^}]*WEB_LLM_EVIDENCE_TOOL_IDS[^}]*\} from "@fluxiq-web-extension\/domain\/node";/u);
+  assert.match(source, /import \{[^}]*WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES[^}]*WEB_AUTOMATION_FAILURE_CODES[^}]*\} from "@fluxiq-web-extension\/domain\/node";/u);
+  assert.match(source, /import \{[^}]*AUTOMATION_STUDIO_LLM_RUN_NODE_TOOL_ID[^}]*CORE_SHOW_MORE_TOOL_ID[^}]*\} from "fluxiq\/automation";/u);
   // Every "..." and '...' literal in the module. A backticked mention inside a comment is prose, not a restatement.
   const quoted = new Set([...source.matchAll(/"([^"\n]*)"|'([^'\n]*)'/gu)].map(match => match[1] ?? match[2]));
-  assert.deepEqual([...WEB_LLM_EVIDENCE_TOOL_IDS, ...WEB_LLM_EVIDENCE_RESULT_CODES].filter(value => quoted.has(value)), []);
+  assert.deepEqual(
+    [...WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES, ...Object.values(WEB_AUTOMATION_FAILURE_CODES), AUTOMATION_STUDIO_LLM_RUN_NODE_TOOL_ID, CORE_SHOW_MORE_TOOL_ID].filter(value => quoted.has(value)),
+    []
+  );
 });

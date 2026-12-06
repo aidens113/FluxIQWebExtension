@@ -75,32 +75,32 @@ export class RuntimeStatusTracker {
 }
 
 export function runtimeActionLabel(actionType: string): string {
-  if (actionType === "web.browser.navigate") return "Navigate";
-  if (actionType === "web.dom.click") return "Click";
-  if (actionType === "web.dom.hover") return "Hover";
-  if (actionType === "web.dom.type") return "Type";
-  if (actionType === "web.dom.clear") return "Clear";
-  if (actionType === "web.dom.select") return "Select";
-  if (actionType === "web.dom.keypress") return "Key press";
-  if (actionType === "web.dom.scroll") return "Scroll";
+  if (actionType === "web.browser.navigate" || actionType === "web-automation.navigate") return "Navigate";
+  if (actionType === "web.dom.click" || actionType === "web-automation.click") return "Click";
+  if (actionType === "web.dom.hover" || actionType === "web-automation.hover") return "Hover";
+  if (actionType === "web.dom.type" || actionType === "web-automation.type") return "Type";
+  if (actionType === "web.dom.clear" || actionType === "web-automation.clear") return "Clear";
+  if (actionType === "web.dom.select" || actionType === "web-automation.select") return "Select";
+  if (actionType === "web.dom.keypress" || actionType === "web-automation.keypress") return "Key press";
+  if (actionType === "web.dom.scroll" || actionType === "web-automation.scroll") return "Scroll";
   if (actionType === "web.dom.wait_for_selector") return "Wait for selector";
-  if (actionType === "web.dom.wait_for_text") return "Wait for text";
-  if (actionType === "web.dom.extract") return "Extract";
+  if (actionType === "web.dom.wait_for_text" || actionType === "web-automation.wait_for_text") return "Wait for text";
+  if (actionType === "web.dom.extract" || actionType === "web-automation.read") return "Extract";
   if (actionType === "web.dom.capture_snapshot") return "Capture snapshot";
-  if (actionType === "web.dom.check") return "Set checked";
+  if (actionType === "web.dom.check" || actionType === "web-automation.check") return "Set checked";
   if (actionType === "web.dom.assert") return "Assert";
-  if (actionType === "web.dom.extract_list") return "Extract list";
+  if (actionType === "web.dom.extract_list" || actionType === "web-automation.read_list") return "Extract list";
   if (actionType === "web.dom.extract_hierarchy") return "Read data";
-  if (actionType === "web.dom.next_page") return "Next page";
-  if (actionType === "web.dom.upload") return "Upload files";
-  if (actionType === "web.dom.dialog") return "Answer dialog";
-  if (actionType === "web.browser.tab") return "Browser tab";
-  if (actionType === "web.browser.download") return "Await download";
+  if (actionType === "web.dom.next_page" || actionType === "web-automation.next_page") return "Next page";
+  if (actionType === "web.dom.upload" || actionType === "web-automation.upload") return "Upload files";
+  if (actionType === "web.dom.dialog" || actionType === "web-automation.dialog") return "Answer dialog";
+  if (actionType === "web.browser.tab" || actionType === "web-automation.tab") return "Browser tab";
+  if (actionType === "web.browser.download" || actionType === "web-automation.download") return "Await download";
   return actionType;
 }
 
 export function runtimeResultTarget(result: BrowserActionResult): string | undefined {
-  if (result.actionType === "web.browser.navigate") return result.url ?? result.title;
+  if (result.actionType === "web.browser.navigate" || result.actionType === "web-automation.navigate") return result.url ?? result.title;
   return result.element?.name ?? result.element?.selector ?? result.element?.text;
 }
 

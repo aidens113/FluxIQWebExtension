@@ -1,10 +1,11 @@
 import type { ClientGatewayActionCommand, ClientGatewayRecordingEvent, ClientGatewayStateUpdate } from "@fluxiq/client-gateway-websocket";
+import { environmentViewWithoutSecrets, withoutEnvironmentSecretValues, type EnvironmentDataResult, type EnvironmentView } from "@fluxiq/contracts/environment-nodes";
 import type { AutomationStudioFailureRecord } from "fluxiq/automation";
 import type { JsonObject, JsonValue } from "fluxiq/core";
 import { webActionabilityProperty } from "../actions/actionability";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../constants";
-import { webAutomationEventTypeForClientKind } from "../io/input-model";
-import { webAutomationActionTargetFromElement, webAutomationActionVisualTargetFromElement, type WebAutomationElementStateInput } from "../recording/web-state";
+import { webAutomationEventTypeForClientKind } from "./input-model";
+import { webAutomationActionTargetFromElement, webAutomationActionVisualTargetFromElement, type WebAutomationElementStateInput } from "./web-state";
 import {
   WEB_AUTOMATION_ACTION_TO_LEGACY_BROWSER,
   WEB_AUTOMATION_ACTION_TYPES,
@@ -19,7 +20,7 @@ import {
 } from "../actions/types";
 import { webAutomationCaptureReceipts, webAutomationRecordsCaptureRef, webAutomationReadPreviewValue, webAutomationExtractionSummaryValue, webAutomationRecordedExtraction, type WebAutomationExtractListRequest } from "../actions/extraction";
 import { webAutomationStructureDetectionValue } from "../extraction";
-import { webAutomationActionDefinitions } from "../actions/schemas";
+import { webAutomationRecordedElement } from "../actions/recorded-element";
 import { webAutomationSelectOptionIssue } from "../actions/select-option-issue";
 import { webAutomationClearedCheckWaitValue } from "../actions/cleared-check-wait";
 import { webAutomationClearedLayersValue } from "../actions/cleared-layers";
@@ -28,10 +29,16 @@ import { webAutomationTextSightingValue } from "../actions/text-sighting";
 import { webAutomationNextPageAnswerValue } from "../actions/next-page";
 import { webToggleSignatureValue } from "../actions/toggle-signature";
 import { webAutomationHumannessRecordValue } from "../actions/humanness-record";
-import { adaptedTargetSupersedesRecording, elementFingerprint, webAutomationUnresolvedSecretParameters, webAutomationUploadBindingPath } from "../output-nodes";
+import { webAutomationUnresolvedSecretParameters, webAutomationUploadBindingPath } from "./bindings";
 import { WEB_AUTOMATION_FAILURE_CODES, webAutomationFailureRecord } from "../runtime/failure";
 import { WEB_AUTOMATION_WITHHELD_COMPARISON_TEXT, isProducerRedactedComparison, isSensitiveElementDescriptor } from "../sensitivity";
 import { webAutomationReadActionParameters } from "./gateway-action-parameters";
+import {
+  isWebAutomationEnvironmentActionType,
+  mapWebAutomationEnvironmentActionCommand,
+  type WebAutomationEnvironmentActionCommand,
+  type WebAutomationEnvironmentActionType
+} from "./environment";
 import { webAutomationTargetedScrollRequest } from "./targeted-scroll-request";
 
 export type WebAutomationRecordedPayload = {
@@ -41,6 +48,7 @@ export type WebAutomationRecordedPayload = {
   title: string;
   eventTimestampMs: number;
   element?: JsonObject | undefined;
+  environmentNode?: JsonObject | undefined;
   visualTarget?: JsonObject | undefined;
   snapshot?: JsonObject | undefined;
   inputValue?: string | undefined;
@@ -85,6 +93,13 @@ export type WebAutomationActionTypeNormalization =
 export function createWebAutomationRecordingEvent(payload: WebAutomationRecordedPayload, input: { tabId?: number; frameId?: number; recordingId?: string } = {}): ClientGatewayRecordingEvent {
   const eventType = webAutomationEventTypeForClientKind(payload.kind);
   const target = payload.element;
+  const environmentNode = payload.environmentNode !== undefined ? withoutEnvironmentSecretValues(payload.environmentNode) : undefined;
+  const recordedTarget = target !== undefined
+    ? {
+        ...(webAutomationActionTargetFromElement(target as unknown as WebAutomationElementStateInput) as unknown as JsonObject),
+        ...(environmentNode !== undefined ? { environmentNode } : {})
+      }
+    : environmentNode;
   const visualTarget = payload.visualTarget ?? (target !== undefined
     ? webAutomationActionVisualTargetFromElement(target as unknown as WebAutomationElementStateInput) as unknown as JsonObject
     : undefined);
@@ -95,7 +110,7 @@ export function createWebAutomationRecordingEvent(payload: WebAutomationRecorded
     eventType,
     timestamp: payload.eventTimestampMs,
     ...(input.tabId === undefined ? {} : { sourceId: `tab:${input.tabId}${input.frameId === undefined ? "" : `:frame:${input.frameId}`}` }),
-    ...(target !== undefined ? { target: webAutomationActionTargetFromElement(target as unknown as WebAutomationElementStateInput) as unknown as JsonObject } : {}),
+    ...(recordedTarget !== undefined ? { target: recordedTarget } : {}),
     payload: compactJsonObject({
       url: payload.url,
       title: payload.title,
@@ -160,7 +175,18 @@ export function createWebAutomationStateUpdate(input: { activeContextId?: string
  * `options`, so nothing a Flow sent is lost on the way to the page.
  */
 /** Maps what the page runs; whether the act can last (`lasting`) is not read here: the session refuses a command without it before mapping (`webAutomationLastingMissingRejection`). */
-export function webAutomationActionFromGatewayCommand(command: Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string }): WebAutomationActionCommand | WebAutomationActionRejection {
+export function webAutomationActionFromGatewayCommand(
+  command: Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string; actionType: WebAutomationEnvironmentActionType }
+): WebAutomationEnvironmentActionCommand | WebAutomationActionRejection;
+export function webAutomationActionFromGatewayCommand(
+  command: Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string }
+): WebAutomationActionCommand | WebAutomationActionRejection;
+export function webAutomationActionFromGatewayCommand(
+  command: Omit<ClientGatewayActionCommand, "lasting"> & { commandId: string }
+): WebAutomationActionCommand | WebAutomationEnvironmentActionCommand | WebAutomationActionRejection {
+  if (isWebAutomationEnvironmentActionType(command.actionType)) {
+    return mapWebAutomationEnvironmentActionCommand(command);
+  }
   const normalized = normalizeWebAutomationActionType(command.actionType);
   if (!normalized.ok) {
     return { commandId: command.commandId, status: "rejected", actionType: command.actionType, message: normalized.message, failure: normalized.failure };
@@ -192,10 +218,13 @@ export function webAutomationActionFromGatewayCommand(command: Omit<ClientGatewa
       status: "rejected",
       actionType: command.actionType,
       message: "Not dispatched: this select names no option it can choose.",
-      failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, {
-        expected: "web.dom.select with an option named by value, label or index",
-        actual: webAutomationSelectOptionIssue[optionIssue]
-      })
+      failure: {
+        ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, {
+          expected: "web.dom.select with an option named by value, label or index",
+          actual: webAutomationSelectOptionIssue[optionIssue]
+        }),
+        effect: "unacted"
+      }
     };
   }
   // A well-formed request for the Encrypt column, which is not built yet (D13,
@@ -248,51 +277,18 @@ export function webAutomationActionFromGatewayCommand(command: Omit<ClientGatewa
  */
 function commandElementFingerprint(target: JsonObject, parameters: JsonObject): WebAutomationElementFingerprint | undefined {
   for (const source of elementFingerprintSources(target, parameters)) {
-    const fingerprint = elementFingerprint(source);
-    if (fingerprint && Object.keys(fingerprint).length > 0) return withReadMark(fingerprint, parameters);
+    const fingerprint = webAutomationRecordedElement(source);
+    if (fingerprint) return withReadMark(fingerprint, parameters);
   }
   return undefined;
 }
 
-/**
- * The recording's `readsWords` mark on whichever description won (t743): it
- * says the step reads the element's words, which no adapted source -- Core's
- * normalized target has no field for it -- can say otherwise about. The wire
- * target already carries it (`output-nodes/targets.ts`); this covers a command
- * whose identity came from the adapted target on the parameters instead.
- */
 function withReadMark(fingerprint: WebAutomationElementFingerprint, parameters: JsonObject): WebAutomationElementFingerprint {
   if (fingerprint.readsWords === true) return fingerprint;
   return jsonObject(parameters.element)?.readsWords === true ? { ...fingerprint, readsWords: true } : fingerprint;
 }
 
-/**
- * Where to look for that identity, richest description first — which is not
- * always the dispatched target.
- *
- * Core's `prepareElementTargetAction` runs on every policy output dispatch. It
- * normalizes an element target out of the parameters and writes it back as
- * `parameters.target`, and `output-nodes/targets.ts` `outputTargetFromPayload`
- * builds the wire `target.element` from that. Which of the two is better is
- * the question `adaptedTargetSupersedesRecording` answers, and the wire target
- * was built by the same answer:
- *
- * - **The target names another element**: Core matched a runtime candidate, or
- *   a persisted repair renamed the control. The wire target then describes the
- *   element to act on, and it wins over the recorded one, which is stale. The
- *   adapted target on the parameters follows it, for a command whose wire
- *   target carried no element of its own. Taking the recording first here is
- *   D-1: the repaired selector travelled with the stale identity, and the
- *   page's veto refused the control the repair named.
- * - **It is Core's re-derivation of the recording**, which is every unrepaired
- *   dispatch. Core's fingerprint has no `context`, `checked`, `name`, `href`,
- *   `inputType` or `value`, so the target it writes back is a lossy copy of the
- *   same recorded element. Taking the target first there would hand the page
- *   less than the untyped `options.element` beside it, which is the whole
- *   reason a declared field is worth having.
- */
 function elementFingerprintSources(target: JsonObject, parameters: JsonObject): unknown[] {
-  if (!adaptedTargetSupersedesRecording(parameters)) return [parameters.element, target.element, target.fingerprint];
   const adaptedTarget = jsonObject(parameters.target);
   return [target.element, target.fingerprint, adaptedTarget?.element, adaptedTarget?.fingerprint, adaptedTarget, parameters.element];
 }
@@ -368,15 +364,27 @@ function elementFingerprintSources(target: JsonObject, parameters: JsonObject): 
  * an `ended` beside a list that moved, would send a loop out of a list that
  * still has pages.
  */
-export function webAutomationActionResultPayload(result: WebAutomationActionResult): JsonObject {
+export type WebAutomationActionResultPayloadInput = Omit<WebAutomationActionResult<unknown, unknown>, "actionType" | "status" | "datasetCaptures"> & {
+  actionType: WebAutomationActionType | WebAutomationEnvironmentActionType;
+  status: WebAutomationActionResult["status"] | "person_needed";
+  view?: EnvironmentView | undefined;
+  data?: JsonValue | EnvironmentDataResult | undefined;
+  datasetCaptures?: readonly JsonObject[] | undefined;
+  personNeeded?: true | undefined;
+};
+
+export function webAutomationActionResultPayload(result: WebAutomationActionResultPayloadInput): JsonObject {
   const captured = result.recordsCapture !== undefined || result.datasetCaptures !== undefined;
   const nextPage = webAutomationNextPageAnswerValue(result.nextPage);
-  const sighting = result.status === "succeeded" ? undefined : webAutomationTextSightingValue(result.textPresence, result.visibleNear);
+  const status = result.personNeeded === true ? "person_needed" : result.status;
+  const sighting = status === "succeeded" ? undefined : webAutomationTextSightingValue(result.textPresence, result.visibleNear);
   return compactJsonObject({
     commandId: result.commandId,
     actionType: result.actionType,
-    status: result.status,
-    actionability: webActionabilityProperty(result),
+    status,
+    view: result.view !== undefined ? environmentViewWithoutSecrets(result.view) as unknown as JsonObject : undefined,
+    data: result.data as JsonValue | undefined,
+    actionability: webActionabilityProperty(result as WebAutomationActionResult),
     validation: webAutomationSecretSafeValidation(result.validation, result.element),
     message: result.message,
     url: result.url,
@@ -394,15 +402,15 @@ export function webAutomationActionResultPayload(result: WebAutomationActionResu
     resolution: carriedResolution(result.resolution),
     checkWait: webAutomationClearedCheckWaitValue(result.checkWait),
     clearedLayers: webAutomationClearedLayersValue(result.clearedLayers),
-    obstruction: webAutomationResultObstruction(result) as JsonObject | undefined,
+    obstruction: webAutomationResultObstruction(result as WebAutomationActionResult) as JsonObject | undefined,
     textPresence: sighting?.textPresence,
     visibleNear: sighting?.visibleNear,
     nextPage,
     skipped: result.skipped === "already_in_state" ? result.skipped : undefined,
     humanness: webAutomationHumannessRecordValue(result.humanness),
     // Read off the client's untrusted value through the signature's own reader, and only on a press that was made and succeeded (t787).
-    toggle: result.status === "succeeded" && result.skipped === undefined ? webToggleSignatureValue(result.toggle) as JsonObject | undefined : undefined,
-    toggleBefore: result.status === "succeeded" && result.skipped === undefined ? webToggleSignatureValue(result.toggleBefore) as JsonObject | undefined : undefined,
+    toggle: status === "succeeded" && result.skipped === undefined ? webToggleSignatureValue(result.toggle) as JsonObject | undefined : undefined,
+    toggleBefore: status === "succeeded" && result.skipped === undefined ? webToggleSignatureValue(result.toggleBefore) as JsonObject | undefined : undefined,
     route: result.route === "ended" && nextPage?.outcome === "ended" ? "ended" : undefined,
     startedAt: result.startedAt,
     finishedAt: result.finishedAt,
@@ -412,7 +420,7 @@ export function webAutomationActionResultPayload(result: WebAutomationActionResu
 }
 
 /** The client's `actedAt`, a number and nothing else; the result's type predates it, so it is read off the value. */
-function actedAtOf(result: WebAutomationActionResult): number | undefined {
+function actedAtOf(result: WebAutomationActionResultPayloadInput): number | undefined {
   const actedAt = (result as { actedAt?: unknown }).actedAt;
   return typeof actedAt === "number" && Number.isFinite(actedAt) ? actedAt : undefined;
 }
@@ -505,7 +513,10 @@ export function normalizeWebAutomationActionType(actionType: string): WebAutomat
  * fields exactly, so nothing about the wire changed; what changed is that the
  * compiler, rather than a comment, is now what keeps the code correct.
  */
-const UNSUPPORTED_ACTION_TYPE_FAILURE = Object.freeze(webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNSUPPORTED_TYPE));
+const UNSUPPORTED_ACTION_TYPE_FAILURE: AutomationStudioFailureRecord = Object.freeze({
+  ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNSUPPORTED_TYPE),
+  effect: "unacted"
+});
 
 /**
  * The refusal of a command that still asks for a value the run never supplied.
@@ -514,10 +525,13 @@ const UNSUPPORTED_ACTION_TYPE_FAILURE = Object.freeze(webAutomationFailureRecord
  * The text names paths, which identify a control, and never a value.
  */
 function unsuppliedValueFailure(unmet: readonly { parameter: string; path: string }[]): AutomationStudioFailureRecord {
-  return webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED, {
-    expected: `values supplied at run time for ${unmet.map((entry) => entry.path).join(", ")}`,
-    actual: "the run supplied none, so the action was not dispatched"
-  });
+  return {
+    ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED, {
+      expected: `values supplied at run time for ${unmet.map((entry) => entry.path).join(", ")}`,
+      actual: "the run supplied none, so the action was not dispatched"
+    }),
+    effect: "unacted"
+  };
 }
 
 function unsuppliedValueMessage(unmet: readonly { parameter: string; path: string }[]): string {
@@ -532,10 +546,13 @@ function unsuppliedValueMessage(unmet: readonly { parameter: string; path: strin
  * the fields, never what was sent in them.
  */
 function unreadableFieldFailure(actionType: WebAutomationActionType, fields: readonly string[]): AutomationStudioFailureRecord {
-  return webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, {
-    expected: `${actionType} with a well-formed ${fields.join(", ")}`,
-    actual: `${fields.join(", ")} could not be read, so the action was not dispatched`
-  });
+  return {
+    ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, {
+      expected: `${actionType} with a well-formed ${fields.join(", ")}`,
+      actual: `${fields.join(", ")} could not be read, so the action was not dispatched`
+    }),
+    effect: "unacted"
+  };
 }
 
 function unreadableFieldMessage(actionType: WebAutomationActionType, fields: readonly string[]): string {
@@ -554,10 +571,13 @@ function encryptedFieldKeys(request: WebAutomationExtractListRequest | undefined
  * dispatch; retrying unchanged cannot succeed. The text names field keys only.
  */
 function encryptedFieldFailure(keys: readonly string[]): AutomationStudioFailureRecord {
-  return webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.NOT_IMPLEMENTED, {
-    expected: "web.dom.extract_list fields whose column is included or excluded",
-    actual: `${namedFieldKeys(keys)} asked to be encrypted, which is not implemented yet, so the action was not dispatched`
-  });
+  return {
+    ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.NOT_IMPLEMENTED, {
+      expected: "web.dom.extract_list fields whose column is included or excluded",
+      actual: `${namedFieldKeys(keys)} asked to be encrypted, which is not implemented yet, so the action was not dispatched`
+    }),
+    effect: "unacted"
+  };
 }
 
 function encryptedFieldMessage(keys: readonly string[]): string {
@@ -588,10 +608,28 @@ function observedDialogValue(value: unknown): WebAutomationObservedDialog | unde
 
 const DIALOG_KINDS: readonly WebAutomationDialogKind[] = ["alert", "confirm", "prompt", "beforeunload"];
 
-/** The parameters an action's schema requires, read from the one schema table the way `io/input-model.ts` reads it. */
-function requiredParameters(actionType: WebAutomationActionType): string[] {
-  const schema = webAutomationActionDefinitions.find((definition) => definition.actionType === actionType)?.parameterSchema;
-  return Array.isArray(schema?.required) ? schema.required.filter((key): key is string => typeof key === "string") : [];
+const REQUIRED_PARAMETERS_BY_ACTION: Readonly<Partial<Record<WebAutomationActionType, readonly string[]>>> = {
+  "web.browser.navigate": ["url"],
+  "web.dom.click": ["selector"],
+  "web.dom.type": ["selector", "text"],
+  "web.dom.clear": ["selector"],
+  "web.dom.hover": ["selector"],
+  "web.dom.select": ["selector"],
+  "web.dom.wait_for_selector": ["selector"],
+  "web.dom.wait_for_text": ["text"],
+  "web.dom.extract": ["selector"],
+  "web.dom.extract_hierarchy": ["selector"],
+  "web.dom.check": ["selector"],
+  "web.dom.assert": ["assert"],
+  "web.dom.extract_list": ["extractList"],
+  "web.dom.next_page": ["nextPage"],
+  "web.dom.upload": ["selector", "upload"],
+  "web.dom.dialog": ["dialog"],
+  "web.browser.tab": ["tab"]
+};
+
+function requiredParameters(actionType: WebAutomationActionType): readonly string[] {
+  return REQUIRED_PARAMETERS_BY_ACTION[actionType] ?? [];
 }
 
 const CANONICAL_ACTION_TYPES: ReadonlySet<string> = new Set(WEB_AUTOMATION_ACTION_TYPES);

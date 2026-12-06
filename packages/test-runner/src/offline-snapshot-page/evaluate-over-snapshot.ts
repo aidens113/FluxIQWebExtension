@@ -11,7 +11,8 @@
 // the top document, and a frame's document only as a resource.
 
 import type { Browser } from "@playwright/test";
-import type { WebAutomationActionCommand, WebAutomationActionResult, WebPageSnapshot, WebSnapshotPageEvaluation } from "@fluxiq-web-extension/domain/node";
+import type { WebAutomationActionCommand, WebAutomationActionResult } from "@fluxiq-web-extension/domain/node";
+import type { WebPageSnapshot, WebSnapshotPageEvaluation } from "./snapshot-types.js";
 import { contentWorldSource } from "./content-world-source.js";
 import { openSnapshotSandbox, type SnapshotSandbox } from "./open-snapshot-sandbox.js";
 import type { SandboxDelivery } from "./sandbox-runtime-stub.js";

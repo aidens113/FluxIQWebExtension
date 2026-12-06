@@ -63,6 +63,7 @@ import { WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/clien
 import { commandHumanness, recordHumanness, fitWithinCommand, typingGaps } from "../action-runtime/humanness";
 import { isWithinSensitiveControl } from "../sensitive-text";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
+import { parameterBoolean, parameterString } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
 import { describeFieldValue } from "./value-redaction";
 
@@ -86,7 +87,8 @@ async function typeWithGaps(element: Element, text: string, gaps: number[], deps
 
 async function typeActionResult(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): Promise<BrowserActionResult> {
   const { element, resolution } = deps.resolveTarget(action);
-  const text = action.text ?? action.value ?? "";
+  const text = action.text ?? parameterString(action, "text") ?? action.value ?? "";
+  const submit = action.submit === true || parameterBoolean(action, "submit") === true;
   const withheld = isWithinSensitiveControl(element);
   const evidence = () => ({ element: deps.describeElement(element), snapshot: deps.captureSnapshot(), resolution });
 
@@ -101,7 +103,7 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
       expected: `a text field or editable element holding ${describeFieldValue(text, withheld)}`,
       actual: `the target is a <${element.tagName.toLowerCase()}>, which holds no typed text`,
       redacted: withheld
-    }, evidence(), WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE);
+    }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE);
   }
 
   const human = commandHumanness(action);
@@ -117,10 +119,10 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
   const connected = element.isConnected;
   const held = connected && actual === text;
   const typed = { expected: `the field holds ${describeFieldValue(text, withheld)}`, actual: connected ? heldText(actual, text, withheld) : "the original field was detached during typing", redacted: withheld };
-  if (held && action.submit === true) {
+  if (held && submit) {
     const sendReport = deps.checkActionability(element);
     if (!sendReport.actionable) {
-      return deps.rejected(action, startedAt, sendReport.code, "an edited field reachable for Enter", sendReport.detail, { ...evidence(), blockedAt: sendReport.point, target: element });
+      return deps.rejected(action, startedAt, sendReport.code, "an edited field reachable for Enter", sendReport.detail, { ...evidence(), blockedAt: sendReport.point, target: element, actEffect: "ambiguous" });
     }
     const sent = deps.keyboard.pressKey(element, "Enter");
     return deps.success(action, startedAt, sent.held ? "Text entered, then Enter pressed in the field." : "Text entered, but Enter did not send the field's form.", {

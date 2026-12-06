@@ -13,19 +13,32 @@
 // page) reaches every frame. An action that names no frame is meant for the top
 // frame, and `topFrameOnly` says so.
 
-import type { WebAutomationActionCommand } from "../actions/types";
+import type { JsonObject } from "fluxiq/core";
+import type { WebAutomationActionCommand, WebAutomationActionType } from "../actions/types";
+import { parseEnvironmentRef, type WebAutomationEnvironmentActionCommand, type WebAutomationEnvironmentActionType } from "./environment";
 
 /** The id the browser always gives a tab's main frame; every child frame has a positive one. */
 const TOP_FRAME_ID = 0;
 
+export type ExecutableBrowserActionCommand =
+  | WebAutomationActionCommand
+  | WebAutomationEnvironmentActionCommand
+  | (Omit<WebAutomationActionCommand, "actionType"> & {
+      actionType: WebAutomationActionType | WebAutomationEnvironmentActionType;
+      target?: { ref?: string | undefined } | undefined;
+      parameters?: JsonObject | undefined;
+    });
+
 export type ExecuteActionMessage = {
   type: "executeAction";
-  action: WebAutomationActionCommand;
+  action: ExecutableBrowserActionCommand;
   frameId: number;
   topFrameOnly: boolean;
 };
 
-/** The `executeAction` message for `action`, sent to `frameId`, or to the top frame alone when no frame was chosen. */
-export function executeActionMessage(action: WebAutomationActionCommand, frameId: number | undefined): ExecuteActionMessage {
-  return { type: "executeAction", action, frameId: frameId ?? TOP_FRAME_ID, topFrameOnly: frameId === undefined };
+/** The `executeAction` message for `action`, sent to `frameId`, the frame parsed from `target.ref`, or to the top frame alone when no frame was chosen. */
+export function executeActionMessage(action: ExecutableBrowserActionCommand, frameId: number | undefined): ExecuteActionMessage {
+  const refFrame = frameId === undefined && "target" in action ? parseEnvironmentRef(action.target?.ref)?.frameId : undefined;
+  const resolved = frameId ?? refFrame;
+  return { type: "executeAction", action, frameId: resolved ?? TOP_FRAME_ID, topFrameOnly: resolved === undefined };
 }

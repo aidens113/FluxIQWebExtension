@@ -339,20 +339,27 @@ function dismisses(times = 1): { intervene: (fault: string) => number; calls: ()
   };
 }
 
-test("a dialog appearing before a click does not fail the click: it is closed and the click lands", async () => {
+test("a covered click refuses immediately without auto-dismissing blocking dialogs", async () => {
   const blocked = failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
-  // What the dispatcher did before this defence existed, and what the live run recorded.
-  const before = page("web.dom.click", [blocked]);
-  assert.equal((await before.attempt()).status, "failed");
-  assert.equal((await before.attempt()).status, "succeeded", "the page itself would have taken the click; only the dialog stopped it");
-
   const dialog = dismisses();
-  const fresh = page("web.dom.click", [blocked]);
-  const { result, account } = await runWithRecovery(command("web.dom.click"), Date.now(), fresh.attempt, pause, Date.now, dialog.intervene);
+  const site = page("web.dom.click", [blocked]);
+  const { result, account } = await runWithRecovery(command("web.dom.click"), Date.now(), site.attempt, pause, Date.now, dialog.intervene);
+  assert.equal(result, blocked);
+  assert.equal(site.calls(), 1);
+  assert.deepEqual(dialog.calls(), []);
+  assert.equal(account.dismissed, 0);
+  assert.deepEqual(paused, []);
+});
 
-  assert.equal(result.status, "succeeded", "the click must land once the dialog is out of the way");
+test("a dialog appearing before a non-click verb is closed and the verb runs once", async () => {
+  const blocked = failed("web.dom.type", WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
+  const dialog = dismisses();
+  const fresh = page("web.dom.type", [blocked]);
+  const { result, account } = await runWithRecovery(command("web.dom.type"), Date.now(), fresh.attempt, pause, Date.now, dialog.intervene);
+
+  assert.equal(result.status, "succeeded", "type must succeed once the dialog is out of the way");
   assert.deepEqual(account, { attempts: 2, absorbed: ["blocking_dialog"], waitedMs: 150, dismissed: 1, outcome: "recovered" });
-  assert.deepEqual(dialog.calls(), ["blocking_dialog"], "the dialog must be closed, not merely waited at");
+  assert.deepEqual(dialog.calls(), ["blocking_dialog"]);
   assert.deepEqual(paused, [150]);
 });
 
@@ -377,12 +384,11 @@ test("the dialog is closed before the wait, so the retry hit-tests a page the di
   assert.deepEqual(order, ["attempt", "clear", "pause 150", "attempt"]);
 });
 
-test("a page that opens the next dialog behind the first is cleared layer by layer", async () => {
-  // A consent sheet, then a newsletter modal: one press is not a defence.
-  const blocked = failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
+test("a page that opens the next dialog behind the first is cleared layer by layer for non-click verbs", async () => {
+  const blocked = failed("web.dom.type", WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
   const dialog = dismisses(2);
-  const stacked = page("web.dom.click", [blocked, blocked]);
-  const { result, account } = await runWithRecovery(command("web.dom.click"), Date.now(), stacked.attempt, pause, Date.now, dialog.intervene);
+  const stacked = page("web.dom.type", [blocked, blocked]);
+  const { result, account } = await runWithRecovery(command("web.dom.type"), Date.now(), stacked.attempt, pause, Date.now, dialog.intervene);
 
   assert.equal(result.status, "succeeded");
   assert.equal(account.dismissed, 2);
@@ -391,9 +397,9 @@ test("a page that opens the next dialog behind the first is cleared layer by lay
 });
 
 test("a dialog that will not close ends with the page's own refusal, not one this loop invented", async () => {
-  const blocked = failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
-  const never = page("web.dom.click", Array.from({ length: 9 }, () => blocked));
-  const { result, account } = await runWithRecovery(command("web.dom.click"), Date.now(), never.attempt, pause, Date.now, () => 0);
+  const blocked = failed("web.dom.type", WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG);
+  const never = page("web.dom.type", Array.from({ length: 9 }, () => blocked));
+  const { result, account } = await runWithRecovery(command("web.dom.type"), Date.now(), never.attempt, pause, Date.now, () => 0);
 
   assert.equal(result, blocked, "the reported result must be the page's own");
   assert.equal(account.outcome, "exhausted");
@@ -402,13 +408,13 @@ test("a dialog that will not close ends with the page's own refusal, not one thi
   assert.deepEqual(paused, [...RECOVERY_INTERFERENCE_BACKOFF_MS]);
 });
 
-test("a target covered by an overlay is cleared the same way, and a disabled one is not", async () => {
+test("a covered click refuses immediately without clearing; a disabled one never clears either", async () => {
   const covered = failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.ACTION_REJECTED, "covered: the point 76,683 landed on div.scrim");
   const overlay = dismisses();
   const under = page("web.dom.click", [covered]);
-  const cleared = await runWithRecovery(command("web.dom.click"), Date.now(), under.attempt, pause, Date.now, overlay.intervene);
-  assert.equal(cleared.result.status, "succeeded");
-  assert.deepEqual(cleared.account.absorbed, ["obstructed_target"]);
+  const refusedClick = await runWithRecovery(command("web.dom.click"), Date.now(), under.attempt, pause, Date.now, overlay.intervene);
+  assert.equal(refusedClick.result, covered);
+  assert.deepEqual(overlay.calls(), []);
 
   const disabled = failed("web.dom.click", WEB_AUTOMATION_FAILURE_CODES.ACTION_REJECTED, "disabled: the element is disabled");
   const refused = page("web.dom.click", [disabled]);

@@ -151,13 +151,13 @@ async function recovering(t: TestContext, answers: PressSignal[][], unchanged: b
 
 const COVERED = notPressable("covered");
 
-test("a first press that came to nothing and a layer then covered: the layer is closed, and the press made after it is the command's only extra press and is not looked at again", async (t) => {
+test("a first press that came to nothing and a layer then covered refuses covered with ambiguous effect without auto-clearing", async (t) => {
   const { result, cleared, presses, looked } = await recovering(t, [["change"], []], [true], [PRESSABLE, COVERED, PRESSABLE, PRESSABLE]);
-  assert.deepEqual(cleared, ["obstructed_target"], "the layer was closed before the click ran again");
-  assert.equal(presses, 2, "pressed once more after the layer was closed, never a third time");
-  assert.equal(looked, 1, "the press made after the layer was closed is not looked at again");
+  assert.deepEqual(cleared, [], "covered press must not auto-clear layers");
+  assert.equal(presses, 1);
+  assert.equal(looked, 1);
   assert.equal(result.status, "failed");
-  assert.equal(result.failure, undefined, "ignored outright too, it fails as not observed (the builder's code), not as certain");
+  assert.equal(result.failure?.effect, "ambiguous");
 });
 
 test("a press made once more after a swallowed first press, whose control is then gone or disabled, was answered and passes", async (t) => {

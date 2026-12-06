@@ -113,12 +113,12 @@ test("a disabled control check.ts found after setCheckedState makes no such stat
   assert.equal(refusals[0]?.evidence?.refusedBeforeDispatch, undefined);
 });
 
-test("a select's disabled option makes no such statement: it stays disabled however often it is asked", async (t) => {
+test("a select's disabled option is refused before changing anything, with refusedBeforeDispatch", async (t) => {
   const { selectAction } = await installPlatform(t);
   const option = { value: "x", index: 0, label: "X", text: "X", textContent: "X", matches: (selector: string) => selector === ":disabled" };
   const select = control("SELECT", FakeSelectElement, { options: [option] });
   const refusals: Refusal[] = [];
   selectAction({ commandId: "c", actionType: "web.dom.select", value: "x" }, dependencies(select, () => OPEN_GATE, refusals), 0);
   assert.equal(refusals[0]?.code, "disabled");
-  assert.equal(refusals[0]?.evidence?.refusedBeforeDispatch, undefined);
+  assert.equal(refusals[0]?.evidence?.refusedBeforeDispatch, true);
 });

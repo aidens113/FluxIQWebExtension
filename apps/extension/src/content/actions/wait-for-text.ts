@@ -16,6 +16,7 @@
 // exactly what it was.
 
 import type { BrowserActionCommand, BrowserActionResult, WebAutomationWaitCondition } from "../types";
+import { parameterString } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
 
 /** How this verb talks about a condition: what it expected, what it says when it held, and when it did not. */
@@ -23,7 +24,7 @@ type WaitPhrases = { expected: string; satisfied: string; timedOut: string };
 
 export async function waitForTextAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): Promise<BrowserActionResult> {
   const condition = action.wait?.condition ?? "present";
-  const text = action.text ?? action.value ?? "";
+  const text = action.text ?? parameterString(action, "text") ?? action.value ?? "";
   const url = action.wait?.url ?? action.url;
   const outcome = await deps.waitForCondition({
     condition,

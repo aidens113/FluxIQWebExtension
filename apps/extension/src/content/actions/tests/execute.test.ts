@@ -75,8 +75,11 @@ const DETACHED = "the frame was detached while waiting";
  */
 function classifiedFailure(action: BrowserActionCommand, error: unknown, startedAt = Date.now()): BrowserActionResult {
   const message = error instanceof Error ? error.message : "Action failed.";
+  const legacyActionType = (WEB_AUTOMATION_ACTION_TYPES as readonly string[]).includes(action.actionType)
+    ? (action.actionType as (typeof WEB_AUTOMATION_ACTION_TYPES)[number])
+    : undefined;
   const failure = reportedFailure(error)
-    ?? classifyWebAutomationFailure(error, { status: "failed", actionType: action.actionType, message })
+    ?? classifyWebAutomationFailure(error, { status: "failed", ...(legacyActionType === undefined ? {} : { actionType: legacyActionType }), message })
     ?? webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNKNOWN, { actual: message });
   return {
     commandId: action.commandId,
@@ -494,4 +497,41 @@ test("a target not found carries no shown flag: only a found target can be not s
   ));
   assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_FOUND);
   assert.deepEqual(result.resolution, { strategy: "scored-candidate", candidateCount: 3, bestScore: 0.05 });
+});
+
+test("web-automation actions attach captured EnvironmentView and unsupported actions fail with effect unacted", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  const fakeView = { page: { title: "Demo" }, nodes: [], layers: [], lists: [], covered: false } as unknown as ReturnType<NonNullable<ContentActionDependencies["captureView"]>>;
+  let captured = 0;
+  const result = await settledOnMockClock(t, executeContentAction(
+    { commandId: "cmd-env-wait", actionType: "web-automation.wait_for_text", parameters: { text: "Saved" }, timeoutMs: 400 } as unknown as BrowserActionCommand,
+    dependencies({
+      captureView: () => {
+        captured += 1;
+        return fakeView;
+      },
+      waitForCondition: async (request) => ({ ok: true, condition: request.condition, actual: "Saved", waitedMs: 0 }),
+      captureSnapshot: () => ({}) as ReturnType<ContentActionDependencies["captureSnapshot"]>,
+      success: (action, startedAt, message, validation) => ({
+        commandId: action.commandId,
+        actionType: action.actionType,
+        status: "succeeded",
+        message,
+        validation,
+        startedAt,
+        finishedAt: startedAt + 1
+      })
+    })
+  ));
+  assert.equal(result.status, "succeeded");
+  assert.equal(captured, 1);
+  assert.equal((result as { view?: unknown }).view, fakeView);
+
+  const unsupported = await settledOnMockClock(t, executeContentAction(
+    { commandId: "cmd-env-unknown", actionType: "web-automation.unknown_verb", timeoutMs: 400 } as unknown as BrowserActionCommand,
+    dependencies({ captureView: () => fakeView })
+  ));
+  assert.equal(unsupported.status, "failed");
+  assert.equal(unsupported.failure?.code, WEB_AUTOMATION_FAILURE_CODES.UNSUPPORTED_TYPE);
+  assert.equal(unsupported.failure?.effect, "unacted");
 });

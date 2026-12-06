@@ -87,7 +87,7 @@ const TOP_FRAME_ID = 0;
  * listener at all is refused by the browser at once and does not wait. A
  * caller with a deadline of its own passes a shorter wait (`waitMs`).
  */
-const FRAME_SNAPSHOT_WAIT_MS = 10_000;
+export const FRAME_SNAPSHOT_WAIT_MS = 10_000;
 
 /** What a caller may say about how the merge waits. */
 export type MergedSnapshotOptions = {

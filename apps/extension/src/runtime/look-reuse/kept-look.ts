@@ -40,7 +40,17 @@ export type LookReuseAccess = {
 type KeptLook = { key: string; epoch: number; marks: FrameMarks; result: BrowserActionResult };
 
 /** The actions that only read the page, which leave a kept look standing. */
-const READS: ReadonlySet<string> = new Set(["web.dom.capture_snapshot", "web.dom.extract", "web.dom.extract_list", "web.dom.assert", "web.dom.wait_for_selector", "web.dom.wait_for_text"]);
+const READS: ReadonlySet<string> = new Set([
+  "web.dom.capture_snapshot",
+  "web.dom.extract",
+  "web.dom.extract_list",
+  "web.dom.assert",
+  "web.dom.wait_for_selector",
+  "web.dom.wait_for_text",
+  "web-automation.read",
+  "web-automation.read_list",
+  "web-automation.wait_for_text"
+]);
 
 const kept = new Map<number, KeptLook>();
 

@@ -6,7 +6,7 @@
 // digest prefixes.
 
 import type { ClientGatewayTraceMatcherAdmission, ClientGatewayTraceRecordedOperation, ClientGatewayTraceReevaluationRequest } from "fluxiq/client-gateway";
-import type { WebSnapshotSandboxObservations } from "@fluxiq-web-extension/domain/node";
+import type { WebSnapshotSandboxObservations } from "../../offline-snapshot-page/index.js";
 import type { SnapshotEvaluationSummary } from "../tier2/index.js";
 
 /**

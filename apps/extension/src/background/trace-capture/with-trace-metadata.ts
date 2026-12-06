@@ -5,10 +5,10 @@
 // already has is kept, field by field; only `trace` is set.
 
 import type { ClientGatewayTraceResultMetadata } from "fluxiq/client-gateway";
-import type { ClientGatewayActionResult, JsonObject } from "../../shared/protocol";
+import type { ClientGatewayReportedActionResult, JsonObject } from "../../shared/protocol";
 import { TRACE_METADATA_KEY } from "./metadata-key";
 
-export function withTraceMetadata(result: ClientGatewayActionResult, trace: ClientGatewayTraceResultMetadata): ClientGatewayActionResult {
+export function withTraceMetadata<TResult extends Pick<ClientGatewayReportedActionResult, "metadata">>(result: TResult, trace: ClientGatewayTraceResultMetadata): TResult {
   const metadata: JsonObject = {};
   for (const [key, value] of Object.entries(result.metadata ?? {})) metadata[key] = value;
   metadata[TRACE_METADATA_KEY] = {

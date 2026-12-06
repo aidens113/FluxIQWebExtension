@@ -12,8 +12,21 @@
 // spell; every other code is counted and dropped (see `admittedIssueCodes`).
 
 import type { Response } from "@playwright/test";
-import { AUTOMATION_STUDIO_FLOW_BOOTSTRAP_PHASE_FAILURE_CODES, AUTOMATION_STUDIO_PLAN_PARAMETER_ISSUE_CODES, parseAutomationStudioFlowBootstrapFailureDiagnostic, type AutomationStudioFlowBootstrapFailureStage, type AutomationStudioFlowBootstrapPhaseFailureCode } from "fluxiq/automation";
-import { WEB_LLM_EVIDENCE_RESULT_CODES, WEB_LLM_EVIDENCE_TOOL_IDS, WEB_PLAN_HANDLE_ISSUE_CODES } from "@fluxiq-web-extension/domain/node";
+import {
+  AUTOMATION_STUDIO_FLOW_BOOTSTRAP_PHASE_FAILURE_CODES,
+  AUTOMATION_STUDIO_LLM_DESCRIBE_NODES_TOOL_ID,
+  AUTOMATION_STUDIO_LLM_NODE_PARAMETERS_REFUSED_CODE,
+  AUTOMATION_STUDIO_LLM_RUN_FLOW_TOOL_ID,
+  AUTOMATION_STUDIO_LLM_RUN_NODE_TOOL_ID,
+  AUTOMATION_STUDIO_NODE_REPLAY_RESULT_CODES,
+  AUTOMATION_STUDIO_NODE_WRITTEN_CODE,
+  AUTOMATION_STUDIO_PLAN_PARAMETER_ISSUE_CODES,
+  CORE_SHOW_MORE_TOOL_ID,
+  parseAutomationStudioFlowBootstrapFailureDiagnostic,
+  type AutomationStudioFlowBootstrapFailureStage,
+  type AutomationStudioFlowBootstrapPhaseFailureCode
+} from "fluxiq/automation";
+import { WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES, WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/node";
 import { hasExactEnvelope } from "./json-shapes.js";
 
 export type SanitizedGenerationFailure = Readonly<{
@@ -128,8 +141,47 @@ function generationFailureCodeForStage(stage: AutomationStudioFlowBootstrapFailu
   });
   return codes[stage] ?? "generation.http-unknown";
 }
-// Sanitizer allowlists, read from the domain instead of restated: `WEB_LLM_EVIDENCE_TOOL_IDS` is what `getEvidenceTools()` offers and `WEB_LLM_EVIDENCE_RESULT_CODES` the two successes plus one per rejection reason, both exported from `domain/src/runtime/llm-evidence/vocabulary.ts`. A tool or code added there is admitted here with no edit; while these were hand-kept they had already lost `web.reveal_safe` (now `web.press_control`) and `web.action.rejected.no_progress`, silently dropping every step from those paths.
-const WEB_EVIDENCE = Object.freeze({ toolIds: new Set<string>(WEB_LLM_EVIDENCE_TOOL_IDS), resultCodes: new Set<string>(WEB_LLM_EVIDENCE_RESULT_CODES) });
+// Sanitizer allowlists derived from Core (`fluxiq/automation`) and `@fluxiq-web-extension/domain/node`
+// (`WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES`, `WEB_AUTOMATION_FAILURE_CODES`) instead of restated as literals.
+const CORE_ENVIRONMENT_RESULT_CODES: readonly string[] = [
+  "permission_required",
+  "core.show_more.view",
+  "core.show_more.shown",
+  "core.show_more.invalid",
+  "environment.node_not_runnable",
+  "environment.invalid_params",
+  "environment.undeclared_lasting_act",
+  "environment.not_at_start",
+  "environment.not_allowed",
+  "environment.no_client",
+  "environment.target_unsaved",
+  "environment.consequences_changed",
+  "environment.client_rejected",
+  "environment.client_threw",
+];
+const WEB_ENVIRONMENT_ACTION_RESULT_CODES = WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES.flatMap((actionType) => [
+  `${actionType}.done`,
+  `${actionType}.failed`,
+  `${actionType}.rejected`,
+  `${actionType}.timed_out`,
+  `${actionType}.unknown`,
+]);
+const WEB_EVIDENCE = Object.freeze({
+  toolIds: new Set<string>([
+    AUTOMATION_STUDIO_LLM_RUN_NODE_TOOL_ID,
+    CORE_SHOW_MORE_TOOL_ID,
+    AUTOMATION_STUDIO_LLM_RUN_FLOW_TOOL_ID,
+    AUTOMATION_STUDIO_LLM_DESCRIBE_NODES_TOOL_ID,
+  ]),
+  resultCodes: new Set<string>([
+    ...WEB_ENVIRONMENT_ACTION_RESULT_CODES,
+    ...Object.values(WEB_AUTOMATION_FAILURE_CODES),
+    ...Object.values(AUTOMATION_STUDIO_NODE_REPLAY_RESULT_CODES),
+    AUTOMATION_STUDIO_NODE_WRITTEN_CODE,
+    AUTOMATION_STUDIO_LLM_NODE_PARAMETERS_REFUSED_CODE,
+    ...CORE_ENVIRONMENT_RESULT_CODES,
+  ]),
+});
 function sanitizeEvidenceSteps(steps: ReadonlyArray<{ toolId: string; effectApplied?: boolean; resultCode?: string }>): NonNullable<SanitizedGenerationFailure["evidenceSteps"]> {
   return Object.freeze(steps.flatMap(step => WEB_EVIDENCE.toolIds.has(step.toolId) && (step.resultCode === undefined || WEB_EVIDENCE.resultCodes.has(step.resultCode))
     ? [Object.freeze({ toolId: step.toolId, ...(step.effectApplied === undefined ? {} : { effectApplied: step.effectApplied }), ...(step.resultCode === undefined ? {} : { resultCode: step.resultCode }) })]
@@ -140,20 +192,14 @@ function sanitizeEvidenceSteps(steps: ReadonlyArray<{ toolId: string; effectAppl
 // so the field alone could spell a value. A code is admitted only when it is a
 // lower-case dotted identifier the evidence recorder can name (at most 64
 // characters) and comes from a vocabulary its producer spells as literals:
-// - Core's own `bootstrap.` codes, and its record-set contract's
-//   `record_output.` and `record_schema.` codes. Core refuses a domain
-//   parameter-contract code that starts `bootstrap.`, and the only other domain
-//   codes that reach this field are the web domain's, below.
-// - Core's published plan-parameter codes and the web domain's published
-//   handle refusals, by exact value.
-// - The web domain's list-extraction contract, `web.extract_list.`. Its codes
-//   are a closed union in `domain/src/output-nodes/extract-list/issues.ts` that
-//   the domain does not yet publish as a list; it is matched by namespace until
-//   it does.
+// - Core's own `bootstrap.`, `environment.`, `record_output.`, and
+//   `record_schema.` codes.
+// - Core's published plan-parameter codes, by exact value.
+// - The web domain's list-extraction contract, `web.extract_list.`.
 const ISSUE_CODE_IDENTIFIER = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/u;
 const ISSUE_CODE_MAX_LENGTH = 64;
-const LITERAL_ISSUE_CODE_NAMESPACES = Object.freeze(["bootstrap.", "record_output.", "record_schema.", "web.extract_list."]);
-const PUBLISHED_ISSUE_CODES: ReadonlySet<string> = new Set<string>([...Object.values(AUTOMATION_STUDIO_PLAN_PARAMETER_ISSUE_CODES), ...WEB_PLAN_HANDLE_ISSUE_CODES]);
+const LITERAL_ISSUE_CODE_NAMESPACES = Object.freeze(["bootstrap.", "environment.", "record_output.", "record_schema.", "web.extract_list."]);
+const PUBLISHED_ISSUE_CODES: ReadonlySet<string> = new Set<string>(Object.values(AUTOMATION_STUDIO_PLAN_PARAMETER_ISSUE_CODES));
 function admittedIssueCodes(codes: readonly string[]): Pick<SanitizedGenerationFailure, "issueCodes" | "issueCodesWithheld"> {
   const admitted = codes.filter(code => code.length <= ISSUE_CODE_MAX_LENGTH && ISSUE_CODE_IDENTIFIER.test(code)
     && (PUBLISHED_ISSUE_CODES.has(code) || LITERAL_ISSUE_CODE_NAMESPACES.some(namespace => code.startsWith(namespace))));

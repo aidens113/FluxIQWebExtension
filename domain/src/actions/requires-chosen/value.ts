@@ -12,7 +12,7 @@
 // script finds each option again by it and reads its chosen state from the page's
 // typed state before the act (`apps/extension/src/content/action-runtime/required-choices/`).
 
-import { elementFingerprint } from "../../output-nodes/targets";
+import { webAutomationRecordedElement } from "../recorded-element";
 import type { WebAutomationElementFingerprint } from "../types";
 
 /** The most options one act may require chosen, as Core's statement bounds the options that stood. */
@@ -40,7 +40,7 @@ function requiredChoice(value: unknown): WebAutomationRequiredChoice | undefined
   if (!words || !isRecord(at) || Object.keys(at).some((key) => key !== "selector" && key !== "element")) return undefined;
   const selector = typeof at.selector === "string" ? at.selector.trim() : "";
   if (!selector) return undefined;
-  const element = at.element === undefined ? undefined : elementFingerprint(at.element);
+  const element = at.element === undefined ? undefined : webAutomationRecordedElement(at.element);
   if (at.element !== undefined && element === undefined) return undefined;
   return { at: { selector, ...(element ? { element } : {}) }, words };
 }

@@ -1,0 +1,11 @@
+{
+  "taskId": "github-search-playwright",
+  "instruction": "On GitHub, search repositories for 'playwright' and return the first 5 repository results showing each repository's full name, description if shown, and star count.",
+  "startUrl": "https://github.com/",
+  "expect": [
+    "The answer lists 5 repository results from GitHub's repository search for 'playwright'.",
+    "Each listed repository includes its owner/repo name, description when shown, and star count from the live results page.",
+    "The site is only read: no sign-in, starring, forking, or other lasting act."
+  ],
+  "readOnly": true
+}

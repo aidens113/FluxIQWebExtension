@@ -142,7 +142,8 @@ test("a builder's record is the code's row in the table, not the call site's opi
     // acts on, are unchanged.
     stage: "execution",
     expected: "an automatable page",
-    actual: "chrome://extensions"
+    actual: "chrome://extensions",
+    effect: "unacted"
   });
   assert.deepEqual(workerTargetNotFoundFailure(WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_FOUND, "tab 11 active", "no open tab matched"), {
     category: "target_not_found",

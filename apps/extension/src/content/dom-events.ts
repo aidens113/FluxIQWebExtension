@@ -54,6 +54,7 @@ import {
 import { captureSettings } from "./capture-settings";
 import { listenInOpenShadowRoots } from "./shadow-root-events";
 import {
+  describeElementAsNodeIfSupported,
   emit,
   emitInputEvent,
   flushPendingInput,
@@ -80,6 +81,7 @@ function recordChange(event: Event): void {
   if (target && !shouldRecordChangeEvent(target)) return;
   emit("dom.change", compactObject({
     element: target ? describeElement(target) : undefined,
+    environmentNode: target ? describeElementAsNodeIfSupported(target) : undefined,
     inputValue: captureSettings.inputValues ? readElementValue(target) : undefined
   }));
 }
@@ -89,7 +91,10 @@ function recordSubmit(event: Event): void {
   if (!isRecording()) return;
   rememberEventPathElements(event);
   const target = eventTargetElement(event) ?? null;
-  emit("dom.submit", compactObject({ element: target ? describeElement(target) : undefined }));
+  emit("dom.submit", compactObject({
+    element: target ? describeElement(target) : undefined,
+    environmentNode: target ? describeElementAsNodeIfSupported(target) : undefined
+  }));
 }
 
 /** What an open shadow root is given once an interaction enters it: the events it does not let out. */
@@ -114,6 +119,7 @@ export function installRecordingEventListeners(): () => void {
     if (!target) return;
     emit("dom.click", compactObject({
       element: describeElement(target),
+      environmentNode: describeElementAsNodeIfSupported(target),
       metadata: compactObject({
         ...pointerMetadata(event),
         pointerId: event.pointerId,
@@ -132,6 +138,7 @@ export function installRecordingEventListeners(): () => void {
     const target = eventElement ? actionEventTarget(eventElement) : null;
     emit("dom.click", compactObject({
       element: target ? describeElement(target) : undefined,
+      environmentNode: target ? describeElementAsNodeIfSupported(target) : undefined,
       metadata: compactObject({
         ...pointerMetadata(event),
         sourceEvent: "click"
@@ -174,6 +181,7 @@ export function installRecordingEventListeners(): () => void {
     emit("dom.keydown", compactObject({
       key: recordableKey(event.key, keyTarget),
       element: keyTarget ? describeElement(keyTarget) : undefined,
+      environmentNode: keyTarget ? describeElementAsNodeIfSupported(keyTarget) : undefined,
       metadata: {
         altKey: event.altKey,
         ctrlKey: event.ctrlKey,

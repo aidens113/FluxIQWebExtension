@@ -4,7 +4,7 @@ import path from "node:path";
 import { clientGatewayTraceRecordedDeliveries, clientGatewayTraceReevaluationRequest, type ClientGatewayTraceRecordedPayload } from "fluxiq/client-gateway";
 import { AutomationStudioProjectDatabasePool, AutomationStudioProjectGatewayTraceStore } from "fluxiq/automation";
 import type { JsonObject } from "fluxiq/core";
-import { webOfflineReadRecordedSnapshot } from "@fluxiq-web-extension/domain/node";
+import { offlineReadRecordedSnapshot } from "../../offline-trial-experiment/reads/index.js";
 import { recordedReadOperations } from "../read-parity/index.js";
 
 const READ_ACTION = "web.dom.extract_list";
@@ -67,7 +67,7 @@ export async function discoverRecordedOracleRead(input: { runDir: string; source
           const parameters = command.parameters as Record<string, unknown> | undefined;
           const deliveries = clientGatewayTraceRecordedDeliveries(events, operations, operation.session ? [operation.session] : []);
           const scoped = await clientGatewayTraceReevaluationRequest({ store, traceId: manifest.traceId, manifest, operations, cursor, segment: deliveries.segments[cursor] ?? [], command, operation, fields: [] });
-          const snapshot = scoped === undefined ? undefined : await webOfflineReadRecordedSnapshot(scoped.request);
+          const snapshot = scoped === undefined ? undefined : await offlineReadRecordedSnapshot(scoped.request);
           const descriptor = snapshot === undefined ? undefined : scoped!.request.artifacts.find((artifact) => artifact.sha256 === snapshot.primary.sha256);
           if (!scoped || !snapshot || !descriptor || !parameters?.extractList || typeof metadata.flowId !== "string") throw new Error("recorded_oracle_trace_read_incomplete");
           found.push({ flowId: metadata.flowId, traceId: manifest.traceId, commandSequence: operation.sequence, resultSequence: scoped.replaced.event.sequence, commandId: operation.commandId, primaryArtifactId: descriptor.id, primarySha256: descriptor.sha256, bindingSha256: digest(JSON.stringify(parameters.extractList)) });

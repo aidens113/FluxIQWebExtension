@@ -1,0 +1,11 @@
+{
+  "taskId": "wikipedia-apollo-11",
+  "instruction": "On Wikipedia, search for 'Apollo 11', open the Apollo 11 article, and return the mission's launch date, landing date, crew members, and mission duration from the article.",
+  "startUrl": "https://en.wikipedia.org/",
+  "expect": [
+    "The answer comes from the English Wikipedia article for Apollo 11.",
+    "It accurately lists the launch date (July 16, 1969), landing/splashdown date (July 24, 1969), crew members (Neil Armstrong, Buzz Aldrin, Michael Collins), and mission duration.",
+    "The site is only read: no editing, sign-in, or lasting act."
+  ],
+  "readOnly": true
+}

@@ -1,30 +1,38 @@
 export * from "./constants";
-export * from "./manifest";
 export * from "./host";
-// The entry the FluxIQ web process loads, for a host built outside it over the same workspace (the test runner's offline trials).
 export { registerFluxIQHost } from "./web-panel-host";
+export type { WebLayerFlags } from "./environment/attributes";
+export { webEnvironmentActionRequiresDeclaration } from "./environment/action-names";
+export {
+  WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES,
+  type WebAutomationEnvironmentActionName,
+  type WebAutomationEnvironmentActionType
+} from "./client";
+export {
+  WEB_ENVIRONMENT_GUIDANCE,
+  WEB_ENVIRONMENT_GUIDANCE_VERSION,
+  WEB_ENVIRONMENT_SCRIPT_EXAMPLES,
+  WEB_ENVIRONMENT_SCRIPT_GUIDANCE,
+  WEB_ENVIRONMENT_SYSTEM_INSTRUCTIONS,
+  webEnvironmentRejectionNext,
+  type WebRejectionContext,
+  type WebScriptExamples,
+  type WebScriptGuidance
+} from "./environment/guidance";
 export * from "./requests";
 export * from "./setup";
 export * from "./actions/types";
-export * from "./actions/schemas";
-export * from "./actions/capabilities";
+export { webAutomationRecordedElement } from "./actions/recorded-element";
 export * from "./actions/fact-check";
 export * from "./extraction";
-export * from "./io/web-automation-io";
-export * from "./output-nodes";
-export * from "./target-normalization";
 export * from "./runtime";
 export * from "./sensitivity";
 export * from "./page-evidence";
-export * from "./recording/domain";
-export * from "./recording/events";
-export * from "./recording/state";
-export * from "./recording/web-state";
+export * from "./client/bindings";
+export * from "./client/input-model";
+export * from "./client/web-state";
 export * from "./client/capabilities";
 export * from "./client/gateway-mapping";
-// The tab message a DOM action travels in, for a host that runs the content code outside the extension (the offline snapshot page).
 export { executeActionMessage, type ExecuteActionMessage } from "./client";
-// The gateway result a content result becomes, for a host that answers the evidence runtime's commands from a recorded page (the test runner's recorded-oracle proof).
 export { gatewayActionResultFromBrowserResult } from "./client";
-
-export { createWebElementMatcher, WEB_ELEMENT_FINGERPRINT_WEIGHTS } from "./element-fingerprint";
+export { webAutomationUrlPath } from "./client";

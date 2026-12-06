@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Browser } from "@playwright/test";
-import type { WebAutomationActionCommand, WebPageSnapshot } from "@fluxiq-web-extension/domain/node";
+import type { WebAutomationActionCommand } from "@fluxiq-web-extension/domain/node";
+import type { WebPageSnapshot } from "../snapshot-types.js";
 import { openWebSnapshotPage } from "../open-web-snapshot-page.js";
 
 const CONTENT = { contentScript: "", pageWorldScript: "", actionMessage: (action: WebAutomationActionCommand) => ({ type: "executeAction", action }) };

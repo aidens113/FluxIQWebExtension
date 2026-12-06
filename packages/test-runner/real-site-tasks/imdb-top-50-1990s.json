@@ -1,0 +1,12 @@
+{
+  "taskId": "imdb-top-50-1990s",
+  "instruction": "On IMDb's Top 250 Movies chart, extract the top 50 ranked movies and return all of them released from 1990 through 1999, showing each movie's rank, title, release year, and IMDb rating.",
+  "startUrl": "https://www.imdb.com/chart/top/",
+  "expect": [
+    "The answer comes from the IMDb Top 250 Movies chart shown during the run.",
+    "Only movies within the top 50 ranks whose release year is between 1990 and 1999 inclusive are included.",
+    "Each listed movie shows its rank, title, release year, and IMDb rating as displayed on the page without inventing rows.",
+    "The site is only read: no sign-in, rating, watchlist edit, or other lasting act."
+  ],
+  "readOnly": true
+}

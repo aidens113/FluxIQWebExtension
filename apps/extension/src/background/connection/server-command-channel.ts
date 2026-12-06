@@ -43,6 +43,7 @@ import type { ActivePage } from "./active-page";
 import type { ActiveRecording } from "./active-recording/index";
 import type { ContentAttachment } from "./content-attachment";
 import { captureMergedTabSnapshot, prepareMergedTabSnapshot, type DomSnapshotPayload } from "./dom-snapshot";
+import { captureMergedEnvironmentView } from "./environment-view/index";
 import type { EventSequence } from "./event-sequence";
 import type { GatewayMessageSender, GatewaySession } from "./gateway-session";
 import { sessionHostLeaseLedger } from "./host-lease/index";
@@ -499,6 +500,7 @@ export class ServerCommandChannel {
       noteDispatch: async (commandId, tabId, frameId) => {
         await this.noteDispatch(commandId, tabId, frameId);
       },
+      captureEnvironmentView: (tabId) => captureMergedEnvironmentView({ sendToTab, allTabFrames: observedTabFrames }, tabId),
       // The look takes in every frame (t200), merged exactly as a recorded
       // event's snapshot is, around the top frame's own capture.
       // A search's look asks every child frame for its hidden elements too.
@@ -543,7 +545,7 @@ export class ServerCommandChannel {
     const gatewayResult = trace === undefined ? mapped : withTraceMetadata(mapped, trace);
     await this.deps.send("client.action_result", gatewayResult);
     // Sent or queued: the record is cleared, and a repeat of this id is answered with this result.
-    await this.reconciliation.settled(gatewayResult).catch((error: unknown) => this.inFlightRecordFailed(error));
+    await this.reconciliation.settled(gatewayResult as ClientGatewayActionResult).catch((error: unknown) => this.inFlightRecordFailed(error));
     await this.sendRuntimeConfirmation(result, tabId, frameId);
     await this.deps.recordEvent(compactObject({
       kind: "action.result",

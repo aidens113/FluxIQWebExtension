@@ -255,7 +255,7 @@ neither guard stamps one, and the adapter strips any flag it did not honour.
   (`domain/src/output-nodes/payloads.ts`). The request has a namespace of its
   own, apart from `web.secret.`, so an upload request is never read as a secret
   request, nor a secret request as an upload
-  ([`domain/src/output-nodes/upload-binding.ts`](../../domain/src/output-nodes/upload-binding.ts)).
+  (`domain/src/output-nodes/upload-binding.ts` (retired in environment cutover)).
 - **Page evidence.** Form controls report `hasValue`, the raw `autocomplete`
   tokens, and a `sensitive` marker — see [page evidence](page-evidence.md).
   Every name in it comes from the same filtered `accessibleNameFor` (see
@@ -369,7 +369,7 @@ A recording holds no secret, so a Flow built from one must be given it. A
 recorded entry into a sensitive control becomes a `web.dom.type` node whose
 `text` is a request rather than a value: Core's parameter state binding,
 `{ $state: { path } }`, at `web.secret.<key>`
-([`domain/src/output-nodes/secret-binding.ts`](../../domain/src/output-nodes/secret-binding.ts);
+(`domain/src/output-nodes/secret-binding.ts` (retired in environment cutover);
 `recordedTypedText` in `payloads.ts`). The key names the control, by the rule
 in `recorded-element-key.ts` that a recorded upload's request shares, and never
 the value, so the request is safe in a recording, a stored Flow, a log or an

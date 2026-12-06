@@ -2,7 +2,7 @@ import { readFile, realpath, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { JsonObject } from "fluxiq/core";
-import { webOfflineReadAnsweredResult, webOfflineReadControlReproduced, webOfflineReadModelResult } from "@fluxiq-web-extension/domain/node";
+import { offlineReadAnsweredResult, offlineReadControlReproduced, offlineReadModelResult } from "../../offline-trial-experiment/reads/index.js";
 import { loadCreatedFlowRequest } from "../../flow-lane/index.js";
 import { resolveLabPaths } from "../../lab-instance/index.js";
 import { loadExtensionContentCode, openWebSnapshotPage } from "../../offline-snapshot-page/index.js";
@@ -72,8 +72,8 @@ export async function runRecordedOracleCommand(input: { repositoryRoot: string; 
         continue;
       }
       leaked += control.observations.requestsLeaked;
-      const answered = webOfflineReadAnsweredResult(control.result, source.recordedResult);
-      const nativeResultMatches = webOfflineReadControlReproduced(answered, source.recordedResult);
+      const answered = offlineReadAnsweredResult(control.result, source.recordedResult);
+      const nativeResultMatches = offlineReadControlReproduced(answered, source.recordedResult);
       const parity = compareRecordedReadBoundaries({ actualPayload: answered.payload, originalPayload: source.recordedResult.payload, canonicalRead: source.canonicalRead, parameters: source.projectionParameters, recordedUrl: source.snapshot.url, ...(source.currentDerivedSchema === undefined ? {} : { currentDerivedSchema: source.currentDerivedSchema }) });
       const retained = await runRetainedRecordedRead({ page, snapshot: source.snapshot, scope: { projectId, flowId: identity.flowId }, call: { callId: identity.callId, value: identity.callValue }, control: { action: source.action, result: control.result, observations: control.observations }, recordedResult: source.recordedResult });
       leaked += retained.observations.requestsLeaked;
@@ -83,7 +83,7 @@ export async function runRecordedOracleCommand(input: { repositoryRoot: string; 
       // A saved Flow's pass showed only each kept row's label: the reproduced rows' labels and page address stand for
       // the model-visible comparison, and raw native equality is required exactly as for an explored read.
       const replayed = identity.canonicalKind === "replayed";
-      const labelsMatch = replayed ? sameCells(rowsOf({ evidence: { read: webOfflineReadModelResult(answered.payload, source.projectionParameters) ?? null } }), canonical) : null;
+      const labelsMatch = replayed ? sameCells(rowsOf({ evidence: { read: offlineReadModelResult(answered.payload, source.projectionParameters) ?? null } }), canonical) : null;
       const addressMatches = answered.payload?.url === record(source.recordedResult.payload)?.url && record(source.recordedResult.payload)?.url === source.snapshot.url;
       const controlPassed = nativeResultMatches && parity.rawNativeRowsMatch && (replayed ? labelsMatch === true && addressMatches : parity.modelProjectedRowsMatch && parity.projectionContextMatches === true);
       const admitted = controlPassed && retained.execution !== null && retained.itemMatches === true && retained.dynamicContent === false;

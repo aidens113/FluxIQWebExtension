@@ -12,7 +12,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { webAutomationExtractListRequestRead, webAutomationExtractListRequestValue, webAutomationExtractListRequestWhole } from "../read-request";
-import { webAutomationExtractListSchema } from "../schema";
 import { webAutomationExtractionSummaryValue } from "../summary";
 
 const READ = { item: "li.review", fields: { posted: ".posted", body: ".body" }, where: [{ field: "posted", contains: "2026" }] };
@@ -43,11 +42,6 @@ test("a discloseText that is not a boolean is dropped and named, and the read go
   }
 });
 
-test("the schema declares discloseText as a boolean", () => {
-  const properties = webAutomationExtractListSchema({}).properties as Record<string, { type?: string }>;
-  assert.equal(properties.discloseText?.type, "boolean");
-});
-
 const SUMMARY = { recordCount: 2, pagesRead: 1, truncated: false, missingFields: [], fieldNames: ["posted", "body"], itemsSeen: 3 };
 
 test("the summary carries how many rows the read expanded, and absent stays absent", () => {
@@ -73,9 +67,4 @@ test("askedFields is carried when it names keys of fields, and left out when it 
     assert.equal(Object.hasOwn(none.request ?? {}, "askedFields"), false, JSON.stringify(askedFields));
   }
   assert.equal(Object.hasOwn(webAutomationExtractListRequestRead(READ).request ?? {}, "askedFields"), false);
-});
-
-test("the schema declares askedFields as a list of keys", () => {
-  const properties = webAutomationExtractListSchema({}).properties as Record<string, { type?: string }>;
-  assert.equal(properties.askedFields?.type, "array");
 });

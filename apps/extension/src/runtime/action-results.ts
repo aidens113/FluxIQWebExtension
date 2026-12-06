@@ -37,7 +37,8 @@ import type {
   BrowserActionCommand,
   BrowserActionResult,
   BrowserActionStatus,
-  BrowserActionValidation
+  BrowserActionValidation,
+  EnvironmentView
 } from "../shared/protocol";
 
 /** Core's structured failure record, reached through the result type rather than imported by name. */
@@ -62,6 +63,10 @@ export type WorkerActionOutcome = {
    * one we meant".
    */
   title?: string | undefined;
+  /** Fresh environment view after a worker-side action (`navigate`, `tab`, `download`). */
+  view?: EnvironmentView | undefined;
+  /** Set when the action met what only a person can get past. */
+  personNeeded?: true | undefined;
 };
 
 /** Assembles a worker-side result. The validation's text is bounded on the way in. */
@@ -81,6 +86,8 @@ export function workerActionResult(
   };
   if (outcome.url !== undefined) result.url = outcome.url;
   if (outcome.title !== undefined) result.title = outcome.title;
+  if (outcome.view !== undefined) result.view = outcome.view;
+  if (outcome.personNeeded === true) result.personNeeded = true;
   if (outcome.failure !== undefined) result.failure = outcome.failure;
   if (action.visualTarget !== undefined) result.visualTarget = action.visualTarget;
   return result;
@@ -155,7 +162,7 @@ export function workerTimeoutFailure(code: WebAutomationFailureCode, expected: s
  * The reason itself is not lost: it rides in `expected` and `actual`.
  */
 export function workerBlockedFailure(code: WebAutomationFailureCode, compared?: { expected: string; actual: string }): FailureRecord {
-  return webAutomationFailureRecord(code, compared ?? {});
+  return { ...webAutomationFailureRecord(code, compared ?? {}), effect: "unacted" };
 }
 
 /**
@@ -166,7 +173,7 @@ export function workerBlockedFailure(code: WebAutomationFailureCode, compared?: 
  * element, a frame (`action-runner.ts` already reports both that way) or a tab.
  */
 export function workerTargetNotFoundFailure(code: WebAutomationFailureCode, expected: string, actual: string): FailureRecord {
-  return webAutomationFailureRecord(code, { expected, actual });
+  return { ...webAutomationFailureRecord(code, { expected, actual }), effect: "unacted" };
 }
 
 /**

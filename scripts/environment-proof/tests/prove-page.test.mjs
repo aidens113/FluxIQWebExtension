@@ -3,11 +3,9 @@ import test from "node:test";
 import { accountFor, tally } from "../check/account.mjs";
 import { requestWhole } from "../check/request.mjs";
 import { loadCore } from "../load-core.mjs";
-import { buildView } from "../node-tree/build-view.mjs";
-import { provePage } from "../prove-page.mjs";
+import { buildProductView, provePage } from "../prove-page.mjs";
 
 const core = await loadCore("source");
-const rules = { environment: core.webEnvironment, isSensitiveFieldSignature: core.isSensitiveFieldSignature };
 
 let sequence = 0;
 const text = (words) => ({ text: words });
@@ -15,7 +13,7 @@ const element = (tag, attributes = {}, children = [], more = {}) => ({ tag, hand
 const capture = (...children) => ({ tree: element("body", {}, children), metadata: { title: "Ferry times", finalUrl: "https://ferry.test/times?day=2" }, coverage: { hiddenElements: 0, inaccessibleFrames: 0 } });
 const prove = (page) => provePage(core, page, { all: "", first5: "" });
 /** A page's lines without their ids, which are Core's to choose. */
-const lines = async (page) => (await prove(page)).texts.whole.split("\n").slice(2).map((line) => line.replace(/\[[^\]]+\] /u, ""));
+const lines = async (page) => (await prove(page)).texts.whole.split("\n").filter((line) => /^\s*\[/.test(line)).map((line) => line.replace(/\[[^\]]+\] /u, ""));
 
 test("a link around one element is one line, and around several it keeps each of them", async () => {
   assert.deepEqual(await lines(capture(element("a", { href: "/fares" }, [element("span", {}, [text("Fares")])]))), ['link "Fares" /fares · click']);
@@ -57,7 +55,7 @@ test("a repeated record is a node of its own, so its parts stand under it", asyn
   const record = (name, fare) => element("div", {}, [element("h3", {}, [text(name)]), element("p", {}, [text(fare)])]);
   const page = capture(element("div", {}, ["Harbour", "Island", "North", "South", "East", "West"].map((name, index) => record(`${name} line`, `Fare ${index + 10}.00`))));
   assert.deepEqual((await lines(page)).slice(0, 4), ["list · read_list", "  item", '    h3 "Harbour line"', '    "Fare 10.00"']);
-  const { view } = buildView(page, rules);
+  const { view } = buildProductView(core, page);
   assert.equal(view.nodes[0].children.length, 6);
 });
 
@@ -68,7 +66,7 @@ test("the address the model reads is relative on the page's own site, and the wh
 
 test("a text the view does not say is missing, each time the page holds it", async () => {
   const page = capture(element("p", {}, [text("Departs 9:00")]), element("p", {}, [text("Departs 9:00")]));
-  const built = buildView(page, rules);
+  const built = buildProductView(core, page);
   const accountOf = (view, rendered) => {
     const ids = new core.EnvironmentNodeIds(core.environmentNodeRules(core.webEnvironment), new Uint8Array(32)).assign(view);
     const whole = core.renderEnvironmentView(view, ids, { attributes: core.webEnvironment.attributes }).text;
@@ -83,7 +81,7 @@ test("a text the view does not say is missing, each time the page holds it", asy
 
 test("a control whose line is gone is missing, and one only a script can focus is not a control", async () => {
   const page = capture(element("button", {}, [text("Search")]), element("div", { tabindex: "-1" }, [text("Results")]));
-  const built = buildView(page, rules);
+  const built = buildProductView(core, page);
   const ids = new core.EnvironmentNodeIds(core.environmentNodeRules(core.webEnvironment), new Uint8Array(32)).assign(built.view);
   const whole = core.renderEnvironmentView(built.view, ids, { attributes: core.webEnvironment.attributes }).text;
   const account = (shown) => tally(accountFor({ ...built, ids, text: shown, more: [], screened: core.screenedEnvironmentViewText }).controls);

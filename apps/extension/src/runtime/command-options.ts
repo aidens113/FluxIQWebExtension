@@ -8,7 +8,7 @@
 // malformed value rather than coercing it, so a bad parameter fails the action
 // instead of silently retargeting it at another tab or frame.
 
-import { WEB_AUTOMATION_CLOSE_OPENED_TABS_PARAMETER, webAutomationUrlPath } from "@fluxiq-web-extension/domain/client";
+import { parseEnvironmentRef, WEB_AUTOMATION_CLOSE_OPENED_TABS_PARAMETER, webAutomationUrlPath } from "@fluxiq-web-extension/domain/client";
 import type {
   BrowserActionCommand,
   WebAutomationDownloadRequest,
@@ -41,7 +41,9 @@ function booleanAt(options: Record<string, unknown>, key: string): boolean | und
  * replies first.
  */
 export function frameIdForAction(action: BrowserActionCommand): number | undefined {
-  return action.frameId ?? integerAt(optionsOf(action), "browserFrameId");
+  return action.frameId
+    ?? parseEnvironmentRef(action.target?.ref)?.frameId
+    ?? integerAt(optionsOf(action), "browserFrameId");
 }
 
 /**
@@ -62,7 +64,7 @@ export function tabIdForAction(action: BrowserActionCommand): number | undefined
 
 /** `web.browser.navigate`: open a new tab instead of reusing the automation tab. */
 export function opensNewTab(action: BrowserActionCommand): boolean {
-  return action.newTab ?? booleanAt(optionsOf(action), "newTab") ?? false;
+  return action.newTab ?? booleanAt(optionsOf(action), "newTab") ?? booleanAt(optionsOf(action), "new_tab") ?? false;
 }
 
 /**
@@ -92,7 +94,14 @@ export function tabRequestForAction(action: BrowserActionCommand): WebAutomation
     return { operation: "open", ...(url !== undefined ? { url } : {}), ...(active !== undefined ? { active } : {}) };
   }
   if (operation === "switch") {
-    return { operation: "switch", ...(tabId !== undefined ? { tabId } : {}), ...(urlPattern !== undefined ? { urlPattern } : {}) };
+    const urlPath = webAutomationUrlPath(stringAt(options, "urlPath") ?? (urlPattern === undefined ? url : undefined));
+    const fallbackPattern = urlPattern ?? (urlPath === undefined ? url : undefined);
+    return {
+      operation: "switch",
+      ...(tabId !== undefined ? { tabId } : {}),
+      ...(urlPath !== undefined ? { urlPath } : {}),
+      ...(fallbackPattern !== undefined ? { urlPattern: fallbackPattern } : {})
+    };
   }
   if (operation === "close") {
     return { operation: "close", ...(tabId !== undefined ? { tabId } : {}) };

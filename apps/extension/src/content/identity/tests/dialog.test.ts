@@ -16,8 +16,6 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 import { agreesWithRecordedDialog, dialogName } from "../dialog";
-import { scoreTargetCandidates, type RecordedIdentity } from "../score";
-import { vetoCandidate } from "../veto";
 
 /**
  * The name readers test a stub element against the page's element classes and look
@@ -95,18 +93,6 @@ function notificationsPrompt(): { dialog: StubElement; close: StubElement } {
   return { dialog, close };
 }
 
-/** Step 0062's saved fingerprint, as a recording made since t469 carries it: with the dialog its control sat in. */
-const CLOSE_CHAT: RecordedIdentity = {
-  tagName: "div", role: "button", accessibleName: "Close chat", visibleText: "✕",
-  classNames: ["x1pycuky", "xu37y6r"], context: { dialog: "Chat with Elena Sokolova" }
-};
-
-/** What `candidateFingerprint` makes of either close button. */
-const asCandidate = (element: Element, candidateId: string, accessibleName: string) => ({
-  element,
-  fingerprint: { candidateId, tagName: "div", role: "button", classNames: ["x1pycuky", "xu37y6r"], visibleText: "✕", accessibleName, isVisibleOnViewport: true }
-});
-
 // --- What names a dialog ------------------------------------------------------
 
 test("a control in a dialog is named by the dialog's accessible name", () => {
@@ -162,50 +148,4 @@ test("a recording that named no dialog gates nothing, whichever dialog the candi
   assert.equal(agreesWithRecordedDialog(undefined, notificationsPrompt().close), true);
   assert.equal(agreesWithRecordedDialog(undefined, chatPanel().close), true);
   assert.equal(agreesWithRecordedDialog("  ", chatPanel().close), true);
-});
-
-// --- Both acting paths, on the pair step 0062 pressed --------------------------
-
-test("the Level 1 veto refuses the notifications prompt's Close for a step saved on Close chat", () => {
-  const prompt = asCandidate(notificationsPrompt().close, "prompt-close", "Close");
-  assert.equal(vetoCandidate(CLOSE_CHAT, prompt).refusedBecause, "other-dialog");
-  // The gate is what refuses it: without the dialog, the same pair is accepted,
-  // because the ✕ agrees exactly -- which is how the run pressed it.
-  assert.equal(vetoCandidate({ ...CLOSE_CHAT, context: undefined }, prompt).refusedBecause, undefined);
-});
-
-test("the Level 1 veto accepts Close chat in the chat panel rendered again", () => {
-  const chat = asCandidate(chatPanel().close, "chat-close", "Close chat");
-  const verdict = vetoCandidate(CLOSE_CHAT, chat);
-  assert.equal(verdict.refusedBecause, undefined);
-  assert.ok(verdict.measurement && verdict.measurement.score > 0.9, `scored ${verdict.measurement?.score}`);
-});
-
-test("the Level 2 ranking never ranks the prompt's Close, and with the chat gone finds nothing", () => {
-  const prompt = asCandidate(notificationsPrompt().close, "prompt-close", "Close");
-  const selection = scoreTargetCandidates(CLOSE_CHAT, [prompt]);
-  assert.equal(selection.outcome, "unmatched");
-  assert.deepEqual(selection.ranked, []);
-  // Without the dialog the prompt's Close is resolved, as step 0062 resolved it.
-  assert.equal(scoreTargetCandidates({ ...CLOSE_CHAT, context: undefined }, [prompt]).outcome, "resolved");
-});
-
-test("the Level 2 ranking resolves Close chat with both dialogs open", () => {
-  const prompt = asCandidate(notificationsPrompt().close, "prompt-close", "Close");
-  const chat = asCandidate(chatPanel().close, "chat-close", "Close chat");
-  const selection = scoreTargetCandidates(CLOSE_CHAT, [prompt, chat]);
-  assert.equal(selection.outcome, "resolved");
-  assert.equal(selection.outcome === "resolved" ? selection.chosen.element : undefined, chat.element);
-  assert.equal(selection.ranked.length, 1, "the prompt's Close is not ranked at all");
-});
-
-test("a control saved in no dialog is weighed exactly as before", () => {
-  const saved: RecordedIdentity = { ...CLOSE_CHAT, context: undefined };
-  const inDialog = asCandidate(chatPanel().close, "chat-close", "Close chat");
-  const loose = closeButton("Close chat");
-  node("main", {}, loose);
-  const onPage = asCandidate(loose, "page-close", "Close chat");
-  assert.equal(vetoCandidate(saved, inDialog).refusedBecause, undefined);
-  assert.equal(vetoCandidate(saved, onPage).refusedBecause, undefined);
-  assert.equal(vetoCandidate({ ...saved, context: {} }, onPage).refusedBecause, undefined);
 });

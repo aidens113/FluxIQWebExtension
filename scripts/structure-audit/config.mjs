@@ -115,11 +115,6 @@ export const CONFIG = {
       remedy: "Write each field by name through `present<T>()` (apps/extension/src/shared/present.ts): its parameter type requires every contract key to be mentioned, which is what makes the merge exhaustive."
     },
     {
-      path: "domain/src/runtime/llm-evidence",
-      reason: "this directory builds the sanitized, bounded packet that is the only page data a language model ever sees, and a field that stops arriving there fails nothing -- the model simply reasons with less",
-      remedy: "Write each field by name through `present<T>()` (domain/src/runtime/llm-evidence/present.ts), which omits the ones that are undefined and makes a renamed or deleted field a compile error."
-    },
-    {
       path: "domain/src/page-evidence",
       reason: "this directory is the contract's own home -- its declaration, its wire reader, and the checked-in captures the producers are measured against",
       remedy: "Write each field by name, so a rename here fails to compile rather than changing what the readers silently accept."
@@ -348,14 +343,9 @@ export const CONFIG = {
     {
       name: "trace-free model guidance",
       from: [
-        "domain/src/runtime/llm-evidence/system-instructions/",
-        "domain/src/runtime/llm-evidence/tools.ts",
-        "domain/src/output-nodes/extract/catalog-text.ts",
-        "domain/src/output-nodes/extract-list/catalog-text.ts",
-        "domain/src/output-nodes/next-page/catalog-text.ts"
+        "domain/src/environment/guidance/"
       ],
       to: [
-        "domain/src/runtime/offline-reads/",
         "packages/test-runner/src/offline-trial-experiment/",
         "packages/test-runner/src/offline-snapshot-page/"
       ],

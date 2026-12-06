@@ -42,7 +42,7 @@ export function clearAction(action: BrowserActionCommand, deps: ContentActionDep
 
   const report = deps.checkActionability(element);
   if (!report.actionable) {
-    return deps.rejected(action, startedAt, report.code, "a target that can be cleared", report.detail, { ...evidence(), blockedAt: report.point, target: element });
+    return deps.rejected(action, startedAt, report.code, "a target that can be cleared", report.detail, { ...evidence(), blockedAt: report.point, target: element, refusedBeforeDispatch: true });
   }
 
   if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
@@ -51,7 +51,7 @@ export function clearAction(action: BrowserActionCommand, deps: ContentActionDep
       expected: "a field whose value can be emptied",
       actual: `the target is a <${element.tagName.toLowerCase()}>, which has no value`,
       redacted: withheld
-    }, evidence(), WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE);
+    }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE);
   }
 
   element.focus();

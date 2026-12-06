@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WEB_LLM_DENIED_EVIDENCE_KEYS } from "@fluxiq-web-extension/domain/node";
 import { validateAuthoredFlowNodes } from "@fluxiq-web-extension/test-contracts";
 import type { FlowNodeRecord } from "../../flow-action-types.js";
 import { createdFlowActionTypes } from "../flow-shape.js";
-import { createdFlowAuthoredNodes } from "../authored-nodes.js";
+import { createdFlowAuthoredNodes, WEB_DENIED_EVIDENCE_KEYS } from "../authored-nodes.js";
 
 /**
  * A Flow shaped like the ones that failed: go to the catalog, then extract it.
@@ -55,5 +54,5 @@ test("a definition id Core did not state reads as null rather than as an absent 
 
 test("what the builder produces is a record the contract accepts", () => {
   const list = authored(NODES);
-  assert.deepEqual(validateAuthoredFlowNodes(list, WEB_LLM_DENIED_EVIDENCE_KEYS), { valid: true, value: list });
+  assert.deepEqual(validateAuthoredFlowNodes(list, WEB_DENIED_EVIDENCE_KEYS), { valid: true, value: list });
 });
