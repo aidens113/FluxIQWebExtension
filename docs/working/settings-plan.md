@@ -1,7 +1,7 @@
 # Settings Plan
 
 Status: Active
-Status detail: E1 (t1133), E2 (t1135), E3 (t1137), one-purse $0.25 default (t1146), panel per-call cost cleanup (t1149), and Lab one-$0.25-budget cleanup (t1148) merged; E4 to E10 follow after MVP critical proofs. Access-layers decision approved by user (2026-12-03).
+Status detail: E1 (t1133), E2 (t1135), E3 (t1137), E6 (t1158), one-purse $0.25 default (t1146), panel per-call cost cleanup (t1149), and Lab one-$0.25-budget cleanup (t1148) merged; E4 (t1157) and E8 (t1159) running in parallel, E5/E7/E9/E10 follow. Access-layers decision approved by user (2026-12-03).
 Created: 2026-12-01
 Last updated: 2026-12-05
 Owner: Senior supervisor agent
@@ -488,3 +488,8 @@ Each phase is a paired task unless it says otherwise. Workers own exactly the li
 - Owner: worker t1148 (`Lab Budget Finisher (t1148)`); lead (verification, merge). Report: `settings-plan/reports/t1148-lab-one-budget.md`.
 - Changed: deleted the Lab's leftover `$5` default (`CLAUDE_LIVE_BUILD_COST_USD`) and Core's `$0.10` test default, made `$0.25` the single default budget across Core and Lab, refused higher limits, and ensured multi-attempt Lab tasks share one `$0.25` purse; bumped `fluxiq` to 0.78.0. Merges: Core `3ae36b666`, downstream `2e5a84302`.
 - Validation: lead verified Core budget reader tests, Lab guard/runner tests, typechecks, and `structure-audit` in both repos before merging via `pnpm task finish t1148`.
+
+### 2026-12-05 - E6: SDK client settings, carrier-based run overrides, and CLI provenance (t1158)
+- Owner: worker t1158 (`Settings Plan E6 SDK Worker (t1158)`); lead (independent verification, merge, build). Report: `settings-plan/reports/t1158-e6.md`.
+- Changed: Core `packages/sdk/src/connection/{checked-client-settings,connect-options}.ts`, `node/connect-options.ts`, `client/{build-run-request,run-types,split-run-overrides,start-run-body}.ts`, `define/{overrides-input,types}.ts`, `cli/{help-text,inspect-command,runs-command}.ts`, and tests; bumped `@fluxiq/sdk` to `0.12.0`. Core merge: `5a916d207`.
+- Validation: lead independently verified in `fxwork/t1158/!FluxIQ`: `node scripts/typecheck-changed.mjs --cwd ...` -> `18 file(s) in 1 project(s), 0 error(s)`; `node scripts/structure-audit.mjs --changed` -> `passed (477 warning(s), 1134 baselined)`; `pnpm.cmd --filter @fluxiq/sdk exec vitest run` -> `29 passed (29), 163 passed | 2 skipped (165)`; `@fluxiq/sdk` built and cached (`425 files`).
