@@ -27,12 +27,15 @@
 
 import { selectorFor } from "../selector";
 import { accessibleNameFor, normalizedText } from "../identity";
+import { pageChangeCounter } from "../page-changes";
 import { textOutsideSensitiveControls } from "../sensitive-text";
 import { queryComposedInOrder } from "../shadow-dom";
 import { present } from "../../shared/present";
 import { isBusyRegion } from "./busy-region";
 import { isPainted, isVisuallyPaintedInViewport } from "./painted";
 import type { LoadingEvidence, LoadingIndicator } from "./types";
+
+const QUIET_MUTATION_MS = 400;
 
 /** Every element that could be a busy region; `isBusyRegion` decides which are. */
 const BUSY_CANDIDATES = "[aria-busy]";
@@ -59,7 +62,7 @@ export function loadingEvidence(): LoadingEvidence {
   const documentState = document.readyState;
   const busyRegions = queryComposedInOrder(BUSY_CANDIDATES).filter(isBusyRegion).map((element) => selectorFor(element));
   const indicators = loadingIndicators();
-  const pendingNavigation = documentState !== "complete";
+  const pendingNavigation = documentState !== "complete" && !isQuietPaintedDocument(documentState);
   return present<LoadingEvidence>({
     documentState,
     busy: pendingNavigation || busyRegions.length > 0 || indicators.length > 0,
@@ -67,6 +70,33 @@ export function loadingEvidence(): LoadingEvidence {
     indicators,
     pendingNavigation
   });
+}
+
+/**
+ * When the DOM already holds real painted content and DOM mutations have gone
+ * quiet, a slow subresource holding `readyState` at `"interactive"` (or even
+ * `"loading"` once quiet) is no longer a pending navigation; active spinners or
+ * `aria-busy` regions still keep `busy: true`.
+ */
+function isQuietPaintedDocument(documentState: DocumentReadyState): boolean {
+  if (!hasPaintedDocumentContent()) return false;
+  const quietMs = pageChangeCounter.quietForMs();
+  if (documentState === "interactive") {
+    return quietMs === undefined || quietMs >= QUIET_MUTATION_MS;
+  }
+  return documentState === "loading" && quietMs !== undefined && quietMs >= QUIET_MUTATION_MS;
+}
+
+function hasPaintedDocumentContent(): boolean {
+  const root = document.body ?? document.documentElement;
+  if (!root) return false;
+  if (typeof getComputedStyle === "function") {
+    const style = getComputedStyle(root);
+    if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
+  }
+  const children = Array.from(root.children ?? []);
+  if (children.some((child) => isPainted(child))) return true;
+  return (root.textContent ?? "").trim().length > 0;
 }
 
 /** Every painted indicator, in document order, each named by the first kind that claims it. */

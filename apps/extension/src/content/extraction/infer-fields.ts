@@ -131,9 +131,10 @@ import {
 } from "@fluxiq-web-extension/domain/client";
 import { testIdFor } from "../describe-element";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
-import { cleanClassFieldStep } from "./clean-class-label";
+import { styleMemo } from "../style-memo";
 import { badgeNaming, constantBadgeName } from "./badge-name";
-import { compactPathLabel, wordMarkBadgeLabel } from "./field-label";
+import { wordMarkBadgeLabel } from "./field-label";
+import { pathWithinItem as rawPathWithinItem, selectorWithinItem as rawSelectorWithinItem, type ElementName } from "./field-naming";
 import { composesValue, isComposedPiece, isSingleCharInlinePiece, isSingleCharInlineRun } from "./composed-value";
 import { readField } from "./field";
 import { fieldElement } from "./field-element";
@@ -206,31 +207,28 @@ const MAX_CANDIDATE_FIELDS = 64;
 /** How many of a run's items a text column's shape is read from (`value-shape.ts`). */
 const MAX_SHAPE_SAMPLES = 24;
 
-/**
- * How many of a run's items a source's own name is checked against
- * (`ownName`), and whose labels vote on the label a source is shown under
- * (`mostGiven`). Every item is still walked for sources (see the header) and
- * counts toward each source's coverage.
- */
+/** How many of a run's items a source's own name is checked against (`ownName`) and whose labels vote (`mostGiven`). Every item is still walked and counts toward coverage. */
 const MAX_SCANNED_ITEMS = 12;
 
-/** A tag a path step can name without escaping, so a proposal never depends on `CSS.escape` being reachable. */
-const PLAIN_TAG = /^[a-z][a-z0-9-]*$/u;
-
-/** An `itemprop` a step can name as written: a single vocabulary term, never a sentence or a URL. */
-const PLAIN_PROPERTY = /^[A-Za-z_][\w.-]{0,63}$/u;
-
-/** A class name that needs no escaping, as `item-selector.ts` holds its own candidates to. */
-const PLAIN_CLASS = /^[A-Za-z_-][\w-]*$/u;
+/** How deep inside an item a field may sit. Past this the path is longer than it is worth reading. */
+const MAX_PATH_STEPS = 12;
 
 /** At most this many of an element's classes enter a path step, as the item signature caps its own. */
 const MAX_STEP_CLASSES = 3;
+
+const FIELD_NAMING_BOUNDS = { maxPathSteps: MAX_PATH_STEPS, maxStepClasses: MAX_STEP_CLASSES };
+const pathWithinItem = (item: Element, element: Element) => rawPathWithinItem(item, element, FIELD_NAMING_BOUNDS);
+const selectorWithinItem = (item: Element, element: Element, peers: readonly Element[]) => rawSelectorWithinItem(item, element, peers, FIELD_NAMING_BOUNDS);
 
 /**
  * The fields the run exposes, keyed and measured, in the order the page offers
  * them. Empty when the item exposes nothing a record could read.
  */
 export function inferFields(item: Element, run: readonly Element[], companionOffsets: readonly number[] = []): WebAutomationExtractionProposalField[] {
+  return styleMemo.run(() => inferFieldsInPass(item, run, companionOffsets));
+}
+
+function inferFieldsInPass(item: Element, run: readonly Element[], companionOffsets: readonly number[]): WebAutomationExtractionProposalField[] {
   // Coverage, after a few places for partial controls and marks, decides which
   // sources survive the bound, not the order the page offers them in: an item's
   // first descendants are its chrome and its value is further down. The kept
@@ -418,7 +416,7 @@ function columnSources(item: Element): FieldSource[] {
 /** What the item's descendants offer, in document order, one source per element but for an image. */
 function elementSources(item: Element, peers: readonly Element[], marks: WordMarks): FieldSource[] {
   const sources: FieldSource[] = [];
-  const definitions = definitionFieldSources(item);
+  const definitions = definitionFieldSources(item, peers);
   // Each container of positional lines met in this item, with the selector it
   // is offered by, or `undefined` once it is known not to be offered.
   const containers = new Map<Element, string | undefined>();
@@ -471,6 +469,8 @@ function elementSources(item: Element, peers: readonly Element[], marks: WordMar
       if (!statedMoreTightly(item, element)) {
         sources.push({ kind: "text", label, selector, sensitive, pathLabel, ...pressableMark(element) });
       }
+    } else if (definitions.isListContainer(element)) {
+      sources.push({ kind: "text", label, selector, sensitive, pathLabel, lines: true });
     } else {
       // An icon badge has no words, so it is never a text leaf, and a text
       // leaf is never a badge: the two branches cannot both apply.
@@ -539,207 +539,6 @@ function withinValueControl(item: Element, element: Element): boolean {
 
 function insideHiddenSubtree(item: Element, element: Element): boolean {
   return isExtractionHidden(element, item);
-}
-
-/**
- * How an element is named inside its item: the selector a field reads it by,
- * and the label the field is shown under. Both are page structure.
- */
-type FieldName = { selector: string; label: string };
-
-/** A field name for an element, and whether its label is the element's path through the item. */
-type ElementName = FieldName & { path: boolean };
-
-/** How deep inside an item a field may sit. Past this the path is longer than it is worth reading. */
-const MAX_PATH_STEPS = 12;
-
-/**
- * A selector that finds exactly this element inside the item: its test id, its
- * own name anywhere in the item (`ownName`), or the path from the item down to
- * it, anchored with `:scope` so the first step is the item's own child rather
- * than any descendant. An element none of them names uniquely is left out
- * rather than proposed as a field that would read a different element in
- * another item.
- *
- * **A field read by its own name survives a layout change, and until
- * 2026-10-01 none was.** Every field was anchored through each of its
- * ancestors, so the cross-border marketplace's rating was read as
- * `:scope > div.<body> > div:nth-of-type(3) > span.<rating>`: the rating row
- * shares its class with the original-price row, so its step was positional.
- * The site's list layout moves the price and the store into an aside and the
- * rating row up a place, and a Flow built on the grid and replayed on the list
- * read titles and nothing else (`t194-w26-spain-hubs-fixture.md`, G2). The span
- * carries the same class in both layouts, and that class names it alone in the
- * card, so `:scope span.<rating>` reads it in both.
- *
- * The label stays the element's path through the item that offered it, so the
- * column a model is shown, and the key derived from it, are what they were;
- * only what the field reads by changes.
- */
-function selectorWithinItem(item: Element, element: Element, peers: readonly Element[]): ElementName | undefined {
-  const testId = testIdName(element);
-  if (testId && namesOnly(item, testId.selector, element)) return { ...testId, path: false };
-  const path = pathWithinItem(item, element);
-  const own = ownName(item, element, peers);
-  if (own) return { selector: own.selector, label: path?.label ?? own.label, path: true };
-  if (path && namesOnly(item, path.selector, element)) return { ...path, path: true };
-  return undefined;
-}
-
-/**
- * The element named by what it is rather than where it sits: its schema.org
- * property or the classes it is styled by, as one step anywhere in the item
- * (`:scope span.<rating>`). Taken only when that step names this element and
- * nothing else in the item, and at most one element in each of the run's
- * scanned items, so a class two elements of some card share is never a name
- * that would read the wrong one of them there. A bare tag, an unclassed
- * element and a position say nothing about what an element is, so they are
- * left to the path.
- */
-function ownName(item: Element, element: Element, peers: readonly Element[]): FieldName | undefined {
-  const tag = element.tagName.toLowerCase();
-  if (!PLAIN_TAG.test(tag)) return undefined;
-  const classStep = classFieldStep(element, tag);
-  for (const step of [itemProperty(element), classStep]) {
-    if (step === undefined) continue;
-    const selector = `:scope ${step.selector}`;
-    if (namesOnly(item, selector, element) && peers.every((peer) => namesAtMostOne(peer, selector))) return { selector, label: step.label };
-  }
-  return undefined;
-}
-
-/** Whether the selector names at most one element inside the item. */
-function namesAtMostOne(item: Element, selector: string): boolean {
-  try {
-    return item.querySelectorAll(selector).length <= 1;
-  } catch {
-    return false;
-  }
-}
-
-/** The element's test id as a field name: the attribute selector that finds it, shown under the id itself. */
-function testIdName(element: Element): FieldName | undefined {
-  const selector = testIdSelector(element);
-  const label = testIdFor(element);
-  return selector === undefined || label === undefined ? undefined : { selector, label };
-}
-
-/** Whether the selector names this element inside the item and nothing else. */
-function namesOnly(item: Element, selector: string, element: Element): boolean {
-  try {
-    return item.querySelectorAll(selector).length === 1 && item.querySelector(selector) === element;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The path from the item down to the element, one step per level
- * (`pathStep`). The selector is anchored at the item with `:scope`, so its
- * first step is the item's own child; the label is the same path written for a
- * reader, with `span:nth-of-type(2)` as `span:2`.
- */
-function pathWithinItem(item: Element, element: Element): FieldName | undefined {
-  const selectorSteps: string[] = [];
-  const labelSteps: string[] = [];
-  for (let current: Element | null = element; current && current !== item; current = current.parentElement) {
-    if (selectorSteps.length >= MAX_PATH_STEPS) return undefined;
-    const step = pathStep(current);
-    if (step === undefined) return undefined;
-    selectorSteps.unshift(step.selector);
-    labelSteps.unshift(step.label);
-  }
-  if (selectorSteps.length === 0) return undefined;
-  return { selector: `:scope > ${selectorSteps.join(" > ")}`, label: compactPathLabel(labelSteps) };
-}
-
-/**
- * One step of a path, in the order the page names things: a test id, the
- * schema.org property the page declares on it, the tag with the classes it is
- * styled by, the bare tag, and only then its position among its parent's
- * elements of that tag.
- *
- * `itemprop` is in that list because it is the one part of a real page's markup
- * that says what a value *means*, and the model choosing columns is shown the
- * label and nothing else. Live, on a card whose rating reads `4.5` and whose
- * price reads `$39.99`, a model handed two paths that differed only in hashed
- * class names mapped the rating column to `price`
- * (`adaptation.bootstrap.6888898c`). `div[itemprop="offers"]` in the path says
- * which one is the price without quoting either. It is a vocabulary term the
- * page author wrote, like a test id, not text read inside an item (D3).
- *
- * Position is the last resort because it is the one step a sibling can break.
- * A sponsored card is the same template as an organic one with a "Sponsored"
- * label pushed in front, so a positional path read off a sponsored card
- * resolved in the four sponsored cards of a twenty-card run and in none of the
- * sixteen results -- coverage 0.2, and a title that read `null` for every row
- * a person actually asked for. The class step names the same element in both.
- *
- * **An element the page gave no class is named as such** (`span:not([class])`,
- * labelled `span` as before), and until 2026-10-01 it was named by its bare
- * tag. The auction marketplace writes a card's heading as
- * `<div><span>Title</span></div>`, and a listing under a day old as
- * `<div><span class="<badge>">New listing</span><span>Title</span></div>`. Off
- * an unbadged card the title's step was the bare `span`; coverage counts
- * presence, so on the badged card that selector silently resolved to the badge,
- * and the one column every card filled read "New listing" for that listing's
- * title (`t194-w25-kestrel-fixture.md`, G1). The unclassed step names the title
- * on both cards.
- */
-function pathStep(element: Element): FieldName | undefined {
-  const tag = element.tagName.toLowerCase();
-  // A tag a selector could not hold without escaping is not named at all,
-  // rather than named with a selector that might not parse.
-  if (!PLAIN_TAG.test(tag)) return undefined;
-  const testId = testIdName(element);
-  const property = itemProperty(element);
-  const unclassed = element.hasAttribute("class") ? undefined : { selector: `${tag}:not([class])`, label: tag };
-  const classCandidate = classFieldStep(element, tag);
-  for (const candidate of [testId, property, unclassed, classCandidate, named(tag)]) {
-    if (candidate !== undefined && namesOnlyChild(element, candidate.selector)) return candidate;
-  }
-  const siblings = Array.from(element.parentElement?.children ?? []).filter((child) => child.tagName === element.tagName);
-  const index = siblings.indexOf(element) + 1;
-  if (index === 0) return undefined;
-  return { selector: `${tag}:nth-of-type(${index})`, label: `${tag}:${index}` };
-}
-
-/** The schema.org property the page declares on the element, as a step, when it is a plain vocabulary term. */
-function itemProperty(element: Element): FieldName | undefined {
-  const property = element.getAttribute("itemprop");
-  if (property === null || !PLAIN_PROPERTY.test(property)) return undefined;
-  return named(`${element.tagName.toLowerCase()}[itemprop="${property}"]`);
-}
-
-/** A step whose selector is also how it reads. */
-function named(selector: string): FieldName {
-  return { selector, label: selector };
-}
-
-function classFieldStep(element: Element, tag: string): FieldName | undefined {
-  const plain = [...element.classList].filter((name) => PLAIN_CLASS.test(name)).sort().slice(0, MAX_STEP_CLASSES);
-  if (plain.length === 0) return undefined;
-  return cleanClassFieldStep(element, tag, plain.map((name) => `.${name}`).join(""), plain);
-}
-
-/** Whether the candidate names this element among its parent's children and nothing else there. */
-function namesOnlyChild(element: Element, candidate: string): boolean {
-  const parent = element.parentElement;
-  if (!parent) return false;
-  try {
-    const matched = parent.querySelectorAll(`:scope > ${candidate}`);
-    return matched.length === 1 && matched[0] === element;
-  } catch {
-    return false;
-  }
-}
-
-function testIdSelector(element: Element): string | undefined {
-  for (const attribute of ["data-testid", "data-test", "data-cy"]) {
-    const value = element.getAttribute(attribute);
-    if (value) return `[${attribute}="${value.replace(/\\/gu, "\\\\").replace(/"/gu, '\\"')}"]`;
-  }
-  return undefined;
 }
 
 /**

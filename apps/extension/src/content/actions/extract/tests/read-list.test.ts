@@ -584,13 +584,15 @@ test("web-automation.read_list scopes listKey by non-pagination query parameters
     return selector === ":disabled" ? false : origMatches.call(this, selector);
   };
   try {
-    const allP1 = await runOnUrl("http://auction.test/results?_nkw=kestrel+35", false, "?_nkw=kestrel+35");
+    const allP1 = await runOnUrl("http://auction.test/results?_nkw=kestrel+35&_sacat=0", false, "?_nkw=kestrel+35");
     const allP2 = await runOnUrl("http://auction.test/results?_nkw=kestrel+35&_pgn=2", true, "?_nkw=kestrel+35");
+    const sacatSpecificP1 = await runOnUrl("http://auction.test/results?_nkw=kestrel+35&_sacat=58058", false, "?_nkw=kestrel+35&_sacat=58058");
     const aucP1 = await runOnUrl("http://auction.test/results?_nkw=kestrel+35&LH_Auction=1", false, "?_nkw=kestrel+35&LH_Auction=1");
-    const aucP2 = await runOnUrl("http://auction.test/results?LH_Auction=1&_pgn=2&_nkw=kestrel+35", true, "?_nkw=kestrel+35&LH_Auction=1");
+    const aucP2 = await runOnUrl("http://auction.test/results?LH_Auction=1&_pgn=2&_nkw=kestrel+35&cat=", true, "?_nkw=kestrel+35&LH_Auction=1");
 
-    assert.equal(allP1?.key, allP2?.key, "pagination query parameter should stay in the same listKey");
-    assert.equal(aucP1?.key, aucP2?.key, "filter query param order and _pgn should normalize to one listKey");
+    assert.equal(allP1?.key, allP2?.key, "pagination and default _sacat=0 category parameter should normalize to one listKey");
+    assert.notEqual(allP1?.key, sacatSpecificP1?.key, "non-zero category _sacat=58058 must remain distinct from _sacat=0");
+    assert.equal(aucP1?.key, aucP2?.key, "filter query param order, empty params, and _pgn should normalize to one listKey");
     assert.notEqual(allP1?.key, aucP1?.key, "switching filter query parameters must produce a distinct listKey");
     assert.equal(allP1?.place, "page=1");
     assert.equal(allP2?.place, "page=2");

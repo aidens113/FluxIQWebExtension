@@ -6,6 +6,7 @@
 // The direct non-command picker/legacy harness reader retains its own explicit
 // materialization options; it cannot be an uncaptured Flow fallback.
 import { webAutomationExtractListSelectionIssue } from "@fluxiq-web-extension/domain/client";
+import { styleMemo } from "../style-memo";
 import type { AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
 import { listCapturePrivacyMasks, listCaptureSourceRoots, watchWebListCapture, type WebReadCapture } from "./read-capture";
 import type { WebHierarchySourceWatch } from "./hierarchy";
@@ -470,79 +471,66 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
     const thisPage: string[] = [];
     // Every item this page showed that was read, by content, for the repeat check below.
     const shownThisPage: string[] = [];
-    for (const [itemOrdinal, element] of shown.entries()) {
-      sourceWatch?.check();
-      // Reading one item is where the page can fail under the read: a
-      // virtualized list recycles the row a field reader is holding, and a
-      // re-render detaches it. The item is skipped and counted; the rows already
-      // read are still the answer. A row that faulted is remembered so a
-      // re-queried document does not fault on it again and again.
-      if (faultedItems.has(element)) continue;
-      // An item the page does not show is not read, nor marked read: a person opens what holds it first, and
-      // once it shows, this same read takes it. One still hidden at the end is counted, never answered empty (t903).
-      if (!isRenderedItem(element)) continue;
-      try {
-        const seen = read.get(element);
-        if (seen !== undefined && !contentAware) continue;
-        // The row read and judged; unless `discloseText: false`, again after each press
-        // of a control the disclosure check refused it over (see the header).
-        const judge = () => {
-          const itemRead = readRecord(element, fields, rejects ? "visible" : "complete", whole, sourceWatch);
-          const key = keyOf(itemRead);
-          if (seen === key) return undefined;
-          const rejectedBy = rejects?.(element, itemRead.record, seenEach, keptValuesEach) ?? [];
-          if (rejects) assertDisclosed(element, fields, rejectedBy.length > 0 ? rejectedBy.map((index) => request.where?.[index]?.field) : undefined, whole, sourceWatch);
-          return { itemRead, key, rejectedBy };
-        };
-        // Captured reads never change the source. Existing explicit/default true
-        // remains compatible when judge succeeds without opening anything.
-        const judged = disclose && options.readCapture === undefined ? await readDisclosing(element, judge, progress.deadline, conditionNotes(seenEach, keptValuesEach)) : { value: judge(), pressed: 0 };
-        if (judged.value === undefined) continue;
-        const { itemRead, key, rejectedBy } = judged.value;
-        if (judged.pressed > 0 && seen === undefined) disclosedRows += 1;
-        if (shownOnEarlierPages) shownThisPage.push(contentKey(itemRead.record, fields));
-        // An item a condition rejects is not a record: it is remembered as read
-        // so a growing list still knows it has been looked at. It is kept aside
-        // only so a read the conditions emptied has something to answer with,
-        // and a read that kept anything never returns it.
-        if (rejects) {
-          if (seen === undefined) applied += 1;
-          if (rejectedBy.length > 0) {
-            if (seen === undefined) {
-              filtered += 1;
-              // Each index is a position in `where`, which is what `rejectedEach`
-              // was sized from, so the fallback is for the compiler rather than
-              // for a case that happens.
-              for (const index of rejectedBy) rejectedEach[index] = (rejectedEach[index] ?? 0) + 1;
-              const only = rejectedBy.length === 1 ? rejectedBy[0] : undefined;
-              if (only !== undefined) aloneEach[only] = (aloneEach[only] ?? 0) + 1;
-              rememberRejected(rejectedRows, itemRead, fields, earlierPages !== undefined);
+    const pageMemo = styleMemo.enter();
+    try {
+      for (const [itemOrdinal, element] of shown.entries()) {
+        sourceWatch?.check();
+        if (faultedItems.has(element)) continue;
+        if (!isRenderedItem(element)) continue;
+        try {
+          const seen = read.get(element);
+          if (seen !== undefined && !contentAware) continue;
+          const judge = () => {
+            const itemRead = readRecord(element, fields, rejects ? "visible" : "complete", whole, sourceWatch);
+            const key = keyOf(itemRead);
+            if (seen === key) return undefined;
+            const rejectedBy = rejects?.(element, itemRead.record, seenEach, keptValuesEach) ?? [];
+            if (rejects) assertDisclosed(element, fields, rejectedBy.length > 0 ? rejectedBy.map((index) => request.where?.[index]?.field) : undefined, whole, sourceWatch);
+            return { itemRead, key, rejectedBy };
+          };
+          const judged = disclose && options.readCapture === undefined
+            ? await readDisclosing(element, judge, progress.deadline, () => {
+              styleMemo.invalidate();
+              conditionNotes(seenEach, keptValuesEach)();
+            })
+            : { value: judge(), pressed: 0 };
+          if (judged.value === undefined) continue;
+          const { itemRead, key, rejectedBy } = judged.value;
+          if (judged.pressed > 0 && seen === undefined) disclosedRows += 1;
+          if (shownOnEarlierPages) shownThisPage.push(contentKey(itemRead.record, fields));
+          if (rejects) {
+            if (seen === undefined) applied += 1;
+            if (rejectedBy.length > 0) {
+              if (seen === undefined) {
+                filtered += 1;
+                for (const index of rejectedBy) rejectedEach[index] = (rejectedEach[index] ?? 0) + 1;
+                const only = rejectedBy.length === 1 ? rejectedBy[0] : undefined;
+                if (only !== undefined) aloneEach[only] = (aloneEach[only] ?? 0) + 1;
+                rememberRejected(rejectedRows, itemRead, fields, earlierPages !== undefined);
+              }
+              read.set(element, key);
+              continue;
             }
+            if (seen === undefined) kept += 1;
+          }
+          const content = earlierPages ? contentKey(itemRead.record, fields) : "";
+          if (earlierPages?.has(content)) {
+            if (pageByPage) earlierPageRepeats += 1;
             read.set(element, key);
             continue;
           }
-          if (seen === undefined) kept += 1;
-        }
-        const content = earlierPages ? contentKey(itemRead.record, fields) : "";
-        if (earlierPages?.has(content)) {
-          if (pageByPage) earlierPageRepeats += 1;
           read.set(element, key);
-          continue;
+          records.push(itemRead.record);
+          firstReturned ??= itemOrdinal;
+          thisPage.push(content);
+          for (const name of itemRead.missing) missing.add(name);
+        } catch (error) {
+          if (isRefusal(error)) throw error;
+          faultedItems.add(element);
         }
-        read.set(element, key);
-        records.push(itemRead.record);
-        firstReturned ??= itemOrdinal;
-        thisPage.push(content);
-        for (const name of itemRead.missing) missing.add(name);
-      } catch (error) {
-        // A refusal is not a fault the page caused: a field that resolved to a
-        // sensitive control refuses the whole read (decision D2), and an
-        // `encrypt` field refuses it until the column is built. Both carry a
-        // failure record, and absorbing them as a skipped item would return the
-        // rows around a secret as a successful read.
-        if (isRefusal(error)) throw error;
-        faultedItems.add(element);
       }
+    } finally {
+      pageMemo.dispose();
     }
     if (pageByPage) for (const content of thisPage) earlierPages?.add(content);
     // A page the deadline stopped revealing was read in part, so the read ends

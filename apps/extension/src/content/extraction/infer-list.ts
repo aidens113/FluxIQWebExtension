@@ -59,6 +59,7 @@
 import { webAutomationItemSignature, type WebAutomationExtractionProposal } from "@fluxiq-web-extension/domain/client";
 import { testIdFor } from "../describe-element";
 import { selectorFor } from "../selector";
+import { styleMemo } from "../style-memo";
 import { detectPagination } from "./detect-pagination";
 import { inferFields } from "./infer-fields";
 import { generalizedItemSelector, type ItemSelectorCandidate } from "./item-selector";
@@ -104,27 +105,29 @@ export function inferListFromElement(
   picked: Element,
   runs?: Map<Element, WebAutomationExtractionProposal | undefined>
 ): WebAutomationExtractionProposal | undefined {
-  const keyValue = enclosingKeyValueRecord(picked);
-  let nearest: WebAutomationExtractionProposal | undefined;
-  let searchedInward = false;
-  for (let level: Element | null = picked; level && level !== document.documentElement; level = level.parentElement) {
-    if (keyValue && isPairOf(level, keyValue.list)) continue;
-    const proposal = groupRecordsAt(level, runs) ?? strideAt(level, runs) ?? proposalForLevel(level, runs);
-    if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN) return proposal;
-    // A pair, or the label/value list's own record: the nearest is kept, and
-    // the walk goes on for a run it sits inside. At the list's own level a pair
-    // of lists is the nearer claim, since it holds this one.
-    nearest ??= proposal ?? (level === keyValue?.list ? keyValue.record : undefined);
-    // When `picked` is itself a container whose own parent holds no run (`<tbody>` `t781`,
-    // `#contents` `t536`), look inside `picked` before climbing out to an enclosing layout table.
-    if (level === picked && !searchedInward) {
-      searchedInward = true;
-      const inward = inwardListProposal(picked, runs);
-      if (inward && inward.itemCount >= MIN_ITEMS_PER_RUN && !isThinProposal(inward)) return inward;
-      nearest ??= inward;
+  return styleMemo.run(() => {
+    const keyValue = enclosingKeyValueRecord(picked);
+    let nearest: WebAutomationExtractionProposal | undefined;
+    let searchedInward = false;
+    for (let level: Element | null = picked; level && level !== document.documentElement; level = level.parentElement) {
+      if (keyValue && isPairOf(level, keyValue.list)) continue;
+      const proposal = groupRecordsAt(level, runs) ?? strideAt(level, runs) ?? proposalForLevel(level, runs);
+      if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN) return proposal;
+      // A pair, or the label/value list's own record: the nearest is kept, and
+      // the walk goes on for a run it sits inside. At the list's own level a pair
+      // of lists is the nearer claim, since it holds this one.
+      nearest ??= proposal ?? (level === keyValue?.list ? keyValue.record : undefined);
+      // When `picked` is itself a container whose own parent holds no run (`<tbody>` `t781`,
+      // `#contents` `t536`), look inside `picked` before climbing out to an enclosing layout table.
+      if (level === picked && !searchedInward) {
+        searchedInward = true;
+        const inward = inwardListProposal(picked, runs);
+        if (inward && inward.itemCount >= MIN_ITEMS_PER_RUN && !isThinProposal(inward)) return inward;
+        nearest ??= inward;
+      }
     }
-  }
-  return nearest;
+    return nearest;
+  });
 }
 
 /** The label/value list `picked` is, or sits inside, read as its one record, or `undefined` when it is in none (`single-record/`). */
@@ -249,61 +252,65 @@ export function directListProposal(
   root: Element,
   runs?: Map<Element, WebAutomationExtractionProposal | undefined>
 ): WebAutomationExtractionProposal | undefined {
-  if (!isVisibleCandidate(root)) return undefined;
-  let best: WebAutomationExtractionProposal | undefined;
-  const consider = (proposal: WebAutomationExtractionProposal | undefined): void => {
-    if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
-  };
-  const directContainers: Element[] = root.tagName.toUpperCase() === "TABLE"
-    ? [root, ...Array.from(root.children).filter((child) => child.tagName.toUpperCase() === "TBODY")]
-    : [root];
-  for (const container of directContainers) {
-    if (!isVisibleCandidate(container)) continue;
-    const stride = detectTableRowStride(container, undefined, itemTemplateSignature, sameBaseClassTemplate);
-    if (stride !== undefined) consider(strideProposal(stride, runs));
-    for (const group of compatibleTemplateRuns(container)) {
-      const lead = group[0];
-      if (!lead) continue;
-      consider(groupRecordsAt(lead, runs) ?? runProposalCached(group, container, runs));
+  return styleMemo.run(() => {
+    if (!isVisibleCandidate(root)) return undefined;
+    let best: WebAutomationExtractionProposal | undefined;
+    const consider = (proposal: WebAutomationExtractionProposal | undefined): void => {
+      if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+    };
+    const directContainers: Element[] = root.tagName.toUpperCase() === "TABLE"
+      ? [root, ...Array.from(root.children).filter((child) => child.tagName.toUpperCase() === "TBODY")]
+      : [root];
+    for (const container of directContainers) {
+      if (!isVisibleCandidate(container)) continue;
+      const stride = detectTableRowStride(container, undefined, itemTemplateSignature, sameBaseClassTemplate);
+      if (stride !== undefined) consider(strideProposal(stride, runs));
+      for (const group of compatibleTemplateRuns(container)) {
+        const lead = group[0];
+        if (!lead) continue;
+        consider(groupRecordsAt(lead, runs) ?? runProposalCached(group, container, runs));
+      }
     }
-  }
-  return best;
+    return best;
+  });
 }
 
 export function inwardListProposal(
   root: Element,
   runs?: Map<Element, WebAutomationExtractionProposal | undefined>
 ): WebAutomationExtractionProposal | undefined {
-  let best: WebAutomationExtractionProposal | undefined;
-  const seenContainers = new Set<Element>();
-  const matchedCardItems = new Set<Element>();
-  const queue: Array<Element | ShadowRoot> = [root];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    if ("tagName" in current) {
-      if (SKIPPED_INWARD_TAGS.has(current.tagName.toUpperCase()) || (current !== root && (matchedCardItems.has(current) || INLINE_SOUP_TAGS.has(current.tagName.toUpperCase()) || !isVisibleCandidate(current) || current.closest(SKIPPED_INWARD_REGIONS) !== null))) continue;
-      if (current.shadowRoot != null) queue.push(current.shadowRoot);
-      if (!seenContainers.has(current)) {
-        seenContainers.add(current);
-        const stride = detectTableRowStride(current, undefined, itemTemplateSignature, sameBaseClassTemplate);
-        if (stride !== undefined) {
-          const proposal = strideProposal(stride, runs);
-          if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
-        }
-        for (const group of compatibleTemplateRuns(current)) {
-          const lead = group[0];
-          if (!lead) continue;
-          const proposal = groupRecordsAt(lead, runs) ?? runProposalCached(group, current, runs);
-          if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
-          if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN && !isThinProposal(proposal) && contentFieldCount(proposal.fields, HALF_COVERAGE_THRESHOLD) >= MIN_RECORD_VALUES) {
-            for (const member of group) matchedCardItems.add(member);
+  return styleMemo.run(() => {
+    let best: WebAutomationExtractionProposal | undefined;
+    const seenContainers = new Set<Element>();
+    const matchedCardItems = new Set<Element>();
+    const queue: Array<Element | ShadowRoot> = [root];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      if ("tagName" in current) {
+        if (SKIPPED_INWARD_TAGS.has(current.tagName.toUpperCase()) || (current !== root && (matchedCardItems.has(current) || INLINE_SOUP_TAGS.has(current.tagName.toUpperCase()) || !isVisibleCandidate(current) || current.closest(SKIPPED_INWARD_REGIONS) !== null))) continue;
+        if (current.shadowRoot != null) queue.push(current.shadowRoot);
+        if (!seenContainers.has(current)) {
+          seenContainers.add(current);
+          const stride = detectTableRowStride(current, undefined, itemTemplateSignature, sameBaseClassTemplate);
+          if (stride !== undefined) {
+            const proposal = strideProposal(stride, runs);
+            if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+          }
+          for (const group of compatibleTemplateRuns(current)) {
+            const lead = group[0];
+            if (!lead) continue;
+            const proposal = groupRecordsAt(lead, runs) ?? runProposalCached(group, current, runs);
+            if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+            if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN && !isThinProposal(proposal) && contentFieldCount(proposal.fields, HALF_COVERAGE_THRESHOLD) >= MIN_RECORD_VALUES) {
+              for (const member of group) matchedCardItems.add(member);
+            }
           }
         }
       }
+      for (const child of Array.from(current.children)) queue.push(child);
     }
-    for (const child of Array.from(current.children)) queue.push(child);
-  }
-  return best;
+    return best;
+  });
 }
 
 function runProposalCached(

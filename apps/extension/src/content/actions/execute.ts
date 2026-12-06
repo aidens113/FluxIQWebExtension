@@ -92,6 +92,7 @@ import { clearableLayerOverPage, pressWaysOut, runOpenedLayers, type ClearingTar
 import { faultMayHideBehindLayer, recordRecovery, runWithRecovery } from "../action-runtime/recovery";
 import { requiredChoiceUnmet } from "../action-runtime/required-choices";
 import { snapshotCaptureOptionsFor } from "../../shared/snapshot-capture-options";
+import { loadingEvidence } from "../evidence";
 import { actionRefOf, contentVerbName } from "./action-parameters";
 import { observePageIdentity, reportPageChange } from "./page-identity";
 import { watchActionNavigation } from "../action-runtime/navigation-watch";
@@ -240,6 +241,8 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
   return attachViewIfWanted(action, answered, deps, transitioning);
 }
 
+const PASSIVE_LOADING = /^(?:loading|interactive|pending-navigation)$/iu;
+
 /** Attaches a freshly captured `EnvironmentView` on view-returning actions (and failures) when `deps.captureView` is provided. */
 function attachViewIfWanted(
   action: BrowserActionCommand,
@@ -256,7 +259,22 @@ function attachViewIfWanted(
     : transitioning
       ? { settled: false }
       : undefined;
-  return { ...result, view: deps.captureView(options) } as BrowserActionResult;
+  const view = deps.captureView(options);
+  return { ...result, view: options === undefined ? promoteQuietPaintedView(view) : view } as BrowserActionResult;
+}
+
+function promoteQuietPaintedView(view: EnvironmentView): EnvironmentView {
+  if (view.settled !== false || view.nodes.length === 0) return view;
+  const loading = view.context?.loading?.trim();
+  if (loading !== undefined && loading !== "" && !PASSIVE_LOADING.test(loading)) return view;
+  if (typeof document !== "undefined" && loadingEvidence().busy) return view;
+  if (!view.context || !("loading" in view.context)) return { ...view, settled: true };
+  const { loading: _loading, ...restContext } = view.context;
+  return {
+    ...view,
+    settled: true,
+    ...(Object.keys(restContext).length > 0 ? { context: restContext } : {})
+  };
 }
 
 function tracksNavigationTransition(action: BrowserActionCommand): boolean {

@@ -67,6 +67,7 @@
 import { WEB_AUTOMATION_EXTRACT_LINE_SEPARATOR, WEB_AUTOMATION_FAILURE_CODES, webAutomationFailureRecord } from "@fluxiq-web-extension/domain/client";
 import { isSensitiveFormControl } from "../../element-traits";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../../sensitive-text";
+import { styleMemo } from "../../style-memo";
 import type { ExtractFieldReader } from "./spec";
 import { hasHiddenDescendant, isOwnVisibilityHidden, isPairedAriaHidden, isSubtreeCssHidden } from "../hidden-element";
 import { flagValue, shownValue } from "../item-mark";
@@ -204,7 +205,10 @@ function readLines(element: Element, source?: WebHierarchySourceWatch): string {
     }
     flushInline();
     if (tag !== "BR") {
-      const line = readText(inner, source);
+      const recurseBlocks = element.tagName.toUpperCase() === "DL"
+        && (tag === "DD" || tag === "DIV")
+        && hasNestedDefinitionStructure(inner);
+      const line = recurseBlocks ? readLines(inner, source) : readText(inner, source);
       if (line !== "") lines.push(line);
     }
   }
@@ -214,6 +218,16 @@ function readLines(element: Element, source?: WebHierarchySourceWatch): string {
 
 /** Elements whose text is never drawn, which a shadow root routinely carries -- a component's own stylesheet above all. */
 const UNDRAWN_TAGS: ReadonlySet<string> = new Set(["STYLE", "SCRIPT", "TEMPLATE", "NOSCRIPT"]);
+
+function hasNestedDefinitionStructure(element: Element): boolean {
+  for (const child of Array.from(element.children)) {
+    const tag = child.tagName.toUpperCase();
+    if (tag === "DL" || tag === "DT" || tag === "DD" || tag === "P" || tag === "UL" || tag === "OL" || tag === "DIV") {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** Inline phrasing elements that belong to the surrounding text flow unless laid out as their own box or holding line breaks/blocks. */
 const INLINE_PHRASING_TAGS: ReadonlySet<string> = new Set([
@@ -230,7 +244,7 @@ const BASE_FONT_PIXELS = 16;
 function isInlinePhrasing(element: Element, view: Window | undefined): boolean {
   const tag = element.tagName.toUpperCase();
   if (tag === "BR") return false;
-  const style = view && typeof view.getComputedStyle === "function" ? view.getComputedStyle(element) : undefined;
+  const style = styleMemo.computedStyle(element, view);
   const display = style?.display;
   if (typeof display === "string" && display !== "" && display !== "contents" && display !== "none") {
     if (!display.startsWith("inline")) return false;
@@ -245,16 +259,15 @@ function isInlinePhrasing(element: Element, view: Window | undefined): boolean {
 
 function elementBreakEdges(element: Element, view: Window | undefined): { before: boolean; after: boolean } {
   if (element.tagName.toUpperCase() === "BR") return BOTH_APART;
-  if (!view || typeof view.getComputedStyle !== "function") return NO_APART;
-  const style = view.getComputedStyle(element);
-  const display = style?.display;
+  const style = styleMemo.computedStyle(element, view);
+  if (!style) return NO_APART;
+  const display = style.display;
   if (typeof display !== "string" || display === "" || display === "contents" || display === "none") return NO_APART;
   return display.startsWith("inline") ? inlineSpacing(element, view, style) : BOTH_APART;
 }
 
 function inlineSpacing(element: Element, view: Window | undefined, resolved?: CSSStyleDeclaration): { before: boolean; after: boolean } {
-  if (!view || typeof view.getComputedStyle !== "function") return NO_APART;
-  const style = resolved ?? view.getComputedStyle(element);
+  const style = resolved ?? styleMemo.computedStyle(element, view);
   if (!style || typeof style.display !== "string" || !style.display.startsWith("inline")) return NO_APART;
   const font = pixels(style.fontSize) || BASE_FONT_PIXELS;
   const gap = (side: "Left" | "Right"): boolean =>
@@ -270,23 +283,25 @@ function pixels(value: string | undefined): number {
 }
 
 function hasAriaHiddenDescendant(element: Element): boolean {
-  const visited = new Set<Node>();
-  const pending: Element[] = [element];
-  for (let current = pending.pop(); current; current = pending.pop()) {
-    if (visited.has(current)) continue;
-    visited.add(current);
-    for (const child of Array.from(current.children)) {
-      if (child.getAttribute("aria-hidden") === "true") return true;
-      pending.push(child);
-    }
-    if (current.shadowRoot) {
-      for (const child of Array.from(current.shadowRoot.children)) {
+  return styleMemo.hasAriaHiddenDescendant(element, () => {
+    const visited = new Set<Node>();
+    const pending: Element[] = [element];
+    for (let current = pending.pop(); current; current = pending.pop()) {
+      if (visited.has(current)) continue;
+      visited.add(current);
+      for (const child of Array.from(current.children)) {
         if (child.getAttribute("aria-hidden") === "true") return true;
         pending.push(child);
       }
+      if (current.shadowRoot) {
+        for (const child of Array.from(current.shadowRoot.children)) {
+          if (child.getAttribute("aria-hidden") === "true") return true;
+          pending.push(child);
+        }
+      }
     }
-  }
-  return false;
+    return false;
+  });
 }
 
 /** Readable text in document order while skipping any decorative partner of a paired value statement. */
@@ -306,7 +321,7 @@ function readableWithoutPairedDuplicates(root: Element): string {
     if (visited.has(node)) return;
     visited.add(node);
     if (!isRoot && (UNDRAWN_TAGS.has(node.tagName.toUpperCase()) || isSensitiveFormControl(node) || isSubtreeCssHidden(node, view))) return;
-    const nodeStyle = view && typeof view.getComputedStyle === "function" ? view.getComputedStyle(node) : undefined;
+    const nodeStyle = styleMemo.computedStyle(node, view);
     const visHidden = nodeStyle?.visibility === "visible"
       ? false
       : (nodeStyle?.visibility === "hidden" || nodeStyle?.visibility === "collapse" ? true : inheritedVisHidden);
@@ -345,11 +360,13 @@ function readableWithoutPairedDuplicates(root: Element): string {
 
 /** Whether the element, or anything inside it, hosts an open shadow root. A closed root is unreachable and reads as its host's light text. */
 function hostsOpenShadowRoot(element: Element): boolean {
-  if (element.shadowRoot) return true;
-  for (const descendant of element.querySelectorAll("*")) {
-    if (descendant.shadowRoot) return true;
-  }
-  return false;
+  return styleMemo.hostsOpenShadowRoot(element, () => {
+    if (element.shadowRoot) return true;
+    for (const descendant of element.querySelectorAll("*")) {
+      if (descendant.shadowRoot) return true;
+    }
+    return false;
+  });
 }
 
 /**

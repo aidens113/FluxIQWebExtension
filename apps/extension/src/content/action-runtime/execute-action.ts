@@ -14,7 +14,7 @@ import { createWebReadCapture } from "../extraction/read-capture";
 import { captureSnapshot } from "../dom-snapshot";
 import { describeElement } from "../describe-element";
 import { captureEnvironmentView } from "../environment-view";
-import type { BrowserActionCommand, BrowserActionResult } from "../types";
+import type { BrowserActionCommand, BrowserActionResult, DomSnapshot } from "../types";
 import { resolveTarget, resolveTargetByRef } from "./resolve-target";
 import { extractElement } from "./extract";
 import { scrollElementIntoView } from "./scroll-element-into-view";
@@ -56,9 +56,10 @@ export async function executeAction(action: BrowserActionCommand, extractionCont
 
 function executeWithProgress(action: BrowserActionCommand, extractionContinuation: unknown, actMark: unknown, progress: ActionProgressPort): Promise<BrowserActionResult> {
   const access = contentDatasetCapture(action.commandId);
+  const skipLegacySnapshot = action.actionType.startsWith("web-automation.");
   return executeContentAction(action, {
     readCapture: access === undefined ? undefined : createWebReadCapture(access),
-    captureSnapshot,
+    captureSnapshot: skipLegacySnapshot ? (() => undefined as unknown as DomSnapshot) : captureSnapshot,
     captureView: (options) => captureEnvironmentView({ ...(typeof action.frameId === "number" ? { frameId: action.frameId } : {}), ...options }),
     resolveTarget,
     resolveRef: resolveTargetByRef,

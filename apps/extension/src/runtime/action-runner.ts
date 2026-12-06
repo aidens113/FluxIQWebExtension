@@ -28,6 +28,7 @@ import { watchActMark } from "./act-mark";
 import { closesOpenedTabs, frameIdForAction, frameUrlPathForAction, opensNewTab, tabIdForAction, tabRequestForAction } from "./command-options";
 import { fluxiqOpenedTabs } from "./fluxiq-opened-tabs";
 import { waitForFrameChoice } from "./frame-address";
+import { listKeyContinuation } from "./list-continuation";
 import { sendNextPageAcrossDocuments } from "./next-page-continuation";
 import { readLandedPage } from "./landed-challenge";
 import type { LandedTabAccess } from "./landed-check-wait";
@@ -104,11 +105,14 @@ const LANDED_TAB_ACCESS: LandedTabAccess = { send: sendToTab, settle: waitForTab
 const LOOK_REUSE_ACCESS: LookReuseAccess = { frames: allTabFrames, send: (tabId, message, frameId) => sendToTab(tabId, message, frameId), epoch: (tabId) => tabNavigationEpochs.of(tabId) };
 
 export async function runBrowserActionCommand(request: BrowserActionRunRequest): Promise<BrowserActionRunResult> {
+  listKeyContinuation.noteBefore(tabIdForAction(request.action) ?? currentAutomationTabId(), request.action);
   const runResult = await executeBrowserActionCommand(request);
-  if (runResult.tabId !== undefined && runResult.result.view?.settled === false) {
-    request.onUnsettledView?.(runResult.tabId, runResult.result.view);
+  const continuedResult = listKeyContinuation.applyAfter(runResult.tabId, request.action, runResult.result);
+  const normalized = continuedResult === runResult.result ? runResult : { ...runResult, result: continuedResult };
+  if (normalized.tabId !== undefined && normalized.result.view?.settled === false) {
+    request.onUnsettledView?.(normalized.tabId, normalized.result.view);
   }
-  return runResult;
+  return normalized;
 }
 
 async function executeBrowserActionCommand(request: BrowserActionRunRequest): Promise<BrowserActionRunResult> {

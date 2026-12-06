@@ -661,7 +661,8 @@ function buildResult(
   // A failure always carries the page it failed on: the domain builds the
   // sanitized failure-evidence packet from this snapshot, and one captured
   // later would describe a page that has moved on.
-  const snapshot = evidence.snapshot ?? (captureSettings.snapshots || core.status !== "succeeded" ? captureSnapshot() : undefined);
+  const isEnvironmentAction = action.actionType.startsWith("web-automation.");
+  const snapshot = evidence.snapshot ?? (!isEnvironmentAction && (captureSettings.snapshots || core.status !== "succeeded") ? captureSnapshot() : undefined);
   if (snapshot) result.snapshot = snapshot;
   if (evidence.view !== undefined) result.view = evidence.view;
   if (evidence.data !== undefined) result.data = evidence.data;

@@ -571,6 +571,36 @@ test("web-automation.click initiating link navigation or beforeunload marks capt
   assert.equal((result as { view?: { settled?: boolean } }).view?.settled, false);
 });
 
+test("web-automation actions promote quiet painted DOM views with passive loading summary to settled: true", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  const passiveView = {
+    settled: false,
+    context: { url: "https://en.wikipedia.org/wiki/Apollo_11", loading: "interactive" },
+    nodes: [{ ref: "0:h1", attributes: { kind: "heading", text: "Apollo 11" } }]
+  } as unknown as ReturnType<NonNullable<ContentActionDependencies["captureView"]>>;
+
+  const result = await settledOnMockClock(t, executeContentAction(
+    { commandId: "cmd-env-quiet", actionType: "web-automation.wait_for_text", parameters: { text: "Apollo 11" }, timeoutMs: 400 } as unknown as BrowserActionCommand,
+    dependencies({
+      captureView: () => passiveView,
+      waitForCondition: async (request) => ({ ok: true, condition: request.condition, actual: "Apollo 11", waitedMs: 0 }),
+      captureSnapshot: () => ({}) as ReturnType<ContentActionDependencies["captureSnapshot"]>,
+      success: (action, startedAt, message, validation) => ({
+        commandId: action.commandId,
+        actionType: action.actionType,
+        status: "succeeded",
+        message,
+        validation,
+        startedAt,
+        finishedAt: startedAt + 1
+      })
+    })
+  ));
+  assert.equal(result.status, "succeeded");
+  assert.equal((result as { view?: { settled?: boolean; context?: { loading?: string } } }).view?.settled, true);
+  assert.equal((result as { view?: { context?: { loading?: string } } }).view?.context?.loading, undefined);
+});
+
 test("watchActionTransition awaits askPageQuiet for same-document SPA moves and returns settled: false when leaving", async (t) => {
   const scope = globalThis as unknown as Record<string, unknown>;
   const prevDoc = scope.document;

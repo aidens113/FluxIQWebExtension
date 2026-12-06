@@ -21,9 +21,11 @@
 // A group the item is not in names nothing. A selector the browser cannot read
 // throws, as `querySelector` always has here.
 
+import { styleMemo } from "../../style-memo";
 import { fieldElements } from "./field-elements";
 
 /** The element the field names for this item, or `null` where it names none; see the header. */
 export function fieldElement(item: Element, selector: string | undefined, group?: string): Element | null {
-  return fieldElements(item, selector, group)[0] ?? null;
+  const key = group === undefined ? (selector ?? "") : `${group}\0${selector ?? ""}`;
+  return styleMemo.cachedFieldElement(item, key, () => fieldElements(item, selector, group)[0] ?? null);
 }
