@@ -1,0 +1,11 @@
+{
+  "taskId": "mdn-array-reduce",
+  "instruction": "On MDN Web Docs, search for 'Array.prototype.reduce', open the Array.prototype.reduce() reference page, and return the method's syntax, parameter names, and a brief summary of its return value.",
+  "startUrl": "https://developer.mozilla.org/en-US/",
+  "expect": [
+    "The answer comes from MDN's Array.prototype.reduce() reference article.",
+    "It accurately lists the syntax (reduce(callbackFn) / reduce(callbackFn, initialValue)), parameter names (callbackFn, initialValue), and return value summary.",
+    "The site is only read: no sign-in or lasting act."
+  ],
+  "readOnly": true
+}

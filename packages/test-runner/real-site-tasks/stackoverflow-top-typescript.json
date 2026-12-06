@@ -1,0 +1,11 @@
+{
+  "taskId": "stackoverflow-top-typescript",
+  "instruction": "On Stack Overflow's highest-voted TypeScript questions page, extract the question list and return the first 5 questions that have more than 500 votes, showing each question's title, vote count, and answer count.",
+  "startUrl": "https://stackoverflow.com/questions/tagged/typescript?tab=Votes",
+  "expect": [
+    "The answer lists 5 questions from Stack Overflow's highest-voted TypeScript questions page.",
+    "Every listed question has strictly more than 500 votes and shows its title, vote count, and answer count from the live page without inventing rows.",
+    "The site is only read: no sign-in, voting, commenting, or other lasting act."
+  ],
+  "readOnly": true
+}

@@ -1,0 +1,11 @@
+{
+  "taskId": "npm-search-zod",
+  "instruction": "On npmjs.com, search for 'zod' and return the first 5 package results showing each package's name, description if shown, and version or publisher if shown.",
+  "startUrl": "https://www.npmjs.com/",
+  "expect": [
+    "The answer lists 5 package results from npmjs.com's search results for 'zod'.",
+    "Each listed package shows its name and description (plus version or publisher when displayed on the result card) without inventing rows.",
+    "The site is only read: no login, publish, or other lasting act."
+  ],
+  "readOnly": true
+}
