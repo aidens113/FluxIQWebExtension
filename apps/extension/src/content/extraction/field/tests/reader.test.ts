@@ -352,3 +352,39 @@ test("a field whose selector is :scope reads the item itself", () => {
   const line = dom.el("p", { "data-testid": "saved-lists" }, "Saved lists: Winter coats; Desk lamps");
   assert.equal(readField(line, "saved", { ...TEXT, selector: ":scope" }), "Saved lists: Winter coats; Desk lamps");
 });
+
+test("readLines keeps inline phrasing children in one flow while splitting block children and br breaks", () => {
+  const githubSnippet = dom.el("p", { class: "search-match" }, "Playwright ", dom.el("em", {}, "is"), " a framework for Web Testing.");
+  assert.equal(readField(githubSnippet, "snippet", { kind: "text", required: true, lines: true }), "Playwright is a framework for Web Testing.");
+
+  const githubRepo = dom.el("a", { href: "/microsoft/playwright-mcp" },
+    dom.el("span", {}, "microsoft/"),
+    dom.el("strong", {}, "playwright"),
+    dom.el("span", {}, "-mcp"));
+  assert.equal(readField(githubRepo, "repo", { kind: "text", required: true, lines: true }), "microsoft/playwright-mcp");
+
+  const youtubeSnippet = dom.el("a", { href: "/watch?v=1" },
+    "Write better, more scalable JavaScript with ",
+    dom.el("span", {}, "TypeScript"),
+    "! This beginner-friendly ",
+    dom.el("span", {}, "tutorial"),
+    " gets you started.");
+  assert.equal(
+    readField(youtubeSnippet, "desc", { kind: "text", required: true, lines: true }),
+    "Write better, more scalable JavaScript with TypeScript! This beginner-friendly tutorial gets you started."
+  );
+
+  const brLines = dom.el("div", {}, dom.el("span", {}, "First line"), dom.el("br"), dom.el("span", {}, "Second line"));
+  assert.equal(readField(brLines, "lines", { kind: "text", required: true, lines: true }), "First line · Second line");
+
+  const blockSpans = dom.el("div", {}, dom.el("span", {}, "Pickup today"), dom.el("span", {}, "Delivery tomorrow"));
+  Object.defineProperty(blockSpans, "ownerDocument", {
+    configurable: true,
+    value: {
+      defaultView: {
+        getComputedStyle: () => ({ display: "block", fontSize: "16px", direction: "ltr", marginLeft: "0px", marginRight: "0px", borderLeftWidth: "0px", borderRightWidth: "0px", paddingLeft: "0px", paddingRight: "0px" })
+      }
+    }
+  });
+  assert.equal(readField(blockSpans, "ways", { kind: "text", required: true, lines: true }), "Pickup today · Delivery tomorrow");
+});

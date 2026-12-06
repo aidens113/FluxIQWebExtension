@@ -22,8 +22,9 @@
 // element with no list around it searches outward: the regions enclosing the
 // target, nearest first (`detect-structure.ts`).
 
-import { isRecordItemTag, itemTemplateSignature } from "./infer-list";
+import { compatibleTemplateRuns, itemTemplateSignature, sameBaseClassTemplate } from "./infer-list";
 import { isRecordPair } from "./record-pair";
+import { detectTableRowStride } from "./table-stride";
 
 /** What the page's own repeating evidence calls a template rather than a coincidence. */
 const MIN_ITEMS_PER_RUN = 3;
@@ -37,8 +38,8 @@ const MAX_SCANNED_ELEMENTS = 10_000;
 /** How many runs are offered, largest first. Each costs an inference. */
 const MAX_OFFERED_RUNS = 24;
 
-/** Tags whose children are never records. */
-const NON_DATA_CONTAINER_TAGS = new Set(["HEAD", "SCRIPT", "STYLE", "TEMPLATE", "SELECT", "DATALIST", "OPTGROUP", "NOSCRIPT"]);
+/** Tags whose subtrees hold no record runs (including inline SVG icon sets that inflate scan counts). */
+const NON_DATA_CONTAINER_TAGS = new Set(["HEAD", "SCRIPT", "STYLE", "TEMPLATE", "SELECT", "DATALIST", "OPTGROUP", "NOSCRIPT", "SVG"]);
 
 /** Regions a run inside is navigation or chrome rather than data. */
 const NON_DATA_REGIONS = [
@@ -58,20 +59,37 @@ const NON_DATA_REGIONS = [
 
 /** The first item of each run under `root` (the page's body by default), largest run first, document order breaking ties. */
 export function largestRunsFirst(root: Element | null = document.body): Element[] {
+  if (!root || !holdsData(root)) return [];
   const runs: Array<{ first: Element; size: number }> = [];
-  const seen = new Set<Element>();
+  const offered = new Set<Element>();
   let scanned = 0;
-  for (const element of root?.querySelectorAll("*") ?? []) {
+  const pending: Array<Element | ShadowRoot> = [root];
+  while (pending.length > 0 && scanned < MAX_SCANNED_ELEMENTS) {
+    const current = pending.pop()!;
     scanned += 1;
-    if (scanned > MAX_SCANNED_ELEMENTS) break;
-    const container = element.parentElement;
-    if (!container || seen.has(container)) continue;
-    seen.add(container);
-    if (container.childElementCount < MIN_CHILDREN || !holdsData(container)) continue;
-    for (const items of templateGroups(container)) {
-      const first = items[0];
-      const run = items.length >= MIN_ITEMS_PER_RUN || isRecordPair(items);
-      if (first && run && first.getClientRects().length > 0) runs.push({ first, size: items.length });
+    if ("tagName" in current) {
+      if (current.shadowRoot != null) pending.push(current.shadowRoot);
+      if (current.childElementCount >= MIN_CHILDREN) {
+        const stride = detectTableRowStride(current, undefined, itemTemplateSignature, sameBaseClassTemplate);
+        const strideFirst = stride?.primary[0];
+        if (stride && strideFirst && (stride.primary.length >= MIN_ITEMS_PER_RUN || isRecordPair(stride.primary)) && strideFirst.getClientRects().length > 0) {
+          offered.add(strideFirst);
+          runs.push({ first: strideFirst, size: stride.primary.length });
+        }
+        for (const items of compatibleTemplateRuns(current)) {
+          const first = items[0];
+          const run = items.length >= MIN_ITEMS_PER_RUN || isRecordPair(items);
+          if (first && !offered.has(first) && run && holdsData(first) && first.getClientRects().length > 0) {
+            offered.add(first);
+            runs.push({ first, size: items.length });
+          }
+        }
+      }
+    }
+    const children = Array.from(current.children);
+    for (let index = children.length - 1; index >= 0; index -= 1) {
+      const child = children[index];
+      if (child && holdsData(child)) pending.push(child);
     }
   }
   // `sort` is stable, so equal runs stay in document order.
@@ -80,16 +98,4 @@ export function largestRunsFirst(root: Element | null = document.body): Element[
 
 function holdsData(container: Element): boolean {
   return !NON_DATA_CONTAINER_TAGS.has(container.tagName.toUpperCase()) && container.closest(NON_DATA_REGIONS) === null;
-}
-
-function templateGroups(container: Element): Element[][] {
-  const groups = new Map<string, Element[]>();
-  for (const child of container.children) {
-    if (!isRecordItemTag(child.tagName)) continue;
-    const signature = itemTemplateSignature(child);
-    const group = groups.get(signature);
-    if (group) group.push(child);
-    else groups.set(signature, [child]);
-  }
-  return [...groups.values()];
 }

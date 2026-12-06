@@ -233,3 +233,39 @@ test("a text field reads the tightest statement, which is where the value reache
   const plain = tree({ tag: "span", text: "3.7 out of 5 stars" });
   assert.equal(readField(plain.element, "rating", { kind: "text", required: true }), "3.7 out of 5 stars");
 });
+
+test("split-span currency prices with offscreen and aria-hidden copies resolve cleanly without duplication", () => {
+  const amazonPrice = tree({
+    tag: "div",
+    attributes: { "data-cy": "price-recipe" },
+    children: [
+      { tag: "span", text: "Price, product page " },
+      {
+        tag: "a",
+        children: [{
+          tag: "span",
+          attributes: { class: "a-price" },
+          children: [
+            { tag: "span", attributes: { class: "a-offscreen" }, text: "CAD 66.42" },
+            {
+              tag: "span",
+              attributes: { "aria-hidden": "true" },
+              children: [
+                { tag: "span", text: "CAD" },
+                { tag: "span", text: "66 ", children: [{ tag: "span", text: "." }] },
+                { tag: "span", text: " 42" }
+              ]
+            }
+          ]
+        }]
+      },
+      { tag: "span", text: " Save 5%" }
+    ]
+  });
+  assert.equal(tightestStatedValue(amazonPrice.at("a-price")), "CAD 66.42");
+  assert.equal(readField(amazonPrice.at("a-price"), "price", { kind: "text", required: true }), "CAD 66.42");
+  assert.equal(
+    readField(amazonPrice.element, "price-recipe", { kind: "text", required: true }),
+    "Price, product page CAD 66.42 Save 5%"
+  );
+});

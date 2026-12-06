@@ -9,7 +9,7 @@ import type { ElementKind } from "./element-kind";
  * things. Two unclassed elements share their (empty) classes.
  */
 export function sameKind(left: ElementKind, right: ElementKind): boolean {
-  if (left.tag !== right.tag || left.role !== right.role || left.href !== right.href) return false;
+  if (left.tag !== right.tag || left.role !== right.role) return false;
   if (left.stated.join(" ") !== right.stated.join(" ")) return false;
   if (left.classes.length === 0 || right.classes.length === 0) return left.classes.length === right.classes.length;
   return left.classes.some((name) => right.classes.includes(name));

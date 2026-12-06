@@ -144,3 +144,19 @@ test("words of the group's own outside its heading and controls make it a record
   dom.el("main", {}, ...shelves);
   assert.equal(groupRecordsStart(shelves[0]!, shelves, signatureOf), undefined);
 });
+
+test("youtube-style outer section wrappers with empty placeholders and an inner ad unwrap to video cards", () => {
+  const video = (title: string): Element => dom.el("ytd-video-renderer", { class: "style-scope ytd-item-section-renderer" },
+    dom.el("a", { class: "yt-title", href: `/watch?v=${title.replace(/\W+/gu, "-")}` }, dom.el("span", {}, title)),
+    dom.el("span", { class: "channel" }, "Channel"),
+    dom.el("span", { class: "views" }, "10K views"));
+  const ad = dom.el("ytd-ad-slot-renderer", {}, dom.el("span", {}, "Sponsored"), dom.el("a", { href: "https://ad.test" }, "Ad product"));
+  const videos = ["TS One", "TS Two", "TS Three", "TS Four", "TS Five"].map(video);
+  const emptySection = () => dom.el("ytd-item-section-renderer", { class: "style-scope" }, dom.el("div", { id: "contents" }));
+  const populated = dom.el("ytd-item-section-renderer", { class: "style-scope" },
+    dom.el("div", { id: "contents" }, ad, ...videos));
+  const sections = [emptySection(), emptySection(), populated, emptySection()];
+  dom.el("div", { id: "section-contents" }, ...sections);
+  assert.equal(groupRecordsStart(sections[0]!, sections, signatureOf), videos[0]);
+  assert.equal(groupRecordsStart(populated, sections, signatureOf), videos[0]);
+});

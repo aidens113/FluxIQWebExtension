@@ -67,12 +67,17 @@ import { withNestedItems } from "./nested-run";
 import { groupRecordsStart } from "./record-group";
 import { isRecordPair } from "./record-pair";
 import { keyValueRecord } from "./single-record";
+import { detectTableRowStride, type TableRowStride } from "./table-stride";
 
 /** What the page's own repeating evidence calls a template rather than a coincidence (`evidence/repeating.ts`). */
 const MIN_ITEMS_PER_RUN = 3;
 
 /** Values of their own a group's records must hold to be read as records rather than as the group's decoration (`content-fields.ts`). */
 const MIN_RECORD_VALUES = 2;
+
+const HALF_COVERAGE_THRESHOLD = 0.51;
+const SKIPPED_INWARD_TAGS = new Set(["HEAD", "SCRIPT", "STYLE", "TEMPLATE", "SELECT", "DATALIST", "OPTGROUP", "NOSCRIPT", "SVG"]);
+const SKIPPED_INWARD_REGIONS = "nav,footer,svg,select,datalist,[role~=\"navigation\"],[role~=\"contentinfo\"],[role~=\"menu\"],[role~=\"menubar\"],[role~=\"listbox\"],[role~=\"tablist\"],[role~=\"tree\"]";
 
 /** The elements that are a record's columns, never the record. */
 const FIELD_CELL_TAGS = new Set(["TD", "TH"]);
@@ -98,14 +103,23 @@ export function inferListFromElement(
 ): WebAutomationExtractionProposal | undefined {
   const keyValue = enclosingKeyValueRecord(picked);
   let nearest: WebAutomationExtractionProposal | undefined;
+  let searchedInward = false;
   for (let level: Element | null = picked; level && level !== document.documentElement; level = level.parentElement) {
     if (keyValue && isPairOf(level, keyValue.list)) continue;
-    const proposal = groupRecordsAt(level, runs) ?? proposalForLevel(level, runs);
+    const proposal = groupRecordsAt(level, runs) ?? strideAt(level, runs) ?? proposalForLevel(level, runs);
     if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN) return proposal;
     // A pair, or the label/value list's own record: the nearest is kept, and
     // the walk goes on for a run it sits inside. At the list's own level a pair
     // of lists is the nearer claim, since it holds this one.
     nearest ??= proposal ?? (level === keyValue?.list ? keyValue.record : undefined);
+    // When `picked` is itself a container whose own parent holds no run (`<tbody>` `t781`,
+    // `#contents` `t536`), look inside `picked` before climbing out to an enclosing layout table.
+    if (level === picked && !searchedInward) {
+      searchedInward = true;
+      const inward = inwardListProposal(picked, runs);
+      if (inward && inward.itemCount >= MIN_ITEMS_PER_RUN && !isThinProposal(inward)) return inward;
+      nearest ??= inward;
+    }
   }
   return nearest;
 }
@@ -142,8 +156,25 @@ function groupRecordsAt(level: Element, runs?: Map<Element, WebAutomationExtract
   const container = level.parentElement;
   if (!isRecordItemTag(level.tagName) || !container || container === document.documentElement) return undefined;
   const start = groupRecordsStart(level, sameTemplateSiblings(level, container), itemTemplateSignature);
-  const records = start === undefined ? undefined : proposalForLevel(start, runs);
+  const records = start === undefined ? undefined : (strideAt(start, runs) ?? proposalForLevel(start, runs));
   return records !== undefined && contentFieldCount(records.fields) >= MIN_RECORD_VALUES ? records : undefined;
+}
+
+function strideAt(level: Element, runs?: Map<Element, WebAutomationExtractionProposal | undefined>): WebAutomationExtractionProposal | undefined {
+  if (level.tagName.toUpperCase() !== "TR") return undefined;
+  const container = level.parentElement;
+  if (!container || container === document.documentElement) return undefined;
+  const stride = detectTableRowStride(container, level, itemTemplateSignature, sameBaseClassTemplate);
+  return stride === undefined ? undefined : strideProposal(stride, runs);
+}
+
+function strideProposal(stride: TableRowStride, runs?: Map<Element, WebAutomationExtractionProposal | undefined>): WebAutomationExtractionProposal | undefined {
+  const first = stride.primary[0];
+  if (!first) return undefined;
+  if (runs?.has(first)) return runs.get(first);
+  const proposal = runProposal(stride.primary, stride.container, stride.companionOffsets);
+  runs?.set(first, proposal);
+  return proposal;
 }
 
 /** The level's run as a proposal, from `runs` when that run was already judged; see `inferListFromElement`. */
@@ -161,7 +192,11 @@ function proposalForLevel(level: Element, runs?: Map<Element, WebAutomationExtra
 }
 
 /** The run as a proposal, or `undefined` when it cannot be named and read. */
-function runProposal(run: readonly Element[], container: Element): WebAutomationExtractionProposal | undefined {
+function runProposal(
+  run: readonly Element[],
+  container: Element,
+  companionOffsets: readonly number[] = []
+): WebAutomationExtractionProposal | undefined {
   const pair = run.length < MIN_ITEMS_PER_RUN;
   if (pair && !isRecordPair(run)) return undefined;
 
@@ -170,7 +205,7 @@ function runProposal(run: readonly Element[], container: Element): WebAutomation
   if (!item) return undefined;
   const first = run[0];
   if (!first) return undefined;
-  const fields = inferFields(first, run);
+  const fields = inferFields(first, run, companionOffsets);
   if (fields.length === 0) return undefined;
   if (pair && !isRecordPair(run, fields)) return undefined;
 
@@ -185,15 +220,171 @@ function runProposal(run: readonly Element[], container: Element): WebAutomation
   };
 }
 
+function isThinProposal(proposal: WebAutomationExtractionProposal): boolean {
+  return contentFieldCount(proposal.fields) <= 1;
+}
+
+function outranksProposal(candidate: WebAutomationExtractionProposal, incumbent: WebAutomationExtractionProposal): boolean {
+  const cThin = isThinProposal(candidate);
+  const iThin = isThinProposal(incumbent);
+  if (cThin !== iThin) return iThin;
+  const cData = candidate.itemCount * contentFieldCount(candidate.fields, HALF_COVERAGE_THRESHOLD);
+  const iData = incumbent.itemCount * contentFieldCount(incumbent.fields, HALF_COVERAGE_THRESHOLD);
+  if (cData !== iData) return cData > iData;
+  if (candidate.itemCount !== incumbent.itemCount) return candidate.itemCount > incumbent.itemCount;
+  return candidate.confidence > incumbent.confidence;
+}
+
+function inwardListProposal(
+  root: Element,
+  runs?: Map<Element, WebAutomationExtractionProposal | undefined>
+): WebAutomationExtractionProposal | undefined {
+  let best: WebAutomationExtractionProposal | undefined;
+  const seenContainers = new Set<Element>();
+  const queue: Array<Element | ShadowRoot> = [root];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if ("tagName" in current) {
+      if (SKIPPED_INWARD_TAGS.has(current.tagName.toUpperCase()) || (current !== root && current.closest(SKIPPED_INWARD_REGIONS) !== null)) continue;
+      if (current.shadowRoot != null) queue.push(current.shadowRoot);
+      if (!seenContainers.has(current)) {
+        seenContainers.add(current);
+        const stride = detectTableRowStride(current, undefined, itemTemplateSignature, sameBaseClassTemplate);
+        if (stride !== undefined) {
+          const proposal = strideProposal(stride, runs);
+          if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+        }
+        for (const group of compatibleTemplateRuns(current)) {
+          const lead = group[0];
+          if (!lead) continue;
+          const proposal = groupRecordsAt(lead, runs) ?? runProposalCached(group, current, runs);
+          if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+        }
+      }
+    }
+    for (const child of Array.from(current.children)) queue.push(child);
+  }
+  return best;
+}
+
+function runProposalCached(
+  run: readonly Element[],
+  container: Element,
+  runs?: Map<Element, WebAutomationExtractionProposal | undefined>
+): WebAutomationExtractionProposal | undefined {
+  const first = run[0];
+  if (!first) return undefined;
+  if (runs?.has(first)) return runs.get(first);
+  const proposal = runProposal(run, container);
+  runs?.set(first, proposal);
+  return proposal;
+}
+
 /**
- * The element's siblings rendered from the same template, itself included, each
+ * The element's siblings rendered from the same base template, itself included, each
  * followed by the same-template items nested in it -- a comment's replies --
- * in document order (`./nested-run/`).
+ * in document order (`./nested-run/`). Siblings carrying modifier classes (`AdHolder`)
+ * over the same shared base classes are grouped into the same logical run.
  */
 function sameTemplateSiblings(element: Element, container: Element): Element[] {
-  const signature = itemTemplateSignature(element);
-  const sameTemplate = (child: Element): boolean => isRecordItemTag(child.tagName) && itemTemplateSignature(child) === signature;
-  return withNestedItems(Array.from(container.children).filter(sameTemplate), sameTemplate, itemTemplateSignature);
+  const groups = compatibleTemplateRuns(container);
+  const matched = groups.find((group) => group.includes(element));
+  const base = matched ?? [element];
+  const sameTemplate = (child: Element): boolean => isRecordItemTag(child.tagName) && compatibleGroupMember(base, child);
+  return withNestedItems(base, sameTemplate, itemTemplateSignature);
+}
+
+/**
+ * Groups sibling record candidates inside `container` by template signature, merging
+ * modifier-class variants (e.g. Sponsored `AdHolder` + Organic `s-result-item`) while
+ * never pulling unrelated singletons like a table header row into the list.
+ */
+export function compatibleTemplateRuns(container: Element): Element[][] {
+  const exactGroups: Element[][] = [];
+  const bySignature = new Map<string, Element[]>();
+  for (const child of Array.from(container.children)) {
+    if (!isRecordItemTag(child.tagName)) continue;
+    const signature = itemTemplateSignature(child);
+    let group = bySignature.get(signature);
+    if (!group) {
+      group = [];
+      bySignature.set(signature, group);
+      exactGroups.push(group);
+    }
+    group.push(child);
+  }
+  if (exactGroups.length <= 1) return exactGroups;
+
+  const merged: Element[][] = [];
+  const consumed = new Set<Element[]>();
+  for (const base of exactGroups) {
+    if (consumed.has(base)) continue;
+    consumed.add(base);
+    const members = [...base];
+    for (const other of exactGroups) {
+      if (consumed.has(other)) continue;
+      const anchor = base[0]!;
+      const candidate = other[0]!;
+      if (!sameBaseClassTemplate(anchor, candidate)) continue;
+      if ((base.length < 2 || other.length < 2) && !sharesRecordStructure(anchor, candidate)) continue;
+      consumed.add(other);
+      members.push(...other);
+    }
+    // Preserve document order across merged template variants.
+    const memberSet = new Set(members);
+    merged.push(Array.from(container.children).filter((child) => memberSet.has(child)));
+  }
+  return merged;
+}
+
+function compatibleGroupMember(group: readonly Element[], candidate: Element): boolean {
+  const anchor = group[0];
+  if (!anchor) return false;
+  if (itemTemplateSignature(anchor) === itemTemplateSignature(candidate)) return true;
+  return sameBaseClassTemplate(anchor, candidate) && (group.length >= 2 && sharesRecordStructure(anchor, candidate));
+}
+
+export function sameBaseClassTemplate(anchor: Element, candidate: Element): boolean {
+  if (anchor === candidate) return true;
+  if (itemTemplateSignature(anchor) === itemTemplateSignature(candidate)) return true;
+  if (!isRecordItemTag(candidate.tagName) || anchor.tagName !== candidate.tagName) return false;
+  if ((anchor.getAttribute("role") ?? "").trim() !== (candidate.getAttribute("role") ?? "").trim()) return false;
+  if (!compatibleTestIds(testIdFor(anchor), testIdFor(candidate))) return false;
+  const anchorClasses = [...anchor.classList];
+  const candidateClasses = [...candidate.classList];
+  if (anchorClasses.length === 0 || candidateClasses.length === 0) return false;
+  const anchorSet = new Set(anchorClasses);
+  const candidateSet = new Set(candidateClasses);
+  return anchorClasses.every((name) => candidateSet.has(name)) || candidateClasses.every((name) => anchorSet.has(name));
+}
+
+function compatibleTestIds(left: string | undefined, right: string | undefined): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  if (left === right) return true;
+  const leftPrefix = left.replace(/\d+$/u, "");
+  const rightPrefix = right.replace(/\d+$/u, "");
+  return leftPrefix !== left && leftPrefix.length >= 2 && leftPrefix === rightPrefix;
+}
+
+/** Guard against merging a singleton header/summary row whose modifier class happens to extend the item base class. */
+function sharesRecordStructure(left: Element, right: Element): boolean {
+  if (left.childElementCount === 0 || right.childElementCount === 0) return false;
+  if (left.querySelector("th") !== null || right.querySelector("th") !== null) return false;
+  const marks = (root: Element): Set<string> => {
+    const out = new Set<string>();
+    for (const descendant of Array.from(root.querySelectorAll("*"))) {
+      const tag = descendant.tagName.toLowerCase();
+      if (tag === "a" && descendant.hasAttribute("href")) out.add("a[href]");
+      else if (tag === "img") out.add("img");
+      for (const cls of descendant.classList) out.add(`${tag}.${cls}`);
+    }
+    return out;
+  };
+  const leftMarks = marks(left);
+  for (const mark of marks(right)) {
+    if (leftMarks.has(mark)) return true;
+  }
+  return false;
 }
 
 /** The template an item is rendered from, as every grouping of siblings in this directory spells it. */

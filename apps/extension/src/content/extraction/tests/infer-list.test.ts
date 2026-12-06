@@ -6,7 +6,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isRecordItemTag } from "../infer-list";
+import { detectStructure } from "../detect-structure";
+import { readField } from "../field";
+import { compatibleTemplateRuns, inferListFromElement, isRecordItemTag } from "../infer-list";
+import { largestRunsFirst } from "../largest-runs";
+import { el, page } from "./selector-page";
 
 test("a table cell is never a record: it is a column of one", () => {
   for (const tagName of ["TD", "TH", "td", "th"]) assert.equal(isRecordItemTag(tagName), false, tagName);
@@ -14,4 +18,160 @@ test("a table cell is never a record: it is a column of one", () => {
 
 test("everything a page repeats a record with can be one", () => {
   for (const tagName of ["LI", "TR", "ARTICLE", "DIV", "SECTION", "tr"]) assert.equal(isRecordItemTag(tagName), true, tagName);
+});
+
+test("hn-style tbody target extracts inner multi-row story+subtext strides instead of enclosing #hnmain layout table", () => {
+  const storyRows = [];
+  for (let index = 1; index <= 5; index += 1) {
+    storyRows.push(
+      el("tr", { class: "athing submission" }, [
+        el("td", { class: "title" }, [el("span", { class: "rank" }, `${index}.`)]),
+        el("td", { class: "votelinks" }, [el("a", { href: `vote?id=${index}` }, "▲")]),
+        el("td", { class: "title" }, [el("span", { class: "titleline" }, [el("a", { href: `https://host-${index}.org/item/${index}` }, `HN Story ${index}`)])])
+      ]),
+      el("tr", {}, [
+        el("td", { colspan: "2" }, []),
+        el("td", { class: "subtext" }, [
+          el("span", { class: "score" }, `${index * 15} points`),
+          el("a", { class: "hnuser", href: `user?id=u${index}` }, `user${index}`),
+          el("a", { class: "comments", href: `item?id=${index}` }, `${index * 4} comments`)
+        ])
+      ]),
+      el("tr", { class: "spacer" }, [])
+    );
+  }
+  storyRows.push(
+    el("tr", { class: "morespace" }, []),
+    el("tr", {}, [el("td", { colspan: "2" }, []), el("td", { class: "title" }, [el("a", { class: "morelink", href: "?p=2" }, "More")])])
+  );
+  const itemTbody = el("tbody", { id: "itemlist-body" }, storyRows);
+  const outerRows = [
+    el("tr", {}, [el("td", {}, "Header")]),
+    el("tr", { id: "bigbox" }, [el("td", {}, "")]),
+    el("tr", {}, [el("td", {}, [el("table", { class: "itemlist" }, [itemTbody])])]),
+    el("tr", {}, [el("td", {}, "Footer")])
+  ];
+  const stood = page(el("body", {}, [el("table", { id: "hnmain" }, [el("tbody", {}, outerRows)])]));
+  try {
+    const fromTbody = detectStructure({ selector: "#itemlist-body" });
+    assert.equal(fromTbody.ok, true);
+    if (!fromTbody.ok) return;
+    assert.equal(fromTbody.proposal.itemCount, 5);
+    assert.match(fromTbody.proposal.item, /#itemlist-body > tr\.athing/u);
+    assert.equal(fromTbody.record, undefined);
+    const titleLinks = fromTbody.proposal.fields.filter((field) => field.spec.kind === "link" && field.spec.selector?.includes("titleline"));
+    const score = fromTbody.proposal.fields.find((field) => field.spec.selector?.includes("span.score"));
+    assert.equal(titleLinks.length, 1, "external story URLs must not explode per row");
+    assert.ok(score && score.spec.selector?.startsWith(":scope + tr"), JSON.stringify(score));
+
+    // Targeting either a story cell or a companion subtext score yields the exact same logical record list.
+    const firstScore = storyRows[1]!.querySelector("span.score")! as unknown as Element;
+    const fromSubtext = inferListFromElement(firstScore);
+    assert.equal(fromSubtext?.item, fromTbody.proposal.item);
+    assert.equal(fromSubtext?.itemCount, 5);
+  } finally {
+    stood.restore();
+  }
+});
+
+test("youtube-style outer section wrappers with empty shells and svg icons unwrap to video cards", () => {
+  const icons = Array.from({ length: 5_500 }, () => el("svg", {}, [el("path", {}, "")]));
+  const videos = [1, 2, 3, 4].map((index) => el("ytd-video-renderer", { class: "style-scope ytd-item-section-renderer" }, [
+    el("a", { class: "video-title", href: `/watch?v=vid-${index}` }, [el("span", {}, `TypeScript Video ${index}`)]),
+    el("span", { class: "channel" }, `Channel ${index}`),
+    el("span", { class: "views" }, `${index}0K views`)
+  ]));
+  const ad = el("ytd-ad-slot-renderer", {}, [el("span", {}, "Sponsored"), el("a", { href: "https://ad.test" }, "Ad")]);
+  const emptySection = () => el("ytd-item-section-renderer", { class: "style-scope ytd-section-list-renderer" }, [el("div", { id: "contents" }, [])]);
+  const populated = el("ytd-item-section-renderer", { class: "style-scope ytd-section-list-renderer" }, [
+    el("div", { id: "contents" }, [ad, ...videos])
+  ]);
+  const sectionContents = el("div", { id: "section-contents" }, [emptySection(), emptySection(), populated, emptySection()]);
+  const stood = page(el("body", {}, [
+    el("div", { class: "icon-defs" }, icons),
+    el("ytd-section-list-renderer", {}, [sectionContents])
+  ]));
+  try {
+    const targeted = detectStructure({ selector: "#section-contents" });
+    assert.equal(targeted.ok, true, JSON.stringify(targeted));
+    if (!targeted.ok) return;
+    assert.equal(targeted.proposal.itemCount, 4);
+    assert.match(targeted.proposal.item, /ytd-video-renderer/u);
+    assert.equal(targeted.record, undefined);
+
+    const pageWide = detectStructure({});
+    assert.equal(pageWide.ok, true, JSON.stringify(pageWide));
+    if (!pageWide.ok) return;
+    assert.equal(pageWide.proposal.itemCount, 4);
+    assert.match(pageWide.proposal.item, /ytd-video-renderer/u);
+    assert.ok(largestRunsFirst().includes(videos[0] as unknown as Element));
+  } finally {
+    stood.restore();
+  }
+});
+
+test("amazon-style AdHolder sponsored cards merge with organic search cards while keeping widgets and header rows out", () => {
+  const productCard = (index: number, sponsored: boolean) => el("div", {
+    class: sponsored
+      ? "sg-col-20-of-24 s-result-item s-asin AdHolder sg-col s-widget-spacing-small"
+      : "sg-col-20-of-24 s-result-item s-asin sg-col s-widget-spacing-small",
+    role: "listitem"
+  }, [
+    ...(sponsored ? [el("span", { class: "puis-sponsored-label-text" }, "Sponsored")] : []),
+    el("a", { class: "a-link-normal", href: sponsored ? `/sspa/click?id=${index}` : `/Steel-Kettle-${index}/dp/B00${index}` }, [
+      el("span", { class: "a-text-normal" }, `Electric Kettle ${index}`)
+    ]),
+    el("div", { "data-cy": "price-recipe" }, [
+      "Price, product page ",
+      el("span", { class: "a-price" }, [
+        el("span", { class: "a-offscreen" }, `CAD ${50 + index}.42`),
+        el("span", { "aria-hidden": "true" }, [
+          el("span", {}, "CAD"),
+          el("span", {}, `${50 + index}`),
+          el("span", {}, "."),
+          el("span", {}, "42")
+        ])
+      ])
+    ])
+  ]);
+  const widget = el("div", { class: "sg-col-20-of-24 sg-col s-widget s-widget-spacing-small" }, [
+    el("h2", {}, "Popular Shopping Ideas"),
+    el("a", { href: "/ideas" }, "Explore")
+  ]);
+  const cards = [productCard(1, true), productCard(2, true), productCard(3, false), productCard(4, false), productCard(5, false), productCard(6, false)];
+  const slot = el("div", { class: "s-main-slot", id: "search-slot" }, [cards[0]!, widget, ...cards.slice(1)]);
+  const stood = page(el("body", {}, [el("div", { id: "search" }, [slot])]));
+  try {
+    const proposal = inferListFromElement(cards[0] as unknown as Element);
+    assert.ok(proposal);
+    assert.equal(proposal.itemCount, 6);
+    const titleLinks = proposal.fields.filter((field) => field.spec.kind === "link" && field.spec.selector?.includes("a-link-normal"));
+    assert.equal(titleLinks.length, 1);
+    const sponsoredField = proposal.fields.find((field) => field.spec.selector?.includes("puis-sponsored-label-text"));
+    assert.ok(sponsoredField);
+    assert.equal(sponsoredField.coverage, 0.33);
+    assert.equal(sponsoredField.spec.required, false);
+    const priceRecipe = proposal.fields.find((field) => field.label === "price-recipe");
+    assert.ok(priceRecipe);
+    assert.equal(
+      readField(cards[2] as unknown as Element, priceRecipe.key, { kind: "text", selector: priceRecipe.spec.selector!, required: false }),
+      "Price, product page CAD 53.42"
+    );
+
+    // Header singleton with a modifier class over plain text columns does NOT merge into a data list.
+    const rows = [
+      el("div", { class: "row header" }, [el("span", {}, "Name"), el("span", {}, "Price")]),
+      ...[1, 2, 3].map((index) => el("div", { class: "row" }, [
+        el("a", { class: "name", href: `/item/${index}` }, `Item ${index}`),
+        el("span", { class: "cost" }, `$${index}0`)
+      ]))
+    ];
+    const tableDiv = el("div", { class: "grid" }, rows);
+    const groups = compatibleTemplateRuns(tableDiv as unknown as Element);
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0]!.length, 1);
+    assert.equal(groups[1]!.length, 3);
+  } finally {
+    stood.restore();
+  }
 });

@@ -61,16 +61,42 @@ const TEXT_NODE = 3;
  */
 export function groupRecordsStart(level: Element, run: readonly Element[], signatureOf: (element: Element) => string): Element | undefined {
   if (run.length < 2 || !run.includes(level)) return undefined;
+  const populated = run.filter(hasOwnOrChildContent);
+  if (populated.length === 0) return undefined;
   const own = groupRecords(level, signatureOf);
-  if (own === undefined) return undefined;
-  const groups = run.filter((item) => item === level || groupRecords(item, signatureOf) !== undefined).length;
-  return groups * 2 > run.length ? own[0] : undefined;
+  if (own === undefined) {
+    // When a section-list wrapper holds empty placeholder sections alongside a populated
+    // wrapper (such as YouTube's empty `ytd-item-section-renderer` shells), targeting an
+    // empty wrapper still resolves to the inner card run if populated sections are groups.
+    if (hasOwnOrChildContent(level)) return undefined;
+    const resolved = populated.map((item) => groupRecords(item, signatureOf)).filter((records): records is readonly Element[] => records !== undefined);
+    if (resolved.length * 2 <= populated.length) return undefined;
+    const richest = resolved.reduce((best, candidate) => (candidate.length > best.length ? candidate : best));
+    return richest[0];
+  }
+  const groups = populated.filter((item) => item === level || groupRecords(item, signatureOf) !== undefined).length;
+  return groups * 2 > populated.length ? own[0] : undefined;
+}
+
+function hasOwnOrChildContent(element: Element): boolean {
+  if ((element.textContent ?? "").trim() !== "") return true;
+  if (element.shadowRoot != null && (element.shadowRoot.textContent ?? "").trim() !== "") return true;
+  return element.querySelector("img, input, select, textarea, button, a[href]") !== null;
 }
 
 /** The records `item` holds when it is a group (header), or `undefined` when it is not one. */
 function groupRecords(item: Element, signatureOf: (element: Element) => string): readonly Element[] | undefined {
   const records = widestRunInside(item, signatureOf);
-  return records !== undefined && onlyHeadingAndControlsOutside(item, new Set(records)) ? records : undefined;
+  if (records === undefined) return undefined;
+  const holder = records[0]?.parentElement ?? null;
+  // Section wrappers (`<ytd-item-section-renderer> > #contents`) may hold an ad slot or
+  // banner beside the card list inside the inner `#contents` wrapper while the section itself
+  // has no outer record fields beyond headings/controls.
+  if (holder !== null && holder !== item && records.length >= MIN_ITEMS_PER_RUN) {
+    const covered = records.reduce((total, element) => total + elementCount(element), 0);
+    if (covered * 2 > elementCount(holder) && onlyHeadingAndControlsOutside(item, new Set([holder]))) return records;
+  }
+  return onlyHeadingAndControlsOutside(item, new Set(records)) ? records : undefined;
 }
 
 /** The run of records inside `item` that covers the most of it, or `undefined` when it holds none. */
@@ -78,10 +104,11 @@ function widestRunInside(item: Element, signatureOf: (element: Element) => strin
   const itemSignature = signatureOf(item);
   let best: { run: Element[]; covered: number } | undefined;
   let walked = 0;
-  const pending: Element[] = [item];
+  const pending: Array<Element | ShadowRoot> = [item];
   while (pending.length > 0 && walked < MAX_WALKED_ELEMENTS) {
     const container = pending.shift()!;
     walked += 1;
+    if ("shadowRoot" in container && container.shadowRoot != null) pending.push(container.shadowRoot);
     const children = Array.from(container.children);
     pending.push(...children);
     if (children.length < 2) continue;

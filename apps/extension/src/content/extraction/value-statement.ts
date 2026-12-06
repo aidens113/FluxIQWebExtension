@@ -97,10 +97,12 @@ export function statedMoreTightly(item: Element, element: Element): boolean {
   }
   const parent = top.parentElement;
   if (!parent || !(parent === item || item.contains(parent))) return false;
+  const compactTarget = compactText(text);
   for (const sibling of parent.children) {
     if (sibling === top || markedDecorative(sibling) === markedDecorative(top)) continue;
     const other = statedText(sibling);
-    if (other && other.length < text.length && text.includes(other)) return true;
+    const compactOther = compactText(other);
+    if (compactOther && compactOther.length < compactTarget.length && compactTarget.includes(compactOther)) return true;
   }
   return false;
 }
@@ -163,21 +165,54 @@ function withinNestedScope(element: Element, candidate: Element): boolean {
  * value once, or where the tighter copy is the whole of the element's text and
  * so says nothing new.
  */
-function tighterPairedChild(element: Element, text: string): Element | undefined {
+export function pairedRedundantChild(element: Element): Element | undefined {
+  return pairedChildren(element)?.redundant;
+}
+
+/** Whether `element` wraps a paired rendering whose tighter value can stand on its own as a column. */
+export function hasPairedValue(element: Element): boolean {
+  return pairedChildren(element) !== undefined;
+}
+
+/**
+ * The element's direct children that render one value twice -- one copy marked
+ * `aria-hidden="true"` and the other not -- choosing whichever states the value
+ * tighter (or the non-decorative copy when both state the same characters once
+ * whitespace is ignored, so split CSS typography never beats the readable
+ * copy). `undefined` when no such pair exists or when its chosen copy states the
+ * whole of `element`'s text and says nothing new.
+ */
+function pairedChildren(element: Element): { child: Element; text: string; redundant: Element } | undefined {
   const children = Array.from(element.children, (child) => ({ child, text: statedText(child), decorative: markedDecorative(child) }));
   if (children.length < 2) return undefined;
-  let tightest: { child: Element; text: string } | undefined;
+  const text = statedText(element);
+  let tightest: { child: Element; text: string; redundant: Element } | undefined;
   for (let index = 0; index < children.length; index += 1) {
     for (let other = index + 1; other < children.length; other += 1) {
       const left = children[index];
       const right = children[other];
       if (!left || !right || left.decorative === right.decorative || !left.text || !right.text) continue;
-      if (!left.text.includes(right.text) && !right.text.includes(left.text)) continue;
-      const shorter = left.text.length <= right.text.length ? left : right;
-      if (!tightest || shorter.text.length < tightest.text.length) tightest = shorter;
+      const compactLeft = compactText(left.text);
+      const compactRight = compactText(right.text);
+      if (!compactLeft.includes(compactRight) && !compactRight.includes(compactLeft)) continue;
+      const chosen = compactLeft.length === compactRight.length
+        ? (!left.decorative ? left : right)
+        : (compactLeft.length <= compactRight.length ? left : right);
+      const redundant = chosen === left ? right.child : left.child;
+      if (!tightest || compactText(chosen.text).length < compactText(tightest.text).length) {
+        tightest = { child: chosen.child, text: chosen.text, redundant };
+      }
     }
   }
-  return tightest && tightest.text !== text ? tightest.child : undefined;
+  return tightest && tightest.text !== text ? tightest : undefined;
+}
+
+function tighterPairedChild(element: Element, _text: string): Element | undefined {
+  return pairedChildren(element)?.child;
+}
+
+function compactText(text: string): string {
+  return text.replace(/\s+/gu, "");
 }
 
 function collapsed(text: string): string {
