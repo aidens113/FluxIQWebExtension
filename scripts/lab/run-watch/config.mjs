@@ -12,6 +12,8 @@
 //   pageResets               navigations to the start URL after the first, in one attempt
 //   roundsWithoutDecision    Core opening calls (`initial.*`) in a row with no model decision since the previous one, alerted again at each multiple
 //   stepsWithoutEvidence     steps since a new page location, a new page fingerprint or new rows, alerted again at each multiple
+//   judgedNoUnchangedRows    consecutive `answer_first.judged_no` rejections with unchanged kept rows
+//   identicalOfflineFailures identical offline-playback failure cycles with unchanged draft revision
 // `heartbeatMs` is how seldom `watch-status.json` is rewritten; `pollMs` is how often the step folder is read.
 
 export const WATCH_THRESHOLDS = Object.freeze({
@@ -23,6 +25,8 @@ export const WATCH_THRESHOLDS = Object.freeze({
   pageResets: 1,
   roundsWithoutDecision: 2,
   stepsWithoutEvidence: 60,
+  judgedNoUnchangedRows: 3,
+  identicalOfflineFailures: 2,
   pollMs: 5_000,
   heartbeatMs: 30_000,
 });

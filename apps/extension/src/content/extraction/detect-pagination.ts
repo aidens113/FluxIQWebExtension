@@ -171,6 +171,18 @@ function isMorePageLink(control: Element, cache?: PaginationScanCache): boolean 
   return false;
 }
 
+function isHiddenControl(control: Element): boolean {
+  for (let current: Element | null = control; current; current = current.parentElement) {
+    if (current.getAttribute("hidden") !== null) return true;
+    if (current.getAttribute("aria-hidden")?.trim().toLowerCase() === "true") return true;
+    if (typeof getComputedStyle === "function") {
+      const style = getComputedStyle(current);
+      if (style?.display === "none" || style?.visibility === "hidden" || style?.visibility === "collapse") return true;
+    }
+  }
+  return false;
+}
+
 function isDisabledControl(control: Element): boolean {
   return control.getAttribute("aria-disabled") === "true" || control.hasAttribute("disabled");
 }
@@ -231,7 +243,8 @@ export function analyzeListPagination(
   const outsideRun = outsideRunPredicate(run);
   let level: Element | null = container;
   for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1) {
-    const controls = cachedLevelQuery(cache.semantic, level, CONTROL_SELECTOR).filter(outsideRun);
+    const controls = cachedLevelQuery(cache.semantic, level, CONTROL_SELECTOR)
+      .filter((control) => outsideRun(control) && !isHiddenControl(control));
     const direct = controls.filter((control) => isActionableCached(control, cache));
     if (direct.length > 0) return { paginated: true, controls: direct };
 
@@ -240,18 +253,20 @@ export function analyzeListPagination(
       const pages = generalizedItemSelector(numbered.controls, `${selectorFor(numbered.holder)}${numbered.via}`);
       if (pages) {
         const following = numberedAfterCurrent(level, controls, outsideRun, cache);
-        return { paginated: true, controls: following && !isDisabledControl(following) ? [following] : [] };
+        return following && !isDisabledControl(following)
+          ? { paginated: true, controls: [following] }
+          : { paginated: false, controls: [] };
       }
     }
 
     const ended = cachedLevelQuery(cache.disabled, level, '[aria-disabled="true"]')
-      .find((control) => outsideRun(control) && isPagerNextCached(control, cache));
+      .find((control) => !isHiddenControl(control) && outsideRun(control) && isPagerNextCached(control, cache));
     if (
       ended !== undefined ||
       controls.some((control) =>
         kindCached(control, cache) !== undefined || isPagerNextCached(control, cache) || isArrowNextCached(control, cache))
     ) {
-      return { paginated: true, controls: [] };
+      return { paginated: false, controls: [] };
     }
     if (level === boundary) break;
     level = level.parentElement;
@@ -265,10 +280,11 @@ export function detectPagination(run: readonly Element[], container: Element): W
   const outsideRun = outsideRunPredicate(run);
   let level: Element | null = container;
   for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1) {
-    const controls = Array.from(level.querySelectorAll(CONTROL_SELECTOR)).filter(outsideRun);
+    const controls = Array.from(level.querySelectorAll(CONTROL_SELECTOR))
+      .filter((control) => outsideRun(control) && !isHiddenControl(control));
     const found = proposalAmong(controls, lastPageNext(level, outsideRun))
       // A control the page drew is asked about only where its controls answer nothing (header).
-      ?? proposalAmong(pageDrawnControls(level, (element) => outsideRun(element) && drawnKind(element) !== undefined), undefined);
+      ?? proposalAmong(pageDrawnControls(level, (element) => outsideRun(element) && !isHiddenControl(element) && drawnKind(element) !== undefined), undefined);
     if (found) return found;
     if (level === boundary) break;
     level = level.parentElement;
@@ -288,9 +304,10 @@ export function paginationControls(run: readonly Element[], container: Element):
   const outsideRun = outsideRunPredicate(run);
   let level: Element | null = container;
   for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1) {
-    const controls = Array.from(level.querySelectorAll(CONTROL_SELECTOR)).filter(outsideRun);
+    const controls = Array.from(level.querySelectorAll(CONTROL_SELECTOR))
+      .filter((control) => outsideRun(control) && !isHiddenControl(control));
     const direct = controls.filter(isActionablePaginationControl);
-    const drawn = pageDrawnControls(level, (element) => outsideRun(element) && !isDisabledControl(element) && (drawnKind(element) !== undefined || isPagerNext(element)));
+    const drawn = pageDrawnControls(level, (element) => outsideRun(element) && !isHiddenControl(element) && !isDisabledControl(element) && (drawnKind(element) !== undefined || isPagerNext(element)));
     const found = [...new Set([...direct, ...drawn])];
     if (found.length > 0) return found;
     const numbered = proposalAmong(controls, undefined);
@@ -446,7 +463,7 @@ function isStepControl(control: Element, cache?: PaginationScanCache): boolean {
  */
 function lastPageNext(level: Element, outsideRun: (control: Element) => boolean): Element | undefined {
   return Array.from(level.querySelectorAll('[aria-disabled="true"]'))
-    .find((control) => outsideRun(control) && isPagerNext(control));
+    .find((control) => outsideRun(control) && !isHiddenControl(control) && isPagerNext(control));
 }
 
 function kindOf(control: Element): PaginationControlKind | undefined {
@@ -617,8 +634,9 @@ export function nextControlOnPage(named: Element | null, run: readonly Element[]
   for (const start of [named?.parentElement ?? null, run[0]?.parentElement ?? null]) {
     let level: Element | null = start;
     for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1, level = level.parentElement) {
-      const controls = Array.from(level.querySelectorAll(PAGER_CONTROL_SELECTOR)).filter(outsideRun);
-      const labelled = controls.find(isPagerNext) ?? pageDrawnControls(level, (element) => outsideRun(element) && isPagerNext(element))[0];
+      const controls = Array.from(level.querySelectorAll(PAGER_CONTROL_SELECTOR))
+        .filter((control) => outsideRun(control) && !isHiddenControl(control));
+      const labelled = controls.find(isPagerNext) ?? pageDrawnControls(level, (element) => outsideRun(element) && !isHiddenControl(element) && isPagerNext(element))[0];
       if (labelled) return { control: labelled, by: "label" };
       const following = numberedAfterCurrent(level, controls, outsideRun);
       if (following) return { control: following, by: "number" };
@@ -632,7 +650,7 @@ export function backControlOnPage(run: readonly Element[]): Element | undefined 
   const outsideRun = outsideRunPredicate(run);
   let level = run[0]?.parentElement ?? null;
   for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1, level = level.parentElement) {
-    const backward = (element: Element): boolean => outsideRun(element) && isPagerBack(element);
+    const backward = (element: Element): boolean => outsideRun(element) && !isHiddenControl(element) && isPagerBack(element);
     const control = Array.from(level.querySelectorAll(PAGER_CONTROL_SELECTOR)).find(backward)
       ?? pageDrawnControls(level, backward)[0];
     if (control) return control;

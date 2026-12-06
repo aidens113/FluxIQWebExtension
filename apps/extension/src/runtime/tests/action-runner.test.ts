@@ -767,10 +767,10 @@ test("web-automation.click routes to the ref frame and web-automation.tab/downlo
     });
     assert.equal(downloaded.result.status, "succeeded");
     assert.deepEqual(downloaded.result.view, view);
-    const notified: Array<{ tabId: number; settled: boolean }> = [];
+    const notified: Array<{ tabId: number; settled: boolean | undefined }> = [];
     const unsettled = { settled: false, context: { url: "https://en.wikipedia.org/wiki/Moon", loading: "loading" }, nodes: [{ ref: "0:h1", attributes: { tag: "h1", text: "Moon" } }] };
-    await runBrowserActionCommand({ action: { commandId: "u1", actionType: "web-automation.click", target: { ref: "0:btn" }, parameters: { target: "0:btn" }, tabId: TAB_ID }, attachTabForRecording: async () => undefined, captureEnvironmentView: async () => unsettled, onUnsettledView: (id, v) => notified.push({ tabId: id, settled: v.settled }) });
-    await runBrowserActionCommand({ action: { commandId: "s1", actionType: "web-automation.click", target: { ref: "0:btn" }, parameters: { target: "0:btn" }, tabId: TAB_ID }, attachTabForRecording: async () => undefined, captureEnvironmentView: async () => view, onUnsettledView: (id, v) => notified.push({ tabId: id, settled: v.settled }) });
+    await runBrowserActionCommand({ action: { commandId: "u1", actionType: "web-automation.click", target: { ref: "0:btn" }, parameters: { target: "0:btn" }, tabId: TAB_ID }, attachTabForRecording: async () => undefined, captureEnvironmentView: async () => unsettled, onUnsettledView: (id, v) => notified.push({ tabId: id, settled: v?.settled }) });
+    await runBrowserActionCommand({ action: { commandId: "s1", actionType: "web-automation.click", target: { ref: "0:btn" }, parameters: { target: "0:btn" }, tabId: TAB_ID }, attachTabForRecording: async () => undefined, captureEnvironmentView: async () => view, onUnsettledView: (id, v) => notified.push({ tabId: id, settled: v?.settled }) });
     assert.deepEqual(notified, [{ tabId: TAB_ID, settled: false }]);
   } finally {
     forgetAutomationTab();

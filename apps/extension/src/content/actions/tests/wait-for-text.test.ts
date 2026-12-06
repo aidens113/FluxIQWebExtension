@@ -91,13 +91,39 @@ test("the page showing the text elsewhere sends no sighting", async () => {
   assert.ok(!("textSighting" in (built[0]?.evidence ?? {})));
 });
 
-test("web-automation.wait_for_text emits failed status and closed TIMEOUT code when 0 occurrences match", async () => {
+test("web-automation.wait_for_text emits failed status and closed TIMEOUT code when 0 occurrences match and skips legacy captureSnapshot", async () => {
   const absent: WebAutomationTextSighting = { textPresence: "absent", visibleNear: ["Sign in"] };
   const { deps, built } = stub(timedOut("present"), () => absent);
-  const result = await waitForTextAction({ commandId: "w-env", actionType: "web-automation.wait_for_text", text: "results" }, deps, 1);
+  let snapshotCalls = 0;
+  const patchedDeps = {
+    ...deps,
+    captureSnapshot: () => {
+      snapshotCalls += 1;
+      return { url: "https://example.test/", title: "Shop", elements: [] };
+    }
+  } as unknown as ContentActionDependencies;
+  const result = await waitForTextAction({ commandId: "w-env", actionType: "web-automation.wait_for_text", text: "results" }, patchedDeps, 1);
   assert.equal(result.status, "failed");
   assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.TIMEOUT);
   assert.equal(built[0]?.builder, "success");
   assert.equal(built[0]?.failureCode, WEB_AUTOMATION_FAILURE_CODES.TIMEOUT);
   assert.deepEqual(built[0]?.evidence?.textSighting, absent);
+  assert.equal(built[0]?.evidence?.snapshot, undefined);
+  assert.equal(snapshotCalls, 0);
+});
+
+test("web-automation.wait_for_text skips legacy captureSnapshot when condition is satisfied", async () => {
+  const { deps, built } = stub({ ok: true, condition: "present", actual: "the text was found", waitedMs: 3 }, () => HIDDEN);
+  let snapshotCalls = 0;
+  const patchedDeps = {
+    ...deps,
+    captureSnapshot: () => {
+      snapshotCalls += 1;
+      return { url: "https://example.test/", title: "Shop", elements: [] };
+    }
+  } as unknown as ContentActionDependencies;
+  const result = await waitForTextAction({ commandId: "w-env-ok", actionType: "web-automation.wait_for_text", text: "." }, patchedDeps, 1);
+  assert.equal(result.status, "succeeded");
+  assert.equal(built[0]?.evidence, undefined);
+  assert.equal(snapshotCalls, 0);
 });

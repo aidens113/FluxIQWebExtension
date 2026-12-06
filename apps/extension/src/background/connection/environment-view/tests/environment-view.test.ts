@@ -147,3 +147,32 @@ test("hasPendingEnvironmentViewCapture stays true past waitMs timeout until send
   assert.equal(drained, true);
   assert.equal(hasPendingEnvironmentViewCapture(transport, 42), false);
 });
+
+test("captureMergedEnvironmentView invokes onLateView once when slow top frame resolves after waitMs timeout", async () => {
+  let resolveSlowFrame!: (value: unknown) => void;
+  const lateViews: EnvironmentView[] = [];
+  const transport = {
+    allTabFrames: async () => [{ frameId: 0 }] as chrome.webNavigation.GetAllFrameResultDetails[],
+    sendToTab: (<TResponse = unknown>() =>
+      new Promise<TResponse>((resolve) => {
+        resolveSlowFrame = resolve as (value: unknown) => void;
+      })) as <TResponse = unknown>() => Promise<TResponse>
+  };
+  const view = await captureMergedEnvironmentView(transport, 77, {
+    waitMs: 5,
+    onLateView: (late) => lateViews.push(late)
+  });
+  assert.equal(view, undefined);
+  assert.equal(lateViews.length, 0);
+
+  const lateTopView: EnvironmentView = {
+    settled: true,
+    context: { url: "https://en.wikipedia.org/wiki/Apollo_11" },
+    nodes: [{ ref: "0:h1", attributes: { tag: "h1", text: "Apollo 11" } }]
+  };
+  resolveSlowFrame({ ok: true, view: lateTopView });
+  await waitForPendingEnvironmentViewCaptures(transport, 77);
+  await Promise.resolve();
+  assert.equal(lateViews.length, 1);
+  assert.deepEqual(lateViews[0], lateTopView);
+});

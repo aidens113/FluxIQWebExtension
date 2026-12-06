@@ -32,6 +32,7 @@ import type { GatewaySession } from "../gateway-session";
 import type { RecordingEvidenceReporter } from "../recording-evidence";
 import type { RecordingStartRefusal } from "../recording-start/index";
 import { RuntimeStatusTracker } from "../runtime-status";
+import { hasPendingEnvironmentViewCapture } from "../environment-view/index";
 import { ServerCommandChannel, type ServerCommandChannelDeps } from "../server-command-channel";
 import { ACTION_PROGRESS_MESSAGE, type ActionProgressPort } from "../../../shared/action-progress";
 
@@ -676,4 +677,48 @@ test("a thrown action releases private capture and progress listeners", async (t
   await assert.rejects(h.channel.handleCommand({ command: "execute_action", action: { commandId: "command.one", actionType: "web.dom.extract", selector: "#records" }, lasting: false, datasetCapture: { version: 1, datasetId: "command.one", sourceKey: "command.one", chunkBytes: 65_536, required: true } }, "message.one"), /synthetic action failure/u);
   assert.equal(listeners.size, 0);
   assert.equal(released, 1);
+});
+
+test("ServerCommandChannel shares injected transport WeakMap key and forwards action_result views to ActivePage", async () => {
+  let resolveCapture!: (value: unknown) => void;
+  const sharedTransport = {
+    allTabFrames: async () => [{ frameId: 0 }] as chrome.webNavigation.GetAllFrameResultDetails[],
+    sendToTab: (<TResponse = unknown>() =>
+      new Promise<TResponse>((resolve) => {
+        resolveCapture = resolve as (value: unknown) => void;
+      })) as <TResponse = unknown>() => Promise<TResponse>
+  };
+  const observed: Array<{ tabId: number; settled: boolean }> = [];
+  const h = harness({}, {
+    transport: sharedTransport,
+    page: {
+      tabId: () => 55,
+      url: () => "https://en.wikipedia.org/wiki/Apollo_11",
+      unsupported: () => undefined,
+      noteActionResult: () => undefined,
+      noteUnsettledView: () => undefined,
+      noteObservedEnvironmentView: async (tabId: number, view: { settled: boolean }) => {
+        observed.push({ tabId, settled: view.settled });
+      }
+    } as unknown as ActivePage
+  });
+  const router = (h.channel as unknown as { runtimeRouter: () => { options: { captureEnvironmentView?: (tabId: number) => Promise<unknown>; sendActionResult: (result: BrowserActionResult, tabId?: number, frameId?: number) => Promise<void> } } }).runtimeRouter();
+  const pendingCapture = router.options.captureEnvironmentView!(55);
+  for (let i = 0; i < 4; i += 1) await Promise.resolve();
+  assert.equal(hasPendingEnvironmentViewCapture(sharedTransport, 55), true);
+  const settledView = { settled: true, context: { url: "https://en.wikipedia.org/wiki/Apollo_11" }, nodes: [] };
+  resolveCapture({ ok: true, view: settledView });
+  assert.deepEqual(await pendingCapture, settledView);
+  assert.equal(hasPendingEnvironmentViewCapture(sharedTransport, 55), false);
+
+  await router.options.sendActionResult({
+    commandId: "c-late-probe",
+    actionType: "web-automation.wait_for_text",
+    status: "succeeded",
+    validation: { status: "passed", expected: ".", actual: "found" },
+    view: settledView,
+    startedAt: 1,
+    finishedAt: 2
+  } as BrowserActionResult, 55, 0);
+  assert.deepEqual(observed, [{ tabId: 55, settled: true }]);
 });

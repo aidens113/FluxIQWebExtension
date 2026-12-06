@@ -77,6 +77,7 @@ export class ActivePage {
   private lastAutomationTab: TabDescriptor | undefined;
   private readonly settledViewWatches = new Map<number, SettledViewWatch>();
   private readonly pendingViewCaptures = new Map<number, Promise<void>>();
+  private readonly unsettledTabs = new Set<number>();
 
   constructor(private readonly deps: ActivePageDeps) {}
 
@@ -116,7 +117,9 @@ export class ActivePage {
    * `tabs.onUpdated` reports `status === "complete"` or after the follow-up backoff.
    */
   noteUnsettledView(tabId: number): void {
-    if (this.deps.gatewayState() !== "connected" || this.deps.captureEnvironmentView === undefined) return;
+    if (this.deps.gatewayState() !== "connected") return;
+    this.unsettledTabs.add(tabId);
+    if (this.deps.captureEnvironmentView === undefined) return;
     if (this.lastAutomationTab === undefined) this.lastAutomationTab = { tabId };
     this.clearSettledViewWatch(tabId);
     const watch: SettledViewWatch = {
@@ -128,10 +131,34 @@ export class ActivePage {
     this.scheduleSettledViewPoll(tabId, watch);
   }
 
+  /**
+   * Pushes `client.state_update` when a late settled `EnvironmentView` arrives on
+   * a previously unsettled tab (e.g. a timed-out capture or late probe reply),
+   * or ensures unsettled tracking is armed without emitting a 0-node stub.
+   */
+  async noteObservedEnvironmentView(tabId: number, view: EnvironmentView): Promise<void> {
+    if (this.deps.gatewayState() !== "connected") return;
+    if (unsupportedPageForUrl(view.context?.url)) return;
+    const wasUnsettled = this.unsettledTabs.has(tabId) || this.settledViewWatches.has(tabId);
+    if (!view.settled) {
+      this.unsettledTabs.add(tabId);
+      if (!this.settledViewWatches.has(tabId)) this.noteUnsettledView(tabId);
+      return;
+    }
+    if (!wasUnsettled) return;
+    this.clearSettledViewWatch(tabId);
+    this.unsettledTabs.delete(tabId);
+    if (this.lastAutomationTab === undefined || this.lastAutomationTab.tabId === tabId) {
+      this.lastAutomationTab = { tabId, ...(view.context?.url ? { url: view.context.url } : {}) };
+    }
+    await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(view));
+  }
+
   dispose(): void {
     for (const tabId of [...this.settledViewWatches.keys()]) {
       this.clearSettledViewWatch(tabId);
     }
+    this.unsettledTabs.clear();
   }
 
   async refresh(): Promise<void> {
@@ -165,14 +192,22 @@ export class ActivePage {
         return undefined;
       }
       const view = await this.runExclusiveViewCapture(viewTarget.tabId);
-      if (view !== undefined) {
-        const promoted = !view.settled && completedTabId === viewTarget.tabId && isQuietPaintedViewCandidate(view)
-          ? asSettledView(view)
-          : view;
-        if (promoted.settled) this.clearSettledViewWatch(viewTarget.tabId);
-        await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(promoted));
-        return viewTarget.tabId;
+      if (view === undefined) {
+        this.noteUnsettledView(viewTarget.tabId);
+        return undefined;
       }
+      const promoted = !view.settled && completedTabId === viewTarget.tabId && isQuietPaintedViewCandidate(view)
+        ? asSettledView(view)
+        : view;
+      if (promoted.settled) {
+        this.clearSettledViewWatch(viewTarget.tabId);
+        this.unsettledTabs.delete(viewTarget.tabId);
+      } else {
+        this.noteUnsettledView(viewTarget.tabId);
+        if (promoted.nodes.length === 0) return viewTarget.tabId;
+      }
+      await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(promoted));
+      return viewTarget.tabId;
     }
     return undefined;
   }
@@ -224,6 +259,7 @@ export class ActivePage {
 
   handleTabRemoved(tabId: number): Promise<void> {
     this.clearSettledViewWatch(tabId);
+    this.unsettledTabs.delete(tabId);
     if (this.lastAutomationTab?.tabId === tabId) this.lastAutomationTab = undefined;
     return this.deps.noteTabRemoved(tabId, this.knownActiveTab()).catch(() => undefined);
   }
@@ -337,11 +373,13 @@ export class ActivePage {
       if (view !== undefined) {
         if (view.settled) {
           this.clearSettledViewWatch(tabId);
+          this.unsettledTabs.delete(tabId);
           await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(view));
           return;
         }
         if (isQuietPaintedViewCandidate(view) && (tabComplete || watch.followUpUsed)) {
           this.clearSettledViewWatch(tabId);
+          this.unsettledTabs.delete(tabId);
           await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(asSettledView(view)));
           return;
         }

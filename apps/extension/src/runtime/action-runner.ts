@@ -85,8 +85,8 @@ export type BrowserActionRunRequest = {
   progress?: ActionProgressPort | undefined;
   /** Captures a fresh merged `EnvironmentView` across frames for `web-automation.*` worker and child-frame actions. */
   captureEnvironmentView?: ((tabId: number) => Promise<EnvironmentView | undefined>) | undefined;
-  /** Called when an action result ships an unsettled (`settled: false`) `EnvironmentView` so the background worker can push a settled follow-up. */
-  onUnsettledView?: ((tabId: number, view: EnvironmentView) => void) | undefined;
+  /** Called when an action result ships an unsettled (`settled: false`) or missing `EnvironmentView` so the worker can push a settled follow-up. */
+  onUnsettledView?: ((tabId: number, view?: EnvironmentView) => void) | undefined;
 };
 
 export type BrowserActionRunResult = {
@@ -109,10 +109,16 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
   const runResult = await executeBrowserActionCommand(request);
   const continuedResult = listKeyContinuation.applyAfter(runResult.tabId, request.action, runResult.result);
   const normalized = continuedResult === runResult.result ? runResult : { ...runResult, result: continuedResult };
-  if (normalized.tabId !== undefined && normalized.result.view?.settled === false) {
+  if (normalized.tabId !== undefined && shouldArmUnsettledView(request.action, normalized.result)) {
     request.onUnsettledView?.(normalized.tabId, normalized.result.view);
   }
   return normalized;
+}
+
+export function shouldArmUnsettledView(action: BrowserActionCommand, result: BrowserActionResult): boolean {
+  if (result.view !== undefined) return result.view.settled === false;
+  if (!isWebAutomationEnvironmentActionType(action.actionType)) return false;
+  return action.actionType !== "web-automation.read" && action.actionType !== "web-automation.read_list";
 }
 
 async function executeBrowserActionCommand(request: BrowserActionRunRequest): Promise<BrowserActionRunResult> {

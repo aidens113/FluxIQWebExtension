@@ -6,13 +6,14 @@ import { composedParent } from "../shadow-dom";
 import { addressAttributes } from "./address";
 import { buildViewContext, collectTextLines } from "./context";
 import { identityAttributes } from "./identity-readers";
-import { isModalDialog, isOpenDialogElement, layerAttributeFor, layerFlagsFor, scanDocumentLayers, summarizeCovering, summarizeDialogs } from "./layers";
+import { createFrontLayerPredicate, isModalDialog, isOpenDialogElement, layerAttributeFor, layerFlagsFor, scanDocumentLayers, summarizeCovering, summarizeDialogs } from "./layers";
 import { analyzeLists, isRecordNode } from "./lists";
 import { mintElementRef, pruneFrameRegistry } from "./refs";
 import { elementActions, isControl } from "./roles";
 import { secretAttributeNames } from "./secrets";
 import { computeWordCarriers, isMissingForLabel, shownAttributesFor } from "./shown";
 import { deepestActiveElement, isUnavailableFrame, readPageHref, sanitizeNodeSecrets } from "./state";
+import { withEnvironmentViewStyleMemo } from "./style-memo";
 
 export type CaptureEnvironmentViewOptions = {
   readonly frameId?: number | undefined;
@@ -41,7 +42,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
   const includeHidden = options.includeHidden === true;
 
   return withDocumentGlobal(doc, () => {
-    return withSelectorMemo(() => {
+    return withEnvironmentViewStyleMemo(doc, () => withSelectorMemo(() => {
       pruneFrameRegistry(frameId);
 
       const walk = renderedElements(doc, { includeHidden });
@@ -69,6 +70,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
       const carriers = computeWordCarriers(renderedOnly, childGetterRendered, doc);
 
       const rawLayers = scanDocumentLayers(renderedOnly, (el) => isControl(el), doc);
+      const frontLayer = createFrontLayerPredicate();
       const blockerByVictim = new Map<Element, Element>();
       const victimsByBlocker = new Map<Element, Element[]>();
       for (const [victim, blocker] of rawLayers.blockerByVictim) {
@@ -162,7 +164,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           isList
         });
 
-        const layerFlags = !isHidden ? layerFlagsFor(element, effectiveControl, victimsByBlocker) : undefined;
+        const layerFlags = !isHidden ? layerFlagsFor(element, effectiveControl, victimsByBlocker, frontLayer) : undefined;
         const attributes: EnvironmentNodeAttributeMap = {
           ...matched,
           ...shown,
@@ -191,7 +193,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
       });
 
       return context ? { nodes, settled, context } : { nodes, settled };
-    });
+    }));
   });
 }
 
@@ -204,7 +206,7 @@ export function describeElementAsEnvironmentNode(
   const doc = element.ownerDocument ?? document;
 
   return withDocumentGlobal(doc, () => {
-    return withSelectorMemo(() => {
+    return withEnvironmentViewStyleMemo(doc, () => withSelectorMemo(() => {
       const control = isControl(element);
       const secret = secretAttributeNames(element);
       const sensitive = secret !== undefined;
@@ -257,7 +259,7 @@ export function describeElementAsEnvironmentNode(
       if (actions.length > 0) node.actions = actions;
       if (hidden) node.hidden = true;
       return node;
-    });
+    }));
   });
 }
 

@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { WEB_AUTOMATION_INPUT_IDS } from "@fluxiq-web-extension/domain/client";
-import type { ActivityEntry, ConnectionState, RecordingState, TabDescriptor } from "../../../shared/protocol";
+import type { ActivityEntry, ConnectionState, EnvironmentView, RecordingState, TabDescriptor } from "../../../shared/protocol";
 import { ActivePage, type ActivePageDeps } from "../active-page";
 import type { KnownActiveTab } from "../tab-recorder";
 
@@ -341,4 +341,57 @@ test("noteUnsettledView waits >= 2000ms by default, issues at most one follow-up
   await updatePromise;
   for (let i = 0; i < 8; i += 1) await Promise.resolve();
   assert.ok(calls <= 2, `expected bounded non-overlapping checks, saw ${calls}`);
+});
+
+test("sendBrowserState suppresses 0-node settled:false stubs, arms noteUnsettledView, and pushes late settled views", async (t) => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  const wikiUrl = "https://en.wikipedia.org/wiki/Apollo_11";
+  let currentView: EnvironmentView = {
+    settled: false,
+    context: { url: wikiUrl, title: "Apollo 11 - Wikipedia", loading: "loading" },
+    nodes: []
+  };
+  let status: "loading" | "complete" = "loading";
+
+  const page = new ActivePage({
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "idle",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => ({ tabId: 33, url: wikiUrl, active: true, status }),
+    allTabs: async () => [{ tabId: 33, url: wikiUrl, active: true, status }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async () => currentView,
+    settledViewPollMs: 60_000,
+    settledViewQuietMs: 60_000
+  });
+  t.after(() => page.dispose());
+
+  await page.sendBrowserState();
+  const initialViewPushes = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
+  assert.equal(initialViewPushes.length, 0, "0-node unsettled loading stub must not overwrite Core store");
+
+  const settledLateView: EnvironmentView = {
+    settled: true,
+    context: { url: wikiUrl, title: "Apollo 11 - Wikipedia" },
+    nodes: [{ ref: "0:h1", attributes: { kind: "heading", tag: "h1", text: "Apollo 11" } }]
+  };
+  await page.noteObservedEnvironmentView(33, settledLateView);
+
+  const latePushes = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
+  assert.equal(latePushes.length, 1);
+  assert.deepEqual((latePushes[0]!.payload.state as Record<string, unknown>).view, settledLateView);
+
+  // Calling again after tab settled does not spam duplicate client.state_update pushes.
+  status = "complete";
+  currentView = settledLateView;
+  await page.noteObservedEnvironmentView(33, settledLateView);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 1);
 });

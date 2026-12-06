@@ -31,7 +31,7 @@ import {
   type WebAutomationFailureCode,
   type WebAutomationFailureRecord
 } from "@fluxiq-web-extension/domain/client";
-import type { WebAutomationNextPageFault } from "../../shared/protocol";
+import type { WebAutomationNextPageEnd, WebAutomationNextPageFault } from "../../shared/protocol";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
 import { parameterRef, resolveActionRef } from "./action-parameters";
 import { inferredListPlan } from "./extract";
@@ -62,6 +62,20 @@ class NextPageFault extends Error implements WebAutomationFailureCarrier {
     const code = listAbsent ? WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_FOUND : noEffect ? WEB_AUTOMATION_FAILURE_CODES.NO_EFFECT : FAULT_CODES[stop];
     const record = webAutomationFailureRecord(code, { expected: EXPECTED, actual: `${stop}: ${reason}` });
     this.failure = noEffect || listAbsent || stop === "control_not_clickable" ? { ...record, effect: "unacted" } : record;
+  }
+}
+
+class NextPageEnded extends Error implements WebAutomationFailureCarrier {
+  readonly failure: WebAutomationFailureRecord;
+
+  constructor(stop: WebAutomationNextPageEnd) {
+    super(`The list has already reached its end (ended: ${stop}); no enabled pagination control moved it.`);
+    this.name = "NextPageEnded";
+    // Non-retryable & unacted so Core reports cleanly immediately instead of waiting on `environmentActEffect` and retrying `no_effect`.
+    this.failure = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.REFUSED_BY_PAGE, {
+      expected: EXPECTED,
+      actual: `ended (${stop}): the list has no next page`
+    });
   }
 }
 
@@ -100,6 +114,12 @@ export async function nextPageAction(action: BrowserActionCommand, deps: Content
       resolvedControlElement = resolvedControl.element;
       const report = deps.checkActionability(resolvedControlElement);
       if (!report.actionable) {
+        if (
+          action.actionType === "web-automation.next_page"
+          && (resolvedControlElement.getAttribute("aria-disabled") === "true" || resolvedControlElement.getAttribute("disabled") !== null)
+        ) {
+          return endedEnvironmentMove(action, deps, startedAt, { outcome: "ended", stop: "control_disabled" });
+        }
         return deps.rejected(action, startedAt, report.code, "a pagination control that can be pressed", report.detail, {
           element: deps.describeElement(resolvedControlElement),
           snapshot: deps.captureSnapshot(),
@@ -143,8 +163,12 @@ async function nextPageMove(
         return { ...result, nextPage: { outcome: "moved", by: answer.by, ...(answer.page === undefined ? {} : { page: answer.page }) } };
       }
       case "ended": {
+        const nextPage = { outcome: "ended" as const, stop: answer.stop, ...(answer.page === undefined ? {} : { page: answer.page }) };
+        if (action.actionType === "web-automation.next_page") {
+          return endedEnvironmentMove(action, deps, startedAt, nextPage);
+        }
         const result = deps.success(action, startedAt, "The list has no next page.", { status: "passed", expected: EXPECTED, actual: `ended: ${answer.stop}` });
-        return { ...result, nextPage: { outcome: "ended", stop: answer.stop, ...(answer.page === undefined ? {} : { page: answer.page }) }, route: "ended" };
+        return { ...result, nextPage, route: "ended" };
       }
       case "failed":
         return failed(action, deps, startedAt, answer.stop, answer.reason, answer.filtersDropped, loaderSettlement.consume(answer, request) || answer.noEffect === true, answer.listAbsent === true);
@@ -154,6 +178,15 @@ async function nextPageMove(
   } catch (error) {
     return failed(action, deps, startedAt, "page_fault", error instanceof Error ? error.message : "Moving the list to its next page failed.");
   }
+}
+
+function endedEnvironmentMove(
+  action: BrowserActionCommand,
+  deps: ContentActionDependencies,
+  startedAt: number,
+  nextPage: { outcome: "ended"; stop: WebAutomationNextPageEnd; page?: number }
+): BrowserActionResult {
+  return { ...deps.failure(action, new NextPageEnded(nextPage.stop), startedAt), nextPage };
 }
 
 function failed(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number, stop: WebAutomationNextPageFault, reason: string, filtersDropped?: number, noEffect = false, listAbsent = false): BrowserActionResult {

@@ -9,6 +9,18 @@ const pendingFrameCapturesByTransport = new WeakMap<TabSnapshotTransport, Map<nu
 export type EnvironmentViewCaptureOptions = {
   readonly waitMs?: number | undefined;
   readonly includeHidden?: boolean | undefined;
+  readonly onLateView?: ((view: EnvironmentView) => void) | undefined;
+};
+
+const TIMED_OUT = Symbol("TIMED_OUT");
+
+type FrameRaceOutcome =
+  | { readonly timedOut: false; readonly view: EnvironmentView | undefined }
+  | { readonly timedOut: true };
+
+type FrameCaptureRace = {
+  readonly pending: Promise<unknown>;
+  readonly settled: Promise<FrameRaceOutcome>;
 };
 
 /** Whether any `captureEnvironmentView` IPC for `tabId` is still waiting on the content script to reply. */
@@ -58,27 +70,69 @@ export async function captureMergedEnvironmentView(
   const includeHidden = options.includeHidden === true;
   const listed = await withTimeout(transport.allTabFrames(tabId), waitMs, undefined);
   const childIds = childFrameIds(listed);
-  const [topView, ...childAnswers] = await Promise.all([
-    captureSingleFrameEnvironmentView(transport, tabId, TOP_FRAME_ID, waitMs, includeHidden),
-    ...childIds.map((frameId) => captureSingleFrameEnvironmentView(transport, tabId, frameId, waitMs, includeHidden))
+  const topRace = startFrameCapture(transport, tabId, TOP_FRAME_ID, waitMs, includeHidden);
+  const childRaces = childIds.map((frameId) => startFrameCapture(transport, tabId, frameId, waitMs, includeHidden));
+  const [topAnswer, ...childAnswers] = await Promise.all([
+    topRace.settled,
+    ...childRaces.map((entry) => entry.settled)
   ]);
-  if (topView === undefined) return undefined;
-  const childViews = childAnswers.filter((view): view is EnvironmentView => view !== undefined);
-  return mergeFrameEnvironmentViews(topView, childViews);
+  if (topAnswer.timedOut) {
+    if (options.onLateView !== undefined) {
+      void settleLateMergedView(topRace.pending, childRaces, waitMs, options.onLateView);
+    }
+    return undefined;
+  }
+  if (topAnswer.view === undefined) return undefined;
+  const childViews = childAnswers
+    .filter((answer): answer is Extract<FrameRaceOutcome, { timedOut: false }> => !answer.timedOut)
+    .map((answer) => answer.view)
+    .filter((view): view is EnvironmentView => view !== undefined);
+  return mergeFrameEnvironmentViews(topAnswer.view, childViews);
 }
 
-async function captureSingleFrameEnvironmentView(
+function startFrameCapture(
   transport: TabSnapshotTransport,
   tabId: number,
   frameId: number,
   waitMs: number,
   includeHidden: boolean
-): Promise<EnvironmentView | undefined> {
+): FrameCaptureRace {
   const message = includeHidden
     ? { type: "captureEnvironmentView", frameId, includeHidden: true }
     : { type: "captureEnvironmentView", frameId };
-  const response = await withTimeout(trackFrameCapture(transport, tabId, transport.sendToTab(tabId, message, frameId)), waitMs, undefined);
-  return readEnvironmentViewResponse(response);
+  const pending = trackFrameCapture(transport, tabId, transport.sendToTab(tabId, message, frameId));
+  const settled = withTimeout<unknown>(pending, waitMs, TIMED_OUT).then(
+    (response): FrameRaceOutcome =>
+      response === TIMED_OUT
+        ? { timedOut: true }
+        : { timedOut: false, view: readEnvironmentViewResponse(response) }
+  );
+  return { pending, settled };
+}
+
+async function settleLateMergedView(
+  pendingTop: Promise<unknown>,
+  childRaces: readonly FrameCaptureRace[],
+  waitMs: number,
+  onLateView: (view: EnvironmentView) => void
+): Promise<void> {
+  try {
+    const rawTop = await pendingTop;
+    const lateTop = readEnvironmentViewResponse(rawTop);
+    if (lateTop === undefined) return;
+    const childViews: EnvironmentView[] = [];
+    const settledChildren = await Promise.allSettled(
+      childRaces.map((entry) => withTimeout<unknown>(entry.pending, waitMs, undefined))
+    );
+    for (const outcome of settledChildren) {
+      if (outcome.status !== "fulfilled") continue;
+      const view = readEnvironmentViewResponse(outcome.value);
+      if (view !== undefined) childViews.push(view);
+    }
+    onLateView(mergeFrameEnvironmentViews(lateTop, childViews));
+  } catch {
+    // best-effort: late frame reply could not be read or delivered
+  }
 }
 
 function readEnvironmentViewResponse(value: unknown): EnvironmentView | undefined {

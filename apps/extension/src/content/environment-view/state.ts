@@ -40,7 +40,7 @@ export function applyStateAttributes(
   if (isAriaTrue(element, "aria-invalid")) out.invalid = true;
   if (facts.activeElement === element) out.focused = true;
 
-  if (!facts.sensitive) applyHeldValue(out, element, facts.childrenOf);
+  if (!facts.sensitive) applyHeldValue(out, element);
 }
 
 /** Strips any secret attribute names from `attributes` (and `checked`/`unchecked` when `checked` is secret). */
@@ -92,18 +92,22 @@ export function readPageHref(doc: Document): string | undefined {
 
 function applyHeldValue(
   out: EnvironmentNodeAttributeMap,
-  element: Element,
-  childrenOf: (el: Element) => readonly Element[]
+  element: Element
 ): void {
   const tag = element.tagName.toLowerCase();
   if (tag === "select") {
-    const opts = collectSelectOptions(element, childrenOf);
+    const opts = collectSelectOptions(element);
     const chosen: string[] = [];
     const labels: string[] = [];
-    for (const opt of opts) {
+    for (let index = 0; index < opts.length; index += 1) {
+      const opt = opts[index]!;
       const label = optionLabel(opt);
       labels.push(label);
-      if (isOptionSelected(opt, element)) chosen.push(label);
+      if (isOptionSelected(opt, element, index)) chosen.push(label);
+    }
+    if (chosen.length === 0 && opts.length > 0 && isSingleSelectDefaultingToFirst(element)) {
+      const defaultOpt = opts.find((opt) => !isElementDisabled(opt)) ?? opts[0];
+      if (defaultOpt) chosen.push(optionLabel(defaultOpt));
     }
     if (chosen.length > 0) out.value = chosen.join(", ");
     if (labels.length > 0) out.options = labels;
@@ -176,18 +180,36 @@ function readEnteredValue(element: Element): string | undefined {
   return undefined;
 }
 
-function collectSelectOptions(select: Element, childrenOf: (el: Element) => readonly Element[]): Element[] {
+function collectSelectOptions(select: Element): Element[] {
+  // `<option>` and `<optgroup>` inside a closed `<select>` fail `checkVisibility()`
+  // in Chromium (`rendered-elements.ts`), so reading them via `childrenOf` yields
+  // an empty list and omits both `value` and `options` on `<select>` nodes.
   const options: Element[] = [];
-  for (const child of childrenOf(select)) {
+  for (const child of Array.from(select.children)) {
     const tag = child.tagName.toLowerCase();
-    if (tag === "option") options.push(child);
-    else if (tag === "optgroup") {
-      for (const nested of childrenOf(child)) {
-        if (nested.tagName.toLowerCase() === "option") options.push(nested);
+    if (tag === "option") {
+      if (!isHiddenSelectChild(child)) options.push(child);
+    } else if (tag === "optgroup" && !isHiddenSelectChild(child)) {
+      for (const nested of Array.from(child.children)) {
+        if (nested.tagName.toLowerCase() === "option" && !isHiddenSelectChild(nested)) options.push(nested);
       }
     }
   }
   return options;
+}
+
+function isHiddenSelectChild(element: Element): boolean {
+  if (element.hasAttribute("hidden") || isAriaTrue(element, "aria-hidden")) return true;
+  return typeof getComputedStyle === "function" && getComputedStyle(element).display === "none";
+}
+
+function isSingleSelectDefaultingToFirst(select: Element): boolean {
+  if (select.hasAttribute("multiple") || (select as Element & { multiple?: unknown }).multiple === true) return false;
+  const sizeProp = (select as Element & { size?: unknown }).size;
+  if (typeof sizeProp === "number" && Number.isFinite(sizeProp) && sizeProp > 1) return false;
+  const sizeAttr = Number(select.getAttribute("size"));
+  if (Number.isFinite(sizeAttr) && sizeAttr > 1) return false;
+  return true;
 }
 
 function optionLabel(option: Element): string {
@@ -198,10 +220,14 @@ function optionLabel(option: Element): string {
   return label.replace(/\s+/gu, " ").trim();
 }
 
-function isOptionSelected(option: Element, select: Element): boolean {
+function isOptionSelected(option: Element, select: Element, index: number): boolean {
   const selectedProp = (option as Element & { selected?: unknown }).selected;
   if (typeof selectedProp === "boolean") return selectedProp;
   if (option.hasAttribute("selected")) return true;
+  const selectedIndex = (select as Element & { selectedIndex?: unknown }).selectedIndex;
+  if (typeof selectedIndex === "number" && Number.isInteger(selectedIndex) && selectedIndex >= 0) {
+    return selectedIndex === index;
+  }
   const optValue = (option as Element & { value?: unknown }).value ?? option.getAttribute("value");
   const selectValue = (select as Element & { value?: unknown }).value;
   if (typeof optValue === "string") {

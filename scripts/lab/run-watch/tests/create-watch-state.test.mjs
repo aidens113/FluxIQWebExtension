@@ -115,3 +115,44 @@ test("an act is any node that changes the page; reads, snapshots and waits are n
   for (const node of ["web.output.dom-click", "web.output.dom-type", "web.output.dom-select", "web.output.browser-navigate", "web.output.dom-scroll", "web.output.dom-keypress", "web.output.dom-upload", "web.output.dom-next_page"]) assert.equal(isActNode(node), true, node);
   for (const node of ["web.output.dom-capture_snapshot", "web.output.dom-extract_list", "web.output.dom-extract", "web.output.dom-wait_for_text", "builtin.control.merge"]) assert.equal(isActNode(node), false, node);
 });
+
+test("3 consecutive answer_first.judged_no rejections with unchanged rows raise judged_no_unchanged; changed rows reset the count", () => {
+  const rejected = (rowsHash) => ({ kind: "answer", decision: "unusable", verdict: "refused", resultCode: "answer_first.judged_no", judgedRowsHash: rowsHash });
+  const twoSame = feed(WATCH_THRESHOLDS, [rejected("r1"), rejected("r2"), rejected("r2")]);
+  assert.deepEqual(patterns(twoSame.alerts), []);
+
+  const threeSame = feed(WATCH_THRESHOLDS, [rejected("r1"), rejected("r2"), rejected("r2"), { kind: "decide" }, rejected("r2")]);
+  assert.deepEqual(patterns(threeSame.alerts), ["judged_no_unchanged"]);
+  assert.equal(threeSame.alerts[0].counts.rejections, 3);
+  assert.equal(threeSame.alerts[0].fromStep, 2);
+
+  const resetOnRowChange = feed(WATCH_THRESHOLDS, [rejected("r2"), rejected("r2"), rejected("r3"), rejected("r3")]);
+  assert.deepEqual(patterns(resetOnRowChange.alerts), []);
+});
+
+test("2 identical offline-playback failure cycles with unchanged draft revision raise identical_offline_failure; draft change resets", () => {
+  const fail1 = { kind: "flow", toolId: "web-automation.click", nodeId: "main.s1", status: "failed", resultCode: "argument_mismatch" };
+  const okMerge = { kind: "flow", toolId: "builtin.control.merge", nodeId: "main.s2", status: "succeeded", resultCode: null };
+  const fail2 = { kind: "flow", toolId: "web-automation.read_list", nodeId: "main.s4", status: "failed", resultCode: "environment.target_not_found" };
+  const unchangedAnswer = { kind: "answer", decision: "unusable", verdict: "refused", resultCode: "answer_first.offline_failed_unchanged", draftRevision: 1, draftRevisionChanged: false };
+
+  const loop = feed(WATCH_THRESHOLDS, [
+    fail1, okMerge, fail2, fail2,
+    { kind: "tool", toolId: "core.show_more" },
+    unchangedAnswer,
+    fail1, okMerge, fail2, fail2,
+    { kind: "tool", toolId: "core.show_more" }
+  ]);
+  assert.deepEqual(patterns(loop.alerts), ["identical_offline_failure"]);
+  assert.equal(loop.alerts[0].counts.cycles, 2);
+  assert.equal(loop.alerts[0].counts.draftRevision, 1);
+
+  const edited = feed(WATCH_THRESHOLDS, [
+    fail1, fail2,
+    unchangedAnswer,
+    { kind: "answer", decision: "amend_draft", verdict: "applied", draftRevision: 2, draftRevisionChanged: true },
+    fail1, fail2,
+    { kind: "tool", toolId: "core.show_more" }
+  ]);
+  assert.deepEqual(patterns(edited.alerts), []);
+});

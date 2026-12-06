@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { detectPagination, nextControlOnPage, PROPOSED_MAX_PAGES, paginationKindForLabel } from "../detect-pagination";
+import { analyzeListPagination, createPaginationScanCache, detectPagination, nextControlOnPage, paginationControls, PROPOSED_MAX_PAGES, paginationKindForLabel } from "../detect-pagination";
 import { el as pageEl, asElements as pageElements, page, type PageElement } from "./selector-page";
 import { FakeElement } from "./store-pager";
 
@@ -396,3 +396,37 @@ test("nextControlOnPage and standalone detectPagination recognize Go to next sea
     stood.restore();
   }
 });
+
+test("hidden Show more button (company-website/team) is excluded from analyzeListPagination, detectPagination, and paginationControls", () => withElementNames(() => {
+  const cards = [1, 2, 3].map((i) => pageEl("article", { class: "person-card" }, [
+    pageEl("h3", {}, `Engineer ${i}`),
+    pageEl("p", {}, "Eastmoor branch")
+  ]));
+  const grid = pageEl("div", { class: "grid" }, cards);
+  const more = pageEl("button", { type: "button", class: "load-more", hidden: "" }, "Show more people");
+  const section = pageEl("section", { "aria-label": "Our people" }, [grid, pageEl("p", { role: "status" }, "That is everyone."), more]);
+  const stood = page(pageEl("body", {}, [pageEl("main", {}, [section])]));
+  try {
+    const cardsEl = pageElements(cards);
+    const gridEl = grid as unknown as Element;
+    assert.equal(detectPagination(cardsEl, gridEl), undefined);
+    assert.deepEqual(paginationControls(cardsEl, gridEl), []);
+    assert.deepEqual(analyzeListPagination(cardsEl, gridEl, createPaginationScanCache()), { paginated: false, controls: [] });
+  } finally {
+    stood.restore();
+  }
+}));
+
+test("disabled-only last-page pager does not mark analyzeListPagination paginated: true for environment-view", () => withElementNames(() => {
+  const { list, cards } = results();
+  const nav = pageEl("nav", { class: "pagination", "aria-label": "Results pagination" }, [
+    pageEl("span", { "aria-disabled": "true" }, "Next page")
+  ]);
+  const stood = page(pageEl("body", {}, [pageEl("main", {}, [list, nav])]));
+  try {
+    const summary = analyzeListPagination(pageElements(cards), list as unknown as Element, createPaginationScanCache());
+    assert.deepEqual(summary, { paginated: false, controls: [] });
+  } finally {
+    stood.restore();
+  }
+}));

@@ -38,20 +38,23 @@ export async function waitForTextAction(action: BrowserActionCommand, deps: Cont
   if (!outcome.ok) {
     const textSighting = (condition === "present" || condition === "visible") && text.trim() ? deps.sightText(text) : undefined;
     const validation = { status: "failed" as const, expected: phrases.expected, actual: outcome.actual };
+    if (action.actionType === "web-automation.wait_for_text") {
+      // Report `"failed"` with `TIMEOUT` instead of `"timed_out"` so Core never treats
+      // a 0-match wait timeout as a lost mutating act that `.done`-landed on page change;
+      // skip legacy `captureSnapshot()` since `execute.ts` attaches the merged `EnvironmentView`.
+      const failureEvidence = textSighting ? { textSighting } : {};
+      return deps.success(action, startedAt, phrases.timedOut, validation, failureEvidence, WEB_AUTOMATION_FAILURE_CODES.TIMEOUT);
+    }
     const failureEvidence = {
       snapshot: deps.captureSnapshot(),
       ...(textSighting ? { textSighting } : {})
     };
-    if (action.actionType === "web-automation.wait_for_text") {
-      // Report `"failed"` with `TIMEOUT` instead of `"timed_out"` so Core never treats
-      // a 0-match wait timeout as a lost mutating act that `.done`-landed on page change.
-      return deps.success(action, startedAt, phrases.timedOut, validation, failureEvidence, WEB_AUTOMATION_FAILURE_CODES.TIMEOUT);
-    }
     return deps.timedOut(action, startedAt, phrases.timedOut, validation, failureEvidence);
   }
-  return deps.success(action, startedAt, phrases.satisfied, { status: "passed", expected: phrases.expected, actual: outcome.actual }, {
-    snapshot: deps.captureSnapshot()
-  });
+  const successEvidence = action.actionType === "web-automation.wait_for_text"
+    ? undefined
+    : { snapshot: deps.captureSnapshot() };
+  return deps.success(action, startedAt, phrases.satisfied, { status: "passed", expected: phrases.expected, actual: outcome.actual }, successEvidence);
 }
 
 function phrasesFor(condition: WebAutomationWaitCondition, text: string, url: string | undefined): WaitPhrases {

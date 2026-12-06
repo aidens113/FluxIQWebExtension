@@ -11,6 +11,13 @@ export type LayerFlags = {
   readonly offer?: boolean;
 };
 
+export type FrontLayerPredicate = (element: Element) => boolean;
+
+/** Allocates a per-capture `frontLayerTest()` predicate when `getComputedStyle` is available. */
+export function createFrontLayerPredicate(): FrontLayerPredicate | undefined {
+  return typeof getComputedStyle === "function" ? frontLayerTest() : undefined;
+}
+
 type ClipBox = { left: number; top: number; right: number; bottom: number };
 
 export type LayerScanResult = {
@@ -90,10 +97,11 @@ export function layerAttributeFor(element: Element, isBlocker: boolean): string 
 export function layerFlagsFor(
   element: Element,
   isControlEl: boolean,
-  victimsByBlocker: ReadonlyMap<Element, readonly Element[]>
+  victimsByBlocker: ReadonlyMap<Element, readonly Element[]>,
+  frontLayer?: FrontLayerPredicate
 ): LayerFlags | undefined {
   if (!isControlEl || isField(element)) return undefined;
-  const enclosingLayer = findEnclosingInterruptingLayer(element, victimsByBlocker);
+  const enclosingLayer = findEnclosingInterruptingLayer(element, victimsByBlocker, frontLayer);
   if (!enclosingLayer) return undefined;
   const intent = wayOutIntent(enclosingLayer, element);
   if (intent === "dismiss") return { wayOut: true };
@@ -130,9 +138,10 @@ export function summarizeCovering(victimsByBlocker: ReadonlyMap<Element, readonl
 
 function findEnclosingInterruptingLayer(
   element: Element,
-  victimsByBlocker: ReadonlyMap<Element, readonly Element[]>
+  victimsByBlocker: ReadonlyMap<Element, readonly Element[]>,
+  frontLayer?: FrontLayerPredicate
 ): Element | undefined {
-  const inFront = typeof getComputedStyle === "function" ? frontLayerTest() : undefined;
+  const inFront = frontLayer ?? createFrontLayerPredicate();
   for (let current: Element | null = element; current; current = composedParent(current)) {
     const tag = current.tagName.toLowerCase();
     if (tag === "html" || tag === "body") break;
