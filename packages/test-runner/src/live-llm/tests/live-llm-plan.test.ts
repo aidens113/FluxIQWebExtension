@@ -4,7 +4,7 @@ import { DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_MODEL, DEFAULT_LLM_PROVIDER, LLM_AB
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { AUTOMATION_STUDIO_ACTION_CONSEQUENCES, AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_SCOPE_ENV, AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_ENV, AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_MAX_USD, resolveAutomationStudioLlmRunCostCeilingUsd } from "fluxiq/automation";
+import { AUTOMATION_STUDIO_ACTION_CONSEQUENCES, AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_MAX_USD, resolveAutomationStudioLlmRunCostCeilingUsd } from "fluxiq/automation";
 import { liveLlmBuildCostCeilingUsd } from "../build-cost-ceiling.js";
 import type { PersistedFlowLlmExecution } from "../../flow-lane/index.js";
 import { assertLiveLlmLaunchable, planLiveLlmExecution, type LiveLlmPurpose } from "../live-llm-plan.js";
@@ -133,13 +133,12 @@ test("the build's ceiling is Core's resolved value, and the Lab contract's bound
   // An empty checkout, so no `.env` file supplies a ceiling.
   const nowhere = await mkdtemp(path.join(os.tmpdir(), "fluxiq-plan-ceiling-"));
   t.after(() => rm(nowhere, { recursive: true, force: true }));
-  // Given the environment Core loaded with, the Lab resolves Core's own value.
-  assert.equal(liveLlmBuildCostCeilingUsd(nowhere, [], process.env), resolveAutomationStudioLlmRunCostCeilingUsd({ ...process.env, [AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_SCOPE_ENV]: "test" }));
-  // Through Core's own resolver: the one per-task budget when nothing is set, the same
-  // number for a set value, and the same refusal for an unusable one.
+  // Through Core's own default resolver: the one per-task budget when nothing is set,
+  // lowered when configured, and refused for an unusable amount.
+  assert.equal(liveLlmBuildCostCeilingUsd(nowhere, [], {}), resolveAutomationStudioLlmRunCostCeilingUsd());
   assert.equal(liveLlmBuildCostCeilingUsd(nowhere, [], {}), LAB_CEILING_USD);
-  assert.equal(liveLlmBuildCostCeilingUsd(nowhere, [], { [AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_ENV]: "0.07" }), resolveAutomationStudioLlmRunCostCeilingUsd({ [AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_SCOPE_ENV]: "test", [AUTOMATION_STUDIO_LLM_RUN_COST_CEILING_ENV]: "0.07" }));
-  assert.throws(() => liveLlmBuildCostCeilingUsd(nowhere, ["--llm-cost-ceiling-usd", "abc"], {}), /FLUXIQ_LLM_RUN_COST_CEILING_USD/u);
+  assert.equal(liveLlmBuildCostCeilingUsd(nowhere, [], { FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.07" }), 0.07);
+  assert.throws(() => liveLlmBuildCostCeilingUsd(nowhere, ["--llm-cost-ceiling-usd", "abc"], {}), /--llm-cost-ceiling-usd/u);
   // The contract package depends only on Core's public contracts, so it bounds
   // the typed option with a mirror of Core's largest configurable ceiling; a
   // mirror that drifted would let an operator type a number Core could never

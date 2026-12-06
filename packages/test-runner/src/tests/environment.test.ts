@@ -4,11 +4,11 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { parseServerSettingsFile } from "fluxiq";
 import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_MODEL, LLM_LAB_SCHEMA_VERSION } from "@fluxiq-web-extension/test-contracts";
 import type { RunAllocation } from "../allocation.js";
-import { PROVIDER_SECRET_ENVIRONMENT_VARIABLES, buildFluxIQEnvironment, buildScenarioEnvironment, webPanelHostModulePath, withoutProviderSecrets, writeLabServerSettings } from "../environment.js";
+import { PROVIDER_SECRET_ENVIRONMENT_VARIABLES, buildFluxIQEnvironment, buildLabServerSettings, buildScenarioEnvironment, webPanelHostModulePath, withoutProviderSecrets, writeLabServerSettings } from "../environment.js";
 import { LiveLlmRun, planLiveLlmExecution } from "../live-llm/index.js";
-import { AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT } from "fluxiq/automation";
 
 const allocation: RunAllocation = {
   runId: "run-a", runRoot: path.resolve("runs/run-a"), fluxiqRoot: path.resolve("runs/run-a/fluxiq-root"),
@@ -18,49 +18,57 @@ const allocation: RunAllocation = {
   scenarioPort: 31001, webPort: 31002, gatewayPort: 31003, controllerToken: "controller_token_1234567890",
 };
 
-test("provider-free replay explicitly disables model wiring before its Core child starts", () => {
+test("provider-free replay explicitly disables model wiring in fluxiq.settings.json and strips the deleted env var", () => {
   const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core", modelProvidersEnabled: false };
+  const doc = buildLabServerSettings(allocation, paths, { FLUXIQ_MODEL_PROVIDERS_ENABLED: "true" }, []);
+  assert.equal(doc.settings.server.modelProvidersEnabled, false);
   const child = buildFluxIQEnvironment(allocation, paths, { FLUXIQ_MODEL_PROVIDERS_ENABLED: "true" }, []);
-  assert.equal(child.FLUXIQ_MODEL_PROVIDERS_ENABLED, "false");
+  assert.equal("FLUXIQ_MODEL_PROVIDERS_ENABLED" in child, false);
 });
 
 test("ordinary creation cannot inherit a provider-disabled host from another run", () => {
   const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
+  const doc = buildLabServerSettings(allocation, paths, { FLUXIQ_MODEL_PROVIDERS_ENABLED: "false" }, []);
+  assert.equal(doc.settings.server.modelProvidersEnabled, undefined);
   const child = buildFluxIQEnvironment(allocation, paths, { FLUXIQ_MODEL_PROVIDERS_ENABLED: "false" }, []);
-  assert.equal(child.FLUXIQ_MODEL_PROVIDERS_ENABLED, undefined);
+  assert.equal("FLUXIQ_MODEL_PROVIDERS_ENABLED" in child, false);
   const explicitPaths = { ...paths, modelProvidersEnabled: true };
-  const explicit = buildFluxIQEnvironment(allocation, explicitPaths, { FLUXIQ_MODEL_PROVIDERS_ENABLED: "false" }, []);
-  assert.equal(explicit.FLUXIQ_MODEL_PROVIDERS_ENABLED, "true");
+  const explicit = buildLabServerSettings(allocation, explicitPaths, { FLUXIQ_MODEL_PROVIDERS_ENABLED: "false" }, []);
+  assert.equal(explicit.settings.server.modelProvidersEnabled, true);
 });
 
-test("constructs isolated scenario and FluxIQ environments", () => {
+test("constructs isolated scenario environment, FluxIQ bootstrap environment, and per-run settings document", () => {
   const scenario = buildScenarioEnvironment(allocation, 42, { INHERITED: "yes" });
   assert.deepEqual({ token: scenario.SCENARIO_LAB_RUN_TOKEN, port: scenario.SCENARIO_LAB_PORT, seed: scenario.SCENARIO_LAB_SEED }, {
     token: allocation.controllerToken, port: "31001", seed: "42",
   });
-  const fluxiq = buildFluxIQEnvironment(allocation, { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" }, { INHERITED: "yes" });
+  const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
+  const fluxiq = buildFluxIQEnvironment(allocation, paths, { INHERITED: "yes" }, []);
   assert.equal(fluxiq.FLUXIQ_ROOT, allocation.fluxiqRoot);
-  assert.equal(fluxiq.FLUXIQ_DATA_DIR, allocation.storageDir);
-  assert.equal(fluxiq.FLUXIQ_DATABASES_DIR, allocation.storageDir);
   assert.equal(fluxiq.PORT, "31002");
-  assert.equal(fluxiq.FLUXIQ_CLIENT_GATEWAY_PORT, "31003");
-  assert.equal(fluxiq.FLUXIQ_CLIENT_GATEWAY_HOST, "127.0.0.1");
-  assert.equal(fluxiq.FLUXIQ_PUBLIC_CLIENT_WS_URL, "ws://127.0.0.1:31003/client");
   assert.equal(fluxiq.INHERITED, "yes");
   // Every build writes its content-free trace into core.log, however it was started, unless the launcher turned it off.
   assert.equal(fluxiq.FLUXIQ_BUILD_PROGRESS_TRACE, "1");
-  assert.equal(buildFluxIQEnvironment(allocation, { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" }, { FLUXIQ_BUILD_PROGRESS_TRACE: "0" }).FLUXIQ_BUILD_PROGRESS_TRACE, "0");
+  assert.equal(buildFluxIQEnvironment(allocation, paths, { FLUXIQ_BUILD_PROGRESS_TRACE: "0" }, []).FLUXIQ_BUILD_PROGRESS_TRACE, "0");
+  // Storage and gateway settings live in fluxiq.settings.json, never as deleted env vars.
+  for (const deleted of ["FLUXIQ_DATA_DIR", "FLUXIQ_DATABASES_DIR", "FLUXIQ_CLIENT_GATEWAY_ENABLED", "FLUXIQ_CLIENT_GATEWAY_HOST", "FLUXIQ_CLIENT_GATEWAY_PORT", "FLUXIQ_CLIENT_GATEWAY_PATH", "FLUXIQ_PUBLIC_CLIENT_WS_URL", "FLUXIQ_LLM_DEFAULT_MODEL", "FLUXIQ_LLM_RUN_COST_CEILING_USD", "FLUXIQ_LLM_RUN_COST_CEILING_SCOPE", "FLUXIQ_PROFILE"]) {
+    assert.equal(deleted in fluxiq, false, `${deleted} must not be passed to Core`);
+  }
+  const settings = buildLabServerSettings(allocation, paths, {}, []);
+  assert.deepEqual(settings.settings.server.storage, { rootDir: allocation.fluxiqRoot, dataDir: allocation.storageDir, databasesDir: allocation.storageDir });
+  assert.deepEqual(settings.settings.server.gateway, { enabled: true, host: "127.0.0.1", port: 31003, path: "/client", publicUrl: "ws://127.0.0.1:31003/client" });
 });
 
-test("gives Core a step log folder only when the run has one, never an inherited one", () => {
+test("gives Core a step log folder via fluxiq.settings.json only when the run has one, never an inherited env var", () => {
   const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
   const steps = path.resolve("lab-runs/2026-10-01/run-a/steps");
-  assert.equal(buildFluxIQEnvironment(allocation, { ...paths, stepLogDirectory: steps }, {}).FLUXIQ_LLM_STEP_LOG_DIR, steps);
-  assert.equal("FLUXIQ_LLM_STEP_LOG_DIR" in buildFluxIQEnvironment(allocation, paths, {}), false, "absent, not set");
+  assert.equal(buildLabServerSettings(allocation, { ...paths, stepLogDirectory: steps }, {}, []).settings.server.llmStepLogDir, steps);
+  assert.equal(buildLabServerSettings(allocation, paths, {}, []).settings.server.llmStepLogDir, undefined, "absent, not set");
   const inherited = { FLUXIQ_LLM_STEP_LOG_DIR: "C:/somewhere-else", INHERITED: "yes" };
-  assert.equal("FLUXIQ_LLM_STEP_LOG_DIR" in buildFluxIQEnvironment(allocation, paths, inherited), false, "a launcher's value does not reach a run given none");
-  assert.equal(buildFluxIQEnvironment(allocation, { ...paths, stepLogDirectory: steps }, inherited).FLUXIQ_LLM_STEP_LOG_DIR, steps);
-  assert.equal(buildFluxIQEnvironment(allocation, paths, inherited).INHERITED, "yes");
+  assert.equal(buildLabServerSettings(allocation, paths, inherited, []).settings.server.llmStepLogDir, undefined, "a launcher's value does not reach a run given none");
+  assert.equal("FLUXIQ_LLM_STEP_LOG_DIR" in buildFluxIQEnvironment(allocation, { ...paths, stepLogDirectory: steps }, inherited, []), false);
+  assert.equal("FLUXIQ_LLM_STEP_LOG_DIR" in buildFluxIQEnvironment(allocation, paths, inherited, []), false);
+  assert.equal(buildFluxIQEnvironment(allocation, paths, inherited, []).INHERITED, "yes");
 });
 
 test("takes the provider key list and its filter from the one root-script source", async () => {
@@ -86,7 +94,7 @@ test("removes provider credentials case-insensitively without mutating the drive
 
   const providerEnvironment = Object.fromEntries(PROVIDER_SECRET_ENVIRONMENT_VARIABLES.map(key => [key, `fixture-${key}`]));
   const scenario = buildScenarioEnvironment(allocation, 42, { ...providerEnvironment, SAFE_VALUE: "retained" });
-  const fluxiq = buildFluxIQEnvironment(allocation, { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" }, { ...providerEnvironment, SAFE_VALUE: "retained" });
+  const fluxiq = buildFluxIQEnvironment(allocation, { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" }, { ...providerEnvironment, SAFE_VALUE: "retained" }, []);
   for (const key of PROVIDER_SECRET_ENVIRONMENT_VARIABLES) {
     assert.equal(scenario[key], undefined, `${key} leaked to Scenario Lab`);
     assert.equal(fluxiq[key], undefined, `${key} leaked to FluxIQ Core`);
@@ -108,16 +116,23 @@ test("resolves the web panel host from the domain package's one declaration", as
   assert.ok(!path.relative(path.join(repositoryRoot, "domain", "dist"), hostModule).startsWith(".."), "the built host stays in the ignored domain/dist/");
 
   const paths = { repositoryRoot, fluxiqRepositoryRoot: path.resolve("runs/core") };
-  assert.equal(buildFluxIQEnvironment(allocation, paths, {}).FLUXIQ_HOST_MODULE, hostModule);
+  assert.equal(buildFluxIQEnvironment(allocation, paths, {}, []).FLUXIQ_HOST_MODULE, hostModule);
   const explicit = path.resolve("runs/other-host.mjs");
-  assert.equal(buildFluxIQEnvironment(allocation, { ...paths, hostModulePath: explicit }, {}).FLUXIQ_HOST_MODULE, explicit);
+  assert.equal(buildFluxIQEnvironment(allocation, { ...paths, hostModulePath: explicit }, {}, []).FLUXIQ_HOST_MODULE, explicit);
 });
 
-test("a Lab Core never inherits a build call allowance", () => {
+test("a Lab Core never inherits deleted build call allowance or retired authoring-mode env vars", () => {
   const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
-  const env = buildFluxIQEnvironment(allocation, paths, { FLUXIQ_LLM_BUILD_CALL_LIMIT: "999", FLUXIQ_LLM_BUILD_CALL_LIMIT_SCOPE: "test" }, []);
+  const env = buildFluxIQEnvironment(allocation, paths, {
+    FLUXIQ_LLM_BUILD_CALL_LIMIT: "999",
+    FLUXIQ_LLM_BUILD_CALL_LIMIT_SCOPE: "test",
+    FLUXIQ_AUTHORING_MODE: "candidate",
+    FLUXIQ_PROFILE: "service",
+  }, []);
   assert.equal("FLUXIQ_LLM_BUILD_CALL_LIMIT" in env, false);
   assert.equal("FLUXIQ_LLM_BUILD_CALL_LIMIT_SCOPE" in env, false);
+  assert.equal("FLUXIQ_AUTHORING_MODE" in env, false, "a stale launcher value is stripped so Core uses answer-first without tripping its retired-variable check");
+  assert.equal("FLUXIQ_PROFILE" in env, false);
 });
 
 test("a new-flow chat's resolved authorization reaches Core before there is a Flow to configure", async () => {
@@ -142,27 +157,29 @@ test("a new-flow chat's resolved authorization reaches Core before there is a Fl
   assert.deepEqual(keyCalls, ["snapshot", "create-key"]);
 });
 
-test("every Lab-started Core is given Core's one mode, answer-first, and never an inherited one (t1114)", () => {
-  const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
-  const child = buildFluxIQEnvironment(allocation, paths, { FLUXIQ_AUTHORING_MODE: "candidate" }, []);
-  assert.equal(AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT, "answer-first");
-  assert.equal(child.FLUXIQ_AUTHORING_MODE, "answer-first", "a stale launcher value cannot make Core refuse to start");
-  assert.equal(buildFluxIQEnvironment(allocation, paths, {}, []).FLUXIQ_AUTHORING_MODE, "answer-first", "set explicitly, never left to Core's default");
-});
-
-test("every Lab-started Core is given its run's settings file, with gateway tracing on unless the topology turns it off, and an inherited file never switches it (D11)", () => {
+test("every Lab-started Core is given a Core-valid per-run fluxiq.settings.json, and an inherited FLUXIQ_SETTINGS_FILE never overrides it", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fluxiq-trace-settings-"));
   try {
     const own: RunAllocation = { ...allocation, runRoot: path.join(dir, "run-a") };
-    const paths = { repositoryRoot: "C:/extension", fluxiqRepositoryRoot: "C:/core" };
+    const paths = { repositoryRoot: dir, fluxiqRepositoryRoot: "C:/core", stepLogDirectory: path.join(dir, "steps"), modelProvidersEnabled: true };
     const file = path.join(own.runRoot, "fluxiq.settings.json");
-    const traced = (tracing?: boolean): unknown => {
-      writeLabServerSettings(own, tracing === undefined ? {} : { tracing });
-      return JSON.parse(readFileSync(file, "utf8"));
+    const written = (tracing?: boolean, args: readonly string[] = []) => {
+      writeLabServerSettings(own, tracing === undefined ? paths : { ...paths, tracing }, {}, args);
+      const raw = readFileSync(file, "utf8");
+      const parsed = parseServerSettingsFile(raw, file);
+      assert.equal(parsed.path, file);
+      return { json: JSON.parse(raw) as Record<string, unknown>, parsed };
     };
-    assert.deepEqual(traced(), { version: 1, settings: { server: { gatewayTrace: true } } });
-    assert.deepEqual(traced(true), { version: 1, settings: { server: { gatewayTrace: true } } });
-    assert.deepEqual(traced(false), { version: 1, settings: { server: { gatewayTrace: false } } });
+    const live = written(undefined, ["--live-llm", "--llm-model", "claude-sonnet-5-5", "--llm-cost-ceiling-usd", "0.15"]);
+    assert.equal(live.parsed.layer.values?.["budgetCeilingUsd"], 0.15);
+    assert.equal(live.parsed.layer.values?.["model"], "claude-sonnet-5-5");
+    assert.equal(live.parsed.layer.values?.["server.gatewayTrace"], true);
+    assert.equal(live.parsed.layer.values?.["server.modelProvidersEnabled"], true);
+    assert.equal(live.parsed.layer.values?.["server.llmStepLogDir"], path.join(dir, "steps"));
+    assert.equal(live.parsed.layer.values?.["server.gateway.port"], 31003);
+    assert.equal(live.parsed.layer.values?.["server.storage.dataDir"], own.storageDir);
+    assert.equal(written(true).parsed.layer.values?.["server.gatewayTrace"], true);
+    assert.equal(written(false).parsed.layer.values?.["server.gatewayTrace"], false);
     for (const inherited of [{}, { FLUXIQ_SETTINGS_FILE: "C:/elsewhere/fluxiq.settings.json" }]) {
       const child = buildFluxIQEnvironment(own, paths, inherited, []);
       assert.equal(child.FLUXIQ_SETTINGS_FILE, file);

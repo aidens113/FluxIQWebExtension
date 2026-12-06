@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { RunAllocation } from "../../allocation.js";
-import { buildFluxIQEnvironment } from "../../environment.js";
+import { buildFluxIQEnvironment, buildLabServerSettings } from "../../environment.js";
 import { assertLlmMaxCostWithinCeiling, LAB_COST_CEILING_ENV, LAB_COST_CEILING_FLAG, labCostCeilingValue, liveLlmBuildCostCeilingUsd } from "../index.js";
 import { LAB_CEILING_USD } from "./lab-ceiling.js";
 
@@ -99,13 +99,16 @@ const allocation: RunAllocation = {
   scenarioPort: 31001, webPort: 31002, gatewayPort: 31003, controllerToken: "controller_token_1234567890",
 };
 
-test("the Core child is started with the named budget and answer-first, from the flags alone", async (t) => {
+test("the Core child receives the named budget via fluxiq.settings.json and no deleted env vars, from the flags alone", async (t) => {
   const root = await checkout(t);
+  const paths = { repositoryRoot: root, fluxiqRepositoryRoot: "C:/core", hostModulePath: "C:/host.js" };
   const args = ["node", "lab", "attempt", "company-website", "--live-llm", ...COST("0.2")];
-  const core = buildFluxIQEnvironment(allocation, { repositoryRoot: root, fluxiqRepositoryRoot: "C:/core", hostModulePath: "C:/host.js" }, {}, args);
-  assert.equal(core[LAB_COST_CEILING_ENV], "0.2");
-  assert.equal(core.FLUXIQ_AUTHORING_MODE, "answer-first");
+  const settings = buildLabServerSettings(allocation, paths, {}, args);
+  const core = buildFluxIQEnvironment(allocation, paths, {}, args);
+  assert.equal(settings.settings.budgetCeilingUsd, 0.2);
+  assert.equal("FLUXIQ_LLM_RUN_COST_CEILING_USD" in core, false);
+  assert.equal("FLUXIQ_AUTHORING_MODE" in core, false);
   const scripted = ["attempt", "company-website", "--scripted-model", "--llm-max-cost-usd", DEFAULT, "--llm-model", "claude-sonnet-5-5"];
-  const provided = buildFluxIQEnvironment(allocation, { repositoryRoot: root, fluxiqRepositoryRoot: "C:/core", hostModulePath: "C:/host.js" }, { FLUXIQ_TEST_ENV_FILES: "none", FLUXIQ_PROVIDER_KEY_FILES: "none" }, scripted);
-  assert.equal(provided[LAB_COST_CEILING_ENV], DEFAULT, "a scripted run's Core, from the arguments the command gives it");
+  const provided = buildLabServerSettings(allocation, paths, { FLUXIQ_TEST_ENV_FILES: "none", FLUXIQ_PROVIDER_KEY_FILES: "none" }, scripted);
+  assert.equal(provided.settings.budgetCeilingUsd, LAB_CEILING_USD, "a scripted run's Core, from the arguments the command gives it");
 });

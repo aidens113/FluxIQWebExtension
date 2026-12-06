@@ -5,7 +5,16 @@ import { offlineSettingsOffReason } from "../offline-settings-on.js";
 import { panelSessionFetch } from "../panel-session-fetch.js";
 import { runLabFluxNodeAttempts, type LabFluxNodeSdk } from "../run-lab-fluxnode-attempts.js";
 
-type Step = { path: "explored" | "replayed" | "repaired"; calls: number; status?: "achieved" | "budget_out"; flowId?: string; version?: number; digest?: string; offline?: { ran: boolean; passed: number; failed: number; notCovered: number; settings: { recordings: { value: boolean; setBy: string }; offlineEngine: { value: boolean; setBy: string } } } };
+type Step = {
+  path: "explored" | "replayed" | "repaired";
+  calls: number;
+  status?: "achieved" | "budget_out";
+  flowId?: string;
+  version?: number;
+  digest?: string;
+  settings?: Record<string, { value?: unknown; setBy: string; from?: string; applied?: { value?: unknown; why?: string } }>;
+  offline?: { ran: boolean; passed: number; failed: number; notCovered: number; settings: { recordings: { value: boolean; setBy: string }; offlineEngine: { value: boolean; setBy: string } } };
+};
 
 /** A stand-in SDK client: each run follows a script and saves the Flow it names. */
 function standIn(script: Step[]): { sdk: LabFluxNodeSdk; exports: number } {
@@ -21,7 +30,7 @@ function standIn(script: Step[]): { sdk: LabFluxNodeSdk; exports: number } {
       const step = script[index++]!;
       saved = { flowId: step.flowId ?? saved.flowId, flowVersion: step.version ?? saved.flowVersion, stepsDigest: step.digest ?? saved.stepsDigest };
       return { runId: `run-${index}`, name: "lab.task", flowId: saved.flowId, flowPath: "p", status: step.status ?? "achieved", outputs: [{ a: 1 }], verdict: { label: "confirmed" }, path: step.path,
-        cost: { calls: step.calls, tokens: 0, usd: step.calls * 0.01 }, timings: { startedAt: 1, endedAt: 2, durationMs: 1 }, ...(step.offline ? { offline: step.offline } : {}) };
+        cost: { calls: step.calls, tokens: 0, usd: step.calls * 0.01 }, timings: { startedAt: 1, endedAt: 2, durationMs: 1 }, ...(step.offline ? { offline: step.offline } : {}), ...(step.settings ? { settings: step.settings } : {}) };
     },
   };
   return { sdk: sdk as unknown as LabFluxNodeSdk, get exports() { return state.exports; } };
@@ -60,10 +69,34 @@ test("a run that does not achieve its result, or that reports recordings or the 
   const budget = await runLabFluxNodeAttempts(standIn([{ path: "explored", calls: 3, status: "budget_out" }]).sdk, node, { attempts: 4 });
   assert.equal(budget.passed, false);
   assert.match(budget.failure!, /ended budget_out, not achieved/u);
+  // Primary path: result.settings (E4/E9) refuses any layer turning either off, naming layer and source.
+  for (const layer of ["default", "server", "workspace", "project", "client", "fluxnode", "run"] as const) {
+    const reason = offlineSettingsOffReason({
+      settings: {
+        recordings: { value: false, setBy: layer, ...(layer === "server" ? { from: "fluxiq.settings.json" } : {}) },
+        offlineEngine: { value: true, setBy: "default" },
+      },
+    });
+    assert.match(reason ?? "", new RegExp(`recordings were off \\(set by ${layer}${layer === "server" ? ": fluxiq\\.settings\\.json" : ""}\\)`, "u"));
+  }
+  const fromResultSettings = await runLabFluxNodeAttempts(
+    standIn([{ path: "explored", calls: 3, settings: { recordings: { value: true, setBy: "default" }, offlineEngine: { value: false, setBy: "workspace" } } }]).sdk,
+    node,
+    { attempts: 2 },
+  );
+  assert.equal(fromResultSettings.passed, false);
+  assert.match(fromResultSettings.failure!, /the offline engine was off \(set by workspace\)/u);
+  // result.settings wins over result.offline.settings when both are present.
+  assert.equal(offlineSettingsOffReason({ settings: settingsOn, offline: { settings: { recordings: { value: false, setBy: "server" }, offlineEngine: { value: true, setBy: "default" } } } }), null);
+  assert.match(offlineSettingsOffReason({ settings: { recordings: { value: false, setBy: "project", from: "flow:f1" }, offlineEngine: { value: true, setBy: "default" } }, offline: { settings: settingsOn } }) ?? "", /set by project: flow:f1/u);
+  // applied.value overrides raw value when present.
+  assert.match(offlineSettingsOffReason({ settings: { recordings: { value: true, setBy: "default", applied: { value: false, why: "forced off" } }, offlineEngine: { value: true, setBy: "default" } } }) ?? "", /recordings were off/u);
+  // Fallback path: older fixtures without result.settings still check result.offline.settings.
   const off = { ran: false, passed: 0, failed: 0, notCovered: 0, settings: { recordings: { value: true, setBy: "default" }, offlineEngine: { value: false, setBy: "fluxnode" } } };
   const refused = await runLabFluxNodeAttempts(standIn([{ path: "explored", calls: 3, offline: off }]).sdk, node, { attempts: 2 });
   assert.equal(refused.passed, false);
   assert.match(refused.failure!, /the offline engine was off \(set by fluxnode\)/u);
+  assert.equal(offlineSettingsOffReason({ settings: settingsOn }), null);
   assert.equal(offlineSettingsOffReason({ offline: { settings: settingsOn } }), null);
   assert.equal(offlineSettingsOffReason({}), null);
 });

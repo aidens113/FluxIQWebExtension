@@ -2,7 +2,7 @@ import { access, rm } from "node:fs/promises";
 import path from "node:path";
 import { allocatePersistentRun, allocateRun, type RunAllocation } from "./allocation.js";
 import { coreWebServerProcessSpec, prepareCoreWebBuild } from "./core-web-build/index.js";
-import { buildFluxIQEnvironment, buildScenarioEnvironment, webPanelHostModulePath, writeLabServerSettings } from "./environment.js";
+import { buildFluxIQEnvironment, buildScenarioEnvironment, type TopologyPaths, webPanelHostModulePath, writeLabServerSettings } from "./environment.js";
 import { RunnerFailure } from "./failure.js";
 import { waitForHttp, type FluxIQCredentials } from "./http-control/index.js";
 import { ExistingFluxIQControlClient } from "./existing-fluxiq-control.js";
@@ -50,7 +50,7 @@ export type TopologyOptions = {
    * Defaults to `runsDirectory`.
    */
   coreWebBuildCacheRoot?: string;
-  /** Where Core logs each model and tool step of the run (`FLUXIQ_LLM_STEP_LOG_DIR`); a live LLM run's central `steps/` folder, absent for any other run. */
+  /** Where Core logs each model and tool step of the run (`server.llmStepLogDir` in `fluxiq.settings.json`); a live LLM run's central `steps/` folder, absent for any other run. */
   stepLogDirectory?: string;
   /** False turns off Core's client gateway trace capture, for the overhead measurement (`environment.ts`, D11). Absent or true, on. */
   tracing?: boolean;
@@ -144,10 +144,18 @@ export async function startTopology(options: TopologyOptions, supervisor = new P
       ...(options.signal ? { signal: options.signal } : {}),
     });
 
-    writeLabServerSettings(allocation, options.tracing === undefined ? {} : { tracing: options.tracing });
+    const topologyPaths: TopologyPaths = {
+      repositoryRoot,
+      fluxiqRepositoryRoot,
+      hostModulePath,
+      ...(options.modelProvidersEnabled === undefined ? {} : { modelProvidersEnabled: options.modelProvidersEnabled }),
+      ...(options.stepLogDirectory ? { stepLogDirectory: options.stepLogDirectory } : {}),
+      ...(options.tracing === undefined ? {} : { tracing: options.tracing }),
+    };
+    writeLabServerSettings(allocation, topologyPaths, options.environment, options.args);
     const coreProcess = coreWebServerProcessSpec({
       name: "fluxiq-web", build: coreWebBuild, port: allocation.webPort,
-      env: buildFluxIQEnvironment(allocation, { repositoryRoot, fluxiqRepositoryRoot, hostModulePath, ...(options.modelProvidersEnabled === undefined ? {} : { modelProvidersEnabled: options.modelProvidersEnabled }), ...(options.stepLogDirectory ? { stepLogDirectory: options.stepLogDirectory } : {}), ...(options.candidateTrialFixtureReset === undefined ? {} : { candidateTrialFixtureReset: options.candidateTrialFixtureReset }), ...(options.tracing === undefined ? {} : { tracing: options.tracing }) }, options.environment, options.args),
+      env: buildFluxIQEnvironment(allocation, topologyPaths, options.environment, options.args),
       logPath: processLogPath(allocation.logsDir, "core"),
     });
     supervisor.start(coreProcess);

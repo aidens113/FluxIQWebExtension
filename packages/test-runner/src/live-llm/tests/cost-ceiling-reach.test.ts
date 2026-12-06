@@ -10,8 +10,8 @@ import path from "node:path";
 import test from "node:test";
 import { DEFAULT_LLM_PROVIDER, DEFAULT_LLM_LAB_BUDGET, DEFAULT_LLM_MODEL, LLM_LAB_SCHEMA_VERSION, type LlmExecutionProfile } from "@fluxiq-web-extension/test-contracts";
 import type { RunAllocation } from "../../allocation.js";
-import { buildFluxIQEnvironment } from "../../environment.js";
-import { beginLiveLlmRun, LAB_COST_CEILING_ENV, LAB_COST_CEILING_SCOPE_ENV, LAB_COST_CEILING_FLAG } from "../index.js";
+import { buildFluxIQEnvironment, buildLabServerSettings } from "../../environment.js";
+import { beginLiveLlmRun, LAB_COST_CEILING_ENV, LAB_COST_CEILING_FLAG } from "../index.js";
 import { LAB_CEILING_USD } from "./lab-ceiling.js";
 
 const allocation: RunAllocation = {
@@ -35,36 +35,39 @@ async function checkout(t: test.TestContext, envLocal?: string): Promise<string>
   return root;
 }
 
-/** What Core is started with, and what the Lab's plan holds each build to, for one run's arguments and environment. */
+/** What Core is started with via fluxiq.settings.json, and what the Lab's plan holds each build to, for one run's arguments and environment. */
 async function bothSides(repositoryRoot: string, args: readonly string[], environment: NodeJS.ProcessEnv) {
-  const core = buildFluxIQEnvironment(allocation, { repositoryRoot, fluxiqRepositoryRoot: "C:/core", hostModulePath: "C:/host.js" }, environment, args);
+  const paths = { repositoryRoot, fluxiqRepositoryRoot: "C:/core", hostModulePath: "C:/host.js" };
+  const settings = buildLabServerSettings(allocation, paths, environment, args);
+  const core = buildFluxIQEnvironment(allocation, paths, environment, args);
   const run = await beginLiveLlmRun({
     profile, repositoryRoot, environment: { CLAUDE_API_KEY: "test-provider-credential-value" }, targetMode: "isolated",
     costCeilingSources: { args, environment },
   });
-  assert.equal(core[LAB_COST_CEILING_SCOPE_ENV], "test");
-  return { core: core[LAB_COST_CEILING_ENV], plan: run.describe().authorized.maxTotalEstimatedCostUsd };
+  assert.equal("FLUXIQ_LLM_RUN_COST_CEILING_USD" in core, false);
+  assert.equal("FLUXIQ_LLM_RUN_COST_CEILING_SCOPE" in core, false);
+  return { core: settings.settings.budgetCeilingUsd, plan: run.describe().authorized.maxTotalEstimatedCostUsd };
 }
 
-test("a ceiling from the run's flag reaches both Core's environment and the Lab's plan", async (t) => {
+test("a ceiling from the run's flag reaches both Core's settings file and the Lab's plan", async (t) => {
   const root = await checkout(t, `${LAB_COST_CEILING_ENV}=0.05\n`);
   // The flag wins over the environment and the file, on both sides.
-  assert.deepEqual(await bothSides(root, ["node", "lab", LAB_COST_CEILING_FLAG, "0.03"], { [LAB_COST_CEILING_ENV]: "0.04" }), { core: "0.03", plan: 0.03 });
+  assert.deepEqual(await bothSides(root, ["node", "lab", LAB_COST_CEILING_FLAG, "0.03"], { [LAB_COST_CEILING_ENV]: "0.04" }), { core: 0.03, plan: 0.03 });
 });
 
-test("a ceiling from the checkout's .env.local reaches both Core's environment and the Lab's plan", async (t) => {
+test("a ceiling from the checkout's .env.local reaches both Core's settings file and the Lab's plan", async (t) => {
   const root = await checkout(t, `${LAB_COST_CEILING_ENV}=0.07\n`);
-  assert.deepEqual(await bothSides(root, ["node", "lab"], {}), { core: "0.07", plan: 0.07 });
+  assert.deepEqual(await bothSides(root, ["node", "lab"], {}), { core: 0.07, plan: 0.07 });
 });
 
-test("with no ceiling configured the Lab still explicitly scopes Core to the one per-task budget", async (t) => {
+test("with no ceiling configured the Lab still explicitly writes the one per-task budget to fluxiq.settings.json", async (t) => {
   const root = await checkout(t);
-  assert.deepEqual(await bothSides(root, ["node", "lab"], {}), { core: "0.25", plan: LAB_CEILING_USD });
+  assert.deepEqual(await bothSides(root, ["node", "lab"], {}), { core: 0.25, plan: LAB_CEILING_USD });
 });
 
 test("a live run's $0.25 per task budget reaches both Core and the live plan, and a configured amount above it reaches neither", async (t) => {
   const root = await checkout(t);
-  assert.deepEqual(await bothSides(root, ["node", "lab", "--live-llm"], {}), { core: "0.25", plan: 0.25 });
+  assert.deepEqual(await bothSides(root, ["node", "lab", "--live-llm"], {}), { core: 0.25, plan: 0.25 });
   await assert.rejects(bothSides(root, ["node", "lab", "--live-llm"], { [LAB_COST_CEILING_ENV]: "5" }), /above the \$0\.25 per task limit/u);
 });
 

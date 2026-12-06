@@ -7,6 +7,7 @@
  *   launch: { instance: string, task: string, authoringMode: string },
  *   stopBalance: string | null,
  *   settings: Record<"recordings" | "offlineEngine", { value: boolean, setBy: string, source: string | null }>,
+ *   result?: import("../result-settings.mjs").RunResultWithSettings,
  *   entries: import("../ledger.mjs").LedgerEntry[],
  *   fingerprint: string,
  *   devAncestry: { repository: import("../dev-ancestry.mjs").DevAncestry, core: import("../dev-ancestry.mjs").DevAncestry },

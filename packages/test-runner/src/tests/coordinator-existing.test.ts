@@ -10,8 +10,8 @@ import { PassThrough } from "node:stream";
 import test from "node:test";
 import { removeRunOwnedTopologyState, startTopology, type TopologyOptions } from "../coordinator.js";
 import { DEFAULT_LLM_MODEL } from "@fluxiq-web-extension/test-contracts";
-import { AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT } from "fluxiq/automation";
-import { LAB_COST_CEILING_SCOPE_ENV, LAB_TASK_BUDGET_USD } from "../live-llm/index.js";
+import { parseServerSettingsFile } from "fluxiq";
+import { LAB_TASK_BUDGET_USD } from "../live-llm/index.js";
 import { PROVIDER_SECRET_ENVIRONMENT_VARIABLES } from "../environment.js";
 import { RunnerFailure } from "../failure.js";
 import { ProcessSupervisor } from "../process-supervisor.js";
@@ -164,8 +164,12 @@ test("an isolated startup failure hands every process log to the caller before r
   const buildDirectory = path.join(visibleRunsDirectory, ".core-web-build", "0".repeat(24), "b-0123456789ab");
   const build = { key: "0".repeat(24), directory: buildDirectory, webDirectory: path.join(buildDirectory, "apps", "web"), nextExecutable: path.join(fluxiqRepositoryRoot, "next"), buildId: "build-1" };
   const spawned: Array<{ command: string; args: readonly string[]; options: SpawnOptions }> = [];
+  let coreSettings = "";
   const supervisor = new ProcessSupervisor((command, args, options) => {
     spawned.push({ command, args, options });
+    if (command === build.nextExecutable && options.env?.FLUXIQ_SETTINGS_FILE) {
+      coreSettings = readFileSync(options.env.FLUXIQ_SETTINGS_FILE, "utf8");
+    }
     const child = fakeChild();
     setImmediate(() => child.stdout.write(command === build.nextExecutable ? "core output\n" : "scenario lab output\n"));
     return child;
@@ -198,7 +202,8 @@ test("an isolated startup failure hands every process log to the caller before r
     assert.ok(core, "Core was started");
     assert.deepEqual(core.args, ["start", "--hostname", "127.0.0.1", "--port", core.options.env?.PORT], "Core serves the build on the run's own port");
     assert.equal(core.options.cwd, build.webDirectory);
-    assert.equal(core.options.env?.FLUXIQ_MODEL_PROVIDERS_ENABLED, "false", "explicit replay admission reaches the actual Core process before spawn");
+    assert.equal("FLUXIQ_MODEL_PROVIDERS_ENABLED" in (core.options.env ?? {}), false, "provider admission moves to fluxiq.settings.json");
+    assert.equal(parseServerSettingsFile(coreSettings, String(core.options.env?.FLUXIQ_SETTINGS_FILE)).layer.values?.["server.modelProvidersEnabled"], false, "explicit replay admission reaches the actual Core process via fluxiq.settings.json before spawn");
     assert.equal(core.options.env?.FLUXIQ_ROOT, path.join(runsDirectory, "failed-run", "fluxiq-root"), "the per-run environment is unchanged");
   } finally {
     await supervisor.cleanup().catch(() => undefined);
@@ -215,48 +220,50 @@ test("lab run sends a startup failure's process logs through the bundle's own lo
 
 test("an isolated topology gives its Core a settings file of its own that traces the client gateway by default, and tracing: false turns it off (D11)", async () => {
   for (const [tracing, expected] of [[undefined, true], [true, true], [false, false]] as const) {
-    const { environment, settingsFile, settings } = await isolatedCoreSettings(tracing);
+    const { environment, settingsFile, settings } = await isolatedCoreSettings(tracing, { args: [] });
     assert.equal(environment.FLUXIQ_SETTINGS_FILE, settingsFile);
-    assert.deepEqual(JSON.parse(settings), { version: 1, settings: { server: { gatewayTrace: expected } } });
+    const parsed = parseServerSettingsFile(settings, settingsFile);
+    assert.equal(parsed.layer.values?.["server.gatewayTrace"], expected);
+    assert.equal(parsed.layer.values?.["budgetCeilingUsd"], LAB_TASK_BUDGET_USD);
     assert.equal(path.basename(settingsFile), "fluxiq.settings.json");
   }
 });
 
-test("an owned Core receives its caller's model, lower purse and mode with provider secrets removed", async () => {
+test("an owned Core receives its caller's model and lower purse via fluxiq.settings.json with deleted env vars and provider secrets removed", async () => {
   const args = ["--live-llm", "--llm-provider", "anthropic", "--llm-model", "claude-haiku-5-5"];
   const providerSecrets = Object.fromEntries(PROVIDER_SECRET_ENVIRONMENT_VARIABLES.map(name => [name, "fake-provider-secret"]));
-  const environment: NodeJS.ProcessEnv = { ...providerSecrets, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.08", FLUXIQ_LLM_DEFAULT_MODEL: "deepseek-v4-pro", FLUXIQ_AUTHORING_MODE: "legacy" };
-  const core = await isolatedCoreEnvironment(undefined, { args: [...args, "--llm-cost-ceiling-usd", "0.06"], environment });
-  assert.equal(core.FLUXIQ_LLM_DEFAULT_MODEL, "claude-haiku-5-5");
-  assert.equal(core.FLUXIQ_AUTHORING_MODE, AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT, "a stale launcher value cannot choose a mode: Core has one");
-  assert.equal(core.FLUXIQ_LLM_RUN_COST_CEILING_USD, "0.06");
-  assert.equal(core[LAB_COST_CEILING_SCOPE_ENV], "test");
+  const environment: NodeJS.ProcessEnv = { ...providerSecrets, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.08", FLUXIQ_LLM_DEFAULT_MODEL: "deepseek-v4-pro", FLUXIQ_AUTHORING_MODE: "legacy", FLUXIQ_PROFILE: "service" };
+  const { environment: core, settingsFile, settings } = await isolatedCoreSettings(undefined, { args: [...args, "--llm-cost-ceiling-usd", "0.06"], environment });
+  const parsed = parseServerSettingsFile(settings, settingsFile);
+  assert.equal(parsed.layer.values?.["model"], "claude-haiku-5-5");
+  assert.equal(parsed.layer.values?.["budgetCeilingUsd"], 0.06);
+  for (const deleted of ["FLUXIQ_LLM_DEFAULT_MODEL", "FLUXIQ_LLM_RUN_COST_CEILING_USD", "FLUXIQ_LLM_RUN_COST_CEILING_SCOPE", "FLUXIQ_AUTHORING_MODE", "FLUXIQ_PROFILE"]) {
+    assert.equal(deleted in core, false, `${deleted} must not reach Core`);
+  }
   for (const [name, value] of Object.entries(providerSecrets)) {
     assert.equal(name in core, false);
     assert.equal(environment[name], value);
   }
-  const lower = await isolatedCoreEnvironment(undefined, { args, environment: { ...environment, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.04" } });
-  assert.equal(lower.FLUXIQ_LLM_RUN_COST_CEILING_USD, "0.04");
+  const lower = await isolatedCoreSettings(undefined, { args, environment: { ...environment, FLUXIQ_LLM_RUN_COST_CEILING_USD: "0.04" } });
+  assert.equal(parseServerSettingsFile(lower.settings, lower.settingsFile).layer.values?.["budgetCeilingUsd"], 0.04);
 });
 
-test("owned Core context keeps live Claude defaults, the one $0.25 per task ceiling, and provider-free model isolation", async () => {
+test("owned Core context keeps live Claude defaults, the one $0.25 per task ceiling, and provider-free model isolation in fluxiq.settings.json", async () => {
   const environment = { FLUXIQ_LLM_DEFAULT_MODEL: "deepseek-v4-pro", FLUXIQ_AUTHORING_MODE: "project" };
-  const live = await isolatedCoreEnvironment(undefined, { args: ["--live-llm"], environment });
-  assert.equal(live.FLUXIQ_LLM_DEFAULT_MODEL, DEFAULT_LLM_MODEL);
-  assert.equal(live.FLUXIQ_LLM_RUN_COST_CEILING_USD, String(LAB_TASK_BUDGET_USD));
-  assert.equal(live[LAB_COST_CEILING_SCOPE_ENV], "test");
-  await assert.rejects(isolatedCoreEnvironment(undefined, { args: ["--live-llm"], environment: { ...environment, FLUXIQ_LLM_RUN_COST_CEILING_USD: "5" } }), /above the \$0\.25 per task limit.*THE NEW LIMIT IS \$0\.25 per task/u);
-  const offline = await isolatedCoreEnvironment(undefined, { args: [], environment });
-  assert.equal(offline.FLUXIQ_LLM_DEFAULT_MODEL, undefined);
-  assert.equal(offline.FLUXIQ_AUTHORING_MODE, AUTOMATION_STUDIO_AUTHORING_MODE_DEFAULT);
+  const live = await isolatedCoreSettings(undefined, { args: ["--live-llm"], environment });
+  const liveParsed = parseServerSettingsFile(live.settings, live.settingsFile);
+  assert.equal(liveParsed.layer.values?.["model"], DEFAULT_LLM_MODEL);
+  assert.equal(liveParsed.layer.values?.["budgetCeilingUsd"], LAB_TASK_BUDGET_USD);
+  assert.equal("FLUXIQ_LLM_DEFAULT_MODEL" in live.environment, false);
+  assert.equal("FLUXIQ_LLM_RUN_COST_CEILING_USD" in live.environment, false);
+  await assert.rejects(isolatedCoreSettings(undefined, { args: ["--live-llm"], environment: { ...environment, FLUXIQ_LLM_RUN_COST_CEILING_USD: "5" } }), /above the \$0\.25 per task limit.*THE NEW LIMIT IS \$0\.25 per task/u);
+  const offline = await isolatedCoreSettings(undefined, { args: [], environment });
+  const offlineParsed = parseServerSettingsFile(offline.settings, offline.settingsFile);
+  assert.equal(offlineParsed.layer.values?.["model"], undefined);
+  assert.equal("FLUXIQ_AUTHORING_MODE" in offline.environment, false);
 });
 
-/** Starts an isolated topology over fake processes up to Core's readiness wait, and answers the environment Core was spawned with. */
-async function isolatedCoreEnvironment(tracing: boolean | undefined, context: Pick<TopologyOptions, "args" | "environment"> = {}): Promise<NodeJS.ProcessEnv> {
-  return (await isolatedCoreSettings(tracing, context)).environment;
-}
-
-/** The same start, also answering the settings file's path and its text as Core's spawn found it (the run's folder is removed afterwards). */
+/** Starts an isolated topology over fake processes up to Core's readiness wait, answering the environment and settings file Core was spawned with. */
 async function isolatedCoreSettings(tracing: boolean | undefined, context: Pick<TopologyOptions, "args" | "environment"> = {}): Promise<{ environment: NodeJS.ProcessEnv; settingsFile: string; settings: string }> {
   const root = await mkdtemp(path.join(os.tmpdir(), "fluxiq-isolated-tracing-"));
   const repositoryRoot = path.join(root, "repository");

@@ -28,13 +28,13 @@ import { DEFAULT_PROFILES } from "./profiles.mjs";
  *
  * **No cost is passed either.** The cost ceiling is per build, and it has one
  * definition: the one $0.25 per task budget (Core's `FLUXNODE_DEFAULT_BUDGET_USD`),
- * lowered by `FLUXIQ_LLM_RUN_COST_CEILING_USD` (set for a run with the
- * Lab's `--llm-cost-ceiling-usd`, the developer and Lab knob; never above it), which
- * the Lab's plan applies to the whole build whatever its call count
+ * written into the run's `fluxiq.settings.json` as `budgetCeilingUsd` and lowered
+ * by the Lab's `--llm-cost-ceiling-usd` (the developer and Lab knob; never above it),
+ * which the Lab's plan applies to the whole build whatever its call count
  * (`liveLlmBuildCostCeilingUsd`, packages/test-runner/src/live-llm). The
  * campaign used to pass `--llm-max-cost-usd 0.25`, a copy of the ceiling then. An
- * operator may still lower it with `--llm-max-cost-usd` after `--`; only the
- * ceiling variable itself can raise it.
+ * operator may still lower it with `--llm-max-cost-usd` after `--`; nothing in
+ * the Lab raises it past the $0.25 per task limit.
  */
 const REPAIR_LIMITS = Object.freeze([
   ["--llm-max-input-tokens", "872000"], ["--llm-max-total-tokens", "1000000"],

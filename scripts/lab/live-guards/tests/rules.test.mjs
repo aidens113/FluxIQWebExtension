@@ -2,8 +2,11 @@
 // and the override files let a run past only the rules that allow it.
 
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { checkBalanceStop, checkBehindDev, checkOfflineSettings, describeLaunchSettings, checkPreviousDebug, checkRelaunchLoop, checkUnchangedRerun, evaluateLiveGuards, guardFiles } from "../index.mjs";
+import { checkBalanceStop, checkBehindDev, checkOfflineSettings, describeLaunchSettings, describeResultOfflineSettings, checkPreviousDebug, checkRelaunchLoop, checkUnchangedRerun, evaluateLiveGuards, guardFiles } from "../index.mjs";
 
 // Wednesday 2026-09-30 12:00 UTC, fixed, so no rule depends on when the suite runs.
 const NOW = Date.UTC(2026, 8, 30, 12, 0, 0);
@@ -132,7 +135,7 @@ test("offline: a live run is admitted with recordings and the offline engine on,
   assert.deepEqual(result.overridden, []);
 });
 
-test("offline: every place the Lab side could turn a setting off is read, and an unreadable value is not taken as on", () => {
+test("offline: every place the Lab side could turn a setting off is read, including fluxiq.settings.json, and an unreadable value is not taken as on", () => {
   const on = describeLaunchSettings(["--recordings", "on", "--offline-engine", "true"], {});
   assert.deepEqual([on.recordings.value, on.offlineEngine.value], [true, true]);
   assert.equal(describeLaunchSettings([], { FLUXIQ_RECORDINGS: "0" }).recordings.setBy, "server");
@@ -140,4 +143,62 @@ test("offline: every place the Lab side could turn a setting off is read, and an
   assert.equal(describeLaunchSettings(["--offline-engine", "maybe"], {}).offlineEngine.value, false);
   assert.equal(describeLaunchSettings(["--no-recordings"], {}).recordings.value, false);
   assert.equal(describeLaunchSettings(["--no-offline-engine"], {}).offlineEngine.value, false);
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "live-guards-settings-file-"));
+  try {
+    const offFile = path.join(dir, "off.settings.json");
+    const onFile = path.join(dir, "on.settings.json");
+    writeFileSync(offFile, JSON.stringify({ version: 1, settings: { recordings: false, offlineEngine: true } }), "utf8");
+    writeFileSync(onFile, JSON.stringify({ version: 1, settings: { budgetCeilingUsd: 0.25, server: { gatewayTrace: true } } }), "utf8");
+    const fromEnv = describeLaunchSettings([], { FLUXIQ_SETTINGS_FILE: offFile });
+    assert.deepEqual(fromEnv.recordings, { value: false, setBy: "server", source: offFile });
+    assert.equal(fromEnv.offlineEngine.value, true);
+    // --settings wins over FLUXIQ_SETTINGS_FILE, matching Core.
+    const fromFlag = describeLaunchSettings(["--settings", onFile], { FLUXIQ_SETTINGS_FILE: offFile });
+    assert.deepEqual([fromFlag.recordings.value, fromFlag.offlineEngine.value], [true, true]);
+    // Missing or unreadable settings file fails closed.
+    const missing = describeLaunchSettings([], { FLUXIQ_SETTINGS_FILE: path.join(dir, "missing.json") });
+    assert.deepEqual([missing.recordings.value, missing.offlineEngine.value], [false, false]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("offline: run-result guard reads result.settings (falling back to result.offline.settings only when absent) and refuses any layer turning either off", () => {
+  const on = { recordings: { value: true, setBy: "default" }, offlineEngine: { value: true, setBy: "default" } };
+  assert.equal(checkOfflineSettings(state({ result: { settings: on } })), null);
+  assert.equal(checkOfflineSettings(state({ result: {} })), null);
+
+  for (const layer of ["default", "server", "workspace", "project", "client", "fluxnode", "run"]) {
+    const refusal = checkOfflineSettings(state({
+      result: {
+        settings: {
+          recordings: { value: true, setBy: "default" },
+          offlineEngine: { value: false, setBy: layer, ...(layer === "server" ? { from: "fluxiq.settings.json" } : {}) },
+        },
+      },
+    }));
+    assert.equal(refusal?.rule, "offline");
+    assert.equal(refusal?.overridable, false);
+    assert.match(refusal.why, new RegExp(`the offline engine would be off for this run \\(set by ${layer}${layer === "server" ? ": fluxiq\\.settings\\.json" : ""}\\)`, "u"));
+  }
+
+  // result.settings takes precedence over result.offline.settings when present.
+  assert.equal(checkOfflineSettings(state({ result: { settings: on, offline: { settings: { recordings: { value: false, setBy: "server" }, offlineEngine: { value: true, setBy: "default" } } } } })), null);
+  const settingsWins = checkOfflineSettings(state({ result: { settings: { recordings: { value: false, setBy: "workspace" }, offlineEngine: { value: true, setBy: "default" } }, offline: { settings: on } } }));
+  assert.match(settingsWins.why, /recordings would be off for this run \(set by workspace\)/u);
+
+  // applied.value overrides raw value when Core's rule applied over it.
+  const applied = describeResultOfflineSettings({ settings: { recordings: { value: true, setBy: "default", applied: { value: false, why: "overridden" } }, offlineEngine: { value: true, setBy: "default" } } });
+  assert.equal(applied.recordings.value, false);
+
+  // Fallback to result.offline.settings when result.settings is absent on older fixtures.
+  const legacy = checkOfflineSettings(state({ result: { offline: { settings: { recordings: { value: false, setBy: "fluxnode" }, offlineEngine: { value: true, setBy: "default" } } } } }));
+  assert.equal(legacy?.rule, "offline");
+  assert.match(legacy.why, /recordings would be off for this run \(set by fluxnode\)/u);
+
+  // Non-overridable even when OVERRIDE-offline exists.
+  const evaluated = evaluateLiveGuards(state({ result: { settings: { recordings: { value: false, setBy: "client" }, offlineEngine: { value: true, setBy: "default" } } } }), new Set(["offline"]));
+  assert.deepEqual(evaluated.refusals.map((entry) => entry.rule), ["offline"]);
+  assert.deepEqual(evaluated.overridden, []);
 });

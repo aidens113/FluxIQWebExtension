@@ -117,16 +117,18 @@ export async function startPersistentDemoCore(config: DemoWorkspaceConfiguration
       gatewayPort,
       controllerToken: randomBytes(32).toString("base64url"),
     };
-    writeLabServerSettings(allocation, {});
+    const demoPaths = {
+      repositoryRoot: config.repositoryRoot,
+      fluxiqRepositoryRoot: config.fluxiqRepositoryRoot,
+      hostModulePath,
+    };
+    const demoArgs = process.argv.includes("--live-llm") ? process.argv : [...process.argv, "--live-llm"];
+    writeLabServerSettings(allocation, demoPaths, process.env, demoArgs);
     supervisor.start(coreWebServerProcessSpec({
       name: "demo-fluxiq-web",
       build: coreWebBuild,
       port: webPort,
-      env: buildFluxIQEnvironment(allocation, {
-        repositoryRoot: config.repositoryRoot,
-        fluxiqRepositoryRoot: config.fluxiqRepositoryRoot,
-        hostModulePath,
-      }, process.env, process.argv.includes("--live-llm") ? process.argv : [...process.argv, "--live-llm"]),
+      env: buildFluxIQEnvironment(allocation, demoPaths, process.env, demoArgs),
       logPath: processLogPath(logsDirectory, `${sessionId}-core`),
     }));
     await waitForHttp(config.origin, { timeoutMs: 60_000 });
