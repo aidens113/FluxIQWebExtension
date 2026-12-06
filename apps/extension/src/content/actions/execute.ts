@@ -84,12 +84,15 @@ import {
   type WebAutomationFailureCarrier,
   type WebAutomationFailureRecord
 } from "@fluxiq-web-extension/domain/client";
+import type { EnvironmentView } from "@fluxiq/contracts/environment-nodes";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
 import type { ContentActionDependencies } from "./types";
 import { TargetResolutionError } from "../action-runtime";
 import { clearableLayerOverPage, pressWaysOut, runOpenedLayers, type ClearingTarget } from "../action-runtime/interference";
 import { faultMayHideBehindLayer, recordRecovery, runWithRecovery } from "../action-runtime/recovery";
 import { requiredChoiceUnmet } from "../action-runtime/required-choices";
+import { snapshotCaptureOptionsFor } from "../../shared/snapshot-capture-options";
+import { actionRefOf, contentVerbName } from "./action-parameters";
 import { observePageIdentity, reportPageChange } from "./page-identity";
 import { watchActionNavigation } from "../action-runtime/navigation-watch";
 import { actedClock } from "../action-runtime/acted-at";
@@ -131,10 +134,13 @@ class UnsupportedActionTypeError extends Error implements WebAutomationFailureCa
   constructor(actionType: string) {
     super(`Unsupported action type: ${actionType}`);
     this.name = "UnsupportedActionTypeError";
-    this.failure = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNSUPPORTED_TYPE, {
-      expected: "an action type this content script implements",
-      actual: `${actionType} has no verb in this build`
-    });
+    this.failure = {
+      ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNSUPPORTED_TYPE, {
+        expected: "an action type this content script implements",
+        actual: `${actionType} has no verb in this build`
+      }),
+      effect: "unacted"
+    };
   }
 }
 
@@ -216,7 +222,25 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
   if (seen) answered.navigation = seen;
   const actedAt = actedClock.read();
   if (actedAt !== undefined) answered.actedAt = actedAt;
-  return answered;
+  return attachViewIfWanted(action, answered, deps);
+}
+
+/** Attaches a freshly captured `EnvironmentView` on view-returning actions (and failures) when `deps.captureView` is provided. */
+function attachViewIfWanted(
+  action: BrowserActionCommand,
+  result: BrowserActionResult,
+  deps: ContentActionDependencies
+): BrowserActionResult {
+  if (!action.actionType.startsWith("web-automation.")) return result;
+  const existing = (result as { view?: EnvironmentView | undefined }).view;
+  if (existing !== undefined || typeof deps.captureView !== "function") return result;
+  if (result.status === "succeeded" && isDataReturnVerb(contentVerbName(action.actionType))) return result;
+  const options = contentVerbName(action.actionType) === "capture_snapshot" ? snapshotCaptureOptionsFor(action) : undefined;
+  return { ...result, view: deps.captureView(options) } as BrowserActionResult;
+}
+
+function isDataReturnVerb(verb: string): boolean {
+  return verb === "read" || verb === "read_list" || verb === "extract" || verb === "extract_list" || verb === "extract_hierarchy";
 }
 
 /** `settleAddressMove`, which never fails an action: a page it cannot ask is acted on as it stands, as the worker's wait did on its deadline. */
@@ -233,9 +257,11 @@ function focusedElement(): Element | undefined {
   return typeof document === "undefined" ? undefined : document.activeElement ?? undefined;
 }
 
-/** A click is the press whose opened layers are the run's own (`interference/run-opened.ts`). */
+const LAYER_OPENING_VERBS = new Set(["click", "hover", "keypress", "check", "select", "type", "dialog", "next_page"]);
+
+/** Any act capable of opening a dialog, menu, drawer, or picker tracks its opened layers (`interference/run-opened.ts`). */
 function pressesControl(action: BrowserActionCommand): boolean {
-  return action.actionType === "web.dom.click";
+  return LAYER_OPENING_VERBS.has(contentVerbName(action.actionType));
 }
 
 /**
@@ -296,7 +322,7 @@ function isText(value: unknown): value is string {
  * recorded element), or a target that no longer resolves, spares nothing.
  */
 function ownTarget(action: BrowserActionCommand, deps: ContentActionDependencies): Element | undefined {
-  if (!action.selector && !action.element && !action.options?.element) return undefined;
+  if (!actionRefOf(action) && !action.selector && !action.element && !action.options?.element) return undefined;
   try {
     return deps.resolveTarget(action).element;
   } catch (error) {
@@ -307,6 +333,31 @@ function ownTarget(action: BrowserActionCommand, deps: ContentActionDependencies
   }
 }
 
+type VerbRunner = (action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number) => Promise<BrowserActionResult> | BrowserActionResult;
+
+const VERB_BY_NAME: Readonly<Record<string, VerbRunner>> = {
+  capture_snapshot: captureSnapshotAction,
+  wait_for_selector: waitForSelectorAction,
+  wait_for_text: waitForTextAction,
+  extract: extractAction,
+  read: extractAction,
+  extract_hierarchy: extractHierarchyAction,
+  click: clickAction,
+  hover: hoverAction,
+  type: typeAction,
+  clear: clearAction,
+  select: selectAction,
+  scroll: scrollAction,
+  keypress: keypressAction,
+  check: checkAction,
+  assert: assertAction,
+  extract_list: extractListAction,
+  read_list: extractListAction,
+  next_page: nextPageAction,
+  upload: uploadAction,
+  dialog: dialogAction
+};
+
 /**
  * The routing itself, and the guarantee that every branch is awaited inside the
  * try block. Split from `executeContentAction` only so the page-identity read
@@ -315,61 +366,9 @@ function ownTarget(action: BrowserActionCommand, deps: ContentActionDependencies
  */
 async function routeContentAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): Promise<BrowserActionResult> {
   try {
-    if (action.actionType === "web.dom.capture_snapshot") {
-      return await captureSnapshotAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.wait_for_selector") {
-      return await waitForSelectorAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.wait_for_text") {
-      return await waitForTextAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.extract") {
-      return await extractAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.extract_hierarchy") {
-      return await extractHierarchyAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.click") {
-      return await clickAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.hover") {
-      return await hoverAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.type") {
-      return await typeAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.clear") {
-      return await clearAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.select") {
-      return await selectAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.scroll") {
-      return await scrollAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.keypress") {
-      return await keypressAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.check") {
-      return await checkAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.assert") {
-      return await assertAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.extract_list") {
-      return await extractListAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.next_page") {
-      return await nextPageAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.upload") {
-      return await uploadAction(action, deps, startedAt);
-    }
-    if (action.actionType === "web.dom.dialog") {
-      return await dialogAction(action, deps, startedAt);
-    }
-    throw new UnsupportedActionTypeError(action.actionType);
+    const runner = VERB_BY_NAME[contentVerbName(action.actionType)];
+    if (!runner) throw new UnsupportedActionTypeError(action.actionType);
+    return await runner(action, deps, startedAt);
   } catch (error) {
     return deps.failure(action, error, startedAt);
   }

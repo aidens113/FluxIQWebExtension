@@ -1,0 +1,1 @@
+export { webEnvironmentCheck } from "./check";

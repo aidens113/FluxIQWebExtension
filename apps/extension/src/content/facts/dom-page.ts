@@ -14,23 +14,21 @@
 // its claim `unknown` -- and any other element's text leaves out every
 // sensitive control inside it.
 
-import { WEB_AUTOMATION_FAILURE_CODES, type WebAutomationFactElement, type WebAutomationFactTarget } from "@fluxiq-web-extension/domain/client";
+import type { WebAutomationFactElement, WebAutomationFactTarget } from "@fluxiq-web-extension/domain/client";
 import {
   firstMatchInScope,
   isEnabledControl,
   isInsideClosedContainer,
   isVisibleElement,
   readChosenState,
-  readElementText,
-  resolveTarget,
-  TargetResolutionError
+  readElementText
 } from "../action-runtime";
+import { resolveEnvironmentRef } from "../environment-view";
 import { isSensitiveFormControl } from "../element-traits";
 import { dialogEvidence } from "../evidence";
 import { accessibleNameFor, implicitRole } from "../identity";
 import { resolveShadowScope, selectorFor } from "../selector";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
-import type { BrowserActionCommand } from "../types";
 import type { FactElement, FactPage, FactReading } from "./fact-page";
 
 /** The longest identifying string an element's description carries. */
@@ -70,20 +68,15 @@ export function domFactPage(): FactPage {
  * focused element: the resolver's last strategy is not a claim about it.
  */
 function resolve(target: WebAutomationFactTarget): ReturnType<FactPage["resolve"]> {
-  if (!target.element) {
-    const found = target.selector ? firstMatchInScope(target.selector, target.shadowHosts) : undefined;
-    return found ? { outcome: "found", element: { element: found } } : { outcome: "not_found" };
+  const ref = (target as { ref?: unknown }).ref;
+  if (typeof ref === "string" && ref.length > 0) {
+    const resolved = resolveEnvironmentRef(ref);
+    return resolved && resolved.isConnected !== false
+      ? { outcome: "found", element: { element: resolved } }
+      : { outcome: "not_found" };
   }
-  const element = target.shadowHosts?.length
-    ? { ...target.element, context: { ...(target.element.context ?? {}), shadowHosts: target.shadowHosts } }
-    : target.element;
-  const command = { commandId: "fact", actionType: "web.dom.assert", element, ...(target.selector ? { selector: target.selector } : {}) } as unknown as BrowserActionCommand;
-  try {
-    return { outcome: "found", element: { element: resolveTarget(command).element } };
-  } catch (error) {
-    if (!(error instanceof TargetResolutionError)) throw error;
-    return error.failure.code === WEB_AUTOMATION_FAILURE_CODES.TARGET_AMBIGUOUS ? { outcome: "ambiguous" } : { outcome: "not_found" };
-  }
+  const found = target.selector ? firstMatchInScope(target.selector, target.shadowHosts) : undefined;
+  return found ? { outcome: "found", element: { element: found } } : { outcome: "not_found" };
 }
 
 function matchCount(selector: string, hosts: readonly string[] | undefined): number {

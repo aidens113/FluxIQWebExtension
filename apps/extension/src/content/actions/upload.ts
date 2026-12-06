@@ -33,17 +33,18 @@
 // in the result, the message, or the validation.
 
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
+import { parameterUploadFiles } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
 
 export function uploadAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): BrowserActionResult {
-  const files = action.upload?.files ?? [];
+  const files = action.upload?.files ?? parameterUploadFiles(action) ?? [];
   const requested = files.map((file) => file.name);
   const { element, resolution } = deps.resolveTarget(action);
   const evidence = { element: deps.describeElement(element), snapshot: deps.captureSnapshot(), resolution };
   const expected = describeFiles(requested.length, true);
 
   const unusable = unusableReason(element, deps);
-  if (unusable) return deps.rejected(action, startedAt, unusable.code, expected, unusable.detail, evidence);
+  if (unusable) return deps.rejected(action, startedAt, unusable.code, expected, unusable.detail, { ...evidence, refusedBeforeDispatch: true });
 
   const outcome = deps.setInputFiles(element, files);
   if (!outcome.ok) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { WebPageSnapshot, WebPageSnapshotPart } from "@fluxiq-web-extension/domain/node";
+import type { WebPageSnapshot, WebPageSnapshotPart } from "../snapshot-types.js";
 import { snapshotRoutes } from "../routes.js";
 
 const encoder = new TextEncoder();

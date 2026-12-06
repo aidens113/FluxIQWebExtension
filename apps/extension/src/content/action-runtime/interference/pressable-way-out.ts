@@ -9,10 +9,12 @@
 // its buttons say.
 
 import { challengeIn } from "../challenge-evidence";
-import { dismissControlIn } from "./way-out";
+import { dismissControlIn, wayOutIntent } from "./way-out";
 
-/** The control that clears this overlay, or `undefined` when it is a challenge or carries no way out that may be pressed. */
+/** The control that clears this overlay, or `undefined` when it is a challenge or carries no `wayOut` (never an `offer`). */
 export function pressableWayOut(overlay: Element): Element | undefined {
   if (challengeIn(overlay, "dialog")) return undefined;
-  return dismissControlIn(overlay);
+  const control = dismissControlIn(overlay);
+  if (!control) return undefined;
+  return wayOutIntent(overlay, control) === "dismiss" ? control : undefined;
 }

@@ -38,12 +38,13 @@
 import { portableActionability } from "../action-runtime/actionability/index";
 import type { ActionabilityReport } from "../action-runtime";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
+import { parameterBoolean } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
 
 export async function checkAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): Promise<BrowserActionResult> {
   const { element, resolution } = deps.resolveTarget(action);
   // Absent `checked`, the request is to check: that is what a recorded check step means.
-  const requested = action.checked ?? true;
+  const requested = action.checked ?? parameterBoolean(action, "checked") ?? true;
   const expected = `the control is ${stateWord(requested)}`;
 
   // The gate scrolls the control to the viewport centre before hit-testing it,

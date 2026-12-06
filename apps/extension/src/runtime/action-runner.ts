@@ -1,5 +1,5 @@
-import { executeActionMessage, WEB_AUTOMATION_FAILURE_CODES, webAutomationFailureRecord, webBrowserApiFailureCode } from "@fluxiq-web-extension/domain/client";
-import type { BrowserActionCommand, BrowserActionResult } from "../shared/protocol";
+import { executeActionMessage, isWebAutomationEnvironmentActionType, WEB_AUTOMATION_FAILURE_CODES, webAutomationFailureRecord, webBrowserApiFailureCode } from "@fluxiq-web-extension/domain/client";
+import type { BrowserActionCommand, BrowserActionResult, EnvironmentView } from "../shared/protocol";
 import { allTabFrames, ensureContentScript, sendToTab, unreachableFrameReason } from "../background/tabs";
 import { paceNavigation, withPagePace, withPaceNote, type OriginPace } from "../background/page-pace";
 import { isOwnPage, OwnPageRefusal, ownPageRefusalFor } from "../background/tab-gate";
@@ -82,6 +82,8 @@ export type BrowserActionRunRequest = {
    * page loading, a new tab settling, the site's pace. Absent, they run untold.
    */
   progress?: ActionProgressPort | undefined;
+  /** Captures a fresh merged `EnvironmentView` across frames for `web-automation.*` worker and child-frame actions. */
+  captureEnvironmentView?: ((tabId: number) => Promise<EnvironmentView | undefined>) | undefined;
 };
 
 export type BrowserActionRunResult = {
@@ -106,35 +108,38 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
   // tab is resolved -- so opening a tab does not first create an automation tab
   // to open it from -- and the page guard, which is about the document an
   // action needs, does not apply to them.
-  if (action.actionType === "web.browser.tab") {
+  if (action.actionType === "web.browser.tab" || action.actionType === "web-automation.tab") {
     // Opening, closing or switching tabs is no read: no kept look stands past it.
     keptLooks.forget(undefined);
-    const result = await runBrowserTabAction(action, { attachTabForRecording: request.attachTabForRecording, progress: request.progress, verifyLanding: (tabId, url, startedAt) => verifyNavigationLanding(action, startedAt, tabId, url, { opened: true, reloaded: false }, { frames: allTabFrames, send: sendToTab }, request.pace) });
+    let result = await runBrowserTabAction(action, { attachTabForRecording: request.attachTabForRecording, progress: request.progress, verifyLanding: (tabId, url, startedAt) => verifyNavigationLanding(action, startedAt, tabId, url, { opened: true, reloaded: false }, { frames: allTabFrames, send: sendToTab }, request.pace) });
     const selected = currentAutomationTabId();
     const operation = tabRequestForAction(action);
     const attachedForLanding = operation?.operation === "open" && operation.url !== undefined;
     if (result.status === "succeeded" && selected !== undefined && !attachedForLanding) await request.attachTabForRecording(selected);
+    if (action.actionType === "web-automation.tab" && result.status === "succeeded") result = await attachEnvironmentView(result, selected, request);
     return withTarget(result, selected, undefined);
   }
-  if (action.actionType === "web.browser.download") {
+  if (action.actionType === "web.browser.download" || action.actionType === "web-automation.download") {
     keptLooks.forget(undefined);
+    if (action.actionType === "web-automation.download") return await runEnvironmentDownloadAction(action, request);
     return withTarget(await runBrowserDownloadAction(action), currentAutomationTabId(), undefined);
   }
 
   const startedAt = Date.now();
-  if (action.actionType === "web.browser.navigate" && !hasNavigationValue(action.url)) {
+  const isNavigateType = action.actionType === "web.browser.navigate" || action.actionType === "web-automation.navigate";
+  if (isNavigateType && !hasNavigationValue(action.url)) {
     return withTarget(navigateWithoutValueFailure(action, startedAt), currentAutomationTabId(), undefined);
   }
   // Resolved before the pace, the tab request and the landing check, so all
   // three see the address the tab is actually driven to.
-  if (action.actionType === "web.browser.navigate" && typeof action.url === "string") {
+  if (isNavigateType && typeof action.url === "string") {
     const address = navigationAddress(action.url, { pages: await navigationBasePages(action, request), ownOrigins: request.ownOrigins ?? [], extensionUrl: extensionBaseUrl() });
     if ("refused" in address) return withTarget(navigationAddressFailure(action, startedAt, address.refused), currentAutomationTabId(), undefined);
     // FluxIQ's own pages are never driven to (`background/tab-gate/`).
     if (isOwnPage(address.url)) return withTarget(ownPageRefusedResult(action, startedAt, `a page FluxIQ may automate at "${address.url}"`), currentAutomationTabId(), undefined);
     action = { ...action, url: address.url };
   }
-  const isNavigation = action.actionType === "web.browser.navigate" && Boolean(action.url);
+  const isNavigation = isNavigateType && Boolean(action.url);
   // Booked and waited out before the tab is driven, since driving it is the load.
   const navigationPace = isNavigation && action.url && request.pace ? await paceNavigation(request.pace, action.url, undefined, request.progress) : undefined;
   // The resolution drives the tab when the action is a navigation, and reports
@@ -175,8 +180,13 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
   if (isNavigation && action.url) {
     setAutomationTab(tabId);
     await request.attachTabForRecording(tabId);
-    const result = await verifyNavigationLanding(action, startedAt, tabId, action.url, drive, { frames: allTabFrames, send: sendToTab }, request.pace);
-    return withTarget(navigationPace ? withPaceNote(result, navigationPace) : result, tabId, frameId);
+    let result = await verifyNavigationLanding(action, startedAt, tabId, action.url, drive, { frames: allTabFrames, send: sendToTab }, request.pace);
+    if (navigationPace) result = withPaceNote(result, navigationPace);
+    if (action.actionType === "web-automation.navigate") {
+      if (result.failure?.category === "user_intervention_required") result = { ...result, personNeeded: true };
+      if (result.status === "succeeded") result = await attachEnvironmentView(result, tabId, request);
+    }
+    return withTarget(result, tabId, frameId);
   }
 
   // Ready at once while the last look's document stands and nothing has navigated the tab since (task speed S3).
@@ -207,7 +217,12 @@ export async function runBrowserActionCommand(request: BrowserActionRunRequest):
       if (delivery.mayHaveReachedPage()) throw error;
       return withTarget(undeliveredActionFailure(action, error), tabId, frameId);
     }
-    return await lookAcrossFrames(action, inFrame, addressed, startedAt, frameMerge);
+    const lookedUp = await lookAcrossFrames(action, inFrame, addressed, startedAt, frameMerge);
+    if (needsMergedEnvironmentView(action, lookedUp)) {
+      const merged = await attachEnvironmentView(lookedUp.result, lookedUp.tabId ?? tabId, request, true);
+      return { ...lookedUp, result: merged };
+    }
+    return lookedUp;
   };
   // A whole-tab look the page has not moved since the last one is that look (task speed S4, `look-reuse/`).
   let taken: BrowserActionRunResult | undefined;
@@ -533,7 +548,12 @@ async function runActionInFrame(
  * is in it, and a failed look is read by the domain as a page it could not
  * read rather than as the page the click produced.
  */
-const RESENT_ACROSS_NAVIGATION: ReadonlySet<string> = new Set(["web.dom.assert", "web.dom.capture_snapshot"]);
+const RESENT_ACROSS_NAVIGATION: ReadonlySet<string> = new Set([
+  "web.dom.assert",
+  "web.dom.capture_snapshot",
+  "web-automation.read",
+  "web-automation.read_list"
+]);
 
 /**
  * Sends the action, and a read-only one (`RESENT_ACROSS_NAVIGATION`) once more
@@ -558,7 +578,7 @@ async function sendAction(
   delivery: ActionDelivery,
   progress?: ActionProgressPort
 ): Promise<BrowserActionResult> {
-  if (action.actionType === "web.dom.next_page") {
+  if (action.actionType === "web.dom.next_page" || action.actionType === "web-automation.next_page") {
     const send = () => sendNextPageAcrossDocuments(action, tabId, message, frameId, { send: delivery.send, makeReady: ensureContentScript }, progress);
     if (pace === undefined) return await send();
     const { value, tally } = await withPagePace(pace, tabId, frameId, send, progress);
@@ -649,7 +669,48 @@ function isMutatingAction(actionType: string): boolean {
     actionType !== "web.dom.assert" &&
     actionType !== "web.dom.capture_snapshot" &&
     actionType !== "web.dom.wait_for_selector" &&
-    actionType !== "web.dom.wait_for_text";
+    actionType !== "web.dom.wait_for_text" &&
+    actionType !== "web-automation.read" &&
+    actionType !== "web-automation.read_list" &&
+    actionType !== "web-automation.wait_for_text";
+}
+
+async function runEnvironmentDownloadAction(action: BrowserActionCommand, request: BrowserActionRunRequest): Promise<BrowserActionRunResult> {
+  if (!chrome.downloads) return withTarget(await runBrowserDownloadAction(action), currentAutomationTabId(), undefined);
+  let tabId = currentAutomationTabId();
+  if (action.target?.ref !== undefined) {
+    const pressed = await runBrowserActionCommand({
+      ...request,
+      action: { ...action, actionType: "web-automation.click" },
+      captureEnvironmentView: undefined
+    });
+    if (pressed.result.status !== "succeeded") {
+      return withTarget({ ...pressed.result, actionType: action.actionType }, pressed.tabId, pressed.frameId);
+    }
+    tabId = pressed.tabId ?? tabId;
+  }
+  let result = await runBrowserDownloadAction(action);
+  const resolvedTab = tabId ?? currentAutomationTabId();
+  if (result.status === "succeeded") result = await attachEnvironmentView(result, resolvedTab, request);
+  return withTarget(result, resolvedTab, undefined);
+}
+
+function needsMergedEnvironmentView(action: BrowserActionCommand, run: BrowserActionRunResult): boolean {
+  if (!isWebAutomationEnvironmentActionType(action.actionType)) return false;
+  if (action.actionType === "web-automation.read" || action.actionType === "web-automation.read_list") return false;
+  if (run.result.status !== "succeeded") return false;
+  return run.result.view === undefined || (run.frameId !== undefined && run.frameId !== TOP_FRAME_ID);
+}
+
+async function attachEnvironmentView(
+  result: BrowserActionResult,
+  tabId: number | undefined,
+  request: BrowserActionRunRequest,
+  replace = false
+): Promise<BrowserActionResult> {
+  if ((!replace && result.view !== undefined) || tabId === undefined || request.captureEnvironmentView === undefined) return result;
+  const view = await request.captureEnvironmentView(tabId);
+  return view !== undefined ? { ...result, view } : result;
 }
 
 function withTarget(result: BrowserActionResult, tabId?: number, frameId?: number): BrowserActionRunResult {

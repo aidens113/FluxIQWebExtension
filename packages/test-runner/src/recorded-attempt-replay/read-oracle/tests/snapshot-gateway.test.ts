@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { WebAutomationActionType, WebPageSnapshot, WebSnapshotPage, WebSnapshotPageEvaluation } from "@fluxiq-web-extension/domain/node";
+import type { WebAutomationActionType } from "@fluxiq-web-extension/domain/node";
+import type { WebPageSnapshot, WebSnapshotPage, WebSnapshotPageEvaluation } from "../../../offline-snapshot-page/index.js";
 import { recordedSnapshotGateway } from "../snapshot-gateway.js";
 
 const snapshot = { url: "http://127.0.0.1:4100/scenarios/everything-store/list", primary: { sha256: "0".repeat(64), mediaType: "text/html", role: "primary", source: null, bytes: new Uint8Array() }, resources: [], unavailable: 0 } satisfies WebPageSnapshot;

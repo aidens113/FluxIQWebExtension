@@ -38,17 +38,25 @@ export function dependencies(
       return judged === 1 || pressableAgain ? PRESSABLE : notPressable(againAs);
     },
     // The record the real builder writes for a gate's refusal (`results.ts`): its reason word leads `actual`.
-    rejected: (action: BrowserActionCommand, startedAt: number, code: string, expected: string, actual: string, evidence?: ActionResultEvidence): BrowserActionResult => ({
-      ...(evidence?.actionability ? { actionability: evidence.actionability } : {}),
-      commandId: action.commandId,
-      actionType: action.actionType,
-      status: "failed",
-      message: `Action rejected: ${actual}`,
-      validation: { status: "failed", expected, actual },
-      failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE, { expected, actual: `${code}: ${actual}` }),
-      startedAt,
-      finishedAt: startedAt
-    }),
+    rejected: (action: BrowserActionCommand, startedAt: number, code: string, expected: string, actual: string, evidence?: ActionResultEvidence): BrowserActionResult => {
+      const base = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE, { expected, actual: `${code}: ${actual}` });
+      const failure = evidence?.actEffect !== undefined
+        ? { ...base, effect: evidence.actEffect }
+        : evidence?.refusedBeforeDispatch
+          ? { ...base, effect: "unacted" as const }
+          : base;
+      return {
+        ...(evidence?.actionability ? { actionability: evidence.actionability } : {}),
+        commandId: action.commandId,
+        actionType: action.actionType,
+        status: "failed",
+        message: `Action rejected: ${actual}`,
+        validation: { status: "failed", expected, actual },
+        failure,
+        startedAt,
+        finishedAt: startedAt
+      };
+    },
     describeElement: () => ({}) as ReturnType<ContentActionDependencies["describeElement"]>,
     captureSnapshot: () => ({}) as ReturnType<ContentActionDependencies["captureSnapshot"]>,
     watchInPlaceEffect,

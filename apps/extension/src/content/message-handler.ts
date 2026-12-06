@@ -59,6 +59,7 @@ import { PAGE_CHANGES_MESSAGE } from "../shared/page-changes-message";
 import { captureSettings } from "./capture-settings";
 import { AUTOMATION_STUDIO_DEFAULT_RECORDING_CAPTURE_POLICY, clampAutomationStudioRecordingCaptureSettings, type AutomationStudioRecordingCapturePolicy } from "fluxiq/components/automation";
 import { setRecordingState } from "./recorder";
+import { captureEnvironmentView } from "./environment-view";
 import { actionFailure, captureSnapshotForResponse, challengeIn, executeAction, robotCheckIn } from "./action-runtime";
 import { inferListFromElement } from "./extraction";
 import { isTopFrame } from "./frame-geometry";
@@ -192,6 +193,14 @@ function routeUnfenced(message: unknown): ContentRoute | undefined {
   if (typed.type === "captureSnapshot") {
     // The frame merge of a search's look asks every frame for its hidden elements too.
     return { answer: (sendResponse) => void captureSnapshotForResponse(typed.includeHidden === true ? { includeHidden: true } : {}).then(sendResponse) };
+  }
+  if (typed.type === "captureEnvironmentView") {
+    if (!isAddressedToThisFrame(typed)) return undefined;
+    const options = {
+      ...(typeof typed.frameId === "number" ? { frameId: typed.frameId } : {}),
+      ...(typed.includeHidden === true ? { includeHidden: true } : {})
+    };
+    return { answer: (sendResponse) => sendResponse({ ok: true, view: captureEnvironmentView(options) }) };
   }
   if (typed.type === "executeAction" && typed.action) {
     if (!isAddressedToThisFrame(typed)) return undefined;

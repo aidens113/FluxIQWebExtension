@@ -71,7 +71,7 @@ test("a newer post-press measurement replaces positive without inventing an unac
     const { result, events } = await click(t, { link: false, prevent: false }, undefined, { ...CLICK }, undefined, undefined, 1_000, { seen: [], pressableAgain: false, againAs: cause });
     assert.deepEqual(result.actionability, { actionable: false, cause });
     assert.deepEqual(events.filter((event) => event === "click"), ["click"]);
-    assert.equal(result.failure?.effect, undefined);
+    assert.equal(result.failure?.effect, cause === "covered" ? "ambiguous" : undefined);
     assert.equal(result.status, cause === "covered" ? "failed" : "succeeded");
   }
 });
@@ -326,7 +326,7 @@ test("an ignored press whose control a layer then covered is refused as covered,
   assert.equal(result.status, "failed");
   assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE);
   assert.equal(result.failure?.actual, `covered: ${COVER_DETAIL}; the page ignored the press, and this layer covered the control during the wait, so the press is made once more once the layer is closed`);
-  assert.equal(result.failure?.effect, undefined, "a press was made, so the refusal never says it was not");
+  assert.equal(result.failure?.effect, "ambiguous", "a press was made, so the refusal says ambiguous and never unacted");
   assert.deepEqual(events, FIRST_PRESS, "pressed once: the press made once more waits for the layer to be closed");
 });
 
@@ -442,25 +442,21 @@ async function recoveringClick(t: TestContext, answers: PressSignal[][], gate: A
 
 const COVERED = notPressable("covered");
 
-test("a timed layer over a press the page only woke on: the layer is closed and the control pressed once more, and that press is answered", async (t) => {
+test("a timed layer over a press the page only woke on refuses covered without auto-closing or re-pressing (G24)", async (t) => {
   const { result, cleared, events, presses } = await recoveringClick(t, [[], ["request"]], [PRESSABLE, COVERED, PRESSABLE]);
-  assert.equal(result.status, "succeeded");
-  assert.equal(presses, 2, "pressed again, once");
-  assert.deepEqual(events, [...FIRST_PRESS, "layer-closed", ...FIRST_PRESS]);
-  assert.deepEqual(cleared, ["obstructed_target"], "the recovery closed the layer the refusal named before it ran the click again");
-  assert.deepEqual(result.validation, {
-    status: "passed",
-    expected: "the click lands on the target or something inside it",
-    actual: "the point 10,20 landed on the target; the page ignored the first press and a layer then covered the control, so the layer was closed and it was pressed once more"
-  });
+  assert.equal(result.status, "failed");
+  assert.equal(result.failure?.effect, "ambiguous");
+  assert.equal(presses, 1, "first press ran, no automatic layer clearing or second press");
+  assert.deepEqual(events, FIRST_PRESS);
+  assert.deepEqual(cleared, []);
 });
 
-test("the press made once more after the layer is closed is never followed by a third: ignored too, it fails as not observed", async (t) => {
-  const { result, events, presses } = await recoveringClick(t, [[], []], [PRESSABLE, COVERED, PRESSABLE, PRESSABLE]);
+test("a press followed by another cover stops after the covered refusal without pressing a second time", async (t) => {
+  const { result, cleared, events, presses } = await recoveringClick(t, [[], []], [PRESSABLE, COVERED, PRESSABLE, PRESSABLE]);
   assert.equal(result.status, "failed");
-  assert.equal(presses, 2);
-  assert.deepEqual(events, [...FIRST_PRESS, "layer-closed", ...FIRST_PRESS]);
-  assert.match(result.validation.status === "failed" ? result.validation.actual : "", /so the layer was closed and it was pressed once more, and it ignored that press too: no request/u);
+  assert.equal(presses, 1);
+  assert.deepEqual(events, FIRST_PRESS);
+  assert.deepEqual(cleared, []);
 });
 
 test("a press that began a request is pressed once, and no layer that then covers its control is closed for it", async (t) => {
@@ -472,9 +468,10 @@ test("a press that began a request is pressed once, and no layer that then cover
   assert.equal(looks, 1, "an answered press is never looked at again for a cover");
 });
 
-test("a second cover after the press made once more reads as answered: a layer the press opens itself is left open", async (t) => {
+test("a covered second look refuses immediately as covered without clearing layers", async (t) => {
   const { result, cleared, presses } = await recoveringClick(t, [[], []], [PRESSABLE, COVERED, PRESSABLE, COVERED]);
-  assert.equal(result.status, "succeeded");
-  assert.equal(presses, 2);
-  assert.deepEqual(cleared, ["obstructed_target"]);
+  assert.equal(result.status, "failed");
+  assert.equal(result.failure?.effect, "ambiguous");
+  assert.equal(presses, 1);
+  assert.deepEqual(cleared, []);
 });

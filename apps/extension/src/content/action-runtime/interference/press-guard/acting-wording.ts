@@ -16,7 +16,7 @@ import { hasConsequentialWord } from "../consequential-word";
  * "accepting" is not "accept": "Continue without accepting" declines, and it is
  * an admitted way out before this list is read.
  */
-const ACTING_WORD = /\b(?:try again|retry|retries|resend|confirm|confirms|submit|submits|send|sends|accept|accepts|accepted|agree|agrees|yes|sign up|signup|sign in|log in|login|register|join|continue|proceed|enable|turn on|install|claim|redeem|reload|refresh)\b/iu;
+const ACTING_WORD = /\b(?:try again|retry|retries|resend|confirm|confirms|submit|submits|send|sends|accept|accepts|accepted|agree|agrees|allow|consent|subscribe|opt[- ]?in|yes|sign up|signup|sign in|log in|login|register|join|continue|proceed|enable|turn on|install|claim|redeem|reload|refresh)\b/iu;
 
 /** Whether wording that is not an admitted way out says its press acts: the acting list, or the consequential one. */
 export function isActingWording(text: string): boolean {

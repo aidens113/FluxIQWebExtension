@@ -420,7 +420,8 @@ async function pressInPlace(
   const settled = first.settledUnchanged || first.noticeOnly;
   // A robot check that came and went was an answer; so is any sign the watch saw, unless the settled look found it came to nothing.
   if (!settled && (first.sighting || !first.answer || first.answer.seen.length > 0)) {
-    return deps.success(action, startedAt, "Element clicked.", hitTestValidation(report.detail, first.accepted, first.sighting, again), evidence());
+    const checkEvidence = first.sighting ? { ...evidence(), checkWait: { waitedMs: first.sighting.waitedMs } } : evidence();
+    return deps.success(action, startedAt, "Element clicked.", hitTestValidation(report.detail, first.accepted, first.sighting, again), checkEvidence);
   }
   if (!pressAgain(settled ? [] : first.answer?.seen ?? [], extra)) {
     // The press made once more, after the layer was closed, was ignored too.
@@ -428,21 +429,22 @@ async function pressInPlace(
     if (expectsAnswer(element) && measure().actionable) {
       return deps.success(action, startedAt, "Element clicked.", ignoredTwiceValidation(report.detail, first.accepted, IGNORED_AFTER_COVER), evidence());
     }
-    return deps.success(action, startedAt, "Element clicked.", hitTestValidation(report.detail, first.accepted, first.sighting, again), evidence());
+    const checkEvidence = first.sighting ? { ...evidence(), checkWait: { waitedMs: first.sighting.waitedMs } } : evidence();
+    return deps.success(action, startedAt, "Element clicked.", hitTestValidation(report.detail, first.accepted, first.sighting, again), checkEvidence);
   }
   // The page did nothing at all. The control is pressed once more at the same
   // point, but only while it can still be pressed. One now disabled or gone
   // was answered after all, by whatever removed it. One now covered was not:
-  // a layer that came during the wait is the page's own motion, so the cover
-  // is refused, naming the layer, and the in-page recovery closes it and runs
-  // the click again, whose press is the press made once more.
+  // the press was made and something covered it during the wait, so refuse
+  // with ambiguous effect rather than auto-dismissing layers or pretending unacted.
   const now = measure();
   if (!now.actionable) {
     if (now.code === "covered") {
       noteExtraPress(action);
-      return deps.rejected(action, startedAt, now.code, "the page answers the press", `${now.detail}; ${COVERED_AFTER_IGNORED}`, { ...evidence(), blockedAt: now.point, target: element });
+      return deps.rejected(action, startedAt, now.code, "the page answers the press", `${now.detail}; ${COVERED_AFTER_IGNORED}`, { ...evidence(), blockedAt: now.point, target: element, actEffect: "ambiguous" });
     }
-    return deps.success(action, startedAt, "Element clicked.", hitTestValidation(report.detail, first.accepted, first.sighting), evidence());
+    const checkEvidence = first.sighting ? { ...evidence(), checkWait: { waitedMs: first.sighting.waitedMs } } : evidence();
+    return deps.success(action, startedAt, "Element clicked.", hitTestValidation(report.detail, first.accepted, first.sighting), checkEvidence);
   }
   // The command's one extra press, counted before it is made, so no later attempt of this command makes another.
   noteExtraPress(action);
@@ -453,11 +455,12 @@ async function pressInPlace(
   const second = await reportedWait(deps.progress, "retrying", "ignored_press", () => press(target, aimAgain ? aimAgain(target, now) : report.point, action, deps, startedAt, settled));
   if (second.refused) return refusal(action, deps, startedAt, second.refused, evidence());
   if (second.sighting && second.sighting.outcome !== "cleared") return deps.needsPerson(action, startedAt, second.sighting, evidence());
-  if (settled) return afterSettled(second, first.noticeOnly, element, report, action, deps, startedAt, evidence, measure);
+  const secondCheckEvidence = second.sighting ? { ...evidence(), checkWait: { waitedMs: second.sighting.waitedMs } } : evidence();
+  if (settled) return afterSettled(second, first.noticeOnly, element, report, action, deps, startedAt, () => secondCheckEvidence, measure);
   if (!second.sighting && second.answer && second.answer.seen.length === 0 && expectsAnswer(element)) {
-    return deps.success(action, startedAt, "Element clicked.", ignoredTwiceValidation(report.detail, second.accepted), evidence());
+    return deps.success(action, startedAt, "Element clicked.", ignoredTwiceValidation(report.detail, second.accepted), secondCheckEvidence);
   }
-  return deps.success(action, startedAt, "Element clicked.", hitTestValidation(report.detail, second.accepted, second.sighting, PRESSED_ONCE_MORE), evidence());
+  return deps.success(action, startedAt, "Element clicked.", hitTestValidation(report.detail, second.accepted, second.sighting, PRESSED_ONCE_MORE), secondCheckEvidence);
 }
 
 /**

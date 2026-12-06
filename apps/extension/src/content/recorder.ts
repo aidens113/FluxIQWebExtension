@@ -10,6 +10,7 @@
 // pending when an executable kind is sent goes out first, so a DOM change made
 // before an action is never recorded after it.
 
+import type { EnvironmentNode } from "@fluxiq/contracts/environment-nodes";
 import { CONTENT_EVENT, CONTENT_READY } from "./messages";
 import { isActiveContentInstance } from "./instance";
 import { ownDocument } from "./own-document";
@@ -17,9 +18,29 @@ import { captureSettings } from "./capture-settings";
 import { compactObject } from "./compact-object";
 import { captureSnapshot } from "./dom-snapshot";
 import { describeElement, readElementValue } from "./describe-element";
+import { describeElementAsEnvironmentNode } from "./environment-view";
 import { isExtensionUiNode } from "./picker-host";
 import { shouldAttachStateSnapshot } from "./snapshots";
 import type { RecordingEventKind, RecordingEventPayload } from "./types";
+
+type RecorderEventDetails = Partial<RecordingEventPayload> & {
+  environmentNode?: EnvironmentNode | undefined;
+};
+
+/** Describes `element` as an `EnvironmentNode` when full DOM node inspection methods exist on it. */
+export function describeElementAsNodeIfSupported(element?: Element | null): EnvironmentNode | undefined {
+  if (!element) return undefined;
+  const doc = (element as { ownerDocument?: { querySelectorAll?: unknown; body?: unknown } }).ownerDocument;
+  if (
+    typeof (element as { getAttributeNames?: unknown }).getAttributeNames !== "function"
+    || typeof (element as { children?: unknown }).children !== "object"
+    || typeof doc?.querySelectorAll !== "function"
+    || doc.body == null
+  ) {
+    return undefined;
+  }
+  return describeElementAsEnvironmentNode(element);
+}
 
 /**
  * The kinds a recorded event can become an executable action from.
@@ -67,7 +88,7 @@ export function sendReady(): void {
 // Recording starts only by a command, which this document answered only once
 // it was known to be ordinary; a document last decided to be anything else
 // sends nothing, and builds nothing to send.
-export function emit(kind: RecordingEventKind, details: Partial<RecordingEventPayload>): void {
+export function emit(kind: RecordingEventKind, details: RecorderEventDetails): void {
   if (!isActiveContentInstance()) return;
   const decided = ownDocument.last();
   if (decided !== undefined && decided !== "ordinary") return;
@@ -127,6 +148,7 @@ export function flushPendingInput(): void {
   if (!pending) return;
   emit("dom.input", compactObject({
     element: describeElement(pending.element),
+    environmentNode: describeElementAsNodeIfSupported(pending.element),
     inputValue: pending.inputValue
   }));
 }
@@ -135,6 +157,7 @@ export function flushPendingInput(): void {
 export function emitInputEvent(element: Element | null): void {
   emit("dom.input", compactObject({
     element: element ? describeElement(element) : undefined,
+    environmentNode: element ? describeElementAsNodeIfSupported(element) : undefined,
     inputValue: captureSettings.inputValues ? readElementValue(element) : undefined
   }));
 }
@@ -184,15 +207,16 @@ function countOutsideExtensionUi(nodes: ArrayLike<Node> & Iterable<Node>): numbe
   return count;
 }
 
-function basePayload(kind: RecordingEventKind, details: Partial<RecordingEventPayload>): RecordingEventPayload {
-  const payload: RecordingEventPayload = {
+function basePayload(kind: RecordingEventKind, details: RecorderEventDetails): RecordingEventPayload {
+  const payload = {
     kind,
     sequence: ++sequence,
     url: location.href,
     title: document.title,
     eventTimestampMs: Date.now()
-  };
+  } as RecordingEventPayload & { environmentNode?: EnvironmentNode };
   if (details.element) payload.element = details.element;
+  if (details.environmentNode) payload.environmentNode = details.environmentNode;
   if (captureSettings.snapshots) {
     const snapshot = details.snapshot ?? (shouldAttachStateSnapshot(kind) ? captureSnapshot() : undefined);
     if (snapshot) payload.snapshot = snapshot;

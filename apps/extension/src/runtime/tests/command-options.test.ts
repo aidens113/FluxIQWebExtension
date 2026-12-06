@@ -104,3 +104,10 @@ test("a download request takes its file name and timeout from wherever they arri
   // Waiting for any download to finish is a legitimate request.
   assert.deepEqual(downloadRequestForAction(command()), {});
 });
+
+test("environment action commands lift frameId from target.ref, new_tab, and switch url path/pattern", () => {
+  assert.equal(frameIdForAction({ commandId: "c1", actionType: "web-automation.click", target: { ref: "4:node-9" } }), 4);
+  assert.equal(opensNewTab({ commandId: "c2", actionType: "web-automation.navigate", url: "https://shop.example", options: { new_tab: true } }), true);
+  assert.deepEqual(tabRequestForAction({ commandId: "c3", actionType: "web-automation.tab", options: { operation: "switch", url: "/orders" } }), { operation: "switch", urlPath: "/orders" });
+  assert.deepEqual(tabRequestForAction({ commandId: "c4", actionType: "web-automation.tab", options: { operation: "switch", url: "https://shop.example/orders" } }), { operation: "switch", urlPattern: "https://shop.example/orders" });
+});

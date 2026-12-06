@@ -214,3 +214,15 @@ test("a data.extract carries the definition it was given", async (t) => {
     assert.deepEqual(sent[0]?.payload.extraction, extraction);
   });
 });
+
+test("recorded element events emit environmentNode when describable", async (t) => {
+  await whileRecording(t, ({ describeElementAsNodeIfSupported, emit }) => {
+    const node = describeElementAsNodeIfSupported(undefined);
+    assert.equal(node, undefined);
+    const sampleNode = { ref: "0:btn-1", attributes: { kind: "button", text: "Save" } };
+    emit("dom.click", {
+      environmentNode: sampleNode
+    });
+    assert.deepEqual(sent[0]?.payload.environmentNode, sampleNode);
+  });
+});

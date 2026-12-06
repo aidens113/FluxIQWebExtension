@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { EnvironmentActionCall, EnvironmentView } from "@fluxiq/contracts/environment-nodes";
+import { webEnvironment } from "../index";
+
+function makeCall(action: string, params: EnvironmentActionCall["params"], nodes: EnvironmentActionCall["nodes"] = {}): EnvironmentActionCall {
+  return { action, params, nodes };
+}
+
+test("check allows opening http(s) navigation when view.context.url is absent or blank, while still blocking bad schemes", () => {
+  const check = webEnvironment.check!;
+  const noContextView: EnvironmentView = { settled: true, nodes: [] };
+  const blankView: EnvironmentView = { settled: true, context: { url: "about:blank" }, nodes: [] };
+  const newTabView: EnvironmentView = { settled: true, context: { url: "chrome://newtab" }, nodes: [] };
+
+  assert.equal(check(makeCall("navigate", { url: "https://example.test/start" }), noContextView), true);
+  assert.equal(check(makeCall("navigate", { url: "http://example.test/start" }), blankView), true);
+  assert.equal(check(makeCall("navigate", { url: "https://example.test/start" }), newTabView), true);
+
+  assert.notEqual(check(makeCall("navigate", { url: "javascript:alert(1)" }), noContextView), true);
+  assert.notEqual(check(makeCall("navigate", { url: "/relative/only" }), noContextView), true);
+  assert.notEqual(check(makeCall("navigate", { url: "   " }), noContextView), true);
+});
+
+test("check enforces navigate targets against view.context.url and shown link/href nodes", () => {
+  const check = webEnvironment.check!;
+  const view: EnvironmentView = {
+    settled: true,
+    context: { url: "https://example.test/base/?a=1&b=2#intro" },
+    nodes: [
+      { ref: "n1", attributes: { kind: "link", link: "/section/one?x=10" } },
+      { ref: "n2", attributes: { kind: "link", href: "https://example.test/exact?token=hidden-full", link: "/exact [parameters left out]" } },
+      { ref: "n3", attributes: { kind: "link", link: "/truncated [parameters left out]" } },
+      { ref: "n4", attributes: { kind: "link", link: "#/panel/two" } },
+      { ref: "n5", secret: ["href", "link"], attributes: { kind: "link", href: "https://example.test/secret-route" } },
+      { ref: "n6", attributes: { kind: "link", link: "/base/#/panel/four" } },
+      { ref: "n7", hidden: true, attributes: { kind: "link", href: "https://example.test/hidden-route" } }
+    ]
+  };
+
+  assert.equal(check(makeCall("navigate", { url: "https://example.test/base?b=2&a=1" }), view), true);
+  assert.equal(check(makeCall("navigate", { url: "https://example.test/section/one?x=10#top" }), view), true);
+  assert.equal(check(makeCall("navigate", { url: "https://example.test/exact?token=hidden-full" }), view), true);
+  assert.equal(check(makeCall("navigate", { url: "https://example.test/truncated" }), view), true);
+  assert.equal(check(makeCall("navigate", { url: "https://example.test/base/?a=1&b=2#/panel/two" }), view), true);
+  assert.equal(check(makeCall("navigate", { url: "https://example.test/base/#/panel/four" }), view), true);
+
+  const unshown = check(makeCall("navigate", { url: "https://example.test/other" }), view);
+  assert.equal(typeof unshown, "string");
+  assert.ok(!unshown.toString().includes("hidden-full"), "refusal must not leak unshown href details");
+
+  assert.notEqual(check(makeCall("navigate", { url: "https://example.test/section/one?x=99" }), view), true);
+  assert.notEqual(check(makeCall("navigate", { url: "https://example.test/truncated?added=1" }), view), true);
+  assert.notEqual(check(makeCall("navigate", { url: "https://example.test/base/#/panel/three" }), view), true);
+  assert.notEqual(check(makeCall("navigate", { url: "https://example.test/secret-route" }), view), true);
+  assert.notEqual(check(makeCall("navigate", { url: "https://example.test/hidden-route" }), view), true);
+});
+
+test("check enforces select against target.options and refuses missing or unlisted options", () => {
+  const check = webEnvironment.check!;
+  const view: EnvironmentView = {
+    settled: true,
+    context: { url: "https://example.test/form" },
+    nodes: [
+      { ref: "n1", attributes: { kind: "select", options: ["Alpha", "Beta"] } },
+      { ref: "n2", attributes: { kind: "select" } },
+      { ref: "n3", attributes: { kind: "select", options: [] } }
+    ]
+  };
+
+  assert.equal(check(makeCall("select", { target: "n1", option: "Beta" }, { target: { options: ["Alpha", "Beta"] } }), view), true);
+
+  const unlisted = check(makeCall("select", { target: "n1", option: "Gamma" }, { target: { options: ["Alpha", "Beta"] } }), view);
+  assert.equal(typeof unlisted, "string");
+
+  assert.equal(typeof check(makeCall("select", { target: "n2", option: "Alpha" }, { target: {} }), view), "string");
+  assert.equal(typeof check(makeCall("select", { target: "n3", option: "Alpha" }, { target: { options: [] } }), view), "string");
+  assert.equal(typeof check(makeCall("select", { target: "n_missing", option: "Alpha" }), view), "string");
+  assert.equal(typeof check(makeCall("select", { target: "n1", option: 123 as unknown as string }, { target: { options: ["Alpha", "Beta"] } }), view), "string");
+});
+
+test("scope.atStart matches origin, normalized pathname, and query params only", () => {
+  const atStart = webEnvironment.scope!.atStart!;
+
+  assert.equal(
+    atStart({ settled: true, context: { url: "https://EXAMPLE.TEST/list/?b=2&a=1#frag" }, nodes: [] }, "https://example.test/list?a=1&b=2"),
+    true
+  );
+  assert.equal(
+    atStart({ settled: true, context: { url: "https://example.test/" }, nodes: [] }, "https://example.test"),
+    true
+  );
+
+  assert.equal(
+    atStart({ settled: true, context: { url: "http://example.test/list?a=1&b=2" }, nodes: [] }, "https://example.test/list?a=1&b=2"),
+    false
+  );
+  assert.equal(
+    atStart({ settled: true, context: { url: "https://example.test/list/sub" }, nodes: [] }, "https://example.test/list"),
+    false
+  );
+  assert.equal(
+    atStart({ settled: true, context: { url: "https://example.test/list?a=1" }, nodes: [] }, "https://example.test/list?a=1&b=2"),
+    false
+  );
+  assert.equal(atStart({ settled: true, context: { url: "about:blank" }, nodes: [] }, "https://example.test/list"), false);
+  assert.equal(atStart({ settled: true, nodes: [] }, "https://example.test/list"), false);
+});

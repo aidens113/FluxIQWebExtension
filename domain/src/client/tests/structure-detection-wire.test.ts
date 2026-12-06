@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { WebAutomationActionCommand, WebAutomationActionResult } from "../../actions/types";
 import { WEB_AUTOMATION_ACTION_TYPES } from "../../actions/types";
-import { WEB_AUTOMATION_STRUCTURE_DETECTION_CAPABILITY_ID, webAutomationClientCapabilities } from "..";
+import { WEB_AUTOMATION_ENVIRONMENT_ACTIONS_CAPABILITY_ID, WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES, webAutomationClientCapabilities } from "..";
 import { webAutomationReadActionParameters } from "../gateway-action-parameters";
 import { webAutomationActionFromGatewayCommand, webAutomationActionResultPayload } from "../gateway-mapping";
 
@@ -57,13 +57,10 @@ test("the page's detection reaches the gateway payload copied, and a malformed o
   assert.equal("structure" in webAutomationActionResultPayload(base), false);
 });
 
-test("the client declares detection as a snapshot capability that makes nothing new executable", () => {
-  const declared = webAutomationClientCapabilities.filter((capability) => capability.id === WEB_AUTOMATION_STRUCTURE_DETECTION_CAPABILITY_ID);
+test("the client declares the web environment action capability", () => {
+  const declared = webAutomationClientCapabilities.filter((capability) => capability.id === WEB_AUTOMATION_ENVIRONMENT_ACTIONS_CAPABILITY_ID);
   assert.equal(declared.length, 1);
-  assert.equal(declared[0]!.kind, "snapshot");
-  assert.equal(declared[0]!.actionTypes, undefined);
-  assert.deepEqual(declared[0]!.metadata, { domainId: "web-automation", actionType: "web.dom.capture_snapshot", parameter: "detectStructure" });
+  assert.equal(declared[0]!.kind, "action");
   const executable = webAutomationClientCapabilities.flatMap((capability) => capability.actionTypes ?? []);
-  assert.deepEqual([...new Set(executable)].sort(), [...WEB_AUTOMATION_ACTION_TYPES].sort());
-  assert.equal(WEB_AUTOMATION_ACTION_TYPES.length, 21);
+  assert.deepEqual([...new Set(executable)].sort(), [...WEB_AUTOMATION_ENVIRONMENT_ACTION_TYPES].sort());
 });

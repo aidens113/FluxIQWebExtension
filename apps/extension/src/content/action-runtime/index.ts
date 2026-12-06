@@ -14,7 +14,7 @@ export { waitUntil } from "./waits";
 export { opensElsewhere, watchActionNavigation } from "./navigation-watch";
 export { extraPressesMade, noteExtraPress, pressAgain, watchPressAnswered } from "./ignored-press";
 export { recordedShadowHosts } from "./recorded-shadow-hosts";
-export { resolveTarget, TargetResolutionError } from "./resolve-target";
+export { actionRefOf, resolveTarget, resolveTargetByRef, TargetResolutionError } from "./resolve-target";
 // The assertion's own page reads, shared with the fact check (`../facts/`).
 export {
   firstMatch as firstMatchInScope,

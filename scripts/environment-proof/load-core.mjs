@@ -20,6 +20,14 @@ export { automationStudioLlmProviderWithModelProjection, packAutomationStudioLlm
 export { EnvironmentRunViews, environmentEvidenceRuntime, environmentSystemInstructions } from "core/framework/environments/evidence";
 export { environmentNames } from "core/framework/environments/names";
 export { EnvironmentViewStore } from "core/framework/environments/views";
+export {
+  buildEnvironmentViewFromSnapshot,
+  captureEnvironmentView,
+  describeElementAsEnvironmentNode,
+  mergeFrameEnvironmentViews,
+  parseEnvironmentRef,
+  resolveEnvironmentRef
+} from "./apps/extension/src/content/environment-view";
 `;
 
 /**
@@ -37,6 +45,8 @@ export async function loadCore(from) {
     setup(on) {
       on.onResolve({ filter: /^core\// }, (args) => ({ path: file("fluxiq", args.path.slice("core/".length), "index") }));
       on.onResolve({ filter: /^@fluxiq\/contracts\// }, (args) => ({ path: file("contracts", args.path.slice("@fluxiq/contracts/".length)) }));
+      on.onResolve({ filter: /^@fluxiq-web-extension\/domain$/ }, () => ({ path: path.join(repository, "domain", "src", "index.ts") }));
+      on.onResolve({ filter: /^@fluxiq-web-extension\/domain\/client$/ }, () => ({ path: path.join(repository, "domain", "src", "client", "index.ts") }));
       // Nothing here opens a store, and its native module cannot be bundled.
       on.onResolve({ filter: /^sqlite3$/ }, () => ({ path: "sqlite3", namespace: "unused" }));
       on.onLoad({ filter: /.*/, namespace: "unused" }, () => ({ contents: "export default {};" }));

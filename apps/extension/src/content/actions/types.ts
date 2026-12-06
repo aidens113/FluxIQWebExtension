@@ -29,20 +29,22 @@ import type {
   WaitConditionOutcome,
   WaitConditionRequest
 } from "../action-runtime";
-import type { WebAutomationFailureCode } from "@fluxiq-web-extension/domain/client";
+import type { EnvironmentView } from "@fluxiq/contracts/environment-nodes";
+import type { WebAutomationFailureCode, WebAutomationTextSighting } from "@fluxiq-web-extension/domain/client";
 import type { ListExtractionOptions, ListExtractionOutcome } from "../extraction";
 import type { PageMove } from "../extraction/page-advance";
 import type { WebReadCapture } from "../extraction/read-capture";
 import type { WebHierarchySourceWatch } from "../extraction/hierarchy";
 import type { SnapshotCaptureOptions } from "../../shared/snapshot-capture-options";
 import type { ActionProgressPort } from "../../shared/action-progress";
+import type { JsonObject } from "../types";
+
 import type {
   BrowserActionCommand,
   BrowserActionResult,
   BrowserActionValidation,
   DomElementDescriptor,
   DomSnapshot,
-  JsonObject,
   WebAutomationAssertRequest,
   WebAutomationDialogRequest,
   WebAutomationExtractListRequest,
@@ -50,24 +52,17 @@ import type {
   WebAutomationStructureDetectionRequest,
   WebAutomationUploadFile
 } from "../types";
-import type { WebAutomationTextSighting } from "@fluxiq-web-extension/domain/client";
 
 export type ContentActionDependencies = {
   /** Missing outside an authorized live command: every data read fails explicitly. */
   readCapture?: WebReadCapture | undefined;
   /** The page as it is now; `includeHidden` also lists what is not rendered, flagged `hidden`. */
   captureSnapshot(options?: SnapshotCaptureOptions): DomSnapshot;
-  /**
-   * The element an action acts on, with the measurement that chose it.
-   *
-   * Both halves are the verb's to pass on: the element to act on, and the
-   * resolution to put in the evidence it hands a result builder, which is how a
-   * successful resolution's strategy, candidate count and scores reach a Flow
-   * (D1). This returned a bare `Element` until 2026-09-12, and that signature
-   * -- not a decision anyone wrote down -- is why every success reported nothing
-   * about how sure the resolver was.
-   */
+  /** Captures the live `EnvironmentView` for view-returning actions. */
+  captureView?: (options?: { includeHidden?: boolean | undefined; settled?: boolean | undefined }) => EnvironmentView;
   resolveTarget(action: BrowserActionCommand): ResolvedTarget;
+  /** Resolves an explicit node `ref` (e.g. `list` or `control` on `read_list` / `next_page`). */
+  resolveRef?: (ref: string | undefined, expectedFrameId?: number, expectedDescription?: string) => ResolvedTarget;
   describeElement(element: Element): DomElementDescriptor;
   /** Reads a value off the target, or refuses to when the target is a sensitive control (D2). */
   extractElement(element: Element, options?: JsonObject, source?: WebHierarchySourceWatch): ExtractedElementValue;

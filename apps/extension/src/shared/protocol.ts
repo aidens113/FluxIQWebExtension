@@ -14,11 +14,19 @@ import {
   type ClientGatewayStateUpdate
 } from "@fluxiq/client-gateway-websocket";
 import {
+  CLIENT_GATEWAY_DATASET_CAPTURE_CAPABILITY,
+  type ClientGatewayDatasetCaptureGrant,
+  type ClientGatewayReportedActionResult
+} from "@fluxiq/contracts/client-gateway";
+import type { EnvironmentDataResult, EnvironmentNode, EnvironmentView } from "@fluxiq/contracts/environment-nodes";
+import {
   webAutomationClientCapabilities,
   type WebAutomationActionCommand,
   type WebAutomationActionResult,
+  type WebAutomationActionStatus,
   type WebAutomationActionType,
   type WebAutomationActionVisualTarget,
+  type WebAutomationEnvironmentActionType,
   type WebAutomationFactCheckCommand,
   type WebAutomationRecordedExtraction,
   type WebAutomationRecordedTab
@@ -41,6 +49,7 @@ export {
   CLIENT_GATEWAY_PROTOCOL_VERSION,
   type ClientGatewayActionCommand,
   type ClientGatewayActionResult,
+  type ClientGatewayReportedActionResult,
   type ClientGatewayCapability,
   type ClientGatewayClientHello,
   type ClientGatewayClientMessage,
@@ -48,7 +57,10 @@ export {
   type ClientGatewayRecordingEvent,
   type ClientGatewayServerMessage,
   type ClientGatewaySnapshot,
-  type ClientGatewayStateUpdate
+  type ClientGatewayStateUpdate,
+  type EnvironmentDataResult,
+  type EnvironmentNode,
+  type EnvironmentView
 };
 
 export type JsonPrimitive = string | number | boolean | null;
@@ -143,7 +155,7 @@ export type RecordingBlockState = {
 export type RuntimeCommandStatus = {
   state: "idle" | "running" | "succeeded" | "failed";
   commandId?: string | undefined;
-  actionType?: BrowserActionType | undefined;
+  actionType?: BrowserActionType | WebAutomationEnvironmentActionType | undefined;
   label?: string | undefined;
   target?: string | undefined;
   /**
@@ -534,7 +546,7 @@ export type ProblemReport = {
   runtime: {
     state: RuntimeCommandStatus["state"];
     commandId?: string | undefined;
-    actionType?: BrowserActionType | undefined;
+    actionType?: BrowserActionType | WebAutomationEnvironmentActionType | undefined;
     startedAt?: number | undefined;
     finishedAt?: number | undefined;
     error?: string | undefined;
@@ -682,6 +694,7 @@ export type RecordingEventPayload = {
   title: string;
   eventTimestampMs: number;
   element?: DomElementDescriptor | undefined;
+  environmentNode?: EnvironmentNode | undefined;
   visualTarget?: ActionVisualTarget | undefined;
   snapshot?: DomSnapshot | undefined;
   inputValue?: string | undefined;
@@ -702,46 +715,30 @@ export type RecordingEventPayload = {
 };
 
 export type BrowserActionType = WebAutomationActionType;
+export type BrowserActionStatus = WebAutomationActionStatus | "person_needed";
 
-/**
- * The action command and its result are the domain's own types, not copies.
- * Before Phase 1.2 the same result was declared three times -- here, in
- * `content/types.ts`, and in `domain/src/actions/types.ts` -- and the three
- * could drift. The result is generic over the element descriptor and the
- * snapshot so the extension keeps its richer shapes while every other field,
- * including `status`, `validation`, `resolution`, and `failure`, is declared
- * once in the domain.
- */
-export type BrowserActionCommand = WebAutomationActionCommand;
-
-/**
- * What the content script saw of its own document's navigation while an action
- * ran (task speed S10, `content/action-runtime/navigation-watch.ts`): `began`
- * when the page's Navigation API reported a navigation leaving the document,
- * or the document began to unload. The worker reads it to know a press needs
- * no wait for a navigation to start (`runtime/click-landing.ts`); it is never
- * sent on to Core, whose payload names its fields one by one.
- */
-export type ActionNavigationSeen = {
-  began: boolean;
-  /** The page called `window.open` while the action ran (`page-world/window-opens.ts`): a tab of its own may be opening. */
-  opened?: boolean | undefined;
+/** Action command carrying either a legacy web action or a `"web-automation.<action>"` environment command. */
+export type BrowserActionCommand = Omit<WebAutomationActionCommand, "actionType"> & {
+  actionType: BrowserActionType | WebAutomationEnvironmentActionType;
+  target?: { ref?: string | undefined } | undefined;
+  parameters?: JsonObject | undefined;
 };
 
-export type BrowserActionResult = WebAutomationActionResult<DomElementDescriptor, DomSnapshot> & {
-  /** Absent where the page offers no Navigation API to watch, or the control opens its page in another browsing context. */
+/** Content-script navigation observation for click landing (`runtime/click-landing.ts`); never sent to Core. */
+export type ActionNavigationSeen = { began: boolean; opened?: boolean | undefined };
+
+export type BrowserActionResult = Omit<WebAutomationActionResult<DomElementDescriptor, DomSnapshot>, "actionType" | "status" | "datasetCaptures"> & {
+  actionType: BrowserActionType | WebAutomationEnvironmentActionType;
+  status: BrowserActionStatus;
+  view?: EnvironmentView | undefined;
+  data?: EnvironmentDataResult | JsonValue | undefined;
+  datasetCaptures?: readonly JsonObject[] | undefined;
+  personNeeded?: true | undefined;
   navigation?: ActionNavigationSeen | undefined;
-  /**
-   * When the action first acted on the page -- the press, the key, the value
-   * set -- by the content script's clock; absent for an action that only read
-   * (`content/action-runtime/acted-at/`). Sent on to Core as the step's press
-   * moment (`domain/src/client/gateway-mapping.ts`), task speed S10.
-   */
   actedAt?: number | undefined;
 };
 
 export type {
-  WebAutomationActionStatus as BrowserActionStatus,
   WebAutomationActionValidation as BrowserActionValidation,
   WebAutomationValidationSkipReason as BrowserActionValidationSkipReason,
   WebAutomationTargetResolution as BrowserActionTargetResolution,
@@ -792,4 +789,3 @@ export type ServerCommandPayload =
   | { command: "ping"; nonce?: string | undefined };
 
 export const browserExtensionCapabilities: ClientGatewayCapability[] = [...webAutomationClientCapabilities, { id: CLIENT_GATEWAY_DATASET_CAPTURE_CAPABILITY, kind: "runtime" }];
-import { CLIENT_GATEWAY_DATASET_CAPTURE_CAPABILITY, type ClientGatewayDatasetCaptureGrant } from "@fluxiq/contracts/client-gateway";

@@ -29,6 +29,7 @@
 // already carries for the same controls. A form field is not listed, so no
 // value can be read, and a sensitive control is skipped outright.
 
+import { describeElementAsEnvironmentNode } from "../../environment-view";
 import { isSensitiveFormControl } from "../../element-traits";
 import { isDrawnControl } from "../../evidence";
 import { accessibleNameFor } from "../../identity";
@@ -89,7 +90,9 @@ export function coveringLayerOf(target: Element, point: Point): Element | undefi
 function describeLayer(layer: Element): string {
   const { heading, reads } = readLayer(layer);
   const words = layerControlWords(reads);
-  const what = `${layerName(layer)}${heading ? ` headed "${heading}"` : ""}`;
+  const layerRef = nodeRefIfDescribable(layer);
+  const refNote = layerRef ? ` (ref ${layerRef})` : "";
+  const what = `${layerName(layer)}${refNote}${heading ? ` headed "${heading}"` : ""}`;
   const links = words.links.length
     ? `; the links inside it, ${words.links.join(", ")}${words.moreLinks ? `, and ${words.moreLinks} more` : ""}, are its content and not its controls`
     : "";
@@ -118,9 +121,22 @@ function readLayer(layer: Element): { heading: string | undefined; reads: LayerC
       : bounded(accessibleNameFor(element) ?? element.textContent);
     const link = element.matches('a[href], [role="link"]');
     const box = element.getBoundingClientRect();
-    reads.push({ name, iconOnly, inHeader: box.top + box.height / 2 <= headerBottom, link });
+    reads.push({ name, iconOnly, inHeader: box.top + box.height / 2 <= headerBottom, link, ref: nodeRefIfDescribable(element) });
   }
   return { heading, reads };
+}
+
+function nodeRefIfDescribable(element: Element): string | undefined {
+  const doc = (element as { ownerDocument?: { querySelectorAll?: unknown; body?: unknown } }).ownerDocument;
+  if (
+    typeof (element as { getAttributeNames?: unknown }).getAttributeNames !== "function"
+    || typeof (element as { children?: unknown }).children !== "object"
+    || typeof doc?.querySelectorAll !== "function"
+    || doc.body == null
+  ) {
+    return undefined;
+  }
+  return describeElementAsEnvironmentNode(element).ref;
 }
 
 /**

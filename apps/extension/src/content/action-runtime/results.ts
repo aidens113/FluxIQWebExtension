@@ -43,11 +43,15 @@ import {
   WEB_AUTOMATION_FAILURE_CODES,
   classifyWebAutomationFailure,
   isWebAutomationFailureCode,
+  webAutomationClearedCheckWaitValue,
   webAutomationFailureRecord,
   webActionabilityProperty,
+  type WebAutomationActionType,
+  type WebAutomationClearedCheckWait,
   type WebAutomationFailureCode,
   type WebAutomationTextSighting
 } from "@fluxiq-web-extension/domain/client";
+import type { EnvironmentView } from "@fluxiq/contracts/environment-nodes";
 import { captureSettings } from "../capture-settings";
 import { captureSnapshot } from "../dom-snapshot";
 import type {
@@ -92,6 +96,9 @@ export type ActionResultEvidence = {
   actionability?: BrowserActionResult["actionability"];
   element?: DomElementDescriptor | undefined;
   snapshot?: DomSnapshot | undefined;
+  view?: EnvironmentView | undefined;
+  data?: JsonValue | undefined;
+  checkWait?: WebAutomationClearedCheckWait | undefined;
   extracted?: JsonValue | undefined;
   datasetCaptures?: BrowserActionResult["datasetCaptures"];
   recordsCapture?: BrowserActionResult["recordsCapture"];
@@ -125,6 +132,11 @@ export type ActionResultEvidence = {
    * `setCheckedState`, or `upload.ts` after `setInputFiles`, leaves it out.
    */
   refusedBeforeDispatch?: true | undefined;
+  /**
+   * Explicit effect override when a caller knows an act may have landed
+   * (`"ambiguous"`) or demonstrably did not (`"unacted"`).
+   */
+  actEffect?: "unacted" | "ambiguous" | undefined;
   /**
    * The refused element itself, for a target refused as `covered` or `hidden`:
    * a dialog that holds it is the one the step is working in, never the one in
@@ -160,13 +172,20 @@ export type ActionResultEvidence = {
 export function actionFailure(action: BrowserActionCommand, error: unknown, startedAt = Date.now(), evidence: ActionResultEvidence = {}): BrowserActionResult {
   const message = error instanceof Error ? error.message : "Action failed.";
   const reported = reportedFailure(error);
-  const classified = reported ?? classifyWebAutomationFailure(error, { status: "failed", actionType: action.actionType, message });
+  const classified = reported ?? classifyWebAutomationFailure(error, {
+    status: "failed",
+    actionType: action.actionType as WebAutomationActionType,
+    message
+  });
+  let failure = classified ?? webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNKNOWN, { actual: message });
+  if (evidence.actEffect !== undefined) failure = { ...failure, effect: evidence.actEffect };
+  else if (evidence.refusedBeforeDispatch && failure.effect === undefined) failure = { ...failure, effect: "unacted" };
   const resolution = reportedResolution(error);
   return buildResult(action, startedAt, {
     status: "failed",
     validation: { status: "none", reason: "not-yet-validated" },
     message,
-    failure: classified ?? webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.UNKNOWN, { actual: message })
+    failure
   }, { ...evidence, ...(resolution ? { resolution } : {}) });
 }
 
@@ -213,13 +232,18 @@ export function success(
   failureCode?: WebAutomationFailureCode
 ): BrowserActionResult {
   const bounded = boundValidation(validation);
+  let failure = bounded.status === "failed"
+    ? webAutomationFailureRecord(failureCode ?? unobservedOutputCode(action), { expected: bounded.expected, actual: bounded.actual })
+    : undefined;
+  if (failure !== undefined) {
+    if (evidence.actEffect !== undefined) failure = { ...failure, effect: evidence.actEffect };
+    else if (evidence.refusedBeforeDispatch && failure.effect === undefined) failure = { ...failure, effect: "unacted" };
+  }
   return buildResult(action, startedAt, {
     status: statusForValidation(bounded),
     validation: bounded,
     message,
-    failure: bounded.status === "failed"
-      ? webAutomationFailureRecord(failureCode ?? unobservedOutputCode(action), { expected: bounded.expected, actual: bounded.actual })
-      : undefined
+    failure
   }, evidence);
 }
 
@@ -288,11 +312,13 @@ export function actionRejected(
   const observed = validation.status === "failed" ? validation.actual : actual;
   const dialog = blockingDialog(reason, evidence.blockedAt, evidence.target);
   if (dialog) {
-    const code = dialog.kind === "person"
+    const isPerson = dialog.kind === "person";
+    const code = isPerson
       ? WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED
       : WEB_AUTOMATION_FAILURE_CODES.BLOCKED_BY_DIALOG;
     return withObstruction(buildResult(action, startedAt, {
-      status: "failed",
+      status: (isPerson ? "person_needed" : "failed") as BrowserActionResult["status"],
+      ...(isPerson ? { personNeeded: true as const } : {}),
       validation,
       message: `Action blocked: ${observed}; ${dialog.sentence}`,
       failure: refusalRecord(code, { expected, actual: `${reason}: ${observed}; ${dialog.sentence}` }, evidence)
@@ -347,6 +373,7 @@ function refusalRecord(
   evidence: ActionResultEvidence
 ): FailureRecord {
   const record = webAutomationFailureRecord(code, comparison);
+  if (evidence.actEffect !== undefined) return { ...record, effect: evidence.actEffect };
   return evidence.refusedBeforeDispatch ? { ...record, effect: "unacted" } : record;
 }
 
@@ -430,7 +457,8 @@ export function actionNeedsPerson(
     : "a robot check that only a person can answer";
   const actual = `the press was made, and ${sighting.afterMs} ms after it the page put up ${check}`;
   return buildResult(action, startedAt, {
-    status: "failed",
+    status: "person_needed" as BrowserActionResult["status"],
+    personNeeded: true,
     validation: boundValidation({ status: "failed", expected, actual }),
     message: "The press was made and the page put up a robot check, which only a person can answer.",
     failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED, { expected, actual: `captcha: ${actual}` })
@@ -462,10 +490,13 @@ export function actionNotImplemented(action: BrowserActionCommand, startedAt: nu
     status: "failed",
     validation: { status: "none", reason: "not-yet-validated" },
     message: `${what} is not implemented yet.`,
-    failure: webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.NOT_IMPLEMENTED, {
-      expected: `${what} to be implemented`,
-      actual: "the verb is registered but has no implementation"
-    })
+    failure: {
+      ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.NOT_IMPLEMENTED, {
+        expected: `${what} to be implemented`,
+        actual: "the verb is registered but has no implementation"
+      }),
+      effect: "unacted"
+    }
   }, {});
 }
 
@@ -516,18 +547,21 @@ function unobservedOutputCode(action: BrowserActionCommand): WebAutomationFailur
  */
 function authGateFailure(action: BrowserActionCommand, failure: FailureRecord): FailureRecord | undefined {
   const sought = soughtSelector(action);
-  const missing = sought ? selectorMatchesNothing(sought) : false;
+  const missing = failure.code === WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_FOUND || (sought ? selectorMatchesNothing(sought) : false);
   if ((!missing && !namedUrlClaim(action)) || !signInGatePresent()) return undefined;
   const actual = missing ? failure.actual ?? "nothing matched the target" : "the page is not at the URL the Flow claimed";
-  return webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.AUTH_REQUIRED, {
-    expected: failure.expected ?? (missing ? `an element matching ${sought}` : "the page URL the Flow claimed"),
+  const record = webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.AUTH_REQUIRED, {
+    expected: failure.expected ?? (missing ? (sought ? `an element matching ${sought}` : "the action's target") : "the page URL the Flow claimed"),
     actual: `${actual}; the document is a sign-in gate, so the session has probably expired`
   });
+  return failure.effect === "unacted" ? { ...record, effect: "unacted" } : record;
 }
 
 /** The selector whose matching nothing means "not in this document": a list read's item selector, and every other action's target. */
 function soughtSelector(action: BrowserActionCommand): string | undefined {
-  return action.actionType === "web.dom.extract_list" ? action.extractList?.item : action.selector;
+  return action.actionType === "web.dom.extract_list" || action.actionType === "web-automation.read_list"
+    ? action.extractList?.item
+    : action.selector;
 }
 
 /** A `web.dom.assert` URL claim that names a URL; one that failed says the page is not where the Flow expected it. */
@@ -591,7 +625,10 @@ function signInGatePresent(): boolean {
   return control instanceof HTMLElement && control.getClientRects().length > 0;
 }
 
-type ResultCore = Pick<BrowserActionResult, "status" | "validation" | "message"> & { failure?: FailureRecord | undefined };
+type ResultCore = Pick<BrowserActionResult, "status" | "validation" | "message"> & {
+  failure?: FailureRecord | undefined;
+  personNeeded?: true | undefined;
+};
 
 function buildResult(
   action: BrowserActionCommand,
@@ -599,7 +636,7 @@ function buildResult(
   core: ResultCore,
   evidence: ActionResultEvidence
 ): BrowserActionResult {
-  const result: BrowserActionResult = {
+  const result = {
     commandId: action.commandId,
     actionType: action.actionType,
     status: core.status,
@@ -608,10 +645,14 @@ function buildResult(
     title: document.title,
     startedAt,
     finishedAt: Date.now()
-  };
+  } as BrowserActionResult & { view?: EnvironmentView; data?: JsonValue; personNeeded?: true };
   if (core.message !== undefined) result.message = core.message;
   if (core.failure !== undefined) {
     result.failure = authGateFailure(action, core.failure) ?? challengeGateFailure(action, core.failure) ?? core.failure;
+  }
+  if (core.personNeeded === true || result.failure?.code === WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED) {
+    result.status = "person_needed" as BrowserActionResult["status"];
+    result.personNeeded = true;
   }
   const actionability = webActionabilityProperty(evidence);
   if (actionability) result.actionability = actionability;
@@ -622,6 +663,12 @@ function buildResult(
   // later would describe a page that has moved on.
   const snapshot = evidence.snapshot ?? (captureSettings.snapshots || core.status !== "succeeded" ? captureSnapshot() : undefined);
   if (snapshot) result.snapshot = snapshot;
+  if (evidence.view !== undefined) result.view = evidence.view;
+  if (evidence.data !== undefined) result.data = evidence.data;
+  if (evidence.checkWait !== undefined) {
+    const validCheckWait = webAutomationClearedCheckWaitValue(evidence.checkWait);
+    if (validCheckWait !== undefined) result.checkWait = validCheckWait;
+  }
   if (evidence.extracted !== undefined) result.extracted = evidence.extracted;
   if (evidence.datasetCaptures !== undefined) result.datasetCaptures = evidence.datasetCaptures;
   if (evidence.recordsCapture !== undefined) result.recordsCapture = evidence.recordsCapture;

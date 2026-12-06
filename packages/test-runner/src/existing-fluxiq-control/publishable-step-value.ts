@@ -15,7 +15,49 @@
 // test is the value's shape and not its name, a member Core adds later is
 // carried through with no change here and the guarantee still holds.
 
-import { screenWebBuildRefusalDiagnostic } from "@fluxiq-web-extension/domain/node";
+const REFUSAL_DIAGNOSTIC_FIELDS = new Set([
+  "schemaVersion", "phase", "code", "pageObserved", "target", "targetObserved",
+  "coveringTargets", "coveringKinds", "coveringCount",
+]);
+const REFUSAL_PHASES = ["before_action", "after_action"] as const;
+const REFUSAL_CODES = [
+  "blocked_by_dialog", "blocked_by_overlay", "target_not_found",
+  "target_not_shown", "target_not_actionable", "target_ambiguous",
+  "action_rejected", "output_not_observed", "option_not_offered",
+  "option_not_chosen", "browser_permission_denied", "no_progress",
+] as const;
+const COVERING_KINDS = [
+  "consent", "dialog", "modal", "cookie_banner", "overlay", "drawer", "unknown",
+] as const;
+const DIAGNOSTIC_TARGET_ID = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u;
+
+/** Screens a legacy `"web-build-refusal.v1"` diagnostic into a bounded closed structure, dropping unknown keys or non-closed values. */
+function screenLegacyWebBuildRefusalDiagnostic(value: unknown): PublishableStepValue | undefined {
+  if (!isExactRecord(value, REFUSAL_DIAGNOSTIC_FIELDS)) return undefined;
+  if (value.schemaVersion !== "web-build-refusal.v1") return undefined;
+  if (!oneOf(value.phase, REFUSAL_PHASES) || !oneOf(value.code, REFUSAL_CODES)) return undefined;
+  if (value.pageObserved !== undefined && typeof value.pageObserved !== "boolean") return undefined;
+  if (value.targetObserved !== undefined && typeof value.targetObserved !== "boolean") return undefined;
+  if (value.target !== undefined && (typeof value.target !== "string" || !DIAGNOSTIC_TARGET_ID.test(value.target))) return undefined;
+  if (value.coveringCount !== undefined && !nonNegativeInteger(value.coveringCount)) return undefined;
+  if (value.coveringTargets !== undefined) {
+    if (!Array.isArray(value.coveringTargets) || value.coveringTargets.some((item) => typeof item !== "string" || !DIAGNOSTIC_TARGET_ID.test(item))) return undefined;
+  }
+  if (value.coveringKinds !== undefined) {
+    if (!Array.isArray(value.coveringKinds) || value.coveringKinds.some((item) => !oneOf(item, COVERING_KINDS))) return undefined;
+  }
+  return Object.freeze({
+    schemaVersion: value.schemaVersion,
+    phase: value.phase,
+    code: value.code,
+    ...(value.pageObserved === undefined ? {} : { pageObserved: value.pageObserved }),
+    ...(value.target === undefined ? {} : { target: value.target }),
+    ...(value.targetObserved === undefined ? {} : { targetObserved: value.targetObserved }),
+    ...(value.coveringTargets === undefined ? {} : { coveringTargets: Object.freeze([...(value.coveringTargets as string[])]) }),
+    ...(value.coveringKinds === undefined ? {} : { coveringKinds: Object.freeze([...(value.coveringKinds as string[])]) }),
+    ...(value.coveringCount === undefined ? {} : { coveringCount: value.coveringCount }),
+  }) as PublishableStepValue;
+}
 
 /**
  * The most members one row may carry, counting its `toolId`, and the most one
@@ -135,7 +177,7 @@ export function publishableStepFields(entry: Record<string, unknown>): Record<st
  * build readers. Every other member retains the generic legacy shape rule.
  */
 function publishableNamedStepField(field: string, value: unknown): PublishableStepValue | undefined {
-  if (field === "diagnostic") return screenWebBuildRefusalDiagnostic(value);
+  if (field === "diagnostic") return screenLegacyWebBuildRefusalDiagnostic(value);
   if (field === "progress") return progressRecord(value);
   if (field === "draftChange") return draftChangeRecord(value);
   if (field === "draft") return draftRecord(value);

@@ -1,9 +1,18 @@
 import type { EnvironmentNodeAttributes } from "@fluxiq/contracts/environment-nodes";
+import type { WebLayerFlags } from "./layer-flags";
 
 /** What separates the segments of a selector or an xpath, besides whitespace: the web scorer's own split. */
 const PATH_SEPARATORS = "/.>[]()=:";
 /** What separates the segments of an address. */
 const ADDRESS_SEPARATORS = "/.?=&";
+
+const WEB_LAYER_FLAG_ATTRIBUTES: Record<keyof WebLayerFlags, { readonly showToModel: false }> = {
+  // Client-side G24 layer classification flags set by the web tree emitter (Steps 3 & 4):
+  // `wayOut` marks a dismiss/close/reject/decline path inside an interrupting layer;
+  // `offer` marks an accept/allow/consent/subscribe offer inside an interrupting layer.
+  wayOut: { showToModel: false },
+  offer: { showToModel: false }
+};
 
 /**
  * What only tells one node from another, never shown to the model. The weights
@@ -19,6 +28,7 @@ const ADDRESS_SEPARATORS = "/.?=&";
  */
 export const WEB_MATCHED_ATTRIBUTES: EnvironmentNodeAttributes = {
   accessibleName: { weight: 24, compare: "text", showToModel: false },
+  stableName: { weight: 20, compare: "text", showToModel: false },
   label: { weight: 20, compare: "text", showToModel: false },
   testId: { weight: 28, compare: "exact", showToModel: false },
   elementId: { weight: 26, compare: "exact", showToModel: false },
@@ -31,5 +41,6 @@ export const WEB_MATCHED_ATTRIBUTES: EnvironmentNodeAttributes = {
   attributes: { weight: 6, compare: "pairs", showToModel: false },
   drawing: { weight: 6, compare: "exact", showToModel: false },
   recordKey: { weight: 20, compare: "exact", showToModel: false },
-  dialogName: { weight: 10, compare: "exact", showToModel: false }
+  dialogName: { weight: 10, compare: "exact", showToModel: false },
+  ...WEB_LAYER_FLAG_ATTRIBUTES
 };

@@ -135,7 +135,8 @@ test("a tab action with no operation is refused, and the refusal is nameable", a
     retryable: false,
     stage: "execution",
     expected: "operation open, switch, or close",
-    actual: "no operation"
+    actual: "no operation",
+    effect: "unacted"
   });
 });
 

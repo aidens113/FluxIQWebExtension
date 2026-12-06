@@ -3,52 +3,147 @@
 // and a metadata-only labelled preview leave this adapter. Full values never
 // become an inline gateway array or model evidence. Explicit requested answer
 // semantics remain derived; unfinished source/row capture fails the read.
-import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation, WebAutomationExtractListRequest } from "../../types";
-import { WEB_AUTOMATION_EXTRACT_MAX_PAGES, webAutomationReadSample } from "@fluxiq-web-extension/domain/client";
+import type {
+  EnvironmentDataColumn,
+  EnvironmentDataCondition,
+  EnvironmentDataCoverage,
+  EnvironmentDataList,
+  EnvironmentDataResult
+} from "@fluxiq/contracts/environment-nodes";
+import type {
+  BrowserActionCommand,
+  BrowserActionResult,
+  BrowserActionValidation,
+  JsonValue,
+  WebAutomationExtractListRequest
+} from "../../types";
+import {
+  WEB_AUTOMATION_EXTRACT_MAX_PAGES,
+  WEB_AUTOMATION_FAILURE_CODES,
+  webAutomationFailureRecord,
+  webAutomationReadSample,
+  type WebAutomationExtractFieldSpec,
+  type WebAutomationFailureCarrier,
+  type WebAutomationFailureRecord
+} from "@fluxiq-web-extension/domain/client";
 import type { ContentActionDependencies } from "../types";
 import type { AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
 import { paginationBound } from "../../extraction";
+import { parameterRef, resolveActionRef } from "../action-parameters";
+import { inferredListPlan, type InferredListColumn } from "./inferred-list";
 
 type Outcome = Awaited<ReturnType<ContentActionDependencies["extractList"]>>;
 type ExtractionSummary = NonNullable<BrowserActionResult["extraction"]>;
 
+const COVERAGE_REASON_RE = /^[a-z][a-z0-9_.-]{0,99}$/u;
+const LIST_PLACE_RE = /^[a-z][a-z0-9_-]{0,31}=[A-Za-z0-9_.~-]{1,128}(?:&[a-z][a-z0-9_-]{0,31}=[A-Za-z0-9_.~-]{1,128}){0,3}$/u;
+
+class ReadListRefusal extends Error implements WebAutomationFailureCarrier {
+  readonly failure: WebAutomationFailureRecord;
+
+  constructor(reason: string) {
+    super(reason);
+    this.name = "ReadListRefusal";
+    this.failure = {
+      ...webAutomationFailureRecord(WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER, {
+        expected: "a list ref or extractList request",
+        actual: `${reason}; nothing was read`
+      }),
+      effect: "unacted"
+    };
+  }
+}
+
 export async function extractListAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): Promise<BrowserActionResult> {
-  const request = action.extractList;
-  if (!request) return deps.failure(action, new Error("web.dom.extract_list needs extractList parameters."), startedAt);
+  const isEnvironmentReadList = action.actionType === "web-automation.read_list";
+  const resolvedPlan = resolveListRequest(action, deps, isEnvironmentReadList);
+  if (!resolvedPlan.ok) return deps.failure(action, resolvedPlan.error, startedAt);
+  const { request, listKey, inferredColumns } = resolvedPlan;
   const capture = deps.readCapture;
-  if (!capture) return deps.failure(action, new Error("source.capture_required"), startedAt);
+  if (!capture && !isEnvironmentReadList) return deps.failure(action, new Error("source.capture_required"), startedAt);
   let source: Outcome["sourceWatch"];
   let datasetCaptures: AutomationStudioDatasetCaptureReceipt[] = [];
   try {
-    const outcome = await deps.extractList(request, { timeoutMs: action.timeoutMs, readCapture: capture });
+    const outcome = await deps.extractList(request, {
+      timeoutMs: action.timeoutMs,
+      ...(capture ? { readCapture: capture } : {})
+    });
     source = outcome.sourceWatch;
     datasetCaptures = [...(outcome.datasetCaptures ?? [])];
-    if (!source) throw new Error("source.guard_missing");
-    source.check("phase");
+    if (capture && !source) throw new Error("source.guard_missing");
+    source?.check("phase");
     const minItems = minimumItems(request.minItems);
     const fieldNames = includedFieldNames(request);
+    const columns = buildDeclaredColumns(request, inferredColumns);
     const onPage = countsItemsSeen(request);
     const expected = onPage
       ? `at least ${count(minItems, "item")} on the page, each kept record carrying ${fieldNames.join(", ")}`
       : `at least ${count(minItems, "record")}, each carrying ${fieldNames.join(", ")}`;
     if (outcome.sourceRecords === undefined) throw new Error("source.complete_rows_missing");
-    const evidence = { datasetCaptures, extraction: summaryOf(outcome, fieldNames), snapshot: deps.captureSnapshot(), readPreview: { ...webAutomationReadSample(outcome.sourceRecords, "logical_rows"), selectedCount: outcome.records.length } };
+    const preview = { ...webAutomationReadSample(outcome.sourceRecords, "logical_rows"), selectedCount: outcome.records.length };
+    const evidence = {
+      ...(capture ? { datasetCaptures } : {}),
+      extraction: summaryOf(outcome, fieldNames),
+      snapshot: deps.captureSnapshot(),
+      readPreview: preview
+    };
     if (outcome.compatibilityIssue !== undefined) return deps.success(action, startedAt, "This saved read needs an explicit selection declaration.", { status: "failed", expected: "an unambiguous authored read selection", actual: outcome.compatibilityIssue }, evidence);
-    if (outcome.captureFailed || datasetCaptures.length === 0 || datasetCaptures.some((receipt) => receipt.state !== "complete")) return deps.success(action, startedAt, "Original capture is incomplete.", { status: "failed", expected: "complete durable original capture", actual: "source capture did not complete" }, evidence);
+    if (capture && (outcome.captureFailed || datasetCaptures.length === 0 || datasetCaptures.some((receipt) => receipt.state !== "complete"))) {
+      return deps.success(action, startedAt, "Original capture is incomplete.", { status: "failed", expected: "complete durable original capture", actual: "source capture did not complete" }, evidence);
+    }
+
+    const baseDataFields = {
+      columns,
+      coverage: buildCoverage(outcome),
+      ...(listKey !== undefined ? { list: buildListDescriptor(listKey, outcome) } : {}),
+      ...buildConditions(request, outcome, columns)
+    };
+
+    if (!capture) {
+      const data: EnvironmentDataResult = {
+        ...baseDataFields,
+        rows: projectDeclaredRows(outcome.records, columns)
+      };
+      if (outcome.timedOut) {
+        return deps.timedOut(action, startedAt, `Timed out extracting the list after ${count(outcome.pagesRead, "page")}.`, {
+          status: "failed",
+          expected,
+          actual: `${readSummary(outcome, request.paginate)}; the time ran out before the list ended`
+        }, { ...evidence, data: data as unknown as JsonValue });
+      }
+      return deps.success(
+        action,
+        startedAt,
+        "List extracted.",
+        validationFor(outcome, { minItems, onPage }, expected, request.paginate),
+        { ...evidence, data: data as unknown as JsonValue }
+      );
+    }
+
     const gaps = outcome.timedOut || (outcome.itemFaults ?? 0) > 0 || outcome.pageFault ? ["source.derived_incomplete"] : [];
-    const rows = await capture.records(outcome.sourceRecords, source.check, gaps);
+    const rows = await capture.records(outcome.sourceRecords, source!.check, gaps);
     datasetCaptures.push(rows);
-    source.check("phase");
+    source!.check("phase");
     const recordsCapture = { version: 1 as const, captureId: rows.captureId, datasetId: rows.datasetId };
+    const data: EnvironmentDataResult = {
+      ...baseDataFields,
+      recordsCapture
+    };
     if (outcome.timedOut) {
       return deps.timedOut(action, startedAt, `Timed out extracting the list after ${count(outcome.pagesRead, "page")}.`, {
         status: "failed",
         expected,
         actual: `${readSummary(outcome, request.paginate)}; the time ran out before the list ended`
-      }, { ...evidence, recordsCapture });
+      }, { ...evidence, recordsCapture, data: data as unknown as JsonValue });
     }
     if (rows.state !== "complete") return deps.success(action, startedAt, "Logical row capture is incomplete.", { status: "failed", expected: "complete durable logical rows", actual: rows.state }, evidence);
-    return deps.success(action, startedAt, "List extracted.", validationFor(outcome, { minItems, onPage }, expected, request.paginate), { ...evidence, recordsCapture });
+    return deps.success(
+      action,
+      startedAt,
+      "List extracted.",
+      validationFor(outcome, { minItems, onPage }, expected, request.paginate),
+      { ...evidence, recordsCapture, data: data as unknown as JsonValue }
+    );
   } catch (error) {
     return deps.failure(action, error, startedAt, datasetCaptures.length ? { datasetCaptures } : undefined);
   } finally { source?.close(); }
@@ -375,4 +470,142 @@ function culprits(report: NonNullable<Outcome["conditions"]>): string {
 
 function count(value: number, noun: string): string {
   return `${value} ${noun}${value === 1 ? "" : "s"}`;
+}
+
+type ResolvedListPlan =
+  | {
+    readonly ok: true;
+    readonly request: WebAutomationExtractListRequest;
+    readonly listKey: string | undefined;
+    readonly inferredColumns: readonly InferredListColumn[] | undefined;
+  }
+  | { readonly ok: false; readonly error: Error };
+
+function resolveListRequest(
+  action: BrowserActionCommand,
+  deps: ContentActionDependencies,
+  isEnvironmentReadList: boolean
+): ResolvedListPlan {
+  if (action.extractList) {
+    const trimmed = action.extractList.item.trim();
+    return {
+      ok: true,
+      request: action.extractList,
+      listKey: trimmed || undefined,
+      inferredColumns: undefined
+    };
+  }
+  if (!isEnvironmentReadList) {
+    return { ok: false, error: new Error("web.dom.extract_list needs extractList parameters.") };
+  }
+  const listRef = parameterRef(action, "list") ?? parameterRef(action, "target");
+  if (!listRef) {
+    return { ok: false, error: new ReadListRefusal("web-automation.read_list needs a list ref.") };
+  }
+  const listElement = resolveActionRef(action, deps, listRef).element;
+  const controlRef = parameterRef(action, "control");
+  const controlElement = controlRef ? resolveActionRef(action, deps, controlRef).element : undefined;
+  const plan = inferredListPlan(listElement, controlElement);
+  return {
+    ok: true,
+    request: plan.extractList,
+    listKey: plan.listKey,
+    inferredColumns: plan.columns
+  };
+}
+
+function buildDeclaredColumns(
+  request: WebAutomationExtractListRequest,
+  inferredColumns: readonly InferredListColumn[] | undefined
+): EnvironmentDataColumn[] {
+  const byKey = new Map((inferredColumns ?? []).map((column) => [column.key, column]));
+  const columns: EnvironmentDataColumn[] = [];
+  const seen = new Set<string>();
+  for (const [key, spec] of Object.entries(request.fields)) {
+    const trimmedKey = key.trim();
+    if (!trimmedKey || seen.has(trimmedKey)) continue;
+    if (typeof spec !== "string" && spec?.handling === "exclude") continue;
+    seen.add(trimmedKey);
+    const meta = byKey.get(trimmedKey);
+    const attribute = meta?.attribute ?? attributeForFieldSpec(spec);
+    columns.push({
+      key: trimmedKey,
+      ...(meta?.label ? { label: meta.label } : {}),
+      ...(attribute ? { attribute } : {})
+    });
+  }
+  return columns;
+}
+
+function attributeForFieldSpec(spec: string | WebAutomationExtractFieldSpec): string | undefined {
+  if (typeof spec === "string") {
+    const at = spec.lastIndexOf("@");
+    if (at >= 0) {
+      const attr = spec.slice(at + 1).trim();
+      return attr || undefined;
+    }
+    return undefined;
+  }
+  if (spec.kind === "link") return "link";
+  if (spec.kind === "attribute" && spec.attribute?.trim()) return spec.attribute.trim();
+  return undefined;
+}
+
+function projectDeclaredRows(
+  records: ReadonlyArray<Record<string, string | null>>,
+  columns: readonly EnvironmentDataColumn[]
+): Record<string, string | null>[] {
+  const keys = columns.map((column) => column.key);
+  return records.map((record) => {
+    const projected: Record<string, string | null> = {};
+    for (const key of keys) {
+      if (Object.hasOwn(record, key)) projected[key] = record[key] ?? null;
+    }
+    return projected;
+  });
+}
+
+function buildCoverage(outcome: Outcome): EnvironmentDataCoverage {
+  const complete = !outcome.truncated && !outcome.timedOut && !outcome.captureFailed && !outcome.pageFault;
+  const more = outcome.truncated || outcome.listContinues !== undefined ? true : undefined;
+  const rawReason = outcome.timedOut
+    ? "timed_out"
+    : outcome.pageFault
+      ? "page_fault"
+      : outcome.paginationStop ?? (outcome.truncated ? "truncated" : undefined);
+  const reason = rawReason && COVERAGE_REASON_RE.test(rawReason) ? rawReason : undefined;
+  return {
+    complete,
+    ...(more ? { more } : {}),
+    ...(reason && !complete ? { reason } : {})
+  };
+}
+
+function buildListDescriptor(listKey: string, outcome: Outcome): EnvironmentDataList {
+  const formattedPlace = outcome.place
+    ? `${outcome.place.kind}=${String(outcome.place.value).replace(/[^A-Za-z0-9_.~-]/gu, "_")}`
+    : undefined;
+  const place = formattedPlace && LIST_PLACE_RE.test(formattedPlace) ? formattedPlace : undefined;
+  return {
+    key: listKey,
+    ...(place !== undefined ? { place } : {})
+  };
+}
+
+function buildConditions(
+  request: WebAutomationExtractListRequest,
+  outcome: Outcome,
+  columns: readonly EnvironmentDataColumn[]
+): { conditions?: { tested: readonly EnvironmentDataCondition[]; leftOut: readonly [] } } {
+  const clauses = request.where ?? [];
+  if (clauses.length === 0) return {};
+  const columnKeys = new Set(columns.map((column) => column.key));
+  const tested: EnvironmentDataCondition[] = clauses.map((clause, index) => {
+    const keptValues = outcome.conditions?.keptValues?.[index];
+    return {
+      ...(clause.field && columnKeys.has(clause.field) ? { column: clause.field } : {}),
+      ...(keptValues !== undefined ? { keptValues } : {})
+    };
+  });
+  return tested.length > 0 ? { conditions: { tested, leftOut: [] } } : {};
 }

@@ -9,6 +9,7 @@
 // through the deps below.
 
 import {
+  createWebAutomationEnvironmentViewUpdate,
   createWebAutomationStateFromTabs,
   createWebAutomationStateUpdate,
   WEB_AUTOMATION_INPUT_IDS
@@ -16,6 +17,7 @@ import {
 import type {
   ActivityEntry,
   ConnectionState,
+  EnvironmentView,
   JsonObject,
   RecordingState,
   TabDescriptor,
@@ -46,6 +48,8 @@ export type ActivePageDeps = {
   // change, which is where a recording that has not yet seen a tab event is.
   readonly noteTabChange: (tab: chrome.tabs.Tab, lastActive: KnownActiveTab | undefined) => Promise<void>;
   readonly noteTabRemoved: (tabId: number, lastActive: KnownActiveTab | undefined) => Promise<void>;
+  /** Captures and merges the active tab's `EnvironmentView` across frames for `web-automation.view` state updates. */
+  readonly captureEnvironmentView?: (tabId: number) => Promise<EnvironmentView | undefined>;
 };
 
 export class ActivePage {
@@ -96,6 +100,12 @@ export class ActivePage {
     const active = await this.deps.activeTab();
     const reported = active === undefined || isOwnPageTab(active) ? undefined : active;
     await this.deps.send("client.state_update", browserStateFromTabs(reported, await this.deps.allTabs(), this.deps.recordingState()));
+    if (reported !== undefined && !unsupportedPageForUrl(reported.url) && this.deps.captureEnvironmentView !== undefined) {
+      const view = await this.deps.captureEnvironmentView(reported.tabId);
+      if (view !== undefined) {
+        await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(view));
+      }
+    }
   }
 
   async handleTabUpdate(tab: chrome.tabs.Tab): Promise<void> {

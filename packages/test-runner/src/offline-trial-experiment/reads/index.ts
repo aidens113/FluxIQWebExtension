@@ -6,6 +6,7 @@
 export type * from "./types.js";
 export * from "./data-read-actions.js";
 export * from "./observing-action.js";
+export * from "./offline-read.js";
 export * from "./recorded-page.js";
 export * from "./trace-reads.js";
 export * from "./strict-read-pairs.js";

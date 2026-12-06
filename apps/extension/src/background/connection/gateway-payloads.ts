@@ -7,6 +7,7 @@
 // replay. It is written against `WireElementTarget` in `shared/protocol.ts` so
 // the contract, not this file, decides which fields exist.
 
+import { withoutEnvironmentSecretValues } from "@fluxiq/contracts/environment-nodes";
 import {
   createWebAutomationRecordingEvent,
   isSensitiveElementDescriptor,
@@ -74,6 +75,7 @@ export function gatewayRecordingEventFromPayload(payload: RecordingEventPayload,
     title: payload.title,
     eventTimestampMs: payload.eventTimestampMs,
     element: payload.element ? elementTarget(payload.element) : undefined,
+    environmentNode: payload.environmentNode ? withoutEnvironmentSecretValues(payload.environmentNode as unknown as JsonObject) : undefined,
     visualTarget: visualTarget as unknown as JsonObject | undefined,
     snapshot: payload.snapshot as unknown as JsonObject,
     inputValue: payload.inputValue,

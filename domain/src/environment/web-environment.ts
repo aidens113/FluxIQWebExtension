@@ -2,9 +2,12 @@ import { defineEnvironment } from "@fluxiq/contracts/environment-nodes";
 import { WEB_AUTOMATION_DOMAIN_ID } from "../constants";
 import { webEnvironmentActions } from "./actions";
 import { webEnvironmentAttributes } from "./attributes";
+import { webEnvironmentCheck } from "./check";
 import { WEB_ENVIRONMENT_GUIDANCE } from "./guidance";
 import { webEnvironmentIdentity } from "./identity";
-import { webEnvironmentScopeAllows, webEnvironmentStart } from "./scope";
+import { webEnvironmentRecording } from "./recording";
+import { webEnvironmentScopeAllows, webEnvironmentScopeAtStart, webEnvironmentStart } from "./scope";
+import { webEnvironmentTrace } from "./trace";
 
 /**
  * The web as Core's environment.
@@ -23,6 +26,9 @@ export const webEnvironment = defineEnvironment({
   attributes: webEnvironmentAttributes,
   identity: webEnvironmentIdentity,
   actions: webEnvironmentActions,
-  scope: { start: webEnvironmentStart, allows: webEnvironmentScopeAllows },
+  check: webEnvironmentCheck,
+  recording: webEnvironmentRecording,
+  trace: webEnvironmentTrace,
+  scope: { start: webEnvironmentStart, allows: webEnvironmentScopeAllows, atStart: webEnvironmentScopeAtStart },
   guidance: WEB_ENVIRONMENT_GUIDANCE
 });

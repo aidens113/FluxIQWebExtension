@@ -25,13 +25,16 @@
 
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
 import type { ObservedDialog } from "../action-runtime";
+import { parameterString } from "./action-parameters";
 import type { ContentActionDependencies } from "./types";
 import { describeFieldValue } from "./value-redaction";
 
+type RequestedDialog = NonNullable<BrowserActionCommand["dialog"]>;
+
 export function dialogAction(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number): BrowserActionResult {
-  const request = action.dialog;
+  const request = requestedDialog(action);
   if (!request) {
-    return deps.rejected(action, startedAt, "dialog_no_response", "a dialog response to arm", "the command carried no dialog request");
+    return deps.rejected(action, startedAt, "dialog_no_response", "a dialog response to arm", "the command carried no dialog request", { refusedBeforeDispatch: true });
   }
 
   const expected = request.response === "accept"
@@ -45,13 +48,21 @@ export function dialogAction(action: BrowserActionCommand, deps: ContentActionDe
   };
 
   if (!armed) {
-    return deps.rejected(action, startedAt, "dialog_override_missing", expected, "the page-world dialog override is not installed on this page", evidence);
+    return deps.rejected(action, startedAt, "dialog_override_missing", expected, "the page-world dialog override is not installed on this page", { ...evidence, refusedBeforeDispatch: true });
   }
   return deps.success(action, startedAt, "Dialog response armed.", {
     status: "passed",
     expected,
     actual: "the response was armed and acknowledged by the page"
   }, evidence);
+}
+
+function requestedDialog(action: BrowserActionCommand): RequestedDialog | undefined {
+  if (action.dialog) return action.dialog;
+  const answer = parameterString(action, "answer") ?? parameterString(action, "response");
+  if (answer !== "accept" && answer !== "dismiss") return undefined;
+  const promptText = parameterString(action, "promptText") ?? parameterString(action, "text");
+  return promptText === undefined ? { response: answer } : { response: answer, promptText };
 }
 
 /**

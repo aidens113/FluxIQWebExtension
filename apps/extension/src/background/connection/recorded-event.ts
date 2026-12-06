@@ -50,12 +50,25 @@ export function stateSnapshotIdFromPayload(payload: RecordingEventPayload): stri
 // signature is what lets the second be dropped.
 export function clickEventSignature(payload: RecordingEventPayload, tabId?: number, frameId?: number): string | undefined {
   const element = payload.element;
-  if (!element) return undefined;
-  const bounds = rectValue(element.bounds);
+  if (element) {
+    const bounds = rectValue(element.bounds);
+    return [
+      tabId ?? "tab",
+      frameId ?? "frame",
+      element.selector,
+      bounds ? Math.round(bounds.x) : "",
+      bounds ? Math.round(bounds.y) : "",
+      bounds ? Math.round(bounds.width) : "",
+      bounds ? Math.round(bounds.height) : ""
+    ].join("|");
+  }
+  const node = payload.environmentNode;
+  if (!node) return undefined;
+  const bounds = rectValue(node.attributes.bounds);
   return [
     tabId ?? "tab",
     frameId ?? "frame",
-    element.selector,
+    node.ref,
     bounds ? Math.round(bounds.x) : "",
     bounds ? Math.round(bounds.y) : "",
     bounds ? Math.round(bounds.width) : "",
@@ -81,6 +94,13 @@ export function activityDetail(payload: RecordingEventPayload): string | undefin
   if (payload.element?.name) return payload.element.name;
   if (payload.element?.text) return payload.element.text;
   if (payload.element?.selector) return payload.element.selector;
+  if (payload.environmentNode) {
+    const secrets = new Set(payload.environmentNode.secret ?? []);
+    const label = !secrets.has("label") && typeof payload.environmentNode.attributes.label === "string" ? payload.environmentNode.attributes.label : undefined;
+    const text = !secrets.has("text") && typeof payload.environmentNode.attributes.text === "string" ? payload.environmentNode.attributes.text : undefined;
+    if (label) return label;
+    if (text) return text;
+  }
   if (payload.scroll) return `${payload.scroll.x}, ${payload.scroll.y}`;
   if (payload.mutation) return `${payload.mutation.added} added, ${payload.mutation.removed} removed`;
   if (payload.url) return payload.url;

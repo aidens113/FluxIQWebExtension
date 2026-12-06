@@ -234,3 +234,22 @@ test("a command that has arrived but not yet begun is running, so Core is never 
   assert.equal(await h.reconciliation.answerRepeat("cmd-press"), undefined, "a new id may run");
   assert.deepEqual(await ask(h, "cmd-press"), { commandId: "cmd-press", state: "running" });
 });
+
+test("server-command-channel forwards the full reconcile question payload (sessionId, lasting if present) to reconciliation", async () => {
+  const area = sessionArea();
+  const h = harness(area);
+  const seen: Array<{ commandId: string; question: unknown }> = [];
+  const original = h.reconciliation.reconcile.bind(h.reconciliation);
+  h.reconciliation.reconcile = async (commandId, question) => {
+    seen.push({ commandId, question });
+    return await original(commandId, question);
+  };
+  await h.channel.handleMessage({
+    id: "m-full",
+    type: "server.reconcile_command",
+    protocolVersion: "0.1",
+    timestamp: 1,
+    payload: { commandId: "cmd-press", sessionId: "session-9", lasting: true }
+  } as unknown as ReconcileRequest);
+  assert.deepEqual(seen, [{ commandId: "cmd-press", question: { sessionId: "session-9", lasting: true } }]);
+});

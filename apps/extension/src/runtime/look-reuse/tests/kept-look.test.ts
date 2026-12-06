@@ -128,3 +128,14 @@ test("only a plain whole-tab look is kept: a frame's look, a structure look and 
   await keptLooks.look(1, look("f"), false, access(state), failed);
   assert.equal((await keptLooks.look(1, look("g"), false, access(state), capture(state))).reused, false);
 });
+
+test("web-automation read actions preserve a kept look and mutating web-automation actions forget it", async () => {
+  keptLooks.forget(undefined);
+  const state = page();
+  await keptLooks.look(1, look("a"), false, access(state), capture(state));
+  keptLooks.forget(1, { commandId: "r-1", actionType: "web-automation.read", target: { ref: "0:a" } });
+  keptLooks.forget(1, { commandId: "r-2", actionType: "web-automation.read_list", target: { ref: "0:b" } });
+  assert.equal((await keptLooks.look(1, look("b"), false, access(state), capture(state))).reused, true);
+  keptLooks.forget(1, { commandId: "c-1", actionType: "web-automation.click", target: { ref: "0:c" } });
+  assert.equal((await keptLooks.look(1, look("c"), false, access(state), capture(state))).reused, false);
+});

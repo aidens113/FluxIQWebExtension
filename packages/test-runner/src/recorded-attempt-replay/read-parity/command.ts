@@ -1,6 +1,6 @@
 import { readFile, realpath, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { webOfflineReadAnsweredResult, webOfflineReadControlReproduced } from "@fluxiq-web-extension/domain/node";
+import { offlineReadAnsweredResult, offlineReadControlReproduced } from "../../offline-trial-experiment/reads/index.js";
 import { loadExtensionContentCode, openWebSnapshotPage } from "../../offline-snapshot-page/index.js";
 import { assertRealisticScenarios } from "../../realistic-scenarios/index.js";
 import { readRecordedReadSource } from "./source.js";
@@ -41,8 +41,8 @@ export async function runRecordedReadCommand(input: { repositoryRoot: string; sc
     else {
       phase = "compare";
       observedExternalCalls = evaluation.observations.requestsLeaked;
-      const answered = webOfflineReadAnsweredResult(evaluation.result, source.recordedResult);
-      const nativeResultMatches = webOfflineReadControlReproduced(answered, source.recordedResult);
+      const answered = offlineReadAnsweredResult(evaluation.result, source.recordedResult);
+      const nativeResultMatches = offlineReadControlReproduced(answered, source.recordedResult);
       const comparison = compareRecordedReadBoundaries({ actualPayload: answered.payload, originalPayload: source.recordedResult.payload, canonicalRead: source.canonicalRead, parameters: source.projectionParameters, recordedUrl: source.snapshot.url, ...(source.currentDerivedSchema === undefined ? {} : { currentDerivedSchema: source.currentDerivedSchema }) });
       const sandboxSafe = evaluation.observations.scriptsRan === 0 && evaluation.observations.requestsLeaked === 0;
       const gaps = [...(!nativeResultMatches ? ["native_gateway_result_changed"] : []), ...(!comparison.rawNativeRowsMatch ? ["original_native_rows_changed"] : []), ...(!comparison.modelProjectedRowsMatch ? ["canonical_model_projected_rows_changed"] : []), ...(comparison.projectionContextMatches === null ? ["projection_context_unavailable"] : comparison.projectionContextMatches ? [] : ["projection_context_changed"]), ...(!sandboxSafe ? ["snapshot_sandbox_breached"] : []), ...(comparison.rawComparison.currentSchema !== "valid" ? [`current_derived_schema_${comparison.rawComparison.currentSchema}`] : [])];

@@ -13,6 +13,7 @@ test("a command without a boolean `lasting` is refused, naming the command and n
     assert.equal(rejection?.actionType, "web.dom.click");
     assert.equal(rejection?.failure.code, "web.action.invalid_parameter");
     assert.equal(rejection?.failure.retryable, false);
+    assert.equal(rejection?.failure.effect, "unacted");
   }
 });
 

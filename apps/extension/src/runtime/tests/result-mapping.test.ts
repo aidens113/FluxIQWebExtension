@@ -39,7 +39,7 @@ test("an unknown action type becomes a failed gateway result carrying Core's fai
     completedAt: 7_000,
     message: mapped.message,
     error: mapped.message,
-    failure: { category: "blocked_by_capability_or_policy", code: "web.action.unsupported_type", retryable: false, stage: "dispatch" },
+    failure: { category: "blocked_by_capability_or_policy", code: "web.action.unsupported_type", retryable: false, stage: "dispatch", effect: "unacted" },
     metadata: { requestedActionType: "web.dom.teleport" }
   });
   // Core drops a failure record its parser refuses, so what reaches the wire must survive it whole.

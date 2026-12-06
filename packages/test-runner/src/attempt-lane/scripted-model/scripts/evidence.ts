@@ -1,4 +1,4 @@
-import { webLlmShownPageText } from "@fluxiq-web-extension/domain/node";
+import { shownPageText } from "../../../shown-page-text/index.js";
 import type { ScriptedModelRequest } from "../wire-request.js";
 import { applyPageChanges } from "./page-changes.js";
 
@@ -71,12 +71,12 @@ export function currentPageOf(request: ScriptedModelRequest): string {
   for (const group of groups) {
     const value = isRecord(group) && isRecord(group.value) ? group.value : undefined;
     // A call's answer is the page itself, or holds the whole page answer as its `page`.
-    const page = webLlmShownPageText(value) ?? webLlmShownPageText(value?.page);
+    const page = shownPageText(value) ?? shownPageText(value?.page);
     if (page !== undefined) return page;
   }
   // Before any newer result, the first call's page is the only one.
   for (const entry of [...evidenceOf(request)].reverse()) {
-    const page = webLlmShownPageText(entry.value);
+    const page = shownPageText(entry.value);
     if (page !== undefined) return page;
   }
   throw new Error("The request holds no page to read");

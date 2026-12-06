@@ -392,7 +392,7 @@ frame's own snapshot.
 
 A flag that says only `truncated` does not identify what was omitted. The
 recording-state projection keeps separate flags, interpreted in
-[`domain/src/recording/web-state/evidence/input.ts`](../../domain/src/recording/web-state/evidence/input.ts).
+[`domain/src/recording/web-state/evidence/input.ts`](../../domain/src/client/web-state/evidence/input.ts).
 The rule: a bare `truncated` is legal only inside the structure whose own cap
 set it, beside that structure's counts; anywhere a flag would summarise more
 than one cap it is named for the cap instead.
@@ -430,7 +430,7 @@ nothing from the tail (t200).
 
 A row control's selector is usually positional, so the domain's stable target
 handles key on the record an element sits in as well as its selector
-([`stable-handles.ts`](../../domain/src/runtime/llm-evidence/stable-handles.ts)).
+(`stable-handles.ts` (retired in environment cutover)).
 The record stays in the binding beside the selector and never reaches the
 packet; another post filtered into row one gets a handle of its own rather than
 the previous post's.
@@ -442,7 +442,7 @@ field key to string. When the recorded element sat in a record
 (`element.context.record`), the node replaces that record with the row's
 values — each non-empty string, whitespace-collapsed, deduplicated, at most 8
 of at most 200 characters
-([`native-runtime.ts`](../../domain/src/output-nodes/native-runtime.ts)).
+(`native-runtime.ts` (retired in environment cutover)).
 The page accepts a candidate only in a record that holds every value in its
 text, as a link's resolved `href`, or as an attribute or control value, and
 `values` outranks the recorded `key` and `text`, which name the row the Flow
