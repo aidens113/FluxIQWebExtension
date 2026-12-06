@@ -39,14 +39,21 @@ const ELEMENT_SLOTS: readonly string[] = [...HANDLE_SLOTS, "visualTarget"];
  * needs nothing in memory (`../plan-resolution/extraction/saved-list.ts`, t869).
  */
 export function webNodeFlowParameters(written: JsonObject, ran: JsonObject): JsonObject {
+  const base = ran.ensureState === null ? withoutNullEnsureState(ran) : ran;
   const list = written[EXTRACTION_SLOT];
-  if (list === undefined) return ran;
-  const resolved = webAutomationExtractListRequestValue(ran[EXTRACTION_SLOT]);
-  if (!isJsonRecord(list) || resolved?.selection === undefined) return { ...ran, [EXTRACTION_SLOT]: list };
+  if (list === undefined) return base;
+  const resolved = webAutomationExtractListRequestValue(base[EXTRACTION_SLOT]);
+  if (!isJsonRecord(list) || resolved?.selection === undefined) return { ...base, [EXTRACTION_SLOT]: list };
   // The saved handle keeps the resolved explicit declaration; writing back
   // maxItems would lose its provenance at the old ambiguous1000 boundary.
   const { maxItems: _legacy, ...kept } = list;
-  return { ...ran, [EXTRACTION_SLOT]: { ...kept, selection: { ...resolved.selection } } };
+  return { ...base, [EXTRACTION_SLOT]: { ...kept, selection: { ...resolved.selection } } };
+}
+
+/** An explicit `ensureState: null` means no stated toggle; keeping it diverges from the gateway recording (`run-mxb4pav6-e7155a94`). */
+function withoutNullEnsureState(parameters: JsonObject): JsonObject {
+  const { ensureState: _absent, ...rest } = parameters;
+  return rest;
 }
 
 /**

@@ -76,7 +76,7 @@ function canonicalForm(operation: ClientGatewayTraceOperation): CanonicalForm {
   delete parameters[NEW_TAB];
   for (const field of READ_ASKS) delete parameters[field];
   if (isRecord(parameters.extractList)) parameters.extractList = withoutReadAsks(parameters.extractList);
-  if (actionType === PRESS && webTraceStateStatedTogglePresses(parameters)) delete parameters[STATED_STATE];
+  if (actionType === PRESS && (parameters[STATED_STATE] === null || webTraceStateStatedTogglePresses(parameters))) delete parameters[STATED_STATE];
   if (!namesSameElement(target, parameters)) return { actionType, target, parameters: parameters as JsonObject };
   if (isRecord(target)) {
     if (parameters.selector === undefined && target.selector !== undefined) parameters.selector = target.selector;

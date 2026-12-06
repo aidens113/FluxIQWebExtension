@@ -22,3 +22,11 @@ test("an unresolved legacy saved1000 is never upgraded merely by saving its para
   assert.deepEqual(webNodeFlowParameters(written, ran).extractList, written.extractList);
   assert.equal((webNodeFlowParameters(written, ran).extractList as JsonObject).selection, undefined);
 });
+
+test("explicit ensureState: null is omitted from saved flow parameters so offline replay matches the recorded click", () => {
+  const ran: JsonObject = { selector: "#buy", timeoutMs: 10_000, ensureState: null };
+  const kept = webNodeFlowParameters({ target: { handle: "t1" }, ensureState: null }, ran);
+  assert.equal(Object.hasOwn(kept, "ensureState"), false);
+  assert.equal(kept.selector, "#buy");
+  assert.equal(kept.timeoutMs, 10_000);
+});
