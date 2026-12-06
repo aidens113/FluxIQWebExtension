@@ -1,0 +1,11 @@
+{
+  "taskId": "mdn-array-methods-drilldown",
+  "instruction": "On MDN Web Docs, search for 'Array.prototype', take the first 3 Array.prototype method reference results (for example map, filter, reduce, etc. — skipping non-method overview pages), open each method's reference page one by one, and extract from each page: the method name, its syntax from the Syntax section, and its return value description from the Return value section. Return a 3-row table in search result order with columns method, syntax, and returnValue.",
+  "startUrl": "https://developer.mozilla.org/en-US/",
+  "expect": [
+    "The agent searches MDN for 'Array.prototype', selects the first 3 method reference results, and opens each method's own reference page.",
+    "The answer is a 3-row table in search result order with columns method, syntax, and returnValue accurately extracted from each method page.",
+    "The site is only read: no sign-in or lasting act."
+  ],
+  "readOnly": true
+}

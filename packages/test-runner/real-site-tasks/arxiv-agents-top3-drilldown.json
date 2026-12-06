@@ -1,0 +1,11 @@
+{
+  "taskId": "arxiv-agents-top3-drilldown",
+  "instruction": "On arXiv, search for 'web browser agent' in All fields, take the first 3 paper results, open each paper's abstract detail page (/abs/...), and extract from each detail page: its arXiv ID, full title, primary subject from the Subjects line on the detail page, and v1 submission date from the Submission history section. Return a 3-row table in search result order with columns id, title, primarySubject, and submittedV1.",
+  "startUrl": "https://arxiv.org/",
+  "expect": [
+    "The agent searches arXiv for 'web browser agent', identifies the first 3 results, and opens each paper's /abs/... detail page.",
+    "The answer is a 3-row table in search result order with columns id, title, primarySubject, and submittedV1 accurately extracted from each detail page.",
+    "The site is only read: no sign-in, submission, or other lasting act."
+  ],
+  "readOnly": true
+}

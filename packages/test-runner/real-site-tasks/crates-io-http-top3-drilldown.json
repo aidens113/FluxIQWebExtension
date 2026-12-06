@@ -1,0 +1,11 @@
+{
+  "taskId": "crates-io-http-top3-drilldown",
+  "instruction": "On crates.io, search for 'http client', take the first 3 crate results, open each crate's own detail page one by one, and extract from each crate page: its name, latest version, license shown on the crate detail page (or 'None' if not shown), and repository URL shown on the crate detail page (or 'None' if not shown). Return a 3-row table in search result order with columns name, version, license, and repositoryUrl.",
+  "startUrl": "https://crates.io/",
+  "expect": [
+    "The agent searches crates.io for 'http client', identifies the first 3 crate results, and visits all 3 crate detail pages.",
+    "The answer is a 3-row table in search result order with columns name, version, license, and repositoryUrl accurately extracted from each detail page.",
+    "The site is only read: no sign-in, publishing, or other lasting act."
+  ],
+  "readOnly": true
+}

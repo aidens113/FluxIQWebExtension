@@ -1,0 +1,11 @@
+{
+  "taskId": "github-playwright-top3-drilldown",
+  "instruction": "On GitHub, search repositories for 'playwright', take the first 3 repository results, open each repository's own page one by one, and extract details shown on each repo page: its full owner/repo name, its license from the About sidebar (or 'None' if not shown), its latest release tag if shown (otherwise 'None'), and its primary language if shown (otherwise 'None'). Return a 3-row table in search result order with columns repo, license, latestRelease, and primaryLanguage.",
+  "startUrl": "https://github.com/",
+  "expect": [
+    "The agent searches GitHub repositories for 'playwright', identifies the first 3 results, and visits all 3 repository detail pages.",
+    "The answer is a 3-row table in search result order with columns repo, license, latestRelease, and primaryLanguage accurately extracted from each repository's own page.",
+    "The site is only read: no sign-in, starring, forking, or other lasting act."
+  ],
+  "readOnly": true
+}

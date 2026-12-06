@@ -1,0 +1,11 @@
+{
+  "taskId": "wikipedia-space-missions-drilldown",
+  "instruction": "On Wikipedia, search for 'Project Apollo', open the first 3 search result articles one by one, and from each article's own page extract its article title, the first sentence of its lead paragraph, and its infobox launch date or start date if shown (otherwise 'None'). Return a 3-row table in search result order with columns title, leadSentence, and infoboxDate.",
+  "startUrl": "https://en.wikipedia.org/",
+  "expect": [
+    "The agent searches Wikipedia for 'Project Apollo', identifies the first 3 search results, and visits all 3 article pages.",
+    "The answer is a 3-row table in search result order with columns title, leadSentence, and infoboxDate accurately extracted from each article page.",
+    "The site is only read: no sign-in, editing, or other lasting act."
+  ],
+  "readOnly": true
+}
