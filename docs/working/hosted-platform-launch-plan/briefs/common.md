@@ -115,6 +115,21 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   the source of truth and rebuildable from it). cloud-data owns the panel's `(panel)/data/**` page. It
   exports `getWorkspaceDataBytes(workspaceId)` for commerce's storage metering.
 - **I-IAM, added names:** `data:Read`, `data:Export`, `data:ManageConnections` (cloud-data).
+- **I-HOLD takeover (remote-viewer builds, hosted-runs wires; lead accepted 2026-12-07).** Core
+  `packages/fluxiq/src/platform/environments/control/`, exported from `fluxiq/platform`:
+  `environmentControlHolds(): { current(environmentId): EnvironmentControlHold | undefined; take({ environmentId,
+  workspaceId, holderUserId }): EnvironmentControlHold; handBack(environmentId, holdId): boolean;
+  whenFree(environmentId, signal?): Promise<void> }`. Before dispatching each action to a dedicated
+  environment, hosted-runs checks `current`; if held, an in-flight action finishes, then the run parks through
+  I-PARK as a person-needed ask ("You have control of your cloud browser. Hand it back to continue."), never a
+  failure, and resumes on `whenFree`, reading the environment afresh as the new state. A run record carries
+  its `environmentId` so the run page can link to the live view (panel-product adds the link).
+- **Viewer socket (remote-viewer).** Its own listener in the panel process, setting
+  `server.environments.viewer.port`, default 4779 (never 4000). It authenticates the panel session and checks
+  `Origin` exactly on upgrade (no cross-site socket), binds loopback in local mode and the internal network
+  in containers, and is reached in `service` and `self-hosted` through one Caddy block
+  `handle /api/platform/v1/environments/*/viewer/socket` placed before the catch-all; remote-viewer adds that
+  block in its tree and cloud-ops keeps it in every Caddy config it writes.
 - **The web client in the container (remote-viewer).** A cloud browser is one Docker container: Chromium with
   the FluxIQ web extension build loaded and paired to its own tenant, drawn on Xvfb with VNC on the internal
   network only, brought up by `fluxiq-cloud up` and the environments API with no manual step.
