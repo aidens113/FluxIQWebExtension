@@ -1,15 +1,46 @@
 # Hosted Platform Launch Audit And Plan
 
-Status: Paused
-Status detail: Paused as a separate workstream during the approved data-first execution week; unresolved work and historical evidence are retained below.
+Status: Active
+Status detail: Resumed 2026-12-07 as the hub for the MVP and cloud platform execution: eight paired workstreams (t1184-t1191) dispatched, nothing deployed.
 Created: 2026-11-14
-Last updated: 2026-11-23
+Last updated: 2026-12-07
 Owner: Senior supervisor agent
 Scope: Hosted panel, coordinated releases, managed web cloud, local FluxNodes, marketplace and self-hosting.
 Paired document: ../!FluxIQ/docs/working/hosted-platform-launch-plan.md
 Related: [Hosted production](./hosted-production-plan.md), [MVP seal](./mvp-seal-plan.md)
 
 ## Current State
+
+**Execution, 2026-12-07 (user: "read the entire MVP & cloud platform plan ... then assign max agents to get
+it done. Antigravity finished the fluxnode only entry plan, and multiple other plans").** The core-product
+gate of 2026-11-23 is met: the FluxNode-only plan is on `main` in both repositories (2026-12-05, full sweeps
+green, seven environments live on Haiku) and Waves 1-10 of real-site Chrome testing are merged. This plan is
+active again and is the hub for the remaining MVP launch work ([mvp-launch-plan.md](./mvp-launch-plan.md)
+W5 and W6) and the cloud platform. Eight paired workstreams (both repositories, own worktrees under
+`fxwork/t<id>/`), each under an Opus sub-supervisor unless noted; shared rules and stable interfaces
+(I-ENV, I-IAM, I-PARK, I-NAV, I-RUN) in [briefs/common.md](./hosted-platform-launch-plan/briefs/common.md):
+
+| Id (expected) | Workstream | Brief | Covers |
+| --- | --- | --- | --- |
+| t1184 | hosted-runs | [brief](./hosted-platform-launch-plan/briefs/hosted-runs.md) | Panel leases environments, on-demand start, no-client wait, durable FluxNode runs (Phase 2) |
+| t1185 | remote-viewer | [brief](./hosted-platform-launch-plan/briefs/remote-viewer.md) | HC-V viewer and takeover, runner image hardening, Environments page |
+| t1186 | hosted-sign-in | [brief](./hosted-platform-launch-plan/briefs/hosted-sign-in.md) | HC6 extension server choice and PKCE sign-in through the SDK; store and privacy drafts |
+| t1187 | commerce | [brief](./hosted-platform-launch-plan/briefs/commerce.md) | Billing state machine, metering, invoices, billing admin, spending limits, seats (stripe-mock and fake) |
+| t1188 | cloud-ops | [brief](./hosted-platform-launch-plan/briefs/cloud-ops.md) | VM driver (fake provider), real-server `@fluxiq/cloud`, backup and restore, export, monitoring, release manifest |
+| t1189 | identity-enterprise | held locally (`fxwork/.held/identity-enterprise/`) | I-IAM names first, held identity defects, isolation re-audit, invites and seats, OIDC SSO, enterprise license |
+| t1190 | handlers-add-ons | [brief](./hosted-platform-launch-plan/briefs/handlers-add-ons.md) | MVP W6: person-needed handler chain, HTTP hand-off, FluxNode handler overrides, extension add-ons |
+| t1191 | panel-product (Sonnet) | [brief](./hosted-platform-launch-plan/briefs/panel-product.md) | MVP W5: retire `/programs`, branding and feature presets, e2e per screen, app navigation |
+
+Also dispatched: a worker verifying Core t1182 (Wave 10 fixes, written but unverified at the 12-06 handoff;
+[brief](./hosted-platform-launch-plan/briefs/t1182-verify.md)). Wave 11 live testing still waits for
+credits. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
+payment key, website or Web Store publication. Those need the user and are listed below as blockers.
+
+**What still needs the user before launch** (unchanged since 11-17, recorded so no workstream waits on it):
+a real server and its cloud account, DNS for `app.getfluxiq.com`, Resend and its mail DNS records, Stripe
+test then live keys, the legal entity and merchant owner, go-ahead to edit and publish FluxIQWebsite pages
+(privacy, terms, pricing), and the Web Store developer account. Until then the 12-10 fallback scope applies:
+invite-only hosted panel, a dedicated browser per invited customer with the viewer, billing in test mode.
 
 **User direction, 2026-11-23:** "for now we'll only focus this week on getting the core product 100% working". This plan stays paused until the core product is proven (the data-first plan's recorded-run proofs and supervised paid round). The web viewer below is to be recorded here, not built this week.
 

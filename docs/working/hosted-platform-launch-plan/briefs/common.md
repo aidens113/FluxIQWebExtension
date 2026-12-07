@@ -1,0 +1,85 @@
+# Common rules for the 2026-12-07 MVP and cloud execution
+
+Every brief in this folder points here. These rules bind every sub-supervisor and worker.
+
+## Where you work
+
+- Your workstream has its own task branch and worktree in both repositories, opened by the lead:
+  `C:/Users/osrs_/FluxStuff/fxwork/t<NNNN>/!FluxIQWebExtension` and its nested Core
+  `C:/Users/osrs_/FluxStuff/fxwork/t<NNNN>/!FluxIQ`. The lead gives you the id. Edit only there, never in
+  the main checkouts (`C:/Users/osrs_/FluxStuff/!FluxIQ`, `!FluxIQWebExtension`) or another workstream's tree.
+- Edit only the paths your brief owns. A path you need that another workstream owns: stop and say so in
+  your report; the lead moves it. New files go in a new subfolder of your own.
+- Never run mutating git (commit, merge, push, branch, stash, reset, checkout). The lead commits.
+- Do not bump any package version. The lead bumps versions when it merges.
+- Follow Core's own `AGENTS.md` and `docs/architecture/code-structure.md` when editing Core: one exported
+  thing per file, a barrel in every directory, tests in a `tests/` folder beside their subject.
+
+## Checks (user rules; do not exceed them)
+
+- Typecheck only changed code: `node C:/Users/osrs_/FluxStuff/!FluxIQ/scripts/typecheck-changed.mjs --cwd <tree>`
+  (once per repository tree you changed). Never `tsc --noEmit` on a package, `pnpm check`, `*:check`, a full
+  package build, `pnpm test` or a whole vitest run. Those are the lead's twice-daily sweep.
+- Structure audit, run directly: `node scripts/structure-audit.mjs` in each changed tree.
+- Run every vitest group and every build through the heavy gate, one at a time per team:
+  `node C:/Users/osrs_/FluxStuff/fxwork/.heavy-slots/heavy-slot.mjs run <label> -- <command>`.
+  Test the files you changed and the tests beside them, selected with `vitest related` where it fits.
+- Build a library only when a run cannot start without it, through the build cache.
+- Core's no-web-words check must stay green: no web term (page, site, browser, DOM, selector, click, tab,
+  address) in Core's logical parts. The panel (`apps/web`) and HTTP API may use them.
+
+## Never
+
+- No paid model calls, no live Lab runs, no `--live-llm`. Model work uses scripted models or fakes.
+- No deployment, DNS, Hostinger, real VM, real payment keys, Web Store or website publishing. Cloud work is
+  rehearsed locally in Docker; payments go through `stripe-mock` or the `fake` provider.
+- Port 4000 (NoMachine). Never use or publish it.
+- Docker: remove only images, containers, networks and volumes your workstream created (label them
+  `com.fluxiq.cloud.project=<your-label>`); never a global prune.
+- No backward compatibility: no converter, alias or old-data reader. Change callers and data together.
+- No capping a symptom (lower timeouts, retry or call caps, hidden errors). Fix the cause.
+- Never print or commit a secret, key, token, cookie or recorded page data.
+- Leave no background process running when you finish.
+
+## Security findings
+
+Both repositories are public. A report or note that describes an unfixed security weakness goes to
+`C:/Users/osrs_/FluxStuff/fxwork/.held/<your-label>/`, never under `docs/`. Once fixed and merged it may be
+documented normally.
+
+## Reports
+
+- Sub-supervisor: `docs/working/hosted-platform-launch-plan/reports/<your-label>.md` in your Core-paired
+  extension worktree; your workers write `reports/<your-label>/<worker-label>.md`. Keep it short: what was
+  built, the exact check commands and their observed output, what was not verified.
+- Update the architecture docs your change makes stale (yours to own if your brief lists them).
+- End with the return contract:
+
+```text
+Outcome: Done | Partial | Blocked
+Changed: <files>
+Validation: `<command>` -> <observed result, or "not run" and why>
+Not verified: <what was not checked>
+Report: <path>
+Notes: <at most three lines>
+```
+
+## Stable interfaces (a change needs the lead)
+
+- **I-ENV driver viewer address.** The environment driver interface in Core
+  `packages/fluxiq/src/platform/environments/` gains `viewerAddress(environmentId)` returning the internal
+  network address `{ host, port }` of that environment's display socket, or `undefined`. Never a published
+  port. remote-viewer adds it to the interface and the docker and fake drivers; cloud-ops implements it in
+  the VM driver.
+- **I-IAM actions.** The IAM catalog and predefined policies (`packages/fluxiq/src/platform/iam/**`) belong to
+  identity-enterprise, which adds these first: `environments:View`, `environments:TakeControl` (remote-viewer),
+  `commerce:ManageBilling`, `commerce:ViewInvoices`, `commerce:SetSpendingLimit` and the predefined policy
+  `BillingAdmin` (commerce). Others code against these names meanwhile.
+- **I-PARK person-needed.** A takeover or any wait for a person parks the run through the existing
+  person-needed ask in Core `runtime/parking` / `runtime/automation-parking`, never as a failure. Those folders
+  belong to handlers-add-ons; others call them and do not edit them.
+- **I-NAV.** The panel's navigation structure belongs to panel-product. Another workstream may add one entry
+  line for a page it builds; the lead resolves the merge.
+- **I-RUN.** A hosted run with no client or a stopped environment waits plainly for the person ("connect your
+  browser" or "starting your browser"), never a loop or a failure. Only the result, the budget or the
+  person's Stop ends a task.

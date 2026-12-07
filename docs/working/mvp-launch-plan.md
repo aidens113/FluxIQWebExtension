@@ -1,9 +1,9 @@
 # MVP Launch
 
-Status: Paused
-Status detail: Paused as a separate workstream during the approved data-first execution week; unresolved work and historical evidence are retained below.
+Status: Active
+Status detail: Resumed 2026-12-07; its remaining W5 (t1191 panel-product) and W6 (t1190 handlers-add-ons) run from the hub hosted-platform-launch-plan.md. W1-W4 are done or carried by the live-testing waves.
 Created: 2026-11-10
-Last updated: 2026-11-22
+Last updated: 2026-12-07
 Owner: Senior supervisor agent
 Scope: Everything between today and a launchable MVP: data scraping and task execution (W1), a humanness setting from the extension slider down to Core and FluxNodes (W2), FluxNode developer overrides and docs (W3), the extension's brand and UI (W4), the Core web panel as a hosted product (W5), and pluggable person-needed handlers and extension add-ons (W6). It does not change a standing rule in either AGENTS.md.
 Paired document: Core `docs/working/fluxnode-plan.md` (W3), Core `docs/working/hosted-production-plan.md` and this repository's `hosted-production-plan.md` (W5).
