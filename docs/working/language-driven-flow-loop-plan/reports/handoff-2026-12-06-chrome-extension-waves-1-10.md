@@ -1,6 +1,7 @@
 # Chrome Extension Live Testing & Fan-Out Handoff (Waves 1–10, 2026-12-06)
 
-- **Status:** Paused at user request (out of Anthropic API credits for now; **zero** live/paid runs active).
+- **Status:** Paused at user request (out of Gemini credits for now; **all subagents stopped**, **zero** background/live runs active).
+- **In-flight WIP preserved safely:** Core `t1182` (`fluxiq@0.89.10`, 28 files — all 4 Wave 10 Core fixes & tests written, stopped before final verification) is saved & pushed on branch `task/t1182-wave10-core-fixes` (`dfe1d0b79`, worktree `C:\Users\osrs_\FluxStuff\fxwork\t1182\!FluxIQ`). First action on resume: verify `t1182` (`typecheck-changed`, `structure-audit`, `no-web-words` + targeted vitest), merge `--no-ff` to Core `dev`, rebuild Core, warm Lab cache, and launch Wave 11!
 - **Model & Budget Used Across Waves 1–10:** `anthropic` / `claude-haiku-5-5`, `--llm-max-cost-usd 0.25`, `--attempts 2`, 100% live-supervised, every failed and successful run audited under `docs/working/language-driven-flow-loop-plan/debugs/<runId>.md`.
 - **Architecture Verified Live:** 100% on the new `defineEnvironment` + `registerEnvironment` + FluxNodes path — **0 legacy `tN` handles across every single Wave 1–10 run** (Core-minted `n…` hash IDs end-to-end).
 
