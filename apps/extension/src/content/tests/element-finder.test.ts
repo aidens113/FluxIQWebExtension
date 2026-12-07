@@ -246,3 +246,35 @@ test("beside a class set every icon shares, the icons that draw the recorded pic
   // And a drawing nothing on the page draws finds nothing by itself.
   assert.deepEqual(stableFingerprintMatches({ tagName: "span", classNames: ["old1"], drawing: "d1.0" }, root as unknown as Document), { matches: [], shared: false });
 });
+
+test("findClosestFingerprint escapes literal quotes cleanly in CSS attribute selectors without CSS.escape double-escaping", () => {
+  const button = element("button", {});
+  const queries: string[] = [];
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const savedDoc = Object.getOwnPropertyDescriptor(globals, "document");
+  const savedCss = Object.getOwnPropertyDescriptor(globals, "CSS");
+  const savedElement = Object.getOwnPropertyDescriptor(globals, "Element");
+  globals.Element = STUB_ELEMENT;
+  globals.CSS = { escape: (value: string) => value.replace(/"/gu, '\\"') };
+  globals.document = {
+    getElementById: () => null,
+    evaluate: () => ({ singleNodeValue: null }),
+    querySelector: (selector: string) => {
+      queries.push(selector);
+      if (selector === '[data-testid="quote\\"id"]') return button;
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+  try {
+    assert.equal(findClosestFingerprint({ tagName: "button", attributes: { "data-testid": 'quote"id' } }), button);
+    assert.deepEqual(queries, ['[data-testid="quote\\"id"]']);
+  } finally {
+    if (savedDoc) Object.defineProperty(globals, "document", savedDoc);
+    else delete globals.document;
+    if (savedCss) Object.defineProperty(globals, "CSS", savedCss);
+    else delete globals.CSS;
+    if (savedElement) Object.defineProperty(globals, "Element", savedElement);
+    else delete globals.Element;
+  }
+});

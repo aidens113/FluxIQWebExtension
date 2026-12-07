@@ -25,8 +25,10 @@
 // for a label, not the label found.
 
 import { isActionableElement, isSensitiveFormControl } from "../element-traits";
+import { activeSelectorMemo } from "../selector";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
 import { normalizedText } from "./normalized-text";
+import { scopedMemo } from "./scoped-memo";
 
 const MAX_ASSOCIATED_LABELS = 4;
 const MAX_NEARBY_SIBLINGS = 4;
@@ -54,16 +56,51 @@ export function labelText(element: Element): string | undefined {
  * an ancestor `<label>` -- for every labelable control, so it is preferred; the
  * fallback covers anything else the page labelled by hand.
  */
+const labelsByForInRoot = scopedMemo<Document | ShadowRoot, Map<string, Element[]>>();
+
 function associatedLabelElements(element: Element): Element[] {
   const native = (element as Element & { labels?: NodeListOf<HTMLLabelElement> | null }).labels;
   if (native) return [...native].slice(0, MAX_ASSOCIATED_LABELS);
   const labels: Element[] = [];
   if (element.id) {
-    for (const label of document.querySelectorAll(`label[for="${cssString(element.id)}"]`)) labels.push(label);
+    const root = labelLookupRoot(element);
+    if (root) {
+      const matched = activeSelectorMemo()
+        ? (indexedLabelsByFor(root).get(element.id) ?? [])
+        : root.querySelectorAll(`label[for="${cssString(element.id)}"]`);
+      for (const label of matched) labels.push(label);
+    }
   }
   const ancestor = element.closest("label");
   if (ancestor && !labels.includes(ancestor)) labels.push(ancestor);
   return labels.slice(0, MAX_ASSOCIATED_LABELS);
+}
+
+function labelLookupRoot(element: Element): Document | ShadowRoot | undefined {
+  if (typeof element.getRootNode === "function") {
+    const root = element.getRootNode();
+    if (root && typeof (root as ParentNode).querySelectorAll === "function" && "host" in root) {
+      return root as ShadowRoot;
+    }
+  }
+  return typeof document !== "undefined" && typeof document.querySelectorAll === "function" ? document : undefined;
+}
+
+function indexedLabelsByFor(root: Document | ShadowRoot): Map<string, Element[]> {
+  return labelsByForInRoot(root, () => {
+    const byFor = new Map<string, Element[]>();
+    for (const label of root.querySelectorAll("label[for]")) {
+      const forId = label.getAttribute("for");
+      if (!forId) continue;
+      let bucket = byFor.get(forId);
+      if (!bucket) {
+        bucket = [];
+        byFor.set(forId, bucket);
+      }
+      bucket.push(label);
+    }
+    return byFor;
+  });
 }
 
 /**
@@ -155,5 +192,5 @@ function isLabelableControl(element: Element): boolean {
 }
 
 function cssString(value: string): string {
-  return CSS.escape(value).replace(/"/gu, '\\"');
+  return value.replace(/\\/gu, "\\\\").replace(/"/gu, '\\"');
 }

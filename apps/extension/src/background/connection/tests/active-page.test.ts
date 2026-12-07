@@ -490,3 +490,41 @@ test("noteObservedEnvironmentView promotes quiet painted onLateView views with p
     nodes: [{ ref: "0:h1", attributes: { kind: "heading", tag: "h1", text: "Apollo 11" } }]
   });
 });
+
+test("noteObservedEnvironmentView promotes quiet painted views even when wasUnsettled is false", async (t) => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  const page = new ActivePage({
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "recording",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => ({ tabId: 56, url: "https://en.wikipedia.org/wiki/Apollo_11" }),
+    allTabs: async () => [{ tabId: 56, url: "https://en.wikipedia.org/wiki/Apollo_11", status: "loading" }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async () => undefined,
+    settledViewPollMs: 60_000,
+    settledViewQuietMs: 60_000
+  });
+  t.after(() => page.dispose());
+
+  await page.noteObservedEnvironmentView(56, {
+    settled: false,
+    context: { url: "https://en.wikipedia.org/wiki/Apollo_11", title: "Apollo 11", loading: "interactive" },
+    nodes: [{ ref: "0:h1", attributes: { kind: "heading", tag: "h1", text: "Apollo 11" } }]
+  });
+
+  const pushed = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
+  assert.equal(pushed.length, 1);
+  assert.deepEqual((pushed[0]!.payload.state as Record<string, unknown>).view, {
+    settled: true,
+    context: { url: "https://en.wikipedia.org/wiki/Apollo_11", title: "Apollo 11" },
+    nodes: [{ ref: "0:h1", attributes: { kind: "heading", tag: "h1", text: "Apollo 11" } }]
+  });
+});

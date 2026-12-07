@@ -200,7 +200,19 @@ function routeUnfenced(message: unknown): ContentRoute | undefined {
       ...(typeof typed.frameId === "number" ? { frameId: typed.frameId } : {}),
       ...(typed.includeHidden === true ? { includeHidden: true } : {})
     };
-    return { answer: (sendResponse) => sendResponse({ ok: true, view: captureEnvironmentView(options) }) };
+    return {
+      answer: (sendResponse) => {
+        try {
+          sendResponse({ ok: true, view: captureEnvironmentView(options) });
+        } catch (error: unknown) {
+          sendResponse(
+            error instanceof ContentRevokedError
+              ? contentRevokedRefusal("interrupted")
+              : { ok: false, error: error instanceof Error ? error.message : String(error) }
+          );
+        }
+      }
+    };
   }
   if (typed.type === "executeAction" && typed.action) {
     if (!isAddressedToThisFrame(typed)) return undefined;

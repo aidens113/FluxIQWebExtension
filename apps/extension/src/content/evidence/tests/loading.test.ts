@@ -239,3 +239,21 @@ test("determinate role=progressbar and <progress value=...> are ignored while in
   assert.equal(busyEvidence.busyRegions.length, 1);
   assert.deepEqual(busyEvidence.indicators, []);
 });
+
+test("complete SPA shell with hydrating script and sparse empty DOM marks pendingNavigation busy until hydrated", () => {
+  const shellScript = new FakeElement("script", { type: "module", src: "/assets/crates.js" });
+  const noscript = new FakeElement("noscript", {}, "crates.io requires JavaScript to be enabled.");
+  const mount = new FakeElement("div", { id: "ember-app" });
+
+  const unhydrated = withDom([shellScript, noscript, mount], () => loadingEvidence());
+  assert.equal(unhydrated.documentState, "complete");
+  assert.equal(unhydrated.pendingNavigation, true);
+  assert.equal(unhydrated.busy, true);
+
+  const navLink = new FakeElement("a", { href: "/crates" }, "Browse All Crates");
+  const searchBox = new FakeElement("input", { type: "search" });
+  const heading = new FakeElement("h1", {}, "The Rust community crate registry — search, publish, and inspect packages.");
+  const hydrated = withDom([shellScript, navLink, searchBox, heading], () => loadingEvidence());
+  assert.equal(hydrated.pendingNavigation, false);
+  assert.equal(hydrated.busy, false);
+});

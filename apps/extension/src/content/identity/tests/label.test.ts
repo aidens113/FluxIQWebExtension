@@ -114,3 +114,54 @@ test("a stepper's glyph is not the box's label: the text before a wrapper holdin
     assert.equal(labelText(second), undefined);
   });
 });
+
+test("id containing quotes does not double-escape [for=...] selector and capture scope pre-indexes label[for] once", async () => {
+  const { withSelectorMemo } = await import("../../selector");
+  const targetA = element("div", { id: '"1201"_and_"1202"_program_errors', role: "textbox" });
+  const targetB = element("div", { id: "plain_control", role: "textbox" });
+  const labelA = element("label", { for: '"1201"_and_"1202"_program_errors' }, "Program errors");
+  const labelB = element("label", { for: "plain_control" }, "Plain label");
+  for (const node of [targetA, targetB, labelA, labelB]) {
+    Object.defineProperties(node, {
+      matches: { value: (selector: string) => selector.split(",").includes(node.tagName.toLowerCase()) },
+      querySelector: { value: () => null },
+      closest: { value: () => null },
+      previousElementSibling: { value: null }
+    });
+  }
+  const seenSelectors: string[] = [];
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const savedDoc = Object.getOwnPropertyDescriptor(globals, "document");
+  const savedCss = Object.getOwnPropertyDescriptor(globals, "CSS");
+  const savedElement = Object.getOwnPropertyDescriptor(globals, "Element");
+  globals.CSS = { escape: (value: string) => value.replace(/"/gu, '\\"') };
+  globals.Element = { [Symbol.hasInstance]: (value: unknown) => (value as { nodeType?: unknown } | null)?.nodeType === 1 };
+  globals.document = {
+    querySelectorAll: (selector: string) => {
+      seenSelectors.push(selector);
+      if (selector === "label[for]") return [labelA, labelB];
+      if (selector === 'label[for="\\"1201\\"_and_\\"1202\\"_program_errors"]') return [labelA];
+      throw new Error(`unexpected selector: ${selector}`);
+    }
+  };
+  try {
+    await withStubPage(load, ({ associatedLabel }) => {
+      assert.equal(associatedLabel(targetA), "Program errors");
+      assert.deepEqual(seenSelectors, ['label[for="\\"1201\\"_and_\\"1202\\"_program_errors"]']);
+      seenSelectors.length = 0;
+      withSelectorMemo(() => {
+        assert.equal(associatedLabel(targetA), "Program errors");
+        assert.equal(associatedLabel(targetB), "Plain label");
+        assert.equal(associatedLabel(targetA), "Program errors");
+      });
+      assert.deepEqual(seenSelectors, ["label[for]"], "capture scope scans label[for] once");
+    });
+  } finally {
+    if (savedDoc) Object.defineProperty(globals, "document", savedDoc);
+    else delete globals.document;
+    if (savedCss) Object.defineProperty(globals, "CSS", savedCss);
+    else delete globals.CSS;
+    if (savedElement) Object.defineProperty(globals, "Element", savedElement);
+    else delete globals.Element;
+  }
+});

@@ -41,5 +41,6 @@ function refusesPress(element: Element): boolean {
 function likeSiblings(element: Element): Element[] {
   const parent = element.parentElement ?? (element.getRootNode() as Node & { children?: HTMLCollection });
   const siblings = parent.children === undefined ? [element] : [...parent.children];
-  return siblings.filter((sibling) => sibling === element || (sibling.tagName === element.tagName && [...sibling.classList].some((name) => element.classList.contains(name))));
+  const ownClasses = new Set(element.classList);
+  return siblings.filter((sibling) => sibling === element || (sibling.tagName === element.tagName && [...sibling.classList].some((name) => ownClasses.has(name))));
 }

@@ -47,6 +47,17 @@ export async function navigationTargetTab(
   return activeTabId;
 }
 
+/** Picks the automation tab for `web-automation.back`, falling back from the panel/browser page to the latest driven tab. */
+export async function backTargetTab(
+  activeTabId: number | undefined,
+  ownOrigins: readonly string[],
+  latestOpenAutomationTab: () => Promise<number | undefined>
+): Promise<number | undefined> {
+  const activeTarget = await navigationTargetTab(activeTabId, ownOrigins);
+  if (activeTarget !== undefined) return activeTarget;
+  return await latestOpenAutomationTab() ?? activeTabId;
+}
+
 /** The URL's origin, or undefined for one that does not parse or has no origin of its own (`about:`, `data:`). */
 function originOf(url: string): string | undefined {
   const origin = parsedUrl(url)?.origin;
