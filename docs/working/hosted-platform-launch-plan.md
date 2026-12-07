@@ -49,6 +49,7 @@ mirror. Two more workstreams:
 | --- | --- | --- | --- |
 | t1192 | ux-acceptance | [brief](./hosted-platform-launch-plan/briefs/ux-acceptance.md) | Every screen, state and journey, headed, in all three modes and both browsers; screenshots reviewed; defects routed by owner |
 | t1193 | cloud-data | [brief](./hosted-platform-launch-plan/briefs/cloud-data.md) | Data stored in the cloud, export, data API with keys, direct read-only SQL connection |
+| t1194 | fleet | [brief](./hosted-platform-launch-plan/briefs/fleet.md) | Compute hosts (in-house servers join by one command), Core sizing and spreading work, cloud accounts in a few clicks |
 
 **Decisions while running (lead, 2026-12-07):** the shared chat (ui-components and the extension's chat
 adapter) goes to panel-product; the extension's button to hosted-sign-in; takeover holds are interface I-HOLD
@@ -57,9 +58,11 @@ behind one Caddy block; every cloud page lives under `/cloud` (`/cloud`, `/cloud
 `/cloud/run`). Deploying anywhere (user: "deploy this entire fluxiq system on 'any' ... compute system, have
 it automatically manage servers"): today one VM per deployment from `deploy/cloud/{aws,gcp,azure}` Terraform
 (validated, never applied) plus a manual `fluxiq-cloud up` on it; the cloud drivers refuse and every cloud
-browser shares the control-plane host. Now interface I-FLEET, owned by cloud-ops: `fluxiq-cloud up` drives the
-Terraform and the pinned bundle per provider, and Core creates, stops, starts, deletes and reconciles one worker
-VM per customer account behind an outbound-only worker agent, rehearsed on a Docker-in-Docker fake cloud.
+browser shares the control-plane host. Now I-FLEET (cloud-ops: `fluxiq-cloud up` per provider, machine
+adapters, boot, images) and, after the user added "in house servers", "calculate how many servers are currently
+needed, distribute work" and "same on self host", I-COMPUTE-HOST, I-FLEET-MANAGER and I-CLOUD-ACCOUNT (new fleet
+workstream): any machine joins by one command, Core sizes and spreads the work on every install, and a cloud
+account connects in a few clicks. Rehearsed on Docker-in-Docker hosts and a fake provider.
 **Follow-up, not in any workstream yet:** the `/api/programs/[programId]/[endpoint]` transport
 still carries the studio, the extension's `background/connection/core-api.ts`, the test-runner and Core's
 `server/program-route`; panel-product retires only the programs UI now. Retire the transport after

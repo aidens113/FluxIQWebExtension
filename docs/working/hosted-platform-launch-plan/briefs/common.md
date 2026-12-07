@@ -164,16 +164,16 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   on any ... compute system, have it automatically manage servers"; AWS first, Google Cloud and Azure next).**
   Two layers, one release. (1) Control plane: `fluxiq-cloud up` with driver `aws` (then `gcp`, `azure`) applies
   the existing `deploy/cloud/<provider>` Terraform and launches the pinned release bundle on that VM; the same
-  bundle on every provider. (2) Worker fleet: the environment `vm` driver gives each customer account its own
-  worker VM (tenants never share a kernel) running that account's cloud-browser containers with the per-container
-  limits. Core creates it on the account's first start, stops it when every cloud browser on it is idle (disk,
-  profiles and logins kept), starts it on the next run or viewer (I-RUN wait: "Starting your cloud browser"),
-  deletes it with the account's last cloud browser or the account, and removes tagged machines it holds no record
-  of. Each release publishes digest-pinned images (Core, runner, compute host agent) to a registry the operator
+  bundle on every provider. (2) Worker fleet: compute hosts managed by the fleet manager (I-FLEET-MANAGER,
+  revised 2026-12-07; it replaces the fixed "one worker VM per account" rule: on FluxIQ Cloud's own pools a host
+  still serves one workspace at a time, so tenants never share a kernel, and the manager sizes each workspace's
+  hosts to its demand). A start that needs a new or stopped machine waits with "Starting your cloud browser"
+  (I-RUN). Each release publishes digest-pinned images (Core, runner, compute host agent) to a registry the operator
   names; hosts pull by digest. The control plane's cloud identity gains least-privilege rights to manage only
   tagged worker VMs in its own network. Provider code sits behind one port (AWS adapter first, Google Cloud and
-  Azure adapters on the same port). Rehearsal: a fake cloud whose "VMs" are Docker-in-Docker containers, so the
-  whole lifecycle runs on this machine. cloud-ops owns all of it.
+  Azure adapters on the same port, I-MACHINE-PROVIDER). Rehearsal: a fake cloud whose "VMs" are Docker-in-Docker
+  containers, so the whole lifecycle runs on this machine. cloud-ops owns the control plane, the provider
+  adapters, machine boot, images and Terraform; fleet owns hosts and their management.
 - **I-COMPUTE-HOST, in-house servers join as compute (lead, 2026-12-07; user: "it needs to work for self hosted
   solutions as well! some people/companies might wnat to use in house servers. It should be easy for people to
   run fluxiq in compute client mode or something liek that where it acts as one of the compute servers that
@@ -196,14 +196,60 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   Self-hosted Core uses any mix: its own machine, enrolled in-house hosts, and a provisioned pool in the
   company's own AWS, Google Cloud or Azure account. FluxIQ Cloud uses provisioned pools, and a workspace may also
   enroll its own machines there (bring your own compute): those serve only that workspace, never another
-  tenant, and carry no compute charge. An environment lives on one host, where its profile is; new ones go to
-  the workspace's pools in the order an admin sets, on a host with room. A host that goes offline shows its
-  environments as "Your compute host is offline" and their runs wait (I-RUN), never fail. Core's compute code
-  speaks of hosts and environments only, no web words. Owner: cloud-ops, including the agent, enrolment, host
-  credentials, placement, Core `packages/fluxiq/src/platform/compute/**` (new), the panel page
-  `apps/web/src/app/(panel)/settings/compute/**` (on the page kit; panel-product reviews it and adds the
-  Settings entry) and `apps/web/src/app/api/platform/v1/compute/**`. IAM names `compute:View` and
-  `compute:ManageHosts` (identity-enterprise adds them).
+  tenant, and carry no compute charge. Placement is I-FLEET-MANAGER's. A host that goes offline shows the
+  environments running on it as "Your compute host is offline" and their runs wait (I-RUN), never fail; a stopped
+  environment whose host is offline simply starts elsewhere. Core's compute code speaks of hosts and
+  environments only, no web words. Owner: fleet (new workstream, 2026-12-07; moved from cloud-ops), including
+  the agent, enrolment, host credentials, Core `packages/fluxiq/src/platform/compute/**` (new), the agent package
+  and its `fluxiq compute join` command, the panel page `apps/web/src/app/(panel)/settings/compute/**` (on the
+  page kit; panel-product reviews it and adds the Settings entry) and `apps/web/src/app/api/platform/v1/compute/**`.
+  IAM names `compute:View`, `compute:ManageHosts` and `compute:ManageCloudAccounts` (identity-enterprise adds
+  them).
+- **I-FLEET-MANAGER, Core works out how many servers are needed and spreads the work (lead, 2026-12-07; user:
+  "having it internally managed. EG calculate how many servers are currently needed, distribute work
+  accoridngly" and "that distribution would work same on self host envrionments as well, just without the 3rd
+  party cloud integraiton").** One manager in `platform/compute/`, the same on every install.
+  Demand is the resources (the per-environment limits) of every environment running, starting or waiting, plus
+  scheduled runs due within a machine's start-up time, plus a headroom setting. Supply is the free room every
+  online host reports (I-CAPACITY). Placement: each start goes to a host with room in the workspace's pools, in
+  the order an admin sets, packing onto hosts already running so others can empty; a pool's tenancy is "one
+  workspace per host" (fixed for FluxIQ Cloud's own pools) or "shared by the install's workspaces" (self-hosted
+  default). A start that fits nowhere waits with I-CAPACITY's message and starts the moment room appears.
+  Scaling, for pools Core can create machines in (a connected cloud account, I-CLOUD-ACCOUNT, or the operator's
+  pool): when demand exceeds supply it creates enough machines at once, within the pool's minimum, maximum and the
+  provider's quota; when supply exceeds demand plus headroom for a quiet period, it drains the emptiest host (no
+  new work, running work finishes, never interrupted), then stops or deletes it. Pools Core cannot create machines
+  in (enrolled servers, so a self-hosted install with no cloud account) get the same demand calculation and
+  placement, and Settings, Compute says plainly what would help ("Add 2 more compute hosts to run everything
+  without waiting"). Profiles are not tied to a host: when an environment stops, its profile (saved logins) is
+  stored encrypted with the workspace's key in the install's storage and removed from the host, and the next
+  start restores it on whichever host placement picks; this is what lets work move and hosts empty. A single
+  machine install behaves as today. A reconciler compares records, provider machines and agent reports, repairs
+  partial failures and removes tagged machines it has no record of. Pool settings (provider, region, machine
+  size, minimum, maximum, headroom, quiet period, tenancy, order) are set in the panel or the self-host file only,
+  never by a client, FluxNode or run (infrastructure, like keys and servers). Owner: fleet.
+- **I-MACHINE-PROVIDER (cloud-ops writes the port file first, fleet codes against this text meanwhile).** Core
+  `packages/fluxiq/src/platform/machine-providers/port.ts`: `MachineProvider { kind: "aws" | "gcp" | "azure" |
+  "fake"; verifyAccount(account); machineTypes(account, region) -> { id, cpus, memoryBytes }[]; createMachine(account,
+  { operationId, region, machineType, diskBytes, joinToken, agentImage, tags }) -> { machineId };
+  startMachine / stopMachine / deleteMachine(account, machineId, operationId); listMachines(account, { tags }) ->
+  { machineId, state, tags }[]; quota(account, region) -> { machinesLeft? } }`, every mutation idempotent by
+  `operationId`. `account` is a reference to a connection the panel holds; adapters resolve its credentials only
+  inside the call and never log them. A created machine boots the pinned host agent and joins with the given
+  token, so provisioned and enrolled hosts are the same to the manager. Adapters: fake (Docker-in-Docker) and AWS
+  first, then Google Cloud and Azure. Owner: cloud-ops (`platform/machine-providers/**`, replacing the
+  `platform/environments/vm/**` plan).
+- **I-CLOUD-ACCOUNT, connect a cloud account in a few clicks (lead, 2026-12-07; user: "so users will be able to
+  launch compute servers by just adding aws credentials and clicking a button?").** Settings, Compute, "Connect a
+  cloud account". AWS first: the panel opens AWS's console with a prefilled one-click template that creates a
+  role limited to FluxIQ-tagged machines in one network, trusting this install with an external ID; the person
+  clicks Create and the panel verifies it. No long-lived key to paste. An install running outside AWS, with no
+  AWS identity to assume the role from, may instead paste an access key for a user limited to the same policy,
+  stored encrypted like model keys and never shown again. Google Cloud and Azure follow with their own one-click
+  equivalents. Then "Use this account for compute" makes a pool the fleet manager scales. Works on self-hosted
+  installs and on FluxIQ Cloud (bring your own cloud: the provider bills them, no FluxIQ compute charge).
+  Needs `compute:ManageCloudAccounts`, since it spends the account's money. Owners: cloud-ops (templates,
+  verification and adapters), fleet (the page, the stored connection and pools).
 - **Idle stop (hosted-runs).** A cloud browser with no run and no open viewer for the idle period (a setting,
   resolved through the standard settings order, operator default in the self-host file) is stopped, keeping its
   profile volume and logins; the next run or viewer starts it again (I-RUN). Billing is unchanged: a dedicated
