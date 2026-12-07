@@ -149,6 +149,17 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   in containers, and is reached in `service` and `self-hosted` through one Caddy block
   `handle /api/platform/v1/environments/*/viewer/socket` placed before the catch-all; remote-viewer adds that
   block in its tree and cloud-ops keeps it in every Caddy config it writes.
+- **I-CAPACITY compute room (lead, 2026-12-07, after the user asked how compute management works).** Every
+  environment driver exposes `capacity(): Promise<{ total, reserved, free }>` in the driver's resource units
+  (memory bytes, CPUs, browsers). remote-viewer adds it to the docker driver (host totals from `docker info`,
+  reserved = the limits of every container it holds, less an operator reserve setting); cloud-ops adds it to the
+  VM driver (provider quota and an operator ceiling). hosted-runs enforces it: a start that does not fit now waits
+  with a plain message ("Your cloud browser will start as soon as there is room") and starts when room frees, never
+  a failure; a create that can never fit is refused before acceptance with a plain message.
+- **Idle stop (hosted-runs).** A cloud browser with no run and no open viewer for the idle period (a setting,
+  resolved through the standard settings order, operator default in the self-host file) is stopped, keeping its
+  profile volume and logins; the next run or viewer starts it again (I-RUN). Billing is unchanged: a dedicated
+  browser is paid while held, running or not. commerce meters running intervals for our cost reports.
 - **The web client in the container (remote-viewer).** A cloud browser is one Docker container: Chromium with
   the FluxIQ web extension build loaded and paired to its own tenant, drawn on Xvfb with VNC on the internal
   network only, brought up by `fluxiq-cloud up` and the environments API with no manual step.
