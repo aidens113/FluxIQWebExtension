@@ -70,7 +70,11 @@ Notes: <at most three lines>
   `packages/fluxiq/src/platform/environments/` gains `viewerAddress(environmentId)` returning the internal
   network address `{ host, port }` of that environment's display socket, or `undefined`. Never a published
   port. remote-viewer adds it to the interface and the docker and fake drivers; cloud-ops implements it in
-  the VM driver.
+  the VM driver. Revised 2026-12-07 for I-COMPUTE-HOST: the viewer proxy never dials an address itself; it
+  calls the driver's `openViewerStream(environmentId, signal): Promise<Duplex | undefined>`. The docker driver
+  implements it by connecting to its `viewerAddress`; a compute host's driver opens it over the host's outbound
+  connection, so Core never needs to reach a host. remote-viewer adds the method and the docker and fake
+  implementations; cloud-ops implements it for compute hosts.
 - **I-IAM actions.** The IAM catalog and predefined policies (`packages/fluxiq/src/platform/iam/**`) belong to
   identity-enterprise, which adds these first: `environments:View`, `environments:TakeControl` (remote-viewer),
   `commerce:ManageBilling`, `commerce:ViewInvoices`, `commerce:SetSpendingLimit` and the predefined policy
@@ -156,6 +160,50 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   VM driver (provider quota and an operator ceiling). hosted-runs enforces it: a start that does not fit now waits
   with a plain message ("Your cloud browser will start as soon as there is room") and starts when room frees, never
   a failure; a create that can never fit is refused before acceptance with a plain message.
+- **I-FLEET deploying anywhere and managing servers (lead, 2026-12-07; user: "deploy this entire fluxiq system
+  on any ... compute system, have it automatically manage servers"; AWS first, Google Cloud and Azure next).**
+  Two layers, one release. (1) Control plane: `fluxiq-cloud up` with driver `aws` (then `gcp`, `azure`) applies
+  the existing `deploy/cloud/<provider>` Terraform and launches the pinned release bundle on that VM; the same
+  bundle on every provider. (2) Worker fleet: the environment `vm` driver gives each customer account its own
+  worker VM (tenants never share a kernel) running that account's cloud-browser containers with the per-container
+  limits. Core creates it on the account's first start, stops it when every cloud browser on it is idle (disk,
+  profiles and logins kept), starts it on the next run or viewer (I-RUN wait: "Starting your cloud browser"),
+  deletes it with the account's last cloud browser or the account, and removes tagged machines it holds no record
+  of. Each release publishes digest-pinned images (Core, runner, compute host agent) to a registry the operator
+  names; hosts pull by digest. The control plane's cloud identity gains least-privilege rights to manage only
+  tagged worker VMs in its own network. Provider code sits behind one port (AWS adapter first, Google Cloud and
+  Azure adapters on the same port). Rehearsal: a fake cloud whose "VMs" are Docker-in-Docker containers, so the
+  whole lifecycle runs on this machine. cloud-ops owns all of it.
+- **I-COMPUTE-HOST, in-house servers join as compute (lead, 2026-12-07; user: "it needs to work for self hosted
+  solutions as well! some people/companies might wnat to use in house servers. It should be easy for people to
+  run fluxiq in compute client mode or something liek that where it acts as one of the compute servers that
+  engine can use and control").** A compute host is any machine running the FluxIQ compute host agent; the engine
+  places and controls environments only on compute hosts. Every worker VM in I-FLEET is one. Hosts come in pools
+  of two kinds: provisioned (Core creates, stops, starts and deletes the machines through a provider adapter) and
+  enrolled (machines a person runs themselves: in-house servers, on-premises racks, any rented server; Core never
+  creates or deletes them, it places environments on them, starts and stops their containers, drains them and
+  marks them offline when they go quiet). The Core machine itself is the first host of a single-box install, so
+  today's `local-docker` setup is the one-host case of the same model.
+  Joining is one copied command: Settings, Compute, "Add a compute host" shows
+  `fluxiq compute join <panel address> --token <enrolment token>` (also as `docker run <host agent image> join
+  ...`). Any machine with Docker can join; Linux first-class. The token is single-use and expires within an hour
+  by default; an admin may create one with a use count and expiry for automated rollouts, in the panel or through
+  the API with a key holding `compute:ManageHosts`. The host makes its own key pair (the private key never leaves
+  it), trades the token for a short-lived host credential bound to that key and renews it; revoking the host in
+  the panel ends it at once. The host only ever connects out, so it works behind company firewalls and NAT with no
+  open port; container commands, health, capacity (I-CAPACITY sums every host) and the viewer stream all travel
+  over that one connection, for every kind of host.
+  Self-hosted Core uses any mix: its own machine, enrolled in-house hosts, and a provisioned pool in the
+  company's own AWS, Google Cloud or Azure account. FluxIQ Cloud uses provisioned pools, and a workspace may also
+  enroll its own machines there (bring your own compute): those serve only that workspace, never another
+  tenant, and carry no compute charge. An environment lives on one host, where its profile is; new ones go to
+  the workspace's pools in the order an admin sets, on a host with room. A host that goes offline shows its
+  environments as "Your compute host is offline" and their runs wait (I-RUN), never fail. Core's compute code
+  speaks of hosts and environments only, no web words. Owner: cloud-ops, including the agent, enrolment, host
+  credentials, placement, Core `packages/fluxiq/src/platform/compute/**` (new), the panel page
+  `apps/web/src/app/(panel)/settings/compute/**` (on the page kit; panel-product reviews it and adds the
+  Settings entry) and `apps/web/src/app/api/platform/v1/compute/**`. IAM names `compute:View` and
+  `compute:ManageHosts` (identity-enterprise adds them).
 - **Idle stop (hosted-runs).** A cloud browser with no run and no open viewer for the idle period (a setting,
   resolved through the standard settings order, operator default in the self-host file) is stopped, keeping its
   profile volume and logins; the next run or viewer starts it again (I-RUN). Billing is unchanged: a dedicated

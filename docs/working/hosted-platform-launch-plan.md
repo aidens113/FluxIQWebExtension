@@ -26,7 +26,7 @@ W5 and W6) and the cloud platform. Eight paired workstreams (both repositories, 
 | t1185 | remote-viewer | [brief](./hosted-platform-launch-plan/briefs/remote-viewer.md) | HC-V viewer and takeover, runner image hardening, Environments page |
 | t1186 | hosted-sign-in | [brief](./hosted-platform-launch-plan/briefs/hosted-sign-in.md) | HC6 extension server choice and PKCE sign-in through the SDK; store and privacy drafts |
 | t1187 | commerce | [brief](./hosted-platform-launch-plan/briefs/commerce.md) | Billing state machine, metering, invoices, billing admin, spending limits, seats (stripe-mock and fake) |
-| t1188 | cloud-ops | [brief](./hosted-platform-launch-plan/briefs/cloud-ops.md) | VM driver (fake provider), real-server `@fluxiq/cloud`, backup and restore, export, monitoring, release manifest |
+| t1188 | cloud-ops | [brief](./hosted-platform-launch-plan/briefs/cloud-ops.md) | VM driver (fake provider), real-server `@fluxiq/cloud`, backup and restore, export, monitoring, release manifest; since 12-07 also I-FLEET (deploy to AWS then Google Cloud and Azure, per-account worker VMs managed by Core) |
 | t1189 | identity-enterprise | held locally (`fxwork/.held/identity-enterprise/`) | I-IAM names first, held identity defects, isolation re-audit, invites and seats, OIDC SSO, enterprise license |
 | t1190 | handlers-add-ons | [brief](./hosted-platform-launch-plan/briefs/handlers-add-ons.md) | MVP W6: person-needed handler chain, HTTP hand-off, FluxNode handler overrides, extension add-ons |
 | t1191 | panel-product (Sonnet) | [brief](./hosted-platform-launch-plan/briefs/panel-product.md) | MVP W5: retire `/programs`, branding and feature presets, e2e per screen, app navigation |
@@ -54,7 +54,13 @@ mirror. Two more workstreams:
 adapter) goes to panel-product; the extension's button to hosted-sign-in; takeover holds are interface I-HOLD
 (remote-viewer builds, hosted-runs wires); the viewer socket is its own session- and Origin-checked listener
 behind one Caddy block; every cloud page lives under `/cloud` (`/cloud`, `/cloud/browsers/<id>`,
-`/cloud/run`). **Follow-up, not in any workstream yet:** the `/api/programs/[programId]/[endpoint]` transport
+`/cloud/run`). Deploying anywhere (user: "deploy this entire fluxiq system on 'any' ... compute system, have
+it automatically manage servers"): today one VM per deployment from `deploy/cloud/{aws,gcp,azure}` Terraform
+(validated, never applied) plus a manual `fluxiq-cloud up` on it; the cloud drivers refuse and every cloud
+browser shares the control-plane host. Now interface I-FLEET, owned by cloud-ops: `fluxiq-cloud up` drives the
+Terraform and the pinned bundle per provider, and Core creates, stops, starts, deletes and reconciles one worker
+VM per customer account behind an outbound-only worker agent, rehearsed on a Docker-in-Docker fake cloud.
+**Follow-up, not in any workstream yet:** the `/api/programs/[programId]/[endpoint]` transport
 still carries the studio, the extension's `background/connection/core-api.ts`, the test-runner and Core's
 `server/program-route`; panel-product retires only the programs UI now. Retire the transport after
 hosted-sign-in moves the extension's connection onto the SDK (the FluxNode-only rule allows no second path).
