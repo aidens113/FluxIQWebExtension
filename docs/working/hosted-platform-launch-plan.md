@@ -50,6 +50,15 @@ mirror. Two more workstreams:
 | t1192 | ux-acceptance | [brief](./hosted-platform-launch-plan/briefs/ux-acceptance.md) | Every screen, state and journey, headed, in all three modes and both browsers; screenshots reviewed; defects routed by owner |
 | t1193 | cloud-data | [brief](./hosted-platform-launch-plan/briefs/cloud-data.md) | Data stored in the cloud, export, data API with keys, direct read-only SQL connection |
 
+**Decisions while running (lead, 2026-12-07):** the shared chat (ui-components and the extension's chat
+adapter) goes to panel-product; the extension's button to hosted-sign-in; takeover holds are interface I-HOLD
+(remote-viewer builds, hosted-runs wires); the viewer socket is its own session- and Origin-checked listener
+behind one Caddy block; every cloud page lives under `/cloud` (`/cloud`, `/cloud/browsers/<id>`,
+`/cloud/run`). **Follow-up, not in any workstream yet:** the `/api/programs/[programId]/[endpoint]` transport
+still carries the studio, the extension's `background/connection/core-api.ts`, the test-runner and Core's
+`server/program-route`; panel-product retires only the programs UI now. Retire the transport after
+hosted-sign-in moves the extension's connection onto the SDK (the FluxNode-only rule allows no second path).
+
 Also dispatched: a worker verifying Core t1182 (Wave 10 fixes, written but unverified at the 12-06 handoff;
 [brief](./hosted-platform-launch-plan/briefs/t1182-verify.md)). Wave 11 live testing still waits for
 credits. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
@@ -87,6 +96,11 @@ invite-only hosted panel, a dedicated browser per invited customer with the view
 - **Acceptance.** Tenant A can never open tenant B's view. A revoked session closes an open view. Watch-only sends no input. A takeover parks and resumes one realistic task with its Flow intact. No VNC port is reachable from outside the container network. It works in Chrome and Firefox panels.
 - **Owners.** Downstream `deploy/runner` (display, VNC) and `browser-host` runner mode. Core panel route, proxy, IAM action and viewer page (paired Core plan).
 - **Schedule.** After the core product is proven. Slots into Phase 3 (VM runner and remote viewer on staging, 12-04 in the critical path above).
+
+## Earlier State (2026-11-17 to 2026-11-23)
+
+Kept for the decisions it records (pricing, sign-up home, enterprise design, the 12-10 schedule and its
+fallback); the 2026-12-07 execution above supersedes its status lines.
 
 **Priority reconciliation, 2026-11-22:** [Data-first simplification](./data-first-simplification-plan.md) is the current implementation plan of record (approved S7). This pauses this separate plan, does not mark its remaining work complete, and does not cancel another running session. The earlier snapshot below is historical; its code and acceptance were not revalidated by this documentation change. Prior status detail: Hosted-cloud lane (2026-11-17): t914 reconciled, dated schedule to launch 2026-12-10, units HC1-HC5a starting; nothing deployed.
 

@@ -108,6 +108,17 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   variant; if the kit lacks something, ask panel-product through the lead. One vocabulary everywhere,
   panel and extension: "cloud browser" (never environment, runner or VM in the UI), "Run in cloud", "Data",
   "Export", "API access". panel-product reviews every new page for consistency before the lead merges it.
+- **The page kit (panel-product, names fixed 2026-12-07).** Core `apps/web/src/features/panel-kit/`, imported
+  only from its barrel: `PageLayout`, `PageSection`, `ResourceView` (every async section), `EmptyState`,
+  `ErrorState`, `LoadingState`, `SkeletonRows`, `InlineNotice`, `DataTable`, `StatusChip`, `CloudBrowserBadge`,
+  `Button`/`LinkButton`, `Field`, `Modal`, `AlertDialog`, `RunInCloudLink`, `cloudRunHref()`,
+  `useCloudBrowsersAvailable()`. Usage note: `reports/panel-product/kit-design.md`. Colours from tokens only;
+  no page-specific empty, error or status styles; never import `features/programs/components`.
+- **Cloud page addresses (lead, 2026-12-07).** Every cloud page lives under `/cloud`, using the words people
+  see: `/cloud` lists the person's cloud browsers, `/cloud/browsers/<environmentId>` is one cloud browser with
+  its live view (watch by default, take control), `/cloud/run` launches (I-CLOUD-LINK). remote-viewer owns
+  `apps/web/src/app/(panel)/cloud/**` (this replaces `(panel)/environments/**`). API paths stay under
+  `/api/platform/v1/environments`.
 - **I-DATA (cloud-data).** Every run's data is stored in the workspace on the server, cloud runs and
   extension runs alike, and is reachable three ways: export from the panel (CSV, JSON, NDJSON), a read API
   with API keys (`/api/platform/v1/data/**`, paginated, typed, also in `@fluxiq/sdk`), and a direct
