@@ -12,6 +12,12 @@ should be as easy as a few clicks to run their flows in the cloud"):** you own t
    data, SSO) for consistency with the kit and the shared vocabulary in common.md; the lead sends you each
    one before merging. Your review lists exact changes; the owning workstream makes them.
 The Data page `(panel)/data/**` now belongs to cloud-data.
+4. You also own the shared chat (lead, 2026-12-07, after ux-acceptance found it had no owner): Core
+   `packages/ui-components/src/chat/**` and `src/theme/**`, and the extension's chat adapter
+   `apps/extension/src/panel/chat/**` (except hosted-sign-in's one cloud-button mount line), for
+   ux-acceptance's chat defects (chats list, step cards, project switch) and kit consistency. The chat is
+   shared by every client: no web terms in ui-components, and its ports stay client-neutral. This replaces
+   the "must not touch ui-components chat" line below.
 
 Goal: the MVP launch plan's W5 remainder, the Core web panel as a hosted product. Retire the legacy
 `/programs/*` UI and its API routes if anything is left (P4); per-use-case panel configuration, meaning

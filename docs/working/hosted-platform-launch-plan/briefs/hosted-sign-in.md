@@ -14,6 +14,12 @@ Start from the built foundations: `background/credentials`, `background/authenti
 (its t925 and t928 waits are long merged). The panel owns configuration and projects; the extension only
 picks a server, signs in and shows the work.
 
+Added 2026-12-07 (user: "it should just be a button that leads to the core panel"): one "Run in cloud"
+button in the extension (Chrome side panel and Firefox popup) opening the connected server's panel
+`/cloud/run?project=<projectId>&flow=<flowId>` (I-CLOUD-LINK) in a new tab, shown only when discovery says
+`cloudEnvironments: true` (I-CLOUD-CAP). Nothing else cloud-related in the extension. You own
+`apps/extension/src/panel/cloud-button/**` (new) and the one line that mounts it.
+
 Owns (extension): `apps/extension/src/background/{connection,connect,credentials,authentication-attempts,authentication-tabs}/**`,
 `background/connection.ts`, `background/reconnect-watchdog.ts`, `shared/constants.ts`, `shared/protocol.ts`,
 the manifests and their build config, the server section of the extension's settings panel; store and
