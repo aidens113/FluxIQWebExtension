@@ -125,6 +125,14 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   read-only database connection (a per-workspace read-only SQL login to a derived Postgres mirror, never
   the source of truth and rebuildable from it). cloud-data owns the panel's `(panel)/data/**` page. It
   exports `getWorkspaceDataBytes(workspaceId)` for commerce's storage metering.
+- **Route permission tables (lead, 2026-12-07).** Each workstream adds only the rows for its own new routes to
+  `apps/web/src/lib/app-route-iam/contracts.ts` and `packages/fluxiq/src/platform/iam/catalog/app-route-actions.ts`,
+  and never edits another's rows or the generated mirrors by hand; the lead regenerates the generated files at
+  merge. identity-enterprise owns the files' structure. Same for barrels such as `fluxiq/platform/index.ts`:
+  additive export lines only.
+- **Data page address (cloud-data).** `/data?project=<id>&flow=<id>&run=<id>` (all optional). panel-product
+  adds a "Data" link on the run page and the Flow page; cloud-data owns `apps/web/src/features/data/**` and
+  `(panel)/data/**`.
 - **I-IAM, added names:** `data:Read`, `data:Export`, `data:ManageConnections` (cloud-data).
 - **I-HOLD takeover (remote-viewer builds, hosted-runs wires; lead accepted 2026-12-07).** Core
   `packages/fluxiq/src/platform/environments/control/`, exported from `fluxiq/platform`:
