@@ -83,3 +83,38 @@ Notes: <at most three lines>
 - **I-RUN.** A hosted run with no client or a stopped environment waits plainly for the person ("connect your
   browser" or "starting your browser"), never a loop or a failure. Only the result, the budget or the
   person's Stop ends a task.
+
+Added 2026-12-07 (user: "a web client with vnc viewer dockerized ... where a user can easily launch flows in
+the cloud from the platform"; the extension gets "just a button that leads to the core panel"):
+
+- **I-CLOUD-RUN (hosted-runs).** `POST /api/platform/v1/environments/[environmentId]/runs` with
+  `{ projectId, flowId, inputs? }` starts that saved Flow on that cloud browser, starting the environment
+  first if it is stopped, and answers `202 { runId }` after durable acceptance. `GET` on the same path lists
+  that environment's runs. IAM and tenant checks as every environment route; idempotency key honoured.
+- **I-CLOUD-LINK (remote-viewer builds the page).** The panel page `/cloud/run?project=<projectId>&flow=<flowId>`
+  (both optional) is the one place a person launches a Flow in the cloud: pick the project and Flow (or the
+  ones in the link), pick or create a cloud browser, press Run, and land on the live view with the run's
+  progress beside it. Every other entry (the extension's button, the panel's Flow pages) links here.
+- **I-CLOUD-CAP (hosted-runs).** The server's discovery answer carries `cloudEnvironments: boolean`, true when
+  this server can run Flows on cloud browsers for the signed-in person. Clients show cloud entry points only
+  when it is true.
+- **Few clicks (user, 2026-12-07: "It should be as easy as a few clicks to run their flows in the cloud").**
+  From a Flow in the panel or the extension's button, a person with a plan is watching their Flow run in the
+  cloud within three clicks. With no cloud browser yet, `/cloud/run` creates one for them instead of sending
+  them elsewhere first; with no plan it shows the plan choice inline and comes back.
+- **One unified UI (user: "the cloud platform should be very unified UI/UX wise").** Every panel page uses
+  the panel's shared page kit (layout, page header, tables, empty, loading and error states, buttons, status
+  chips, forms, dialogs), which panel-product owns and publishes first. No workstream styles its own
+  variant; if the kit lacks something, ask panel-product through the lead. One vocabulary everywhere,
+  panel and extension: "cloud browser" (never environment, runner or VM in the UI), "Run in cloud", "Data",
+  "Export", "API access". panel-product reviews every new page for consistency before the lead merges it.
+- **I-DATA (cloud-data).** Every run's data is stored in the workspace on the server, cloud runs and
+  extension runs alike, and is reachable three ways: export from the panel (CSV, JSON, NDJSON), a read API
+  with API keys (`/api/platform/v1/data/**`, paginated, typed, also in `@fluxiq/sdk`), and a direct
+  read-only database connection (a per-workspace read-only SQL login to a derived Postgres mirror, never
+  the source of truth and rebuildable from it). cloud-data owns the panel's `(panel)/data/**` page. It
+  exports `getWorkspaceDataBytes(workspaceId)` for commerce's storage metering.
+- **I-IAM, added names:** `data:Read`, `data:Export`, `data:ManageConnections` (cloud-data).
+- **The web client in the container (remote-viewer).** A cloud browser is one Docker container: Chromium with
+  the FluxIQ web extension build loaded and paired to its own tenant, drawn on Xvfb with VNC on the internal
+  network only, brought up by `fluxiq-cloud up` and the environments API with no manual step.

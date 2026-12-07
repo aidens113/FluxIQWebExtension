@@ -1,4 +1,17 @@
-# Brief: panel-product (sub-supervisor, Sonnet)
+# Brief: panel-product (sub-supervisor, Opus; upgraded 2026-12-07)
+
+**First, before anything else (user, 2026-12-07: "the cloud platform should be very unified UI/UX wise. It
+should be as easy as a few clicks to run their flows in the cloud"):** you own the panel's single design.
+1. Within your first unit, publish the panel's shared page kit (layout, page header, tables, empty, loading
+   and error states, buttons, status chips, forms, dialogs, the cloud-browser status badge), built from the
+   existing panel components and the brand tokens, documented in one short usage note, and tell the lead it
+   is ready so every other workstream builds its pages on it.
+2. Add "Run in cloud" to each Flow row and the Flow detail page, linking to `/cloud/run?project=&flow=`
+   (I-CLOUD-LINK), shown when discovery's `cloudEnvironments` is true.
+3. Review every new page another workstream builds (environments, viewer, `/cloud/run`, billing, usage,
+   data, SSO) for consistency with the kit and the shared vocabulary in common.md; the lead sends you each
+   one before merging. Your review lists exact changes; the owning workstream makes them.
+The Data page `(panel)/data/**` now belongs to cloud-data.
 
 Goal: the MVP launch plan's W5 remainder, the Core web panel as a hosted product. Retire the legacy
 `/programs/*` UI and its API routes if anything is left (P4); per-use-case panel configuration, meaning

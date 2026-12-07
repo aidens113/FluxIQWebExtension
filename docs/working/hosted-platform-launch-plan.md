@@ -31,6 +31,25 @@ W5 and W6) and the cloud platform. Eight paired workstreams (both repositories, 
 | t1190 | handlers-add-ons | [brief](./hosted-platform-launch-plan/briefs/handlers-add-ons.md) | MVP W6: person-needed handler chain, HTTP hand-off, FluxNode handler overrides, extension add-ons |
 | t1191 | panel-product (Sonnet) | [brief](./hosted-platform-launch-plan/briefs/panel-product.md) | MVP W5: retire `/programs`, branding and feature presets, e2e per screen, app navigation |
 
+**Added the same day (user):** "i need you to really hammer out and finish the entire cloud platform mvp.
+Test EVERYTHING UI/UX related!!! and test it well. We also need those web client with vnc viewer dockerized
+and all that, where a user can easily launch flows in the cloud from the platform. You'll need to add some UI
+to web extension as well that allows user to run flow in cloud. Make it very simplistic on the extension
+though, it should just be a button that leads to the core panel." Then: "the cloud platform should be very
+unified UI/UX wise. It should be as easy as a few clicks to run their flows in the cloud, and have data stored
+in the cloud as well. Easy to data export or for user to connect to their flow data database via API or
+possibly direct connection." Lead's reading, recorded as interfaces in `briefs/common.md`: one launch page
+`/cloud/run` that every entry links to (I-CLOUD-LINK), three clicks or fewer from a Flow to watching it run,
+a cloud browser created for the person if they have none; the extension's only cloud UI is a "Run in cloud"
+button opening that page (hosted-sign-in); one shared page kit and one vocabulary owned by panel-product
+(upgraded to Opus); "possibly direct connection" built as a read-only Postgres login per workspace on a derived
+mirror. Two more workstreams:
+
+| Id (expected) | Workstream | Brief | Covers |
+| --- | --- | --- | --- |
+| t1192 | ux-acceptance | [brief](./hosted-platform-launch-plan/briefs/ux-acceptance.md) | Every screen, state and journey, headed, in all three modes and both browsers; screenshots reviewed; defects routed by owner |
+| t1193 | cloud-data | [brief](./hosted-platform-launch-plan/briefs/cloud-data.md) | Data stored in the cloud, export, data API with keys, direct read-only SQL connection |
+
 Also dispatched: a worker verifying Core t1182 (Wave 10 fixes, written but unverified at the 12-06 handoff;
 [brief](./hosted-platform-launch-plan/briefs/t1182-verify.md)). Wave 11 live testing still waits for
 credits. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
