@@ -1,7 +1,7 @@
 # Environment Definition Plan
 
 Status: Active
-Status detail: Phase 1 (t1113), reconcile across restarts (t1119), Phase 2 Unit 1 (t1134), and Phase 2 Unit 2 (t1156 — full web cutover onto `defineEnvironment`/`registerEnvironment`, Core `cc5a79757` `fluxiq@0.89.0`, downstream merged 2026-12-06) are complete and verified offline; reviewed live Chrome + Haiku validation on the new path runs alongside real-site fixes (`t1164`/`t1165`); Phases 3–4 remain.
+Status detail: Phase 1 (t1113), reconcile across restarts (t1119), Phase 2 Unit 1 (t1134), Phase 2 Unit 2 (t1156 — full web cutover onto `defineEnvironment`/`registerEnvironment`), and Live Chrome Extension Waves 1–10 (`t1164`–`t1183`, Core `fluxiq@0.89.9`->`0.89.10`, 0 legacy `tN` IDs; GitHub/HN/YouTube PASS 2/2 with 0 A2 decisions, real-site fan-out drill-down implemented & verified) are merged to `dev`. Live Wave 11 paused pending Anthropic API credits — see [handoff-2026-12-06-chrome-extension-waves-1-10.md](./language-driven-flow-loop-plan/reports/handoff-2026-12-06-chrome-extension-waves-1-10.md). Phases 3–4 remain.
 Created: 2026-11-30
 Last updated: 2026-12-06
 Owner: Senior supervisor agent
