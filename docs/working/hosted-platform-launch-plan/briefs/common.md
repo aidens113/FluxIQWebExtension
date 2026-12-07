@@ -228,12 +228,30 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   partial failures and removes tagged machines it has no record of. Pool settings (provider, region, machine
   size, minimum, maximum, headroom, quiet period, tenancy, order) are set in the panel or the self-host file only,
   never by a client, FluxNode or run (infrastructure, like keys and servers). Owner: fleet.
+- **Fleet design rulings (lead, 2026-12-07, accepting `reports/fleet/design.md` section 1).** D1: a start never
+  waits inside `driver.start`; hosted-runs calls fleet's `waitForRoom(spec, { signal, onStatus })` before
+  `controller.start`, aborting drops the reservation, and the create and start routes answer 202 and finish in
+  the background. D2: driver kind `"vm"` becomes `"compute"` (fleet edits that one line and adds the one
+  `FLUXIQ_ENVIRONMENT_DRIVER=compute` branch in the hosted composition); cloud-ops' one-VM-per-environment driver
+  is dropped. D6: self-hosted installs admit a dedicated environment by IAM alone (unbilled, source `install`);
+  hosted-runs builds it. D7: every host is an agent, the Core machine's own included (`fluxiq-cloud up` runs an
+  agent container beside Core enrolled by a bootstrap token; Core never holds the Docker socket); the `docker`
+  driver becomes the library the agent's executor runs and is retired as a controller driver when compute lands.
+  D8: hosts reach a display only through `docker exec <runner> fluxiq-runner viewer-relay` (remote-viewer adds the
+  command to the runner image) and each environment gets its own network. D9: hosted-runs exports
+  `scheduledDemand(withinMs)`. D10: fleet exports `environmentPlacement(environmentId)` for commerce's metering.
+  D11 and D14: identity-enterprise adds an install-level resource for install pools and `compute:UsePool`. D12:
+  the per-workspace profile key lives in `platform/compute/profiles/`, sealed by the install keyring. D13:
+  cloud-ops signs the release manifest; hosts pin the release-signing key at join and run only signed images; the
+  provider port gains `verifyAttestation`. Fleet's channel listener is port 4780 behind one Caddy block
+  `handle /api/platform/v1/compute/channel*` that cloud-ops keeps in every config it writes.
 - **I-MACHINE-PROVIDER (cloud-ops writes the port file first, fleet codes against this text meanwhile).** Core
   `packages/fluxiq/src/platform/machine-providers/port.ts`: `MachineProvider { kind: "aws" | "gcp" | "azure" |
   "fake"; verifyAccount(account); machineTypes(account, region) -> { id, cpus, memoryBytes }[]; createMachine(account,
   { operationId, region, machineType, diskBytes, joinToken, agentImage, tags }) -> { machineId };
   startMachine / stopMachine / deleteMachine(account, machineId, operationId); listMachines(account, { tags }) ->
-  { machineId, state, tags }[]; quota(account, region) -> { machinesLeft? } }`, every mutation idempotent by
+  { machineId, state, tags }[]; quota(account, region) -> { machinesLeft? }; verifyAttestation(account,
+  machineId, evidence) -> boolean }`, every mutation idempotent by
   `operationId`. `account` is a reference to a connection the panel holds; adapters resolve its credentials only
   inside the call and never log them. A created machine boots the pinned host agent and joins with the given
   token, so provisioned and enrolled hosts are the same to the manager. Adapters: fake (Docker-in-Docker) and AWS

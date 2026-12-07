@@ -18,7 +18,11 @@ boundary and how it is tested. Then build in this order: agent, enrolment and an
 the manager scaling a pool on cloud-ops' fake provider; Settings, Compute; cloud accounts.
 
 Owns (Core): `packages/fluxiq/src/platform/compute/**` (new); a new agent package `packages/compute-host/**`
-and its `fluxiq compute join` command (one new CLI command file plus its one registration line);
+and its `fluxiq compute join` command (granted 2026-12-07: the additive lines in `packages/sdk/src/cli`, a new
+`compute-usage.ts` there, and one line in `packages/fluxiq/src/server/cli/run-command.ts`);
+`apps/web/src/server/compute/**`; the one `"vm"` to `"compute"` line in `environments/model` and the one compute
+branch in `apps/web/src/server/environments/hosted`; the `compute` settings registry entries in
+`packages/contracts/src/settings` and the `compute` section of the self-host file in `platform/server-settings`;
 `apps/web/src/app/(panel)/settings/compute/**`; `apps/web/src/app/api/platform/v1/compute/**`; your own rows
 in the route permission tables; operator and self-hoster docs for compute hosts.
 Must not touch: `platform/machine-providers/**` (cloud-ops; import its port), `packages/cloud/**`, `deploy/**`,
