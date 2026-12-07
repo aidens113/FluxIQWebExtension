@@ -31,12 +31,11 @@ import { waitForFrameChoice } from "./frame-address";
 import { listKeyContinuation } from "./list-continuation";
 import { sendNextPageAcrossDocuments } from "./next-page-continuation";
 import { readLandedPage } from "./landed-challenge";
-import type { LandedTabAccess } from "./landed-check-wait";
+import { checkWaitBudgetMs, type LandedTabAccess } from "./landed-check-wait";
 import { lookAcrossFrames, prepareFrameSnapshots, type MergeFrameSnapshots } from "./look-across-frames";
 import { judgeLookCheck } from "./look-check";
 import { metNavigatingPage } from "./navigating-page";
-import { navigationAddress, navigationTargetTab, recordTabVisitedUrl, runBackAction, verifyNavigationLanding, withTabVisitedContext } from "./navigation";
-import { rememberTabEnvironmentTargets } from "./requested-state";
+import { attachSettledNavigationView, backTargetTab, finalizeNavigationView, navigationAddress, navigationTargetTab, recordTabVisitedUrl, runBackAction, verifyNavigationLanding } from "./navigation";
 import { unsupportedAutomationPageReason } from "./unsupported-page";
 import { ownPageRefusedResult } from "./own-page";
 import { parsedUrl } from "../shared/parsed-url";
@@ -86,6 +85,8 @@ export type BrowserActionRunRequest = {
   progress?: ActionProgressPort | undefined;
   /** Captures a fresh merged `EnvironmentView` across frames for `web-automation.*` worker and child-frame actions. */
   captureEnvironmentView?: ((tabId: number) => Promise<EnvironmentView | undefined>) | undefined;
+  /** Waits for an unhydrated SPA navigation shell to finish rendering (`navigation/settle-view.ts`). */
+  waitForSpaHydration?: ((tabId: number, withinMs: number) => Promise<boolean>) | undefined;
   /** Called when an action result ships an unsettled (`settled: false`) or missing `EnvironmentView` so the worker can push a settled follow-up. */
   onUnsettledView?: ((tabId: number, view?: EnvironmentView) => void) | undefined;
 };
@@ -193,22 +194,20 @@ async function executeBrowserActionCommand(request: BrowserActionRunRequest): Pr
   if (tabRequest?.forceNew === true && drive?.opened === true) fluxiqOpenedTabs.note(tabId, drivenBefore);
   const frameId = frameIdForAction(action);
 
-  const unsupportedReason = await unsupportedPageReasonFor(action, request, tabId, isNavigation);
-  if (unsupportedReason !== undefined && isMutatingAction(action.actionType)) {
-    return withTarget(unsupportedPageFailure(action, startedAt, unsupportedReason), tabId, frameId);
-  }
-
   if (action.actionType === "web-automation.back") {
-    const backUnsupported = await unsupportedPageReasonFor(action, request, tabId, true);
-    if (backUnsupported !== undefined) return withTarget(unsupportedPageFailure(action, startedAt, backUnsupported), tabId, TOP_FRAME_ID);
     setAutomationTab(tabId);
     await request.attachTabForRecording(tabId);
     let backResult = await runBackAction(action, startedAt, tabId, { frames: allTabFrames, send: sendToTab, progress: request.progress }, NAVIGATION_END_TIMEOUT_MS);
     if (backResult.status === "succeeded") {
       await ensureContentScript(tabId).catch(/* best-effort: content script may already exist on the landed page */ () => undefined);
-      backResult = await attachEnvironmentView(backResult, tabId, request);
+      backResult = await attachSettledNavigationView(backResult, tabId, request, checkWaitBudgetMs(action, startedAt));
     }
     return withTarget(backResult, tabId, TOP_FRAME_ID);
+  }
+
+  const unsupportedReason = await unsupportedPageReasonFor(action, request, tabId, isNavigation);
+  if (unsupportedReason !== undefined && isMutatingAction(action.actionType)) {
+    return withTarget(unsupportedPageFailure(action, startedAt, unsupportedReason), tabId, frameId);
   }
 
   if (isNavigation && action.url) {
@@ -219,7 +218,9 @@ async function executeBrowserActionCommand(request: BrowserActionRunRequest): Pr
     if (result.url) recordTabVisitedUrl(tabId, result.url);
     if (action.actionType === "web-automation.navigate") {
       if (result.failure?.category === "user_intervention_required") result = { ...result, personNeeded: true };
-      if (result.status === "succeeded") result = await attachEnvironmentView(result, tabId, request);
+      if (result.status === "succeeded") {
+        result = await attachSettledNavigationView(result, tabId, request, checkWaitBudgetMs(action, startedAt));
+      }
     }
     return withTarget(result, tabId, frameId);
   }
@@ -264,6 +265,7 @@ async function executeBrowserActionCommand(request: BrowserActionRunRequest): Pr
     );
     if (needsMergedEnvironmentView(action, lookedUp, navigated)) {
       if (navigated) {
+        if (lookedUp.result.url) recordTabVisitedUrl(resolvedTabId, lookedUp.result.url);
         await reportedWait(request.progress, "page_loading", "loading", () => waitForTabReady(resolvedTabId));
         await ensureContentScript(resolvedTabId).catch(/* best-effort: content script may already exist on the landed page */ () => undefined);
       }
@@ -271,7 +273,7 @@ async function executeBrowserActionCommand(request: BrowserActionRunRequest): Pr
       return { ...lookedUp, result: merged };
     }
     return lookedUp.result.view
-      ? { ...lookedUp, result: { ...lookedUp.result, view: finalizeTabView(resolvedTabId, lookedUp.result.view) } }
+      ? { ...lookedUp, result: { ...lookedUp.result, view: finalizeNavigationView(resolvedTabId, lookedUp.result.view) } }
       : lookedUp;
   };
   // A whole-tab look the page has not moved since the last one is that look (task speed S4, `look-reuse/`).
@@ -353,7 +355,11 @@ async function tabRequestFor(
     }
     return tabRequest;
   }
-  const target = namedTabId ?? await leasedTab(request) ?? request.activeTabId;
+  const target = namedTabId
+    ?? await leasedTab(request)
+    ?? (action.actionType === "web-automation.back"
+      ? await backTargetTab(request.activeTabId, request.ownOrigins ?? [], latestOpenAutomationTab)
+      : request.activeTabId);
   if (target !== undefined) tabRequest.requestedTabId = target;
   return tabRequest;
 }
@@ -780,16 +786,11 @@ async function attachEnvironmentView(
   replace = false
 ): Promise<BrowserActionResult> {
   if (!replace && result.view !== undefined) {
-    return tabId !== undefined ? { ...result, view: finalizeTabView(tabId, result.view) } : result;
+    return tabId !== undefined ? { ...result, view: finalizeNavigationView(tabId, result.view) } : result;
   }
   if (tabId === undefined || request.captureEnvironmentView === undefined) return result;
   const view = await request.captureEnvironmentView(tabId);
-  return view !== undefined ? { ...result, view: finalizeTabView(tabId, view) } : result;
-}
-
-function finalizeTabView(tabId: number, view: EnvironmentView): EnvironmentView {
-  rememberTabEnvironmentTargets(tabId, view);
-  return withTabVisitedContext(tabId, view) ?? view;
+  return view !== undefined ? { ...result, view: finalizeNavigationView(tabId, view) } : result;
 }
 
 function withTarget(result: BrowserActionResult, tabId?: number, frameId?: number): BrowserActionRunResult {

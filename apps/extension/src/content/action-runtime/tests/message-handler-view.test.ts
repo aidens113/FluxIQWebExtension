@@ -112,4 +112,16 @@ test("message-handler routes captureEnvironmentView with frame addressing and in
   });
   assert.equal(childReply.ok, true);
   assert.match(JSON.stringify(childReply.view.nodes), /"7:/u);
+
+  // If captureEnvironmentView throws (e.g. selector SyntaxError or revoked document), route replies cleanly instead of dropping the IPC callback.
+  doc.querySelectorAll = (() => {
+    throw new Error("boom during capture");
+  }) as typeof doc.querySelectorAll;
+  const errorRoute = routeMessage({ type: "captureEnvironmentView", frameId: 7 });
+  assert.ok(errorRoute);
+  const errorReply = await new Promise<Record<string, unknown>>((resolve) => {
+    errorRoute.answer((reply) => resolve(reply as Record<string, unknown>));
+  });
+  assert.equal(errorReply.ok, false);
+  assert.equal(errorReply.error, "boom during capture");
 });

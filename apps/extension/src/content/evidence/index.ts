@@ -35,7 +35,7 @@ export { frontLayerTest } from "./front-layer";
 export { forgetInteractedElements, recentlyInteractedElements, rememberInteractedElement } from "./interactions";
 export { isLeadStatement } from "./lead-statements";
 export { likeOptions, type LikeOptions } from "./like-options";
-export { loadingEvidence } from "./loading";
+export { isUnhydratedSpaShell, loadingEvidence } from "./loading";
 export { navigationEvidence } from "./navigation";
 export { overlayEvidence } from "./overlays";
 export { pageEvidence, type SnapshotElementCounts } from "./page";

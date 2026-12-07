@@ -31,6 +31,9 @@ class FakeElement {
   matches(): boolean {
     return false;
   }
+  getAttribute(name: string): string | null {
+    return this.attributes[name] ?? null;
+  }
   getClientRects(): unknown[] {
     return this.attributes.hidden === undefined ? [{}] : [];
   }
@@ -38,6 +41,24 @@ class FakeElement {
     const all = this.descendants();
     if (selector === "*") return all;
     if (selector.startsWith("h1, h2")) return all.filter((element) => HEADING_TAGS.has(element.tagName));
+    if (selector === "a[href]") return all.filter((element) => element.tagName === "A" && element.attributes.href !== undefined);
+    if (selector.includes("challenges.cloudflare.com") || selector.includes("aws-waf-captcha")) {
+      const checkWidget = (element: FakeElement): boolean => {
+        const cls = element.attributes.class ?? "";
+        const src = element.attributes.src ?? "";
+        const aria = element.attributes["aria-label"] ?? "";
+        const role = element.attributes.role ?? "";
+        const alt = element.attributes.alt ?? "";
+        if (element.tagName === "AWS-WAF-CAPTCHA") return true;
+        if (element.tagName === "IFRAME" && /(?:recaptcha|hcaptcha|turnstile|challenges\.cloudflare\.com|awswaf|captcha)/iu.test(src) && !/size=invisible/iu.test(src)) return true;
+        if (cls.split(/\s+/u).some((c) => c === "h-captcha" || c === "cf-turnstile" || (c === "g-recaptcha" && element.attributes["data-size"] !== "invisible"))) return true;
+        if (role === "checkbox" && /not a robot|human|captcha/iu.test(aria)) return true;
+        if (element.tagName === "INPUT" && /captcha/iu.test(aria)) return true;
+        if (selector.includes("img[alt") && ((element.tagName === "IMG" && /captcha/iu.test(alt)) || (element.tagName !== "A" && /captcha/iu.test(aria)))) return true;
+        return false;
+      };
+      return all.filter(checkWidget);
+    }
     // The check regions: a dialog, an alert or status region, a live region.
     if (selector.startsWith("dialog[open]")) {
       return all.filter((element) => REGION_ROLES.has(element.attributes.role ?? "") || element.attributes["aria-modal"] === "true" || element.attributes["aria-live"] !== undefined);
@@ -341,4 +362,65 @@ test("a picture check that also says it will try again by itself is still the pe
     el("h4", "Type the characters you see in the image"),
     el("p", "Or wait and we'll try again automatically."))));
   assert.equal(pageRobotCheck(page), "person_only");
+});
+
+test("GitHub repository page discussing reCAPTCHA, hCaptcha, Cloudflare Turnstile, and anti-bots is not a false-positive check", () => {
+  const navLinks = Array.from({ length: 12 }, (_, i) => withAttributes("a", { href: `/oss-invisible/playwright/link-${i}` }, `Nav ${i}`));
+  const repoPage = el("body",
+    el("header", ...navLinks),
+    el("main",
+      el("h1", "oss-invisible / playwright"),
+      el("h2", "Bypass CAPTCHA, reCAPTCHA, hCaptcha, and Cloudflare Turnstile"),
+      el("h3", "Playwright gets caught by anti-bots and captchas. Same API with undetected fingerprint."),
+      el("h2", "How it works"),
+      el("p", "Anti-bots ask two questions, and reCAPTCHA, hCaptcha and Cloudflare Turnstile score the answers. ".repeat(30)),
+      withAttributes("img", { alt: "How playwright avoids reCAPTCHA and captcha" }),
+      withAttributes("a", { href: "/topics/recaptcha", "aria-label": "Topic: recaptcha" }, "recaptcha"),
+      withAttributes("a", { href: "/topics/bot-detection" }, "bot-detection"),
+      withAttributes("iframe", { src: "https://www.google.com/recaptcha/api2/anchor?size=invisible" })),
+    withAttributes("div", { role: "status", "aria-live": "polite", class: "sr-only" }, "GitHub - oss-invisible/playwright: so no captcha: Verify you are human tests"));
+  assert.equal(pageRobotCheck(repoPage), undefined);
+  assert.equal(pageChallenge(repoPage), undefined);
+});
+
+test("real vendor CAPTCHA widgets and challenge interstitials remain detected across Turnstile, AWS WAF, reCAPTCHA, and Fastly", () => {
+  // Cloudflare Turnstile widget on a rich login page
+  const richWithTurnstile = el("body",
+    ...Array.from({ length: 12 }, (_, i) => withAttributes("a", { href: `/nav-${i}` }, `Item ${i}`)),
+    el("main", el("p", "Sign in to continue reading our long documentation page. ".repeat(35)),
+      withAttributes("div", { class: "cf-turnstile" })));
+  assert.equal(pageRobotCheck(richWithTurnstile), "person_only");
+  assert.equal(pageChallenge(richWithTurnstile), "captcha");
+
+  // Cloudflare Turnstile iframe
+  const turnstileFrame = el("body",
+    ...Array.from({ length: 12 }, (_, i) => withAttributes("a", { href: `/nav-${i}` }, `Item ${i}`)),
+    el("main", el("p", "x".repeat(2_000)),
+      withAttributes("iframe", { src: "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/turnstile" })));
+  assert.equal(pageRobotCheck(turnstileFrame), "person_only");
+
+  // AWS WAF custom element and iframe
+  const awsWaf = el("body",
+    el("h1", "Human Verification"),
+    withAttributes("aws-waf-captcha", {}));
+  assert.equal(pageRobotCheck(awsWaf), "person_only");
+  const awsWafFrame = el("body",
+    ...Array.from({ length: 12 }, (_, i) => withAttributes("a", { href: `/n-${i}` }, `L${i}`)),
+    el("p", "x".repeat(2_000)),
+    withAttributes("iframe", { src: "https://abc.captcha.awswaf.com/challenge.html" }));
+  assert.equal(pageRobotCheck(awsWafFrame), "person_only");
+
+  // reCAPTCHA v2 checkbox/iframe
+  const recaptcha = el("body",
+    ...Array.from({ length: 12 }, (_, i) => withAttributes("a", { href: `/n-${i}` }, `L${i}`)),
+    el("p", "x".repeat(2_000)),
+    withAttributes("div", { class: "g-recaptcha" }));
+  assert.equal(pageRobotCheck(recaptcha), "person_only");
+
+  // Fastly / interstitial challenge
+  const fastly = el("body",
+    el("h1", "Fastly Security Check"),
+    el("p", "Please verify that you are a human to continue."));
+  assert.equal(pageRobotCheck(fastly), "person_only");
+  assert.equal(pageChallenge(fastly), "captcha");
 });

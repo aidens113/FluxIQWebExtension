@@ -198,7 +198,7 @@ function isShadowRoot(root: LookupRoot): root is ShadowRoot {
 }
 
 function normalizeText(value: string): string { return value.replace(/\s+/g, " ").trim(); }
-function cssString(value: string): string { return CSS.escape(value).replace(/"/g, '\\"'); }
+function cssString(value: string): string { return value.replace(/\\/gu, "\\\\").replace(/"/gu, '\\"'); }
 /**
  * `value` as an XPath 1.0 string literal.
  *

@@ -204,3 +204,56 @@ test("activeFilterPlaceValue reads visible [role=tab][aria-selected=true] and [a
     longStood.restore();
   }
 });
+
+test("activeFilterPlaceValue detects CSS-marked filter chips like Company Website /team and excludes site nav links", () => {
+  const rows = [
+    el("li", { class: "showing" }, "Person 1"),
+    el("li", { class: "showing" }, "Person 2")
+  ];
+  const teamGrid = el("ul", { class: "showings" }, rows);
+  const chipFilters = (activeName: string) =>
+    el("div", { class: "filters" }, [
+      el("div", { class: activeName === "Everyone" ? "chip chipActive" : "chip", "data-filter": "all" }, "Everyone"),
+      el("div", { class: activeName === "Eastmoor" ? "chip chipActive" : "chip", "data-filter": "Eastmoor" }, "Eastmoor"),
+      el("div", { class: activeName === "Hollins Cross" ? "chip chipActive" : "chip", "data-filter": "Hollins Cross" }, "Hollins Cross")
+    ]);
+  const siteNav = el("header", {}, [
+    el("nav", {}, [
+      el("a", { class: "navLink navCurrent", href: "/team" }, "Our Team"),
+      el("a", { class: "navLink", href: "/services" }, "Services"),
+      el("a", { class: "navLink", href: "/contact" }, "Contact")
+    ])
+  ]);
+
+  const eastmoorBody = el("body", {}, [siteNav, el("main", {}, [chipFilters("Eastmoor"), teamGrid])]);
+  const eastmoorStood = page(eastmoorBody);
+  try {
+    assert.equal(activeFilterPlaceValue(asElements(rows)), "Eastmoor");
+  } finally {
+    eastmoorStood.restore();
+  }
+
+  const hollinsBody = el("body", {}, [siteNav, el("main", {}, [chipFilters("Hollins Cross"), teamGrid])]);
+  const hollinsStood = page(hollinsBody);
+  try {
+    assert.equal(activeFilterPlaceValue(asElements(rows)), "Hollins_Cross");
+  } finally {
+    hollinsStood.restore();
+  }
+
+  // Also test aria-current="true" chip outside <nav> while ignoring aria-current="page" in pager.
+  const ariaCurrentBody = el("body", {}, [
+    siteNav,
+    el("div", { class: "chips" }, [
+      el("button", { class: "pill" }, "Everyone"),
+      el("button", { class: "pill", "aria-current": "true" }, "Northgate")
+    ]),
+    el("main", {}, [teamGrid, numbered(2)])
+  ]);
+  const ariaStood = page(ariaCurrentBody);
+  try {
+    assert.equal(activeFilterPlaceValue(asElements(rows)), "Northgate");
+  } finally {
+    ariaStood.restore();
+  }
+});

@@ -93,10 +93,27 @@ export function challengeIn(root: Element, scope: "dialog" | "page"): ChallengeK
 
 /** Whether the root, painted, shows a robot check, and who clears it; `undefined` when it shows none. */
 export function robotCheckIn(root: Element, scope: "dialog" | "page"): RobotCheckKind | undefined {
-  const text = scopeText(root, scope);
+  if (scope === "dialog") {
+    const text = scopeText(root, "dialog");
+    if (renderedMatch(root, PICTURE_CHECK_SELECTOR) || PICTURE_WORDS.test(text)) return "person_only";
+    if (SELF_CLEARING_WORDS.test(text) || checkingControlIn(root, text) || retriesByItselfIn(root, text)) return "self_clearing";
+    if (renderedMatch(root, NON_WIDGET_CAPTCHA_SELECTOR) || PERSON_WORDS.test(text)) return "person_only";
+    return undefined;
+  }
+
+  if (isContentRichPage(root)) {
+    for (const region of visibleRegionElements(root)) {
+      const regionCheck = robotCheckIn(region, "dialog");
+      if (regionCheck !== undefined) return regionCheck;
+    }
+    if (renderedMatch(root, CAPTCHA_WIDGET_SELECTOR)) return "person_only";
+    return undefined;
+  }
+
+  const text = scopeText(root, "page");
   if (renderedMatch(root, PICTURE_CHECK_SELECTOR) || PICTURE_WORDS.test(text)) return "person_only";
   if (SELF_CLEARING_WORDS.test(text) || checkingControlIn(root, text) || retriesByItselfIn(root, text)) return "self_clearing";
-  if (renderedMatch(root, CAPTCHA_SELECTOR) || PERSON_WORDS.test(text)) return "person_only";
+  if (renderedMatch(root, NON_WIDGET_CAPTCHA_SELECTOR) || PERSON_WORDS.test(text)) return "person_only";
   return undefined;
 }
 
@@ -106,22 +123,34 @@ function scopeText(root: Element, scope: "dialog" | "page"): string {
   return `${headingText(root)} ${interstitialText(root)} ${regionText(root)}`;
 }
 
-const CAPTCHA_SELECTOR = [
+const CAPTCHA_WIDGET_SELECTOR = [
   'iframe[src*="recaptcha" i]:not([src*="size=invisible" i])',
   'iframe[src*="hcaptcha" i]',
   'iframe[src*="turnstile" i]',
   'iframe[src*="challenges.cloudflare.com" i]',
+  'iframe[src*="awswaf" i]',
+  'iframe[src*="captcha.awswaf" i]',
   'iframe[src*="captcha" i]:not([src*="size=invisible" i])',
   'iframe[title*="captcha" i]:not([src*="size=invisible" i])',
+  'iframe[aria-label*="captcha" i]:not([src*="size=invisible" i])',
+  "aws-waf-captcha",
   ".g-recaptcha:not([data-size=\"invisible\"])",
   ".h-captcha",
   ".cf-turnstile",
-  '[aria-label*="captcha" i]',
+  '[role="checkbox"][aria-label*="not a robot" i]',
+  '[role="checkbox"][aria-label*="human" i]',
+  '[role="checkbox"][aria-label*="captcha" i]',
+  'input[aria-label*="captcha" i]'
+].join(", ");
+
+const NON_WIDGET_CAPTCHA_SELECTOR = [
+  CAPTCHA_WIDGET_SELECTOR,
+  '[aria-label*="captcha" i]:not(a)',
   'img[alt*="captcha" i]'
 ].join(", ");
 
 /** A picture the visitor must read back, which only a person can. */
-const PICTURE_CHECK_SELECTOR = '[aria-label*="security image" i], img[alt*="security image" i]';
+const PICTURE_CHECK_SELECTOR = '[aria-label*="security image" i]:not(a), img[alt*="security image" i]';
 
 const CODE_SELECTOR = 'input[autocomplete="one-time-code"]';
 const PASSWORD_SELECTOR = 'input[type="password"], input[autocomplete="current-password"]';
@@ -235,11 +264,39 @@ function interstitialText(root: Element): string {
 /** The painted check regions under the root, each read in full, all together bounded. */
 function regionText(root: Element): string {
   let text = "";
-  for (const element of renderedMatches(root, REGION_SELECTOR)) {
+  for (const element of visibleRegionElements(root)) {
     text += ` ${renderedText(element)}`;
     if (text.length >= TEXT_LIMIT) return text.slice(0, TEXT_LIMIT);
   }
   return text;
+}
+
+function visibleRegionElements(root: Element): Element[] {
+  return renderedMatches(root, REGION_SELECTOR).filter((element) => !isVisuallyTinyAnnouncement(element));
+}
+
+function isVisuallyTinyAnnouncement(element: Element): boolean {
+  const classes = (element as { classList?: DOMTokenList }).classList;
+  const classAttr = element.getAttribute?.("class") ?? "";
+  if (classes?.contains?.("sr-only") || classes?.contains?.("visually-hidden") || /\bsr-only\b|\bvisually-hidden\b/u.test(classAttr)) {
+    return true;
+  }
+  if (typeof element.getBoundingClientRect === "function") {
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 2 && rect.height <= 2) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether `root` is a content-rich ordinary page (e.g. repository, article, docs, catalog)
+ * rather than a small challenge interstitial or single-purpose verification screen.
+ */
+function isContentRichPage(root: Element): boolean {
+  const collapsed = renderedText(root, Number.POSITIVE_INFINITY).replace(/\s+/gu, " ").trim();
+  if (collapsed.length <= INTERSTITIAL_TEXT_LIMIT) return false;
+  if (renderedMatches(root, "a[href]").length >= 10) return true;
+  return renderedMatches(root, HEADING_SELECTOR).length >= 4 && collapsed.length > 1_500;
 }
 
 /**
@@ -259,7 +316,7 @@ function checkingControlIn(root: Element, text: string): boolean {
  */
 function retriesByItselfIn(root: Element, text: string): boolean {
   if (!RETRIES_BY_ITSELF_WORDS.test(text)) return false;
-  return PERSON_WORDS.test(text) || CHECK_CONTEXT_WORDS.test(text) || renderedMatch(root, CAPTCHA_SELECTOR);
+  return PERSON_WORDS.test(text) || CHECK_CONTEXT_WORDS.test(text) || renderedMatch(root, NON_WIDGET_CAPTCHA_SELECTOR);
 }
 
 /** Every painted element under the root, open shadow roots included, that matches. An unsupported selector matches nothing. */

@@ -55,7 +55,8 @@ function likeSiblingLacksAClass(element: Element): boolean {
   const parent = element.parentElement ?? (element.getRootNode() as Node & { children?: HTMLCollection });
   for (const sibling of parent.children ?? []) {
     if (sibling === element || sibling.tagName !== element.tagName) continue;
-    const theirs = (name: string): boolean => sibling.classList.contains(name);
+    const siblingClasses = new Set(sibling.classList);
+    const theirs = (name: string): boolean => siblingClasses.has(name);
     if (names.some(theirs) && !names.every(theirs)) return true;
   }
   return false;

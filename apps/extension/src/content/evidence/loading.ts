@@ -62,7 +62,8 @@ export function loadingEvidence(): LoadingEvidence {
   const documentState = document.readyState;
   const busyRegions = queryComposedInOrder(BUSY_CANDIDATES).filter(isBusyRegion).map((element) => selectorFor(element));
   const indicators = loadingIndicators();
-  const pendingNavigation = documentState !== "complete" && !isQuietPaintedDocument(documentState);
+  const pendingNavigation = (documentState !== "complete" && !isQuietPaintedDocument(documentState))
+    || isUnhydratedSpaShell(document);
   return present<LoadingEvidence>({
     documentState,
     busy: pendingNavigation || busyRegions.length > 0 || indicators.length > 0,
@@ -70,6 +71,79 @@ export function loadingEvidence(): LoadingEvidence {
     indicators,
     pendingNavigation
   });
+}
+
+const SKIP_SHELL_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "META", "LINK"]);
+const SHELL_INTERACTIVE_TAGS = new Set(["INPUT", "SELECT", "TEXTAREA", "BUTTON", "IMG", "VIDEO", "AUDIO", "CANVAS"]);
+const SHELL_TEXT_TAGS = new Set(["A", "H1", "H2", "H3", "H4", "H5", "H6", "P", "LI", "ARTICLE", "TABLE", "TD", "TH", "BLOCKQUOTE"]);
+
+/**
+ * Whether a `complete` document with client-side hydrating scripts still holds only an unhydrated
+ * SPA shell (`0` or fewer than 3 painted content/interactive nodes and sparse rendered body text).
+ */
+export function isUnhydratedSpaShell(doc: Document = document): boolean {
+  if (doc.readyState !== "complete") return false;
+  if (!hasHydratingScripts(doc)) return false;
+  const root = doc.body ?? doc.documentElement;
+  if (!root) return false;
+  const visibleText = visibleShellText(root).replace(/\s+/gu, " ").trim();
+  if (visibleText.length >= 80) return false;
+  return countRenderedShellNodes(root, 0) < 3;
+}
+
+function hasHydratingScripts(doc: Document): boolean {
+  if (typeof doc.querySelectorAll === "function") {
+    for (const script of doc.querySelectorAll("script")) {
+      if (script.hasAttribute("src") || script.getAttribute("type")?.toLowerCase() === "module") return true;
+    }
+    for (const link of doc.querySelectorAll("link")) {
+      if (link.getAttribute("rel")?.toLowerCase() === "modulepreload") return true;
+    }
+  }
+  return Array.isArray((doc as { scripts?: unknown }).scripts) && ((doc as { scripts?: ArrayLike<unknown> }).scripts?.length ?? 0) > 0;
+}
+
+function isHiddenShellElement(element: Element): boolean {
+  if (element.hasAttribute("hidden") || element.getAttribute("aria-hidden") === "true") return true;
+  if (typeof getComputedStyle === "function") {
+    const style = getComputedStyle(element);
+    if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return true;
+  }
+  return false;
+}
+
+function visibleShellText(element: Element): string {
+  if (SKIP_SHELL_TAGS.has(element.tagName) || isHiddenShellElement(element)) return "";
+  const children = Array.from(element.children ?? []);
+  if (children.length === 0) return element.textContent ?? "";
+  let collected = "";
+  for (const child of Array.from(element.childNodes ?? [])) {
+    if (child.nodeType === 3) {
+      collected += ` ${child.textContent ?? ""}`;
+    } else if (child.nodeType === 1) {
+      collected += ` ${visibleShellText(child as Element)}`;
+    }
+  }
+  return collected || children.map((child) => visibleShellText(child)).join(" ");
+}
+
+function countRenderedShellNodes(element: Element, found: number): number {
+  if (found >= 3) return found;
+  let total = found;
+  for (const child of Array.from(element.children ?? [])) {
+    if (SKIP_SHELL_TAGS.has(child.tagName) || isHiddenShellElement(child)) continue;
+    const role = child.getAttribute("role")?.trim().toLowerCase();
+    const text = (child.textContent ?? "").trim();
+    const isInteractive = SHELL_INTERACTIVE_TAGS.has(child.tagName) || role === "button" || role === "link" || role === "textbox";
+    const isContent = SHELL_TEXT_TAGS.has(child.tagName) && text.length > 0 && isPainted(child);
+    if ((isInteractive && isPainted(child)) || isContent) {
+      total += 1;
+      if (total >= 3) return total;
+    }
+    total = countRenderedShellNodes(child, total);
+    if (total >= 3) return total;
+  }
+  return total;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/client";
-import { goBackInTab, isOwnPage, OwnPageRefusal } from "../../background/tab-gate";
+import { goBackInTab, isOwnPage, navigateTab, OwnPageRefusal } from "../../background/tab-gate";
 import { reportedWait, type ActionProgressPort } from "../../shared/action-progress";
 import type { BrowserActionCommand, BrowserActionResult } from "../../shared/protocol";
 import {
@@ -17,7 +17,7 @@ import { ownPageRefusedResult } from "../own-page";
 import { landedPath } from "../quoted-path";
 import { servedStatus } from "../served-status";
 import { unsupportedAutomationPageReason } from "../unsupported-page";
-import { recordTabVisitedUrl } from "./visited-urls";
+import { priorAutomatableUrl, recordTabVisitedUrl, rewindTabTrailUrl } from "./visited-urls";
 
 const BACK_START_GRACE_MS = 300;
 const FIRST_ERROR_STATUS = 400;
@@ -27,6 +27,16 @@ export type BackActionAccess = {
   send: FrameSender;
   progress?: ActionProgressPort | undefined;
 };
+
+function isAutomatableUrl(url: string | undefined): url is string {
+  return url !== undefined && !isOwnPage(url) && unsupportedAutomationPageReason(url) === undefined;
+}
+
+async function driveToFallbackUrl(tabId: number, url: string, progress?: ActionProgressPort): Promise<string | undefined> {
+  await navigateTab(tabId, url);
+  await reportedWait(progress, "page_loading", "loading", () => waitForTabReady(tabId));
+  return await readTabUrl(tabId);
+}
 
 /** Executes `web-automation.back` in browser history, settles the landed document, and verifies landing health. */
 export async function runBackAction(
@@ -38,45 +48,102 @@ export async function runBackAction(
 ): Promise<BrowserActionResult> {
   setAutomationTab(tabId);
   const beforeUrl = await readTabUrl(tabId);
-  recordTabVisitedUrl(tabId, beforeUrl);
+  const beforeAutomatable = isAutomatableUrl(beforeUrl);
+  if (beforeAutomatable) recordTabVisitedUrl(tabId, beforeUrl);
+  const priorUrl = priorAutomatableUrl(tabId, beforeAutomatable ? beforeUrl : undefined);
   const hasWebNav = typeof chrome !== "undefined" && chrome.webNavigation !== undefined;
   const watch = hasWebNav ? watchTopFrameNavigation(tabId, navigationWaitMs) : undefined;
   try {
-    try {
-      await goBackInTab(tabId);
-    } catch (error) {
-      if (error instanceof OwnPageRefusal) {
-        return ownPageRefusedResult(action, startedAt, "a tab FluxIQ may automate", error);
+    let commit: Awaited<ReturnType<NonNullable<typeof watch>["landing"]>> | undefined;
+    let landedUrl: string | undefined;
+    let usedFallback = false;
+
+    if (!beforeAutomatable && priorUrl !== undefined) {
+      try {
+        landedUrl = await driveToFallbackUrl(tabId, priorUrl, access.progress);
+        usedFallback = true;
+      } catch (error) {
+        if (error instanceof OwnPageRefusal) {
+          return ownPageRefusedResult(action, startedAt, "a tab FluxIQ may automate", error);
+        }
+        const detail = error instanceof Error ? error.message.trim() : "The browser refused to navigate back.";
+        const expected = "browser to navigate back in tab history";
+        return workerActionResult(action, startedAt, {
+          status: "failed",
+          message: detail,
+          validation: { status: "failed", expected, actual: detail },
+          failure: workerActionFailedFailure(WEB_AUTOMATION_FAILURE_CODES.ACTION_FAILED, expected, detail)
+        });
       }
-      const detail = error instanceof Error ? error.message.trim() : "The browser refused to navigate back.";
-      const expected = "browser to navigate back in tab history";
-      return workerActionResult(action, startedAt, {
-        status: "failed",
-        message: detail,
-        validation: { status: "failed", expected, actual: detail },
-        failure: workerActionFailedFailure(WEB_AUTOMATION_FAILURE_CODES.ACTION_FAILED, expected, detail)
-      });
+    } else {
+      let backError: unknown;
+      try {
+        await goBackInTab(tabId);
+      } catch (error) {
+        if (error instanceof OwnPageRefusal) {
+          return ownPageRefusedResult(action, startedAt, "a tab FluxIQ may automate", error);
+        }
+        backError = error;
+      }
+
+      if (backError !== undefined) {
+        if (priorUrl !== undefined) {
+          landedUrl = await driveToFallbackUrl(tabId, priorUrl, access.progress);
+          usedFallback = true;
+        } else {
+          const detail = backError instanceof Error ? backError.message.trim() : "The browser refused to navigate back.";
+          const expected = "browser to navigate back in tab history";
+          return workerActionResult(action, startedAt, {
+            status: "failed",
+            message: detail,
+            validation: { status: "failed", expected, actual: detail },
+            failure: workerActionFailedFailure(WEB_AUTOMATION_FAILURE_CODES.ACTION_FAILED, expected, detail)
+          });
+        }
+      } else {
+        commit = watch ? await watch.landing(BACK_START_GRACE_MS, access.progress) : undefined;
+        const historyMoved = watch?.historyMoved(beforeUrl) ?? false;
+        landedUrl = await readTabUrl(tabId);
+        const moved = commit !== undefined || historyMoved || (beforeUrl !== undefined && landedUrl !== beforeUrl);
+        if (!moved) {
+          if (priorUrl !== undefined && priorUrl !== beforeUrl) {
+            landedUrl = await driveToFallbackUrl(tabId, priorUrl, access.progress);
+            usedFallback = true;
+          } else {
+            const expected = "browser to navigate back to a previous page";
+            const actual = "there is no previous history entry to go back to";
+            return workerActionResult(action, startedAt, {
+              status: "failed",
+              message: "The tab could not go back because there is no previous page in history.",
+              validation: { status: "failed", expected, actual },
+              failure: workerActionFailedFailure(WEB_AUTOMATION_FAILURE_CODES.ACTION_FAILED, expected, actual)
+            });
+          }
+        } else {
+          await reportedWait(access.progress, "page_loading", "loading", () => waitForTabReady(tabId));
+          landedUrl = await readTabUrl(tabId);
+        }
+      }
     }
 
-    const commit = watch ? await watch.landing(BACK_START_GRACE_MS, access.progress) : undefined;
-    const historyMoved = watch?.historyMoved(beforeUrl) ?? false;
-    let landedUrl = await readTabUrl(tabId);
-    const moved = commit !== undefined || historyMoved || (beforeUrl !== undefined && landedUrl !== beforeUrl);
-    if (!moved) {
-      const expected = "browser to navigate back to a previous page";
-      const actual = "there is no previous history entry to go back to";
-      return workerActionResult(action, startedAt, {
-        status: "failed",
-        message: "The tab could not go back because there is no previous page in history.",
-        validation: { status: "failed", expected, actual },
-        failure: workerActionFailedFailure(WEB_AUTOMATION_FAILURE_CODES.ACTION_FAILED, expected, actual)
-      });
+    if (!isAutomatableUrl(landedUrl)) {
+      if (priorUrl !== undefined && priorUrl !== beforeUrl) {
+        landedUrl = await driveToFallbackUrl(tabId, priorUrl, access.progress);
+        usedFallback = true;
+      } else if (beforeAutomatable && beforeUrl !== undefined) {
+        await driveToFallbackUrl(tabId, beforeUrl, access.progress).catch(/* best-effort: restore prior automatable tab when history landed on unsupported page */ () => undefined);
+        const expected = "browser to navigate back to a previous automatable page";
+        const actual = "there is no previous automatable page in history";
+        return workerActionResult(action, startedAt, {
+          status: "failed",
+          message: "The tab could not go back because the only earlier history entry was not automatable.",
+          validation: { status: "failed", expected, actual },
+          failure: workerActionFailedFailure(WEB_AUTOMATION_FAILURE_CODES.ACTION_FAILED, expected, actual),
+          url: beforeUrl
+        });
+      }
     }
 
-    if (commit !== undefined || historyMoved || landedUrl !== beforeUrl) {
-      await reportedWait(access.progress, "page_loading", "loading", () => waitForTabReady(tabId));
-      landedUrl = await readTabUrl(tabId);
-    }
     if (isOwnPage(landedUrl)) {
       return ownPageRefusedResult(action, startedAt, "a page FluxIQ may automate");
     }
@@ -92,7 +159,7 @@ export async function runBackAction(
     }
 
     const frames = hasWebNav ? await access.frames(tabId) : [];
-    const loadFailed = commit !== undefined && frames.some((frame) => frame.frameId === 0 && frame.errorOccurred);
+    const loadFailed = (commit !== undefined || usedFallback) && frames.some((frame) => frame.frameId === 0 && frame.errorOccurred);
     const path = landedPath(landedUrl ?? "");
     if (loadFailed) {
       const expected = "previous page to load";
@@ -128,7 +195,7 @@ export async function runBackAction(
       };
     }
 
-    const served = await servedStatus(tabId, commit?.documentId);
+    const served = await servedStatus(tabId, usedFallback ? undefined : commit?.documentId);
     if ("status" in served && served.status >= FIRST_ERROR_STATUS) {
       const expected = "previous page to load";
       const actual = `the server answered HTTP ${served.status} for ${path}`;
@@ -141,7 +208,7 @@ export async function runBackAction(
       });
     }
 
-    recordTabVisitedUrl(tabId, landedUrl);
+    rewindTabTrailUrl(tabId, landedUrl, beforeUrl);
     const title = await readTabTitle(tabId);
     const clearedWait = clearedCheckWait(checkWait);
     return workerActionResult(action, startedAt, {

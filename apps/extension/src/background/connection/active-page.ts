@@ -149,13 +149,14 @@ export class ActivePage {
     if (this.deps.gatewayState() !== "connected") return;
     if (unsupportedPageForUrl(view.context?.url)) return;
     const wasUnsettled = this.unsettledTabs.has(tabId) || this.settledViewWatches.has(tabId);
-    const observed = !view.settled && isQuietPaintedViewCandidate(view) ? asSettledView(view) : view;
+    const promotedQuiet = !view.settled && isQuietPaintedViewCandidate(view);
+    const observed = promotedQuiet ? asSettledView(view) : view;
     if (!observed.settled) {
       this.unsettledTabs.add(tabId);
       if (!this.settledViewWatches.has(tabId)) this.noteUnsettledView(tabId);
       return;
     }
-    if (!wasUnsettled) return;
+    if (!wasUnsettled && !promotedQuiet) return;
     this.clearSettledViewWatch(tabId);
     this.unsettledTabs.delete(tabId);
     if (this.lastAutomationTab === undefined || this.lastAutomationTab.tabId === tabId) {
