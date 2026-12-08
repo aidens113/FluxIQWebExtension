@@ -63,6 +63,29 @@ adapters, boot, images) and, after the user added "in house servers", "calculate
 needed, distribute work" and "same on self host", I-COMPUTE-HOST, I-FLEET-MANAGER and I-CLOUD-ACCOUNT (new fleet
 workstream): any machine joins by one command, Core sizes and spreads the work on every install, and a cloud
 account connects in a few clicks. Rehearsed on Docker-in-Docker hosts and a fake provider.
+**Progress and pauses (lead, 2026-12-08).**
+
+Merged into Core dev:
+- t1191 part 1, the shared panel page kit (3c1682a58), merged into every page-building tree.
+
+Verified, merge next:
+- The rest of t1191: navigation, pages on the kit, `panel.preset` in the settings file (`FLUXIQ_PANEL_PRESET`
+  removed), and Compute Control removed. Bump `fluxiq` to 0.90.0 at its merge.
+
+Paused for usage (user at 75% of Claude usage):
+- commerce (t1187) and handlers-add-ons (t1190), each committed as WIP on its task branch.
+  - Neither has had its tests run since integration: the heavy gate starved them until its estimate fix.
+  - On resume, run `reports/commerce/verify-chain.sh`, or `reports/handlers-add-ons/run-checks.sh`, through
+    the gate first.
+  - The lead follow-ups (holdings switch, fixture `listRestrictions`, `commerce:*` for administrators,
+    `BillingAdmin`, spending enforcement, nav entries, the handler wiring list) are in their reports.
+- fleet, cloud-ops and identity-enterprise stop after their current workers. identity-enterprise first lands
+  the `data`, `compute` and `compute.control`-removal IAM change that cloud-data needs.
+
+Still running: hosted-runs, remote-viewer, hosted-sign-in, cloud-data, panel-product (e2e) and ux-acceptance.
+
+New rulings: I-AUTH-PRECEDENCE in common.md.
+
 **Follow-up, not in any workstream yet:** the `/api/programs/[programId]/[endpoint]` transport
 still carries the studio, the extension's `background/connection/core-api.ts`, the test-runner and Core's
 `server/program-route`; panel-product retires only the programs UI now. Retire the transport after
