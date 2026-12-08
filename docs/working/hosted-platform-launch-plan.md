@@ -96,8 +96,10 @@ Also dispatched: a worker verifying Core t1182 (Wave 10 fixes, written but unver
 dev itself failing 35 tests in 18 files in the answer-first, identity, repeat-guard, flow-less and evidence
 directories. The cause: waves 2 to 9 (t1167 to t1180, merged 12-06) each ran only hand-picked test files.
 t1182 adds 2 failures of its own. A worker-heavy repairs both on t1182 at their causes, then t1182 merges
-([brief](./hosted-platform-launch-plan/briefs/t1182-repair.md)). Wave 11 live testing still waits for
-credits, and now for this repair. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
+([brief](./hosted-platform-launch-plan/briefs/t1182-repair.md)). Done and merged 2026-12-08 (Core dev
+eed735ccc, fluxiq 0.89.10): three loop regressions fixed at their cause and 37 tests restored. A follow-up on
+the same branch removes two `budget_out` endings with money left, the wave 8 judge sentence tailored to one
+task, and silent tests. Wave 11 live testing still waits for credits. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
 payment key, website or Web Store publication. Those need the user and are listed below as blockers.
 
 **What still needs the user before launch** (unchanged since 11-17, recorded so no workstream waits on it):
