@@ -74,7 +74,13 @@ Notes: <at most three lines>
   calls the driver's `openViewerStream(environmentId, signal): Promise<Duplex | undefined>`. The docker driver
   implements it by connecting to its `viewerAddress`; a compute host's driver opens it over the host's outbound
   connection, so Core never needs to reach a host. remote-viewer adds the method and the docker and fake
-  implementations; cloud-ops implements it for compute hosts.
+  implementations; fleet implements it for compute hosts.
+  - Final shape (lead, 2026-12-08): the `EnvironmentDriver` interface carries `openViewerStream` and
+    `capacity()` (I-CAPACITY), and no `viewerAddress`. That stays a private method of the docker driver.
+  - Everything that opens a viewer stream uses the controller's own driver instance. hosted-runs exports
+    `getHostedEnvironmentDriver(): Promise<EnvironmentDriver | null>` from `apps/web/src/server/environments/hosted`.
+    A second instance built from settings would not hold the compute hosts' channels.
+  - The viewer listener's port is the setting `server.environments.viewer.port`, default 4779.
 - **I-IAM actions.** The IAM catalog and predefined policies (`packages/fluxiq/src/platform/iam/**`) belong to
   identity-enterprise, which adds these first: `environments:View`, `environments:TakeControl` (remote-viewer),
   `commerce:ManageBilling`, `commerce:ViewInvoices`, `commerce:SetSpendingLimit` and the predefined policy
