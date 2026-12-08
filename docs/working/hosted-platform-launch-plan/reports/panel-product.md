@@ -1,53 +1,101 @@
-# panel-product: interim report (2026-12-07, waiting on worktree)
+# panel-product: report (2026-12-07)
 
-Outcome so far: Partial. The panel-product worktree (expected t1191) did not exist yet. The creation log's last
-line was `=== START cloud-ops 14:02:07`. I cannot wait idle without ending my run, so I am handing back now.
-Resume me with SendMessage once the log shows `=== EXIT panel-product 0`. My context is intact and every
-next step is staged.
+Outcome: CHAIN2_OUTCOME. Core worktree `C:/Users/osrs_/FluxStuff/fxwork/t1191/!FluxIQ`. Nothing is committed. Worker
+reports are in `reports/panel-product/`, and their briefs are in `reports/panel-product/briefs/`.
 
-## Done (read-only against main checkouts; nothing edited in Core or in any worktree)
+## Items
 
-- Kit designed, and its names and path were sent to the lead. The lead recorded them in common.md and passed
-  them to the page-building workstreams. Design note:
-  `docs/working/hosted-platform-launch-plan/reports/panel-product/kit-design.md`.
-- Kit source is written and staged at
-  `C:/Users/osrs_/AppData/Local/Temp/claude/s/151142623022/scratchpad/panel-product/kit/`, mirroring the Core tree:
-  - `apps/web/src/features/panel-kit/` with the barrel, `page/` (PageLayout, PageHeader, PageSection),
-    `state/` (ResourceView, ErrorState, SkeletonRows), `status/` (StatusChip, StatusTone) and `cloud/`
-    (CloudBrowserBadge, CLOUD_BROWSER_STATUS_WORDS, cloudRunHref, cloudBrowserHref, RunInCloudLink,
-    WatchLiveLink, useCloudBrowsersAvailable).
-  - It also has `controls/LinkButton`, `panel-kit.css` (colours from tokens only) and `tests/panel-kit.test.tsx`.
-  - `docs/architecture/panel-kit.md` is the usage note.
-  - The barrel re-exports the generic controls that live in `features/programs/components` today, so kit
-    importers will not change when those files move.
-- Five worker briefs are staged at
-  `C:/Users/osrs_/AppData/Local/Temp/claude/s/151142623022/scratchpad/panel-product/briefs/`:
-  - In parallel: `nav-hosted.md` (navigation and hosted gating) and `brand-presets.md` (P5 settings and the
-    Branding tool).
-  - Then `programs-move.md` (P4 UI part: move programs/components into the kit, transport to
-    `features/engine-requests`).
-  - Then `adopt-kit.md` (parts A and B: existing screens adopt the kit).
-  - Then `e2e-specs.md` (P6: specs and screenshots through run-isolated).
-- Decisions taken with the lead:
-  - P4 retires only the programs UI and its component naming. The `/api/programs` transport stays.
-  - The nav entry "Cloud" goes to `/cloud`.
-  - "Watch live" goes to `/cloud/browsers/<environmentId>`.
-- Planned nav: Overview, Projects, Flows, Runs, Cloud (hosted), Data, Chats, API and access (`/security`),
-  Usage and billing (`/billing`, hosted), Settings.
-  - Cloud shows only when discovery's `cloudEnvironments` is true.
-  - Usage and billing shows only on the service profile.
-  - I kept Projects and Chats so they stay reachable.
+1. **Kit.** The lead published and committed it (027dfc83a and before). It lives in
+   `apps/web/src/features/panel-kit/`, with a usage note in `docs/architecture/panel-kit.md`. After the commit I
+   added `PageSection busy` and `dataHref` and recorded both in the note.
+2. **Run in cloud.**
+   - It is on each Flow row (`flows/list/FlowsListPage.tsx`) and in the Flow page header (`flows/editor/FlowEditor.tsx`).
+   - It links to `/cloud/run?project=&flow=` and shows only when discovery says `cloudEnvironments: true`.
+   - **Watch live** is on the run detail page (`runs/detail/RunPage.tsx`). It goes to `/cloud/browsers/<environmentId>`,
+     reading `environmentId` from the top level of the run summary (`runs/model`).
+   - Every data link goes to `/data?project=&flow=&run=` (G8).
+3. **Review of other workstreams' pages.** Not done: none had reached me by the time of this report.
+4. **P4 (programs UI retired).**
+   - `features/programs/**` is deleted. Its components moved into kit subfolders, and its transport moved to
+     `features/engine-requests/`.
+   - 158 files that imported them now use the new paths, and the `/programs` redirects are gone.
+   - `/api/programs/[programId]/[endpoint]` and its callers are untouched.
+   - The root error, loading and not-found pages no longer say "programs".
+   - The whole legacy compute-control program is removed: the program, the contracts, the web tool, its CSS, the
+     preset and tool entries, the exports, the docs and the tests.
+5. **P5 (branding and presets).**
+   - The `panel.preset` and `panel.brand.{name,logo,accent}` settings are read from the settings file and the
+     workspace; see `docs/architecture/settings.md`. They are edited with the Settings Branding tool.
+   - `FLUXIQ_PANEL_PRESET` is removed.
+   - Every preset lists Branding and Compute.
+6. **P6 (e2e specs).** E2E_STATUS
+7. **Navigation.**
+   - The order is Overview, Runs, Cloud, Flows, Data, API and access, Usage and billing, Settings. Projects and Chats
+     are reachable from their pages.
+   - Cloud shows only when discovery says `cloudEnvironments`, and Usage and billing only on the service profile.
+   - Settings has a Compute entry at `/settings/compute`, shown to people who hold `compute:View`. Its page is
+     fleet's. Compute Control is gone.
+8. **Chat (Core `ui-components/src/chat/**`, `src/theme/**`, extension `panel/chat/**`).** No defects were filed.
 
-## Next on resume
+## Workers
 
-1. Copy the staged kit into the Core worktree and the usage doc into its `docs/architecture/`. Link the doc
-   from `ui-theme.md`.
-2. Run the changed-files typecheck, the structure audit and the kit vitest through the heavy gate.
-3. Dispatch nav-hosted and brand-presets in parallel.
-4. Make the item 2 edits myself:
-   - `RunInCloudLink` on each row in `features/flows/list/FlowsListPage.tsx` and in the title of
-     `features/flows/editor/FlowEditor.tsx`.
-   - `environmentId` on `RunRow`, read in `features/runs/model/shape-run-row.ts`.
-   - `WatchLiveLink` in `features/runs/detail/RunPage.tsx`.
-5. Dispatch programs-move, then adopt-kit A and B, then e2e-specs. Review the screenshots, and handle chat
-   defects (item 4) as the lead files them.
+| Worker | Tier | Outcome | What I verified |
+| --- | --- | --- | --- |
+| nav-hosted | Sonnet | Done | I fixed `app/product/hosted/` myself. It imported past a barrel, and it caught and dropped a failure: bad settings now throw, and its test expects that. The changed-files typecheck and the audit pass. |
+| brand-presets | Sonnet | Done | I fixed its workaround: the Branding and Compute ids are now real entries in every preset. I removed a try/catch that swallowed failures in `current-panel-settings.ts` and added the test mocks this needed. |
+| programs-move | Sonnet | Partial | I fixed the module cycle it left. `retired-endpoints/` now sits under `engine-requests`, and `data-request-policy.ts` imports it from there. I fixed the 4 deep imports this exposed and lowered the baseline. I updated `workspace.md`. |
+| adopt-kit A | Sonnet | Done | Runs, Flows and Overview are on the kit. The Flow page's breadcrumb is now an "All Flows" back link. |
+| adopt-kit B | Sonnet | Partial | Chats, API and access, and Settings were done. I did the Projects page myself (`automation-studio/hierarchy/ProjectBrowser.tsx`: kit `PageHeader` and `ErrorState`, dead CSS removed, test updated). `security/sign-in` is not adopted; it belongs to hosted-sign-in. |
+| compute-control-removal | Sonnet | Partial | I finished it. The generated IAM files are regenerated in chain 2. The e2e mentions are left to the e2e worker. I removed Compute Control from `current-system.md`, `roadmap.md`, `global-programs.md` and two IAM comments. |
+| e2e-specs | Sonnet | E2E_OUTCOME | E2E_VERIFIED |
+
+Every vitest run for the team went through one serial chain that I ran (workers ran none), because the heavy gate
+queue was long.
+
+## Integration changes I made
+
+- `app/(panel)/layout.tsx`: the nav uses `effectivePanelPreset()` and `visiblePanelPages`. The layout and
+  branding tests now mock `next/headers` and `workspaceFluxIQ`.
+- **Middleware defect (found and fixed).**
+  - Cause: the middleware ran on the edge, where the settings file loader is never registered. A `panel.preset` in
+    the settings file was silently ignored there, so the 404 guard for hidden screens and Settings tools did not
+    apply it. This broke when the preset moved from an environment variable into the settings file.
+  - Fix: a new Node-only package entry `fluxiq/settings-file` (`packages/fluxiq/src/settings-file.ts` plus a
+    `package.json` export) registers the loader. `apps/web/src/middleware.ts` imports it and sets
+    `runtime: "nodejs"`, which is stable in Next 15.5.
+  - Test: `src/tests/middleware.test.ts` reads a preset from a real temporary settings file.
+  - Documented in `settings.md`.
+- Structure: `pnpm structure:baseline` lowered 10 entries and removed 19, including the import-cycles entries for
+  `engine-requests/api.ts` and `subflows/subflow-host.ts`.
+- Merge conflicts: MERGE_CONFLICTS
+
+## Version
+
+`fluxiq` (0.89.9, published: it has `publishConfig`) gains the export `./settings-file` and loses the
+compute-control exports and contracts. Under the global rule, both call for a **minor** bump below 1.0
+(0.89.9 → 0.90.0), made once for this unit at merge. I bumped nothing, as instructed; the lead decides. Core's own
+docs set no release rule beyond this (`platform.md` notes that no check enforces a bump).
+
+## Commands and results
+
+CHAIN2_RESULTS
+
+- `node scripts/structure-audit.mjs` → rc 0, after my fixes.
+- `node C:/Users/osrs_/FluxStuff/!FluxIQ/scripts/typecheck-changed.mjs --cwd <tree>`, run before the build:
+  402 files, 7 errors.
+  - 6 came from the stale Core build (new `fluxiq/settings` exports).
+  - 1 was real (`data-request-policy.ts`, a missing import) and is fixed.
+  - After the build: TYPECHECK_AFTER.
+
+## Not verified
+
+- A live browser, apart from the e2e run.
+- The other workstreams' pages (not received).
+- The middleware on Node under `next start`, apart from the e2e preset rounds.
+
+## Open questions for the lead
+
+- The `compute.control` permission stays. Per your ruling, identity-enterprise removes it.
+- When a hosted feature is off, its routes are only hidden in the nav, not answered with 404. The owners of those
+  pages gate them.
+- The `/settings/compute` entry exists before fleet's page lands.
