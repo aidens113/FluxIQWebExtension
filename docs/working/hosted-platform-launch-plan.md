@@ -79,6 +79,10 @@ Paused for usage (user at 75% of Claude usage):
     the gate first.
   - The lead follow-ups (holdings switch, fixture `listRestrictions`, `commerce:*` for administrators,
     `BillingAdmin`, spending enforcement, nav entries, the handler wiring list) are in their reports.
+- Waiting for those resumes (ux-acceptance batch 1, `reports/ux-acceptance/defects.md` in the t1192 tree):
+  - UX-05 (commerce): `/plans` is outside the panel and doesn't mark the active plan; it has no Manage or
+    Cancel, and says "Dedicated browser" instead of "cloud browser".
+  - UX-06 (identity-enterprise): the invite form has no Member role.
 - fleet, cloud-ops and identity-enterprise stop after their current workers. identity-enterprise first lands
   the `data`, `compute` and `compute.control`-removal IAM change that cloud-data needs.
 
