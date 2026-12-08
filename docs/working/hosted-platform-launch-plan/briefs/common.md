@@ -40,6 +40,9 @@ Every brief in this folder points here. These rules bind every sub-supervisor an
 - No capping a symptom (lower timeouts, retry or call caps, hidden errors). Fix the cause.
 - Never print or commit a secret, key, token, cookie or recorded page data.
 - Leave no background process running when you finish.
+- Stop only processes you started, by the PID you recorded when you started them (and their own children). Never
+  kill by matching a command line, an image name or a port: other lanes run the same commands (a cloud-ops worker
+  killed another lane's panel that way, 2026-12-08).
 
 ## Security findings
 
