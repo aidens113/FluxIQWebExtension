@@ -65,23 +65,16 @@ workstream): any machine joins by one command, Core sizes and spreads the work o
 account connects in a few clicks. Rehearsed on Docker-in-Docker hosts and a fake provider.
 **Progress and pauses (lead, 2026-12-08).**
 
-Merged into Core dev:
-- t1191 part 1, the shared panel page kit (3c1682a58), merged into every page-building tree.
-- t1191 part 2 (92a2bee2a, `fluxiq` 0.90.0): navigation, pages on the kit, `panel.preset` and `panel.brand.*`
-  in the settings file (`FLUXIQ_PANEL_PRESET` removed), a Branding tool, and Compute Control removed.
-  - Validation: the lead re-ran `typecheck-changed` on the merged tree (414 files, 0 errors) and the structure
-    audit on Core dev (passed). Panel-product's grouped vitest chain passed after its 16 fixes.
-  - Part 3 is the e2e specs and screenshots (`apps/web/e2e/**`), still uncommitted in the t1191 tree.
-- t1195 (e8de7dd46, contracts 0.47.0, fluxiq 0.91.0): identity-enterprise's IAM groups A and B. These are
-  the declared `data`, `environments`, `commerce` and `compute` actions, compute FRNs, `BillingAdmin`, guardrail
-  v3, and `compute.control` removed, without the members' `iam:Snapshot` grant. Only the IAM hunks of
-  `docs/architecture/platform.md` came over; the invites hunks stay with identity-enterprise's work.
-  - Validation: catalog regeneration 17/17, contracts `src/iam` 102/102, fluxiq IAM and permission users
-    561/561 + 50/50, web IAM fixtures 223/223, `typecheck-changed` 46 files 0 errors, structure audit passed.
-  - `apps/web/src/lib/tests/fluxiq.test.ts` fails 26 tests on dev already. It still stubs environment
-    variables that Settings E8 (6ec98dc4e, 12-05) stopped reading. Hosted-runs repairs it in t1184.
-  - Cloud-data, remote-viewer and hosted-runs take Core dev at their next ready point and regenerate the
-    catalog.
+Merged into Core dev (validation is in each merge commit):
+- t1191 part 1 (3c1682a58), the shared panel page kit; part 2 (92a2bee2a, `fluxiq` 0.90.0), navigation, kit
+  pages, `panel.preset`/`panel.brand.*` in the settings file, Branding, and Compute Control removed. The next
+  unit is the e2e specs (`apps/web/e2e/**`), then part 3, the UX fixes.
+- t1195 (e8de7dd46, contracts 0.47.0, `fluxiq` 0.91.0): identity-enterprise's IAM groups A and B. That is the
+  declared `data`, `environments`, `commerce` and `compute` actions, compute FRNs, `BillingAdmin`, guardrail v3,
+  and `compute.control` removed. The members' `iam:Snapshot` grant and the invites docs stay with t1189.
+- Teams take Core dev only at a ready point they name. In: t1185 and t1184; cloud-data is next.
+- Known failure on dev: `apps/web/src/lib/tests/fluxiq.test.ts` (26 tests). It still stubs environment
+  variables that Settings E8 (6ec98dc4e) stopped reading. Hosted-runs repairs it in t1184.
 
 Paused for usage (user at 75% of Claude usage):
 - commerce (t1187) and handlers-add-ons (t1190), each committed as WIP on its task branch.
@@ -94,10 +87,16 @@ Paused for usage (user at 75% of Claude usage):
   - UX-05 (commerce): `/plans` is outside the panel and doesn't mark the active plan; it has no Manage or
     Cancel, and says "Dedicated browser" instead of "cloud browser".
   - UX-06 (identity-enterprise): the invite form has no Member role.
-- fleet, cloud-ops and identity-enterprise stop after their current workers. identity-enterprise is paused
-  with local-only commit b101f631e on `task/t1189-identity-enterprise`; do not push that branch. Its
-  IAM change that cloud-data needs goes to dev as t1195. On resume, merge dev into
-  t1189 first, then pick up the integration list in its report.
+- identity-enterprise (t1189) is paused with local-only commit b101f631e; do not push that branch. Its IAM
+  change went to dev as t1195. On resume, merge dev into t1189 first, then work the integration list in its report.
+- cloud-ops (t1188) is paused, verified and merged (Core 1a33ec601, `fluxiq` 0.92.0; reports merged).
+  - What it built: service stacks ship a settings file, so UX-01 is closed; real-server mode; backup,
+    restore and export; monitoring; release manifest 2; a VM driver against a fake EC2.
+  - Lead check after merging dev: typecheck 181 files 0 errors; cloud 97/97; Core 129 + 74; web 63.
+  - Open: the Terraform release path writes no settings file, so its image refuses to start. Also small doc
+    follow-ups in its report.
+  - Queued, not started: D2 machine providers, D7 host agent, the data mirror include, D13 signed
+    manifest, aws/gcp/azure drivers, backup phase B, capacity alerts.
 - fleet (t1194) is paused, WIP committed and pushed: Core 88a1c814a, extension 3319ce013.
   - Built: the compute channel, host profiles, the driver manager and the Settings Compute page.
   - Unverified: the channel and profiles passed their workers' own runs (69/69, 28 + 24) before the
@@ -118,7 +117,7 @@ Paused for usage (user at 75% of Claude usage):
   - Waits on panel-product's e2e worker: page-api's browser spec. The shared harness can't seed model keys,
     binds every isolated panel's gateway to 4777, and gets a 401 from `signInToPanel`.
 
-Still running: hosted-runs, remote-viewer, hosted-sign-in, cloud-data, panel-product (e2e) and ux-acceptance. Rulings they follow, including I-AUTH-PRECEDENCE, are in common.md.
+Still running: hosted-runs, remote-viewer, hosted-sign-in, cloud-data, panel-product (e2e, then part 3 UX fixes) and ux-acceptance. Rulings they follow, including I-AUTH-PRECEDENCE, are in common.md.
 
 **Follow-up, not in any workstream yet:** the `/api/programs/[programId]/[endpoint]` transport
 still carries the studio, the extension's `background/connection/core-api.ts`, the test-runner and Core's
