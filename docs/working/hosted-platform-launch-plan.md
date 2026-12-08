@@ -67,10 +67,20 @@ account connects in a few clicks. Rehearsed on Docker-in-Docker hosts and a fake
 
 Merged into Core dev:
 - t1191 part 1, the shared panel page kit (3c1682a58), merged into every page-building tree.
+- t1191 part 2 (92a2bee2a, `fluxiq` 0.90.0): navigation, pages on the kit, `panel.preset` and `panel.brand.*`
+  in the settings file (`FLUXIQ_PANEL_PRESET` removed), a Branding tool, and Compute Control removed.
+  - Validation: the lead re-ran `typecheck-changed` on the merged tree (414 files, 0 errors) and the structure
+    audit on Core dev (passed). Panel-product's grouped vitest chain passed after its 16 fixes.
+  - Part 3 is the e2e specs and screenshots (`apps/web/e2e/**`), still uncommitted in the t1191 tree.
 
-Verified, merge next:
-- The rest of t1191: navigation, pages on the kit, `panel.preset` in the settings file (`FLUXIQ_PANEL_PRESET`
-  removed), and Compute Control removed. Bump `fluxiq` to 0.90.0 at its merge.
+In progress:
+- t1195 (Core only): identity-enterprise's IAM groups A and B, taken from its paused work: only the IAM names and the
+  `compute.control` removal, without the members' `iam:Snapshot` grant. That covers the declared `data`, `environments`, `commerce` and
+  `compute` actions, compute FRNs, `BillingAdmin`, guardrail v3, and `compute.control` removed.
+  - Committed a4ea8027e. The catalog regeneration, the IAM, permission and web fixture tests, and the
+    library rebuild are queued in the gate as `t1195-iam`.
+  - Only the IAM hunks of `docs/architecture/platform.md` came over. The invites hunks stay with
+    identity-enterprise's work.
 
 Paused for usage (user at 75% of Claude usage):
 - commerce (t1187) and handlers-add-ons (t1190), each committed as WIP on its task branch.
@@ -83,8 +93,10 @@ Paused for usage (user at 75% of Claude usage):
   - UX-05 (commerce): `/plans` is outside the panel and doesn't mark the active plan; it has no Manage or
     Cancel, and says "Dedicated browser" instead of "cloud browser".
   - UX-06 (identity-enterprise): the invite form has no Member role.
-- fleet, cloud-ops and identity-enterprise stop after their current workers. identity-enterprise first lands
-  the `data`, `compute` and `compute.control`-removal IAM change that cloud-data needs.
+- fleet, cloud-ops and identity-enterprise stop after their current workers. identity-enterprise is paused
+  with local-only commit b101f631e on `task/t1189-identity-enterprise`; do not push that branch. Its
+  IAM change that cloud-data needs goes to dev as t1195. On resume, merge dev into
+  t1189 first, then pick up the integration list in its report.
 
 Still running: hosted-runs, remote-viewer, hosted-sign-in, cloud-data, panel-product (e2e) and ux-acceptance.
 
