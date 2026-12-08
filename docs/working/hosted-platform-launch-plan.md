@@ -3,7 +3,7 @@
 Status: Active
 Status detail: Resumed 2026-12-07 as the hub for the MVP and cloud platform execution: eight paired workstreams (t1184-t1191) dispatched, nothing deployed.
 Created: 2026-11-14
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 Owner: Senior supervisor agent
 Scope: Hosted panel, coordinated releases, managed web cloud, local FluxNodes, marketplace and self-hosting.
 Paired document: ../!FluxIQ/docs/working/hosted-platform-launch-plan.md
@@ -97,6 +97,26 @@ Paused for usage (user at 75% of Claude usage):
   with local-only commit b101f631e on `task/t1189-identity-enterprise`; do not push that branch. Its
   IAM change that cloud-data needs goes to dev as t1195. On resume, merge dev into
   t1189 first, then pick up the integration list in its report.
+- fleet (t1194) is paused, WIP committed and pushed: Core 88a1c814a, extension 3319ce013.
+  - Built: the compute channel, host profiles, the driver manager and the Settings Compute page.
+  - Unverified: the channel and profiles passed their workers' own runs (69/69, 28 + 24) before the
+    supervisor's edits. Driver-manager's tests and page-api's browser spec have not run.
+  - On resume, in order:
+    1. Merge dev into t1194, so it gets t1195's `compute` service, and regenerate the catalog.
+    2. Move page-api's `platform:*Compute*` route actions to `compute:View`, `compute:ManageHosts` and
+       `compute:ManageCloudAccounts`.
+    3. Run `pnpm install` so the lockfile lists `packages/compute-host`.
+    4. Run the gated tests. The resume order is in `reports/fleet.md`.
+  - Lead rulings:
+    - The four extra settings keys stand: `server.compute.release.manifestFile` and
+      `server.compute.environment.{memoryBytes,cpus,diskBytes}`.
+    - Fleet moves its default port off 4780, which clashes with the `server.provisioning.listen` example.
+    - Fleet adds the one compute startup line in `apps/web/src/lib/fluxiq.ts` after hosted-runs' unit merges.
+    - The compute routes take API keys through I-AUTH-PRECEDENCE when hosted-sign-in's resolver lands.
+  - Waits on hosted-runs: self-hosted installs can enrol hosts, but they cannot start environments until
+    hosted-runs' unbilled admission (D6) exists.
+  - Waits on panel-product's e2e worker: page-api's browser spec. The shared harness can't seed model keys,
+    binds every isolated panel's gateway to 4777, and gets a 401 from `signInToPanel`.
 
 Still running: hosted-runs, remote-viewer, hosted-sign-in, cloud-data, panel-product (e2e) and ux-acceptance.
 
@@ -107,15 +127,10 @@ still carries the studio, the extension's `background/connection/core-api.ts`, t
 `server/program-route`; panel-product retires only the programs UI now. Retire the transport after
 hosted-sign-in moves the extension's connection onto the SDK (the FluxNode-only rule allows no second path).
 
-Also dispatched: a worker verifying Core t1182 (Wave 10 fixes, written but unverified at the 12-06 handoff;
-[brief](./hosted-platform-launch-plan/briefs/t1182-verify.md)). Its directory run (2026-12-07) found Core
-dev itself failing 35 tests in 18 files in the answer-first, identity, repeat-guard, flow-less and evidence
-directories. The cause: waves 2 to 9 (t1167 to t1180, merged 12-06) each ran only hand-picked test files.
-t1182 adds 2 failures of its own. A worker-heavy repairs both on t1182 at their causes, then t1182 merges
-([brief](./hosted-platform-launch-plan/briefs/t1182-repair.md)). Done and merged 2026-12-08 (Core dev
-eed735ccc, fluxiq 0.89.10): three loop regressions fixed at their cause and 37 tests restored. A follow-up on
-the same branch removes two `budget_out` endings with money left, the wave 8 judge sentence tailored to one
-task, and silent tests. Wave 11 live testing still waits for credits. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
+Core t1182 (Wave 10) merged 2026-12-08 (eed735ccc, fluxiq 0.89.10), with 37 loop tests that waves 2-9 had
+broken repaired at their cause. A follow-up worker on the t1182 branch handles two `budget_out` endings with
+money left, the wave 8 judge sentence tailored to one task, and the silent tests. Wave 11 live testing waits
+for credits. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
 payment key, website or Web Store publication. Those need the user and are listed below as blockers.
 
 **What still needs the user before launch** (unchanged since 11-17, recorded so no workstream waits on it):
@@ -131,7 +146,12 @@ Added 2026-12-08 by identity-enterprise:
 - The SSO design's three questions: how long dormant accounts are kept, whether an identity-provider group may
   map to administrator, and which identity providers to test first.
 
-**User direction, 2026-11-23:** "for now we'll only focus this week on getting the core product 100% working". This plan stays paused until the core product is proven (the data-first plan's recorded-run proofs and supervised paid round). The web viewer below is to be recorded here, not built this week.
+## Earlier State (2026-11-17 to 2026-11-23)
+
+Kept for the decisions it records (pricing, sign-up home, enterprise design, the 12-10 schedule and its
+fallback); the 2026-12-07 execution above supersedes its status lines.
+
+**User direction, 2026-11-23 (superseded by the 2026-12-07 execution):** "for now we'll only focus this week on getting the core product 100% working". This plan stays paused until the core product is proven (the data-first plan's recorded-run proofs and supervised paid round). The web viewer below is to be recorded here, not built this week.
 
 **What a hosted web task really does today (lead's trace of the code, 2026-12-02, answering the user: "what actually happens if a user launches a cloud web task"):**
 - The panel composes FluxIQ without `fluxNodeHosts` (`apps/web/src/lib/fluxiq.ts` has none; only `fluxiq dev --browsers N` wires the pool, `server/cli/run-dev.ts:53-57`), so a hosted FluxNode run never leases a cloud browser. Its actions go to the person's own paired extension session (`runtime/client-gateway-transport.ts` `selectSession`, which fails closed for a session the acting person may not use).
@@ -157,11 +177,6 @@ Added 2026-12-08 by identity-enterprise:
 - **Acceptance.** Tenant A can never open tenant B's view. A revoked session closes an open view. Watch-only sends no input. A takeover parks and resumes one realistic task with its Flow intact. No VNC port is reachable from outside the container network. It works in Chrome and Firefox panels.
 - **Owners.** Downstream `deploy/runner` (display, VNC) and `browser-host` runner mode. Core panel route, proxy, IAM action and viewer page (paired Core plan).
 - **Schedule.** After the core product is proven. Slots into Phase 3 (VM runner and remote viewer on staging, 12-04 in the critical path above).
-
-## Earlier State (2026-11-17 to 2026-11-23)
-
-Kept for the decisions it records (pricing, sign-up home, enterprise design, the 12-10 schedule and its
-fallback); the 2026-12-07 execution above supersedes its status lines.
 
 **Priority reconciliation, 2026-11-22:** [Data-first simplification](./data-first-simplification-plan.md) is the current implementation plan of record (approved S7). This pauses this separate plan, does not mark its remaining work complete, and does not cancel another running session. The earlier snapshot below is historical; its code and acceptance were not revalidated by this documentation change. Prior status detail: Hosted-cloud lane (2026-11-17): t914 reconciled, dated schedule to launch 2026-12-10, units HC1-HC5a starting; nothing deployed.
 
