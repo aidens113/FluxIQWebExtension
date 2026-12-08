@@ -138,6 +138,17 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   adds a "Data" link on the run page and the Flow page; cloud-data owns `apps/web/src/features/data/**` and
   `(panel)/data/**`.
 - **I-IAM, added names:** `data:Read`, `data:Export`, `data:ManageConnections` (cloud-data).
+- **I-AUTH-PRECEDENCE, one credential decides a request (lead, 2026-12-07).** A request that carries an API key
+  (`Authorization: Bearer fxs1.…`) is decided by that key alone. This holds on every route: the panel's
+  `/api/platform/v1/**` routes, cloud-data's routes and the FluxNode mount alike.
+  - A panel cookie on the same request is ignored. It is never merged with the key, and it is never a reason
+    to refuse the request.
+  - A key that is malformed, expired, revoked or scoped to another workspace is refused (401 or 403), even when
+    a valid cookie is present. The request never falls back to the cookie.
+  - A request with no key is decided by its cookie, as today.
+  This matches the FluxNode mount, so a client running in a browser that also holds a panel session behaves
+  the same everywhere. cloud-data's W4a key channel follows it. Any route that reads both a key and a cookie
+  uses one shared resolver, never a check of its own.
 - **I-HOLD takeover (remote-viewer builds, hosted-runs wires; lead accepted 2026-12-07).** Core
   `packages/fluxiq/src/platform/environments/control/`, exported from `fluxiq/platform`:
   `environmentControlHolds(): { current(environmentId): EnvironmentControlHold | undefined; take({ environmentId,
