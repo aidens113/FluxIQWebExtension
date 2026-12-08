@@ -72,7 +72,7 @@ Merged into Core dev (validation is in each merge commit):
 - t1195 (e8de7dd46, contracts 0.47.0, `fluxiq` 0.91.0): identity-enterprise's IAM groups A and B. That is the
   declared `data`, `environments`, `commerce` and `compute` actions, compute FRNs, `BillingAdmin`, guardrail v3,
   and `compute.control` removed. The members' `iam:Snapshot` grant and the invites docs stay with t1189.
-- Teams take Core dev only at a ready point they name. In: t1185 and t1184; cloud-data is next.
+- Teams take Core dev only at a ready point they name. In: t1185, t1184 and t1193 (1a33ec601 for t1193).
 - Known failure on dev: `apps/web/src/lib/tests/fluxiq.test.ts` (26 tests). It still stubs environment
   variables that Settings E8 (6ec98dc4e) stopped reading. Hosted-runs repairs it in t1184.
 

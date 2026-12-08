@@ -158,6 +158,9 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   This matches the FluxNode mount, so a client running in a browser that also holds a panel session behaves
   the same everywhere. cloud-data's W4a key channel follows it. Any route that reads both a key and a cookie
   uses one shared resolver, never a check of its own.
+  - (lead, 2026-12-08) The same holds for every bearer credential, a paired client's token included: a bearer
+    decides alone and the cookie is ignored. cloud-data builds the shared resolver in
+    `apps/web/src/lib/workspaces/routes/`; other workstreams call it once it merges.
 - **I-HOLD takeover (remote-viewer builds, hosted-runs wires; lead accepted 2026-12-07).** Core
   `packages/fluxiq/src/platform/environments/control/`, exported from `fluxiq/platform`:
   `environmentControlHolds(): { current(environmentId): EnvironmentControlHold | undefined; take({ environmentId,
