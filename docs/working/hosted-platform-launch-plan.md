@@ -69,8 +69,12 @@ still carries the studio, the extension's `background/connection/core-api.ts`, t
 hosted-sign-in moves the extension's connection onto the SDK (the FluxNode-only rule allows no second path).
 
 Also dispatched: a worker verifying Core t1182 (Wave 10 fixes, written but unverified at the 12-06 handoff;
-[brief](./hosted-platform-launch-plan/briefs/t1182-verify.md)). Wave 11 live testing still waits for
-credits. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
+[brief](./hosted-platform-launch-plan/briefs/t1182-verify.md)). Its directory run (2026-12-07) found Core
+dev itself failing 35 tests in 18 files in the answer-first, identity, repeat-guard, flow-less and evidence
+directories. The cause: waves 2 to 9 (t1167 to t1180, merged 12-06) each ran only hand-picked test files.
+t1182 adds 2 failures of its own. A worker-heavy repairs both on t1182 at their causes, then t1182 merges
+([brief](./hosted-platform-launch-plan/briefs/t1182-repair.md)). Wave 11 live testing still waits for
+credits, and now for this repair. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
 payment key, website or Web Store publication. Those need the user and are listed below as blockers.
 
 **What still needs the user before launch** (unchanged since 11-17, recorded so no workstream waits on it):
