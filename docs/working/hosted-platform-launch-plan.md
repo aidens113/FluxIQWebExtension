@@ -108,31 +108,42 @@ Paused for usage (user at 75% of Claude usage):
        `compute:ManageCloudAccounts`.
     3. Run `pnpm install` so the lockfile lists `packages/compute-host`.
     4. Run the gated tests. The resume order is in `reports/fleet.md`.
-  - Lead rulings:
-    - The four extra settings keys stand: `server.compute.release.manifestFile` and
-      `server.compute.environment.{memoryBytes,cpus,diskBytes}`.
-    - Fleet moves its default port off 4780, which clashes with the `server.provisioning.listen` example.
-    - Fleet adds the one compute startup line in `apps/web/src/lib/fluxiq.ts` after hosted-runs' unit merges.
-    - The compute routes take API keys through I-AUTH-PRECEDENCE when hosted-sign-in's resolver lands.
+  - Lead rulings: the four extra settings keys stand (`server.compute.release.manifestFile`,
+    `server.compute.environment.{memoryBytes,cpus,diskBytes}`). Fleet moves its default port off 4780, the
+    `server.provisioning.listen` example's. Fleet adds its startup line to `lib/fluxiq.ts` after hosted-runs
+    merges. Compute routes take API keys through cloud-data's shared I-AUTH-PRECEDENCE resolver. Profile
+    save and transfer call `driver.profileUsage(spec)` first and refuse over the disk limit.
   - Waits on hosted-runs: self-hosted installs can enrol hosts, but they cannot start environments until
     hosted-runs' unbilled admission (D6) exists.
   - Waits on panel-product's e2e worker: page-api's browser spec. The shared harness can't seed model keys,
     binds every isolated panel's gateway to 4777, and gets a 401 from `signInToPanel`.
 
-Still running: hosted-runs, remote-viewer, hosted-sign-in, cloud-data, panel-product (e2e) and ux-acceptance.
-
-New rulings: I-AUTH-PRECEDENCE in common.md.
+Still running: hosted-runs, remote-viewer, hosted-sign-in, cloud-data, panel-product (e2e) and ux-acceptance. Rulings they follow, including I-AUTH-PRECEDENCE, are in common.md.
 
 **Follow-up, not in any workstream yet:** the `/api/programs/[programId]/[endpoint]` transport
 still carries the studio, the extension's `background/connection/core-api.ts`, the test-runner and Core's
 `server/program-route`; panel-product retires only the programs UI now. Retire the transport after
 hosted-sign-in moves the extension's connection onto the SDK (the FluxNode-only rule allows no second path).
 
-Core t1182 (Wave 10) merged 2026-12-08 (eed735ccc, fluxiq 0.89.10), with 37 loop tests that waves 2-9 had
-broken repaired at their cause. A follow-up worker on the t1182 branch handles two `budget_out` endings with
-money left, the wave 8 judge sentence tailored to one task, and the silent tests. Wave 11 live testing waits
-for credits. Every workstream is provider-free and local: no paid model call, deployment, DNS, real VM, real
-payment key, website or Web Store publication. Those need the user and are listed below as blockers.
+Core t1182 (Wave 10) merged 2026-12-08 (eed735ccc), with 37 loop tests that waves 2-9 had broken repaired at
+their cause. Its follow-up merged the same day (7b4525a10, fluxiq 0.91.1):
+- A refused `finish_with_best` keeps going instead of ending `budget_out` with money left.
+- A Flow that fails its final offline check ends `failed`, naming the check. The result it found is kept.
+- The wave 8 judge sentence tailored to one realistic task is gone.
+- 18 step-log tests bind `server.llmStepLogDir`.
+- Lead check: 159/160 and 21/21 through the gate. The one failure was already on dev.
+
+Open Core defects from that worker, for the next Core unit:
+1. `runtime/llm/anthropic/tests/wave3-cache-and-judge.test.ts` fails on dev. Wave 8 removed the judge block's
+   cache marker in `runtime/models/providers/anthropic/continuation.ts`, but retries re-send that block.
+   Trace why it was removed and keep prompt caching working (user, 12-04).
+2. The attempt locator clones its whole index twice per note, and in file mode rewrites it on every save. Its
+   "t1131 finding 16" test takes 224 s. The test's 120 s timeout never fires.
+3. `runtime/flow-authoring/bootstrap/creation-spend/phase-of.ts:10` still names the removed step-log variable.
+
+Wave 11 live testing waits for credits. Every workstream is provider-free and local: no paid model call,
+deployment, DNS, real VM, real payment key, website or Web Store publication. Those need the user and are
+listed below as blockers.
 
 **What still needs the user before launch** (unchanged since 11-17, recorded so no workstream waits on it):
 a real server and its cloud account, DNS for `app.getfluxiq.com`, Resend and its mail DNS records, Stripe
@@ -152,32 +163,8 @@ Added 2026-12-08 by identity-enterprise:
 Kept for the decisions it records (pricing, sign-up home, enterprise design, the 12-10 schedule and its
 fallback); the 2026-12-07 execution above supersedes its status lines.
 
-**User direction, 2026-11-23 (superseded by the 2026-12-07 execution):** "for now we'll only focus this week on getting the core product 100% working". This plan stays paused until the core product is proven (the data-first plan's recorded-run proofs and supervised paid round). The web viewer below is to be recorded here, not built this week.
-
-**What a hosted web task really does today (lead's trace of the code, 2026-12-02, answering the user: "what actually happens if a user launches a cloud web task"):**
-- The panel composes FluxIQ without `fluxNodeHosts` (`apps/web/src/lib/fluxiq.ts` has none; only `fluxiq dev --browsers N` wires the pool, `server/cli/run-dev.ts:53-57`), so a hosted FluxNode run never leases a cloud browser. Its actions go to the person's own paired extension session (`runtime/client-gateway-transport.ts` `selectSession`, which fails closed for a session the acting person may not use).
-- Nothing starts a dedicated environment when a run starts; only the panel's environment routes do (`apps/web/src/app/api/platform/v1/environments/**`).
-- With no client connected, each action is refused `environment.no_client` (`framework/environments/views/client-session.ts`); **what the run ends as was not traced.** It must be a plain wait for the person ("connect your browser"), never a loop or a failure. Goes to the next FluxNode follow-ups task.
-- Gaps before a cloud web task works on its own: hosted runs lease the customer's environment, start it on demand, the watch-and-take-over viewer (HC-V), the VM driver, deployment.
-- Doc drift: `docs/architecture/dedicated-browser-environments.md` still says service routing drops enrolment tickets; the code routes them (`apps/web/src/server/browser-trust/resolve-route.ts:22`).
-
-**Cloud browsers since the 2026-11-17 snapshot (lead, from dev history 2026-11-23):**
-- Merged into dev 11-18 and 11-19:
-  - t943: a dedicated browser enrols only into its own tenant.
-  - t948: checkout plans by quantity; admission counts dedicated browsers.
-  - t953: hosted dedicated browsers on local Docker. This covers the panel's environments API (create, list, start, stop and change), a Docker environment driver, the `deploy/runner/Dockerfile` runner image, and the browser host's runner mode, which takes its enrolment ticket on stdin and serves one browser for its own workspace only.
-- The earlier managed browser host (t907, 11-12) is proven locally on Chromium.
-- All of this runs only in local Docker. No real VM fleet, no shared compute, no deployment.
-- So the 11-17 "not built" items "environment controller", "tenant-bound enrolment" and "Linux runner image" now exist in local form. "A remote viewer" still has no code: a 2026-11-23 search for noVNC, websockify, x11vnc, screencast and viewer code in Core `apps/web`, `packages/fluxiq` and downstream `browser-host`/`deploy` found none.
-
-**HC-V. Web remote viewer and takeover (planned unit; user asked 2026-11-23 for "a way for user to see whats goin on via vnc type viewer", "web based ofc").** Lead's design, recommended to the user on 2026-11-23:
-- **Display.** The runner container draws its headed Chromium on a virtual display (Xvfb), with a VNC server attached to that display only. The panel shows it through noVNC in an ordinary page; the user installs nothing. A full display is chosen over Chrome's page screencast because a person taking over needs the browser chrome, the extension's side panel, native dialogs and file pickers, which a page-only screencast cannot show.
-- **Access.** The VNC socket is never published. Core proxies it as a WebSocket behind the signed-in panel session. Only the environment's owning tenant can open it, under an IAM action of its own (for example `environments:View` and `environments:TakeControl`). Each view and takeover is written to the audit log.
-- **Modes.** Watch-only by default. "Take control" grants input, and automation on that environment waits: the running Flow parks as a person-needed ask, never a failure. Handing back resumes it from where it waited, with the person's changes treated as the new page state. Lasting acts already done are never repeated.
-- **Use.** The same viewer serves the takeover requests that login, MFA and person checks raise (Phase 3), and the run page links to the live view of the environment running it.
-- **Acceptance.** Tenant A can never open tenant B's view. A revoked session closes an open view. Watch-only sends no input. A takeover parks and resumes one realistic task with its Flow intact. No VNC port is reachable from outside the container network. It works in Chrome and Firefox panels.
-- **Owners.** Downstream `deploy/runner` (display, VNC) and `browser-host` runner mode. Core panel route, proxy, IAM action and viewer page (paired Core plan).
-- **Schedule.** After the core product is proven. Slots into Phase 3 (VM runner and remote viewer on staging, 12-04 in the critical path above).
+The 11-23 week pause, the 12-02 trace of a hosted web task, the 11-23 cloud-browser snapshot and the HC-V
+viewer design are in [archive/2026-12-08-superseded-state.md](./hosted-platform-launch-plan/archive/2026-12-08-superseded-state.md).
 
 **Priority reconciliation, 2026-11-22:** [Data-first simplification](./data-first-simplification-plan.md) is the current implementation plan of record (approved S7). This pauses this separate plan, does not mark its remaining work complete, and does not cancel another running session. The earlier snapshot below is historical; its code and acceptance were not revalidated by this documentation change. Prior status detail: Hosted-cloud lane (2026-11-17): t914 reconciled, dated schedule to launch 2026-12-10, units HC1-HC5a starting; nothing deployed.
 
