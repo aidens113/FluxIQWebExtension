@@ -171,9 +171,10 @@ the cloud from the platform"; the extension gets "just a button that leads to th
   `handle /api/platform/v1/environments/*/viewer/socket` placed before the catch-all; remote-viewer adds that
   block in its tree and cloud-ops keeps it in every Caddy config it writes.
 - **I-CAPACITY compute room (lead, 2026-12-07, after the user asked how compute management works).** Every
-  environment driver exposes `capacity(): Promise<{ total, reserved, free }>` in the driver's resource units
-  (memory bytes, CPUs, browsers). remote-viewer adds it to the docker driver (host totals from `docker info`,
-  reserved = the limits of every container it holds, less an operator reserve setting); cloud-ops adds it to the
+  environment driver exposes `capacity(): Promise<{ total, reserved, free }>`. Each of the three is
+  `{ memoryBytes, cpus, environments }` (lead, 2026-12-08; "browsers" is a web word and stays out of Core).
+  remote-viewer adds it to the docker driver: host totals come from `docker info`, and reserved is the limits of
+  every container it holds plus the operator reserve setting, so free shrinks by the reserve. cloud-ops adds it to the
   VM driver (provider quota and an operator ceiling). hosted-runs enforces it: a start that does not fit now waits
   with a plain message ("Your cloud browser will start as soon as there is room") and starts when room frees, never
   a failure; a create that can never fit is refused before acceptance with a plain message.
