@@ -105,6 +105,13 @@ a real server and its cloud account, DNS for `app.getfluxiq.com`, Resend and its
 test then live keys, the legal entity and merchant owner, go-ahead to edit and publish FluxIQWebsite pages
 (privacy, terms, pricing), and the Web Store developer account. Until then the 12-10 fallback scope applies:
 invite-only hosted panel, a dedicated browser per invited customer with the viewer, billing in test mode.
+Added 2026-12-08 by identity-enterprise:
+- FluxIQ's enterprise license signing key. The trusted-key list is empty by design, so every real license is
+  refused until the user supplies a public key.
+- Whether OIDC sign-in stays on `node:crypto`, or moves to a certified library (`oauth4webapi`) behind the
+  same interface.
+- The SSO design's three questions: how long dormant accounts are kept, whether an identity-provider group may
+  map to administrator, and which identity providers to test first.
 
 **User direction, 2026-11-23:** "for now we'll only focus this week on getting the core product 100% working". This plan stays paused until the core product is proven (the data-first plan's recorded-run proofs and supervised paid round). The web viewer below is to be recorded here, not built this week.
 
