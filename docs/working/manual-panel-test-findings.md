@@ -1,9 +1,9 @@
 # Manual Panel Test Findings
 
 Status: Active
-Status detail: Login is closed; manual testing is restored on an isolated v2 root, while protected adoption of the preserved prior root and an autofill retest remain.
+Status detail: PANEL-008 (2026-12-09 live browser test on heavy pages: 2.3 MB state_update lag, 35s read_list timeout from serial 64 KB dataset-capture chunks, and duplicate failed + false-Done chat cards) recorded as an immediate TODO.
 Created: 2026-09-20
-Last updated: 2026-09-20
+Last updated: 2026-12-09
 Owner: User for submission; senior supervisor agent for triage and closure
 Scope: Capture manual panel, extension, recording, Flow creation, execution, repair, reuse, and performance findings so isolated workers can reproduce and fix them.
 Paired document: none
@@ -18,6 +18,8 @@ the FluxIQ web panel or extension. The user may add a polished finding using
 the template below or simply paste rough notes into **Quick Drop**. The senior
 supervisor converts rough notes into numbered findings, assigns isolated
 workers, verifies fixes live, and keeps the status current.
+
+**Latest manual finding (2026-12-09, Immediate TODO — PANEL-008):** Live unpacked Chrome test on Amazon search results (`recording.d34284ae`, `dev` build `f6c0758cd` / Core `1a33ec601`) exposed three compounding root causes not hit by smaller Wave 1–10 sites: (1) repeated ~2.3 MB `captureEnvironmentView` / `client.state_update` pushes freezing the tab during load, (2) serial one-chunk-at-a-time 64 KB `dataset_capture` uploads (3.12 MB / 70 chunks + second capture = 31–41s) outrunning Core's 35s command timeout, and (3) duplicate chat cards showing a phantom green `Done` (`Read list · Reading the lists`) directly under every red `Didn't work` (`Read list · lists`). Also linked in [hosted-platform-launch-plan.md](./hosted-platform-launch-plan.md) `Current State`.
 
 **Done:** the intake format, triage states, worker handoff, and retest loop are
 defined and linked to the concurrent live-testing campaign. PANEL-001 traced a
@@ -244,6 +246,27 @@ new findings. It is fine to leave unknown fields blank.
 - Retest requested: yes -- the side panel in Chrome or Edge, and the Firefox
   popup
 
+### PANEL-008 — Heavy pages lag/freeze during load, `read_list` times out at 35s on serial chunk uploads, and chat renders duplicate failed + false-`Done` cards
+
+- Status: Triaged (Immediate TODO)
+- Reported: 2026-12-09, America/Los_Angeles
+- Build or branch: `!FluxIQWebExtension` `dev` (`f6c0758cd`, rebuilt `apps/extension/dist/chrome` 2026-12-09 19:10) + `!FluxIQ` Core `dev` (`1a33ec601`)
+- Browser and version: user's real Chrome with unpacked extension
+- Panel URL: `http://127.0.0.1:3000`, gateway `ws://127.0.0.1:4777/client`
+- Starting state: paired unpacked extension running a live exploration task on Amazon search results (`recording.d34284ae`)
+- Expected: the page stays responsive while loading, `read_list` completes well inside command timeouts, and a failed step renders one failed card in chat
+- Actual:
+  1. **Severe page lag / stalling during load:** `captureEnvironmentView()` on Amazon search results produced ~2.25–2.31 MB payloads, pushed via `client.state_update` 12+ times in 2 minutes (32 `state_update` events, >28 MB total) through `apps/extension/src/background/connection/active-page.ts`, blocking the page main thread during hydration/lazy load.
+  2. **Every command hit Core's 30s + 5s reconcile = 35s timeout (finishing 1.6–11.8s late):** `web-automation.navigate` finished at 46.8s; both `web-automation.read_list` calls finished at 37.0s and 41.1s. `apps/extension/src/content/actions/extract/list.ts` uploads two dataset captures per read (raw hierarchy: 60 items = 3.12 MB / 70 chunks in 17.3–18.7s; logical rows: cut off after 12.3–13.5s as `state: "failed"`), and `apps/extension/src/background/connection/dataset-capture/commands.ts` strictly serializes one 64 KB chunk round-trip (`content -> background -> WS -> SQLite -> server.dataset_capture_ack`) at a time without extending command liveness while uploads make progress.
+  3. **Duplicate chat cards with false green `Done`:** every failed `Read list` rendered `Read list · lists` (`Didn't work: the page took too long`) immediately followed by `Read list · Reading the lists` (`Done`). In Core `packages/ui-components/src/chat/stream/step/messages.ts`, unended step cards auto-close as `Done` when the next event arrives, and `packages/fluxiq/src/runtime/automation-activity/wording/action.ts` (`fieldsRead`) pluralizes parameter `list` into `"Reading the lists"` / `"lists"`.
+- Severity: blocking (real-world heavy commercial pages)
+- Why Waves 1–10 missed it: Waves 1–10 fixed the 78.7s `analyzeLists`/`detectPagination` freeze and 8.3s Wikipedia `label[for]` scan on smaller pages; Amazon stopped immediately on `/checkpoint/continue` during Wave 1, so these three large-payload / timeout / failed-step UI bugs were not exercised.
+- Planned root-cause fixes:
+  1. Coalesce/throttle background `captureEnvironmentView` pushes while loading or while an action is in flight, and trim bloat from the ~2.3 MB view payload.
+  2. Pipeline/batch `dataset_capture` chunks (instead of 70+ lockstep 64 KB round-trips), reduce redundant raw-card bloat, and treat active `client.dataset_capture` chunk uploads as command liveness progress rather than a hung page.
+  3. Correlate step and tool events so a failed/timed-out action never auto-closes a companion card as `Done`, and stop pluralizing `"list"` to `"Reading the lists"`.
+- Retest requested: after fixes land, retest on a heavy real retail search page in unpacked Chrome.
+
 ## Status Meanings
 
 - **Submitted:** captured but not yet reproduced or classified.
@@ -295,6 +318,15 @@ feels confusing, incorrect, unsafe, or slow.
   verification, repair, or final UI refresh.
 
 ## Work Ledger
+
+### 2026-12-09 — Recorded PANEL-008 (heavy-page lag, 35s read_list chunk-upload timeout, duplicate failed/Done chat cards)
+
+- Agent: supervisor
+- Changed: added `PANEL-008` to `manual-panel-test-findings.md` and linked it as an Immediate TODO in `hosted-platform-launch-plan.md`.
+- Why: user reported severe page lag, slow/timing-out steps, and duplicate chat cards during a live unpacked Chrome test on Amazon search results; trace inspection in `project.sqlite` (`recording.d34284ae`) isolated all three root causes.
+- Validation: read-only trace/source verification; documentation-only update.
+- Outcome: Accepted
+- Follow-up: fix all three root causes in Mode 3 before the next real-browser heavy-page test.
 
 ### 2026-09-20 — Manual findings inbox created
 

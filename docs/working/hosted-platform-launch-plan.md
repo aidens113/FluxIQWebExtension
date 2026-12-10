@@ -3,7 +3,7 @@
 Status: Active
 Status detail: Resumed 2026-12-07 as the hub for the MVP and cloud platform execution: eight paired workstreams (t1184-t1191) dispatched, nothing deployed.
 Created: 2026-11-14
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 Owner: Senior supervisor agent
 Scope: Hosted panel, coordinated releases, managed web cloud, local FluxNodes, marketplace and self-hosting.
 Paired document: ../!FluxIQ/docs/working/hosted-platform-launch-plan.md
@@ -143,6 +143,8 @@ Open Core defects from that worker, for the next Core unit:
 Wave 11 live testing waits for credits. Every workstream is provider-free and local: no paid model call,
 deployment, DNS, real VM, real payment key, website or Web Store publication. Those need the user and are
 listed below as blockers.
+
+**Immediate TODO (2026-12-09 live unpacked Chrome test — [PANEL-008](./manual-panel-test-findings.md)):** fix heavy-page lag (2.3 MB `captureEnvironmentView` pushed 12+ times/2 min in `active-page.ts`), 35s `read_list` timeout (70+ serial 64 KB `dataset_capture` round-trips in `extract/list.ts` + `dataset-capture/commands.ts`), and duplicate failed + phantom-`Done` chat cards (`ui-components/.../messages.ts`, `action.ts`).
 
 **What still needs the user before launch** (unchanged since 11-17, recorded so no workstream waits on it):
 a real server and its cloud account, DNS for `app.getfluxiq.com`, Resend and its mail DNS records, Stripe
