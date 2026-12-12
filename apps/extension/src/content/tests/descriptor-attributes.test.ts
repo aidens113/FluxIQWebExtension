@@ -1,11 +1,8 @@
-// Every attribute the page wrote travels on the descriptor, whole, in the order
-// the page wrote them (t200) -- and what a sensitive control holds does not.
-//
-// The descriptor carried a 25-name allow-list at 500 characters a value, so an
-// attribute outside the list (`data-state`, `aria-checked`, `srcdoc`) never
-// reached a reader and a long one reached it cut. The runner is Node, so the
-// page is the hand-built stub in `stub-page.ts`; what only a real page proves is
-// the content harness's.
+// Semantic/identity HTML attributes travel on the descriptor in source order,
+// while pure styling (`style`), telemetry/tracking blobs (`data-csa-*`,
+// `data-cel-*`, `data-a-state`, oversized JSON `data-*` blobs), responsive
+// media lists, and inline binary media URIs are excluded, excessively long
+// non-text values are clipped, and sensitive control contents are withheld.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -13,21 +10,39 @@ import { element, input, withStubPage } from "./stub-page";
 
 const load = async () => ({ ...(await import("../descriptor-attributes")), ...(await import("../capture-settings")) });
 
-test("every attribute is carried, in source order, each value whole", async () => {
+test("semantic attributes are carried in source order while styling, telemetry, and oversized JSON blobs are excluded and long non-text values are clipped", async () => {
   await withStubPage(load, ({ elementAttributes }) => {
     const long = "d".repeat(10_000);
+    const longText = "Long accessible description ".repeat(20).trim();
+    const jsonBlob = JSON.stringify({ slot: "search", payload: "x".repeat(500) });
     const cell = element("td", {
       headers: "col-price",
       "data-state": "open",
+      "data-testid": "price-cell",
+      "data-test-id": "alt-price-cell",
       "aria-checked": "mixed",
+      "aria-label": longText,
+      style: "color: red; background-image: url(https://cdn.test/bg.png)",
+      "data-a-state": jsonBlob,
+      "data-csa-c-id": "abc-123-csa",
+      "data-cel-widget": "MAIN-SEARCH_RESULTS-1",
+      "data-custom-json": jsonBlob,
+      srcset: "https://cdn.test/1x.jpg 1x, https://cdn.test/2x.jpg 2x",
+      src: "data:image/png;base64,iVBORw0KGgo=",
       "data-long": long,
       selector: "not-a-selector",
       onclick: "go()"
     });
     const attributes = elementAttributes(cell);
-    assert.deepEqual(Object.keys(attributes ?? {}), ["headers", "data-state", "aria-checked", "data-long", "selector", "onclick"]);
-    assert.equal(attributes?.["data-long"], long, "an attribute value was cut");
+    assert.deepEqual(
+      Object.keys(attributes ?? {}),
+      ["headers", "data-state", "data-testid", "data-test-id", "aria-checked", "aria-label", "data-long", "selector", "onclick"]
+    );
+    assert.equal(attributes?.["data-long"], "d".repeat(256), "excessively long non-text attribute is clipped");
+    assert.equal(attributes?.["aria-label"], longText, "semantic text attribute stays whole");
     assert.equal(attributes?.["headers"], "col-price");
+    assert.equal(attributes?.["data-testid"], "price-cell");
+    assert.equal(attributes?.["data-test-id"], "alt-price-cell");
   });
 });
 

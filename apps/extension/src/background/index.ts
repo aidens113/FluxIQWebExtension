@@ -115,21 +115,56 @@ chrome.runtime.onConnect.addListener((port) => {
   acceptActionEvidencePort(port);
 });
 
+const ACTIVE_TAB_UPDATE_COALESCE_MS = 150;
+const LOADING_TAB_UPDATE_COALESCE_MS = 350;
+const pendingTabUpdates = new Map<number, { timer: ReturnType<typeof setTimeout>; tab: chrome.tabs.Tab }>();
+
+function clearPendingTabUpdate(tabId: number): void {
+  const pending = pendingTabUpdates.get(tabId);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pendingTabUpdates.delete(tabId);
+}
+
+function scheduleActiveTabUpdate(tabId: number, tab: chrome.tabs.Tab): void {
+  clearPendingTabUpdate(tabId);
+  const delayMs = tab.status === "loading" ? LOADING_TAB_UPDATE_COALESCE_MS : ACTIVE_TAB_UPDATE_COALESCE_MS;
+  const entry = {
+    tab,
+    timer: setTimeout(() => {
+      if (pendingTabUpdates.get(tabId) === entry) pendingTabUpdates.delete(tabId);
+      void getConnection().then((manager) => manager.handleTabUpdated(entry.tab)).catch(noteMessageFailure);
+    }, delayMs)
+  };
+  if (typeof entry.timer === "object" && entry.timer !== null && "unref" in entry.timer) {
+    (entry.timer as { unref: () => void }).unref();
+  }
+  pendingTabUpdates.set(tabId, entry);
+}
+
 tabReads().onActivated.addListener(({ tabId }) => {
+  clearPendingTabUpdate(tabId);
   void tabReads().get(tabId, (tab) => {
-    void getConnection().then((manager) => manager.handleTabUpdated(tab));
+    void getConnection().then((manager) => manager.handleTabUpdated(tab)).catch(noteMessageFailure);
   });
 });
 
-tabReads().onUpdated.addListener((_tabId, changeInfo, tab) => {
-  if (changeInfo.url || changeInfo.title || changeInfo.status) {
-    void getConnection().then((manager) => manager.handleTabUpdated(tab));
+tabReads().onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (!changeInfo.url && !changeInfo.title && !changeInfo.status) return;
+  if (!tab.active) {
+    // Non-active background tabs never trigger EnvironmentView captures; only forward
+    // completion or URL updates needed for recording tab tracking / settled-view watches.
+    if (changeInfo.status !== "complete" && !changeInfo.url) return;
+    void getConnection().then((manager) => manager.handleTabUpdated(tab)).catch(noteMessageFailure);
+    return;
   }
+  scheduleActiveTabUpdate(tabId, tab);
 });
 
 tabReads().onRemoved.addListener((tabId) => {
+  clearPendingTabUpdate(tabId);
   clearExtractionTab(tabId);
-  void getConnection().then((manager) => manager.handleTabRemoved(tabId));
+  void getConnection().then((manager) => manager.handleTabRemoved(tabId)).catch(noteMessageFailure);
 });
 
 chrome.webNavigation.onCommitted.addListener((details) => {

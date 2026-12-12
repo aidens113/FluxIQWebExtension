@@ -153,7 +153,7 @@ test("a finished action's tab and URL replace the last tab event, and a missing 
   assert.equal(h.page.url(), "https://shop.test/done");
 });
 
-test("own panel tab having Chrome focus still captures and sends settled web-automation.view for the background automation tab", async () => {
+test("own panel tab having Chrome focus still captures and sends settled web-automation.view via sendBrowserState while non-active handleTabUpdate does not spam captures", async () => {
   const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
   const wikiUrl = "https://en.wikipedia.org/wiki/Apollo_11";
   const panelTab: TabDescriptor = { tabId: 99, url: "http://127.0.0.1:3000/projects/p1", active: true };
@@ -180,16 +180,19 @@ test("own panel tab having Chrome focus still captures and sends settled web-aut
     }
   };
   const page = new ActivePage(deps);
+  // Non-active background tab updates record the automation tab without triggering captureEnvironmentView.
   await page.handleTabUpdate(tab({ id: 12, active: false, url: wikiUrl, status: "complete" }));
+  assert.deepEqual(capturedFor, []);
+  assert.equal(sent.length, 0);
+
+  // Explicit sendBrowserState (e.g. session ready) still captures the tracked automation tab when own panel has focus.
+  await page.sendBrowserState();
   assert.deepEqual(capturedFor, [12]);
   const viewUpdates = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
   assert.equal(viewUpdates.length, 1);
   const stateUpdates = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === WEB_AUTOMATION_INPUT_IDS.browserState);
-  assert.equal(stateUpdates.length, 2);
-  assert.equal(stateUpdates[1]!.payload.activeContextId, undefined);
-
-  await page.sendBrowserState();
-  assert.deepEqual(capturedFor, [12, 12]);
+  assert.equal(stateUpdates.length, 1);
+  assert.equal(stateUpdates[0]!.payload.activeContextId, undefined);
 });
 
 test("noteUnsettledView pushes a settled follow-up web-automation.view on tabs.onUpdated complete even while another tab is active", async (t) => {
@@ -527,4 +530,175 @@ test("noteObservedEnvironmentView promotes quiet painted views even when wasUnse
     context: { url: "https://en.wikipedia.org/wiki/Apollo_11", title: "Apollo 11" },
     nodes: [{ ref: "0:h1", attributes: { kind: "heading", tag: "h1", text: "Apollo 11" } }]
   });
+});
+
+test("handleTabUpdate coalesces rapid loading/title/url bursts on the active tab and never captures for non-active tabs", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 10_000 });
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  const capturedFor: number[] = [];
+  const amazonUrl = "https://www.amazon.test/s?k=keyboard";
+  const page = new ActivePage({
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "idle",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => ({ tabId: 10, url: amazonUrl, active: true, status: "complete" }),
+    allTabs: async () => [
+      { tabId: 10, url: amazonUrl, active: true, status: "complete" },
+      { tabId: 11, url: "https://mail.test/", active: false, status: "complete" }
+    ],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async (tabId) => {
+      capturedFor.push(tabId);
+      return { settled: true, context: { url: amazonUrl, title: "Amazon Search" }, nodes: [{ ref: "0:1", attributes: { tag: "h1", text: "Results" } }] };
+    },
+    tabUpdateDebounceMs: 200,
+    loadingViewDebounceMs: 500
+  });
+  t.after(() => page.dispose());
+
+  // Rapid loading/title/url flutter on the active tab triggers zero synchronous DOM captures.
+  await page.handleTabUpdate(tab({ id: 10, active: true, url: amazonUrl, status: "loading" }));
+  await page.handleTabUpdate(tab({ id: 10, active: true, url: amazonUrl, title: "Amazon", status: "loading" }));
+  await page.handleTabUpdate(tab({ id: 10, active: true, url: `${amazonUrl}&ref=nb`, title: "Amazon Search", status: "loading" }));
+  assert.deepEqual(capturedFor, []);
+
+  // Non-active background tab updates never trigger sendBrowserState / captureEnvironmentView.
+  await page.handleTabUpdate(tab({ id: 11, active: false, url: "https://mail.test/inbox", title: "Inbox (2)", status: "complete" }));
+  assert.deepEqual(capturedFor, []);
+
+  // Rapid complete + title flutter coalesces into a single EnvironmentView capture.
+  await page.handleTabUpdate(tab({ id: 10, active: true, url: amazonUrl, title: "Amazon Search", status: "complete" }));
+  await page.handleTabUpdate(tab({ id: 10, active: true, url: amazonUrl, title: "Amazon Search - Keyboard", status: "complete" }));
+  assert.deepEqual(capturedFor, []);
+
+  t.mock.timers.tick(199);
+  await Promise.resolve();
+  assert.deepEqual(capturedFor, []);
+
+  t.mock.timers.tick(1);
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  assert.deepEqual(capturedFor, [10]);
+  const viewUpdates = sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view");
+  assert.equal(viewUpdates.length, 1);
+});
+
+test("heartbeat skips re-capturing an already settled tab, deduplicates identical views by digest, and re-sends on change or new session", async (t) => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  let captures = 0;
+  let currentUrl = "https://www.amazon.test/s?k=keyboard";
+  let currentTitle = "Keyboards";
+  const page = new ActivePage({
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "idle",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => ({ tabId: 20, url: currentUrl, active: true, status: "complete" }),
+    allTabs: async () => [{ tabId: 20, url: currentUrl, active: true, status: "complete" }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    captureEnvironmentView: async () => {
+      captures += 1;
+      return {
+        settled: true,
+        context: { url: currentUrl, title: currentTitle },
+        nodes: [{ ref: "0:1", attributes: { tag: "h1", text: currentTitle } }]
+      };
+    }
+  });
+  t.after(() => page.dispose());
+
+  // Initial send captures and pushes once.
+  await page.sendBrowserState();
+  assert.equal(captures, 1);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 1);
+
+  // Subsequent 20s heartbeats send lightweight tab presence only, with zero captureEnvironmentView calls.
+  await page.sendBrowserState(undefined, { reason: "heartbeat" });
+  await page.sendBrowserState(undefined, { reason: "heartbeat" });
+  assert.equal(captures, 1);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 1);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === WEB_AUTOMATION_INPUT_IDS.browserState).length, 3);
+
+  // Non-heartbeat capture with identical view content is deduplicated by digest and not re-sent over WebSocket.
+  await page.sendBrowserState();
+  assert.equal(captures, 2);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 1);
+
+  // When page content changes, the new digest pushes a fresh web-automation.view.
+  currentTitle = "Mechanical Keyboards";
+  await page.sendBrowserState();
+  assert.equal(captures, 3);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 2);
+
+  // When URL changes, heartbeat captures again.
+  currentUrl = "https://www.amazon.test/s?k=mouse";
+  currentTitle = "Mice";
+  await page.sendBrowserState(undefined, { reason: "heartbeat" });
+  assert.equal(captures, 4);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 3);
+
+  // After a reconnect (`resetSentViews`), the fresh session receives the view again.
+  page.resetSentViews();
+  await page.sendBrowserState();
+  assert.equal(captures, 5);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 4);
+});
+
+test("background captureEnvironmentView pushes are skipped while an action command is in flight on that tab", async (t) => {
+  const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+  let captures = 0;
+  let actionRunning = true;
+  const pageUrl = "https://www.amazon.test/dp/B001";
+  const page = new ActivePage({
+    send: (async (type: string, payload: Record<string, unknown>) => {
+      sent.push({ type, payload });
+    }) as ActivePageDeps["send"],
+    gatewayState: () => "connected",
+    clientId: () => "client-1",
+    recordingState: () => "idle",
+    attachTabForRecording: async () => undefined,
+    activeTab: async () => ({ tabId: 30, url: pageUrl, active: true, status: "complete" }),
+    allTabs: async () => [{ tabId: 30, url: pageUrl, active: true, status: "complete" }],
+    onActivity: () => undefined,
+    emitStatus: () => undefined,
+    updateTab: async () => undefined,
+    noteTabChange: async () => undefined,
+    noteTabRemoved: async () => undefined,
+    isActionInFlight: (tabId) => actionRunning && tabId === 30,
+    captureEnvironmentView: async () => {
+      captures += 1;
+      return { settled: true, context: { url: pageUrl }, nodes: [{ ref: "0:1", attributes: { tag: "h1", text: "Product" } }] };
+    },
+    tabUpdateDebounceMs: 0
+  });
+  t.after(() => page.dispose());
+
+  await page.handleTabUpdate(tab({ id: 30, active: true, url: pageUrl, status: "complete" }));
+  await page.sendBrowserState(undefined, { reason: "heartbeat" });
+  assert.equal(captures, 0);
+  assert.equal(sent.filter((m) => (m.payload.metadata as Record<string, unknown> | undefined)?.inputId === "web-automation.view").length, 0);
+
+  // Once the action finishes and reports its settled view, heartbeats stay quiet too.
+  actionRunning = false;
+  await page.noteObservedEnvironmentView(30, {
+    settled: true,
+    context: { url: pageUrl },
+    nodes: [{ ref: "0:1", attributes: { tag: "h1", text: "Product" } }]
+  });
+  await page.sendBrowserState(undefined, { reason: "heartbeat" });
+  assert.equal(captures, 0);
 });

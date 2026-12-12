@@ -1,9 +1,9 @@
 # Manual Panel Test Findings
 
 Status: Active
-Status detail: PANEL-008 (2026-12-09 live browser test on heavy pages: 2.3 MB state_update lag, 35s read_list timeout from serial 64 KB dataset-capture chunks, and duplicate failed + false-Done chat cards) recorded as an immediate TODO.
+Status detail: PANEL-008 (heavy-page lag, 35s read_list chunk-upload timeout, duplicate failed/Done chat cards) fixed in paired task t1196 and ready for live browser retest.
 Created: 2026-09-20
-Last updated: 2026-12-09
+Last updated: 2026-12-12
 Owner: User for submission; senior supervisor agent for triage and closure
 Scope: Capture manual panel, extension, recording, Flow creation, execution, repair, reuse, and performance findings so isolated workers can reproduce and fix them.
 Paired document: none
@@ -19,7 +19,7 @@ the template below or simply paste rough notes into **Quick Drop**. The senior
 supervisor converts rough notes into numbered findings, assigns isolated
 workers, verifies fixes live, and keeps the status current.
 
-**Latest manual finding (2026-12-09, Immediate TODO — PANEL-008):** Live unpacked Chrome test on Amazon search results (`recording.d34284ae`, `dev` build `f6c0758cd` / Core `1a33ec601`) exposed three compounding root causes not hit by smaller Wave 1–10 sites: (1) repeated ~2.3 MB `captureEnvironmentView` / `client.state_update` pushes freezing the tab during load, (2) serial one-chunk-at-a-time 64 KB `dataset_capture` uploads (3.12 MB / 70 chunks + second capture = 31–41s) outrunning Core's 35s command timeout, and (3) duplicate chat cards showing a phantom green `Done` (`Read list · Reading the lists`) directly under every red `Didn't work` (`Read list · lists`). Also linked in [hosted-platform-launch-plan.md](./hosted-platform-launch-plan.md) `Current State`.
+**Latest manual finding (2026-12-12, Ready for retest — PANEL-008 / t1196):** All three PANEL-008 root causes are fixed in paired task `t1196` (Core `fluxiq@0.93.0`, `@fluxiq/ui-components@0.23.2`, and extension `dev`), verified by 487/487 extension tests, 594 `fluxiq` tests, 117 `ui-components` tests, `typecheck-changed`, `structure-audit`, and Chrome/Firefox/e2e extension builds. Ready for live retest on a heavy real retail page.
 
 **Done:** the intake format, triage states, worker handoff, and retest loop are
 defined and linked to the concurrent live-testing campaign. PANEL-001 traced a
@@ -248,7 +248,7 @@ new findings. It is fine to leave unknown fields blank.
 
 ### PANEL-008 — Heavy pages lag/freeze during load, `read_list` times out at 35s on serial chunk uploads, and chat renders duplicate failed + false-`Done` cards
 
-- Status: Triaged (Immediate TODO)
+- Status: Ready for retest (fixed in `t1196`, 2026-12-12)
 - Reported: 2026-12-09, America/Los_Angeles
 - Build or branch: `!FluxIQWebExtension` `dev` (`f6c0758cd`, rebuilt `apps/extension/dist/chrome` 2026-12-09 19:10) + `!FluxIQ` Core `dev` (`1a33ec601`)
 - Browser and version: user's real Chrome with unpacked extension
@@ -265,7 +265,12 @@ new findings. It is fine to leave unknown fields blank.
   1. Coalesce/throttle background `captureEnvironmentView` pushes while loading or while an action is in flight, and trim bloat from the ~2.3 MB view payload.
   2. Pipeline/batch `dataset_capture` chunks (instead of 70+ lockstep 64 KB round-trips), reduce redundant raw-card bloat, and treat active `client.dataset_capture` chunk uploads as command liveness progress rather than a hung page.
   3. Correlate step and tool events so a failed/timed-out action never auto-closes a companion card as `Done`, and stop pluralizing `"list"` to `"Reading the lists"`.
-- Retest requested: after fixes land, retest on a heavy real retail search page in unpacked Chrome.
+- Supervisor verification (`t1196`, 2026-12-12):
+  1. Extension background/view (`w3-ext-lag-and-view`): non-active tabs never trigger `sendBrowserState`/`captureEnvironmentView`, active-tab bursts coalesce, heartbeats skip settled tabs, identical views deduplicate by digest, in-flight actions suppress background view pushes, and `style`/telemetry/JSON `data-*` blobs are trimmed while preserving all `showToModel` and identity attrs.
+  2. Extension chunk pipelining (`w4-ext-capture-pipeline`) + Core liveness (`w2-core-panel008`): `CaptureStream` and `createContentDatasetCaptureWriter` pipeline up to 8 chunks in flight in strict ascending order with fail-fast draining and lossless `hierarchy/graph.ts` preserved; Core `command-ledger` (`dispatch.ts`, `commands.ts`, `inbound.ts`) refreshes the idle answer timer on valid `client.dataset_capture` chunks while preserving normal stall timeout and abort cleanup.
+  3. Chat cards & wording (`w2-core-panel008`): `action.ts` and `action-of.ts` treat `"list"`/`"lists"` as generic (`"Reading the list"`, target `null`), and `ui-components/.../messages.ts` suppresses duplicate inner `step` cards under an open single-action tool so failed reads never spawn a phantom green `Done` card.
+  4. Lead validation: Extension 487/487 tests, 17 changed files 0 errors, Chrome/Firefox/e2e-chromium builds verified (26 files each); Core `fluxiq` 594 tests, `@fluxiq/ui-components` 117 tests, 40 changed files 0 errors, both structure audits clean.
+- Retest requested: yes -- reload unpacked Chrome extension and retest on a heavy real retail search page.
 
 ## Status Meanings
 
@@ -318,6 +323,14 @@ feels confusing, incorrect, unsafe, or slow.
   verification, repair, or final UI refresh.
 
 ## Work Ledger
+
+### 2026-12-12 — Fixed PANEL-008 in paired task t1196
+
+- Agent: supervisor (with workers `w2-core-panel008`, `w3-ext-lag-and-view`, `w4-ext-capture-pipeline`)
+- Changed: throttled/deduplicated background `captureEnvironmentView` pushes and trimmed non-identity view bloat; pipelined `dataset_capture` up to 8 chunks in flight; refreshed Core command-ledger idle timer on valid `client.dataset_capture` chunks; fixed `"Reading the lists"` wording and duplicate failed + phantom-`Done` chat cards in `@fluxiq/ui-components`.
+- Validation: lead ran extension tests (487/487), Core `fluxiq` tests (594), `@fluxiq/ui-components` tests (117), `typecheck-changed` (0 errors in both repos), both structure audits (passed), and unpacked Chrome/Firefox/e2e-chromium extension builds (26 files verified each).
+- Outcome: Ready for retest
+- Follow-up: live browser retest on a heavy retail search page after reloading unpacked extension.
 
 ### 2026-12-09 — Recorded PANEL-008 (heavy-page lag, 35s read_list chunk-upload timeout, duplicate failed/Done chat cards)
 

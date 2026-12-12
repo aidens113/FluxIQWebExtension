@@ -60,6 +60,23 @@ export type ActivePageDeps = {
   readonly settledViewPollMs?: number;
   /** Override quiet stability window (ms) before promoting a quiet painted DOM as settled. */
   readonly settledViewQuietMs?: number;
+  /** Returns whether a runtime action command is already in flight on `tabId`, so background pushes do not contend with it. */
+  readonly isActionInFlight?: (tabId: number) => boolean;
+  /** Override debounce delay (ms) for rapid `tabs.onUpdated` bursts on the same active tab. */
+  readonly tabUpdateDebounceMs?: number;
+  /** Override debounce delay (ms) for `tabs.onUpdated` bursts while the active tab is still loading. */
+  readonly loadingViewDebounceMs?: number;
+};
+
+export type SendBrowserStateOptions = {
+  readonly reason?: "heartbeat" | "tab-update" | "session-ready" | undefined;
+  readonly skipViewCapture?: boolean | undefined;
+};
+
+type SentViewRecord = {
+  readonly digest: string;
+  readonly url: string | undefined;
+  readonly settled: boolean;
 };
 
 type SettledViewWatch = {
@@ -71,6 +88,8 @@ type SettledViewWatch = {
 
 const DEFAULT_SETTLED_VIEW_POLL_MS = 2_000;
 const DEFAULT_SETTLED_VIEW_QUIET_MS = 500;
+const DEFAULT_TAB_UPDATE_DEBOUNCE_MS = 250;
+const DEFAULT_LOADING_VIEW_DEBOUNCE_MS = 500;
 const PASSIVE_LOADING_SUMMARY = /^(?:loading|interactive|pending-navigation)$/iu;
 
 export class ActivePage {
@@ -81,6 +100,8 @@ export class ActivePage {
   private readonly settledViewWatches = new Map<number, SettledViewWatch>();
   private readonly pendingViewCaptures = new Map<number, Promise<void>>();
   private readonly unsettledTabs = new Set<number>();
+  private readonly lastSentViewByTab = new Map<number, SentViewRecord>();
+  private readonly tabUpdateViewTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
   constructor(private readonly deps: ActivePageDeps) {}
 
@@ -156,21 +177,38 @@ export class ActivePage {
       if (!this.settledViewWatches.has(tabId)) this.noteUnsettledView(tabId);
       return;
     }
-    if (!wasUnsettled && !promotedQuiet) return;
+    if (!wasUnsettled && !promotedQuiet) {
+      const enriched = this.enrichObservedView(tabId, observed);
+      this.lastSentViewByTab.set(tabId, {
+        digest: environmentViewDigest(enriched),
+        url: enriched.context?.url,
+        settled: true
+      });
+      return;
+    }
     this.clearSettledViewWatch(tabId);
     this.unsettledTabs.delete(tabId);
     if (this.lastAutomationTab === undefined || this.lastAutomationTab.tabId === tabId) {
       this.lastAutomationTab = { tabId, ...(observed.context?.url ? { url: observed.context.url } : {}) };
     }
     const enriched = this.enrichObservedView(tabId, observed);
-    await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(enriched));
+    await this.sendEnvironmentViewIfChanged(tabId, enriched, enriched.context?.url);
+  }
+
+  /** Clears per-tab sent view digests when a new gateway session opens so the fresh session receives the current view. */
+  resetSentViews(): void {
+    this.lastSentViewByTab.clear();
   }
 
   dispose(): void {
     for (const tabId of [...this.settledViewWatches.keys()]) {
       this.clearSettledViewWatch(tabId);
     }
+    for (const tabId of [...this.tabUpdateViewTimers.keys()]) {
+      clearTabUpdateViewTimer(this.tabUpdateViewTimers, tabId);
+    }
     this.unsettledTabs.clear();
+    this.lastSentViewByTab.clear();
   }
 
   async refresh(): Promise<void> {
@@ -188,7 +226,7 @@ export class ActivePage {
   // front, Core hears of no active tab rather than of the panel's address.
   // When an own panel tab has Chrome focus, keep capturing `web-automation.view`
   // from the live automation tab so page-load `complete` and heartbeats still settle Core.
-  async sendBrowserState(completedTabId?: number): Promise<number | undefined> {
+  async sendBrowserState(completedTabId?: number, options?: SendBrowserStateOptions): Promise<number | undefined> {
     const active = await this.deps.activeTab();
     const tabs = await this.deps.allTabs();
     const reported = active === undefined || isOwnPageTab(active) ? undefined : active;
@@ -196,8 +234,20 @@ export class ActivePage {
       this.lastAutomationTab = reported;
     }
     await this.deps.send("client.state_update", browserStateFromTabs(reported, tabs, this.deps.recordingState()));
+    if (options?.skipViewCapture === true) return undefined;
     const viewTarget = this.viewTargetTab(active, reported, tabs);
     if (viewTarget !== undefined && this.deps.captureEnvironmentView !== undefined) {
+      if (this.deps.isActionInFlight?.(viewTarget.tabId)) return undefined;
+      if (
+        options?.reason === "heartbeat"
+        && isAlreadySettledForHeartbeat(
+          this.lastSentViewByTab.get(viewTarget.tabId),
+          viewTarget.url,
+          this.unsettledTabs.has(viewTarget.tabId) || this.settledViewWatches.has(viewTarget.tabId)
+        )
+      ) {
+        return undefined;
+      }
       if (this.pendingViewCaptures.has(viewTarget.tabId) || this.deps.isEnvironmentViewCapturePending?.(viewTarget.tabId)) {
         const activeWatch = this.settledViewWatches.get(viewTarget.tabId);
         if (completedTabId === viewTarget.tabId && activeWatch) activeWatch.pendingCompleteHint = true;
@@ -219,7 +269,7 @@ export class ActivePage {
         if (promoted.nodes.length === 0) return viewTarget.tabId;
       }
       const enriched = this.enrichObservedView(viewTarget.tabId, promoted);
-      await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(enriched));
+      await this.sendEnvironmentViewIfChanged(viewTarget.tabId, enriched, viewTarget.url ?? enriched.context?.url);
       return viewTarget.tabId;
     }
     return undefined;
@@ -250,30 +300,56 @@ export class ActivePage {
       await this.deps.attachTabForRecording(tab.id).catch(() => undefined);
       if (becameActive) this.deps.onActivity("tab", "Recording active tab", tab.url ?? `Tab ${tab.id}`);
     }
-    if (this.deps.gatewayState() === "connected") {
-      await this.deps.send("client.state_update", createWebAutomationStateUpdate({
-        activeContextId: String(tab.id),
-        contexts: [compactObject({ contextId: String(tab.id), url: tab.url, title: tab.title, status: tab.status }) as JsonObject],
-        recording: this.deps.recordingState() === "recording",
-        state: createWebAutomationStateFromTabs(describeActiveTabLike(tab), [describeActiveTabLike(tab)], {
-          timestamp: Date.now(),
-          sourceId: eventSourceId(this.deps.clientId()),
-          recording: this.deps.recordingState() === "recording",
-          permissions: ["activeTab", "scripting", "storage", "tabs"]
-        }) as unknown as JsonObject,
-        metadata: { reason: "tab-updated", inputId: WEB_AUTOMATION_INPUT_IDS.browserState }
-      }));
-      const completedTabId = tab.status === "complete" && this.settledViewWatches.has(tab.id) ? tab.id : undefined;
-      const capturedTabId = await this.sendBrowserState(completedTabId);
-      if (completedTabId !== undefined && capturedTabId !== completedTabId && this.settledViewWatches.has(completedTabId)) {
-        await this.checkSettledView(completedTabId, true);
+    if (this.deps.gatewayState() !== "connected") return;
+    // Never trigger sendBrowserState() / captureEnvironmentView() for non-active background tabs.
+    // Only an explicitly armed settled-view watch resolves when its watched tab finishes loading.
+    if (!tab.active) {
+      if (tab.status === "complete" && this.settledViewWatches.has(tab.id)) {
+        await this.checkSettledView(tab.id, true);
       }
+      return;
+    }
+    await this.deps.send("client.state_update", createWebAutomationStateUpdate({
+      activeContextId: String(tab.id),
+      contexts: [compactObject({ contextId: String(tab.id), url: tab.url, title: tab.title, status: tab.status }) as JsonObject],
+      recording: this.deps.recordingState() === "recording",
+      state: createWebAutomationStateFromTabs(describeActiveTabLike(tab), [describeActiveTabLike(tab)], {
+        timestamp: Date.now(),
+        sourceId: eventSourceId(this.deps.clientId()),
+        recording: this.deps.recordingState() === "recording",
+        permissions: ["activeTab", "scripting", "storage", "tabs"]
+      }) as unknown as JsonObject,
+      metadata: { reason: "tab-updated", inputId: WEB_AUTOMATION_INPUT_IDS.browserState }
+    }));
+    const completedTabId = tab.status === "complete" && this.settledViewWatches.has(tab.id) ? tab.id : undefined;
+    if (this.deps.isActionInFlight?.(tab.id)) {
+      clearTabUpdateViewTimer(this.tabUpdateViewTimers, tab.id);
+      await this.sendBrowserState(undefined, { skipViewCapture: true });
+      return;
+    }
+    if (tab.status === "loading" && this.deps.captureEnvironmentView !== undefined) {
+      await this.sendBrowserState(undefined, { skipViewCapture: true });
+      this.scheduleCoalescedViewCapture(tab.id, this.deps.loadingViewDebounceMs ?? DEFAULT_LOADING_VIEW_DEBOUNCE_MS);
+      return;
+    }
+    const debounceMs = this.deps.tabUpdateDebounceMs ?? DEFAULT_TAB_UPDATE_DEBOUNCE_MS;
+    if (!becameActive && completedTabId === undefined && this.deps.captureEnvironmentView !== undefined && debounceMs > 0) {
+      await this.sendBrowserState(undefined, { skipViewCapture: true });
+      this.scheduleCoalescedViewCapture(tab.id, debounceMs);
+      return;
+    }
+    clearTabUpdateViewTimer(this.tabUpdateViewTimers, tab.id);
+    const capturedTabId = await this.sendBrowserState(completedTabId, { reason: "tab-update" });
+    if (completedTabId !== undefined && capturedTabId !== completedTabId && this.settledViewWatches.has(completedTabId)) {
+      await this.checkSettledView(completedTabId, true);
     }
   }
 
   handleTabRemoved(tabId: number): Promise<void> {
+    clearTabUpdateViewTimer(this.tabUpdateViewTimers, tabId);
     this.clearSettledViewWatch(tabId);
     this.unsettledTabs.delete(tabId);
+    this.lastSentViewByTab.delete(tabId);
     forgetTabVisitedUrls(tabId);
     forgetTabEnvironmentTargets(tabId);
     if (this.lastAutomationTab?.tabId === tabId) this.lastAutomationTab = undefined;
@@ -380,6 +456,10 @@ export class ActivePage {
   private async checkSettledView(tabId: number, tabCompleteHint: boolean): Promise<void> {
     const watch = this.settledViewWatches.get(tabId);
     if (!watch) return;
+    if (this.deps.isActionInFlight?.(tabId)) {
+      this.scheduleSettledViewPoll(tabId, watch);
+      return;
+    }
     if (this.pendingViewCaptures.has(tabId) || this.deps.isEnvironmentViewCapturePending?.(tabId)) {
       this.rescheduleSkippedSettledView(tabId, watch, tabCompleteHint);
       return;
@@ -420,13 +500,15 @@ export class ActivePage {
         if (view.settled) {
           this.clearSettledViewWatch(tabId);
           this.unsettledTabs.delete(tabId);
-          await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(this.enrichObservedView(tabId, view)));
+          const enriched = this.enrichObservedView(tabId, view);
+          await this.sendEnvironmentViewIfChanged(tabId, enriched, tabMatch?.url ?? enriched.context?.url);
           return;
         }
         if (isQuietPaintedViewCandidate(view) && (tabComplete || watch.followUpUsed)) {
           this.clearSettledViewWatch(tabId);
           this.unsettledTabs.delete(tabId);
-          await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(this.enrichObservedView(tabId, asSettledView(view))));
+          const enriched = this.enrichObservedView(tabId, asSettledView(view));
+          await this.sendEnvironmentViewIfChanged(tabId, enriched, tabMatch?.url ?? enriched.context?.url);
           return;
         }
       }
@@ -446,6 +528,28 @@ export class ActivePage {
     }
   }
 
+  private scheduleCoalescedViewCapture(tabId: number, delayMs: number): void {
+    clearTabUpdateViewTimer(this.tabUpdateViewTimers, tabId);
+    const waitMs = Math.max(1, delayMs);
+    const timer = setTimeout(() => {
+      if (this.tabUpdateViewTimers.get(tabId) === timer) this.tabUpdateViewTimers.delete(tabId);
+      if (this.deps.gatewayState() !== "connected" || this.currentTabId !== tabId || this.deps.isActionInFlight?.(tabId)) return;
+      void this.sendBrowserState(undefined, { reason: "tab-update" }).catch(/* best-effort: next tab event or heartbeat recovers */ () => undefined);
+    }, waitMs);
+    if (typeof timer === "object" && timer !== null && "unref" in timer) {
+      (timer as { unref: () => void }).unref();
+    }
+    this.tabUpdateViewTimers.set(tabId, timer);
+  }
+
+  private async sendEnvironmentViewIfChanged(tabId: number, view: EnvironmentView, url: string | undefined): Promise<void> {
+    const digest = environmentViewDigest(view);
+    const previous = this.lastSentViewByTab.get(tabId);
+    if (previous !== undefined && previous.digest === digest) return;
+    this.lastSentViewByTab.set(tabId, { digest, url: url ?? view.context?.url, settled: view.settled });
+    await this.deps.send("client.state_update", createWebAutomationEnvironmentViewUpdate(view));
+  }
+
   private enrichObservedView(tabId: number, view: EnvironmentView): EnvironmentView {
     rememberTabEnvironmentTargets(tabId, view);
     return withTabVisitedContext(tabId, view) ?? view;
@@ -455,6 +559,108 @@ export class ActivePage {
   private knownActiveTab(): KnownActiveTab | undefined {
     return this.currentTabId === undefined || this.currentUnsupported ? undefined : { tabId: this.currentTabId, url: this.currentUrl };
   }
+}
+
+function clearTabUpdateViewTimer(timers: Map<number, ReturnType<typeof setTimeout>>, tabId: number): void {
+  const existing = timers.get(tabId);
+  if (existing === undefined) return;
+  clearTimeout(existing);
+  timers.delete(tabId);
+}
+
+function isAlreadySettledForHeartbeat(
+  lastSent: SentViewRecord | undefined,
+  currentUrl: string | undefined,
+  isWatchingOrUnsettled: boolean
+): boolean {
+  if (lastSent === undefined || !lastSent.settled || isWatchingOrUnsettled) return false;
+  if (currentUrl !== undefined && lastSent.url !== undefined && lastSent.url !== currentUrl) return false;
+  return true;
+}
+
+/** Fast, zero-stringify dual-lane FNV-1a content digest for deduplicating identical `EnvironmentView` pushes. */
+function environmentViewDigest(view: EnvironmentView): string {
+  const state = { h1: 0x811c9dc5, h2: 0x9e3779b9 };
+  hashString(state, view.settled ? "S1" : "S0");
+  hashRecord(state, view.context);
+  hashNodes(state, view.nodes);
+  return `${(state.h1 >>> 0).toString(16)}:${(state.h2 >>> 0).toString(16)}`;
+}
+
+function hashNodes(state: { h1: number; h2: number }, nodes: EnvironmentView["nodes"]): void {
+  hashString(state, `[${nodes.length}`);
+  for (const node of nodes) {
+    hashString(state, node.ref);
+    hashString(state, node.hidden === true ? "H1" : "H0");
+    if (node.actions && node.actions.length > 0) {
+      hashString(state, "A");
+      for (const action of node.actions) hashString(state, action);
+    }
+    if (node.secret && node.secret.length > 0) {
+      hashString(state, "X");
+      for (const key of node.secret) hashString(state, key);
+    }
+    hashValue(state, node.attributes);
+    if (node.children && node.children.length > 0) hashNodes(state, node.children);
+  }
+  hashString(state, "]");
+}
+
+function hashRecord(state: { h1: number; h2: number }, record: Record<string, unknown> | undefined): void {
+  if (!record) {
+    hashString(state, "N");
+    return;
+  }
+  hashString(state, "{");
+  for (const [key, value] of Object.entries(record)) {
+    if (value === undefined) continue;
+    hashString(state, key);
+    hashValue(state, value);
+  }
+  hashString(state, "}");
+}
+
+function hashValue(state: { h1: number; h2: number }, value: unknown): void {
+  if (value === null || value === undefined) {
+    hashString(state, "u");
+    return;
+  }
+  const type = typeof value;
+  if (type === "string") {
+    hashString(state, "s");
+    hashString(state, value as string);
+    return;
+  }
+  if (type === "number" || type === "boolean") {
+    hashString(state, `${type[0]}:${String(value)}`);
+    return;
+  }
+  if (Array.isArray(value)) {
+    hashString(state, `a${value.length}`);
+    for (const item of value) hashValue(state, item);
+    return;
+  }
+  if (type === "object") {
+    hashRecord(state, value as Record<string, unknown>);
+  }
+}
+
+function hashString(state: { h1: number; h2: number }, text: string): void {
+  let h1 = state.h1;
+  let h2 = state.h2;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code + ((i & 0xff) << 8);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  h1 ^= 0xff;
+  h1 = Math.imul(h1, 0x01000193);
+  h2 ^= 0x5a;
+  h2 = Math.imul(h2, 0x85ebca6b);
+  state.h1 = h1;
+  state.h2 = h2;
 }
 
 function isOwnExtensionPage(url: string | undefined): boolean {

@@ -112,3 +112,109 @@ test("a browser with neither a document ID nor navigation observation refuses ca
   assert.equal(h.subject.context("command.one"), undefined);
   assert.equal(h.listeners.size, 0);
 });
+
+test("multiple concurrent in-flight appends forward in strict order and acknowledge independently", async () => {
+  const listeners = new Set<Listener>();
+  const sent: ClientGatewayDatasetCaptureRequest[] = [];
+  const sendGates: Array<() => void> = [];
+  const subject = new DatasetCaptureCommands({
+    sessionId: () => "session.one",
+    extensionId: () => "extension.one",
+    token: () => "private.token",
+    events: { addListener: (listener) => { listeners.add(listener); }, removeListener: (listener) => { listeners.delete(listener); } },
+    send: async (value) => {
+      sent.push(value);
+      await new Promise<void>((resolve) => sendGates.push(resolve));
+    }
+  });
+  subject.begin("command.one", grant);
+  subject.dispatched("command.one", { tabId: 5, frameId: 2, documentId: "document.one" });
+  const sender = { id: "extension.one", tab: { id: 5 }, frameId: 2, documentId: "document.one" } as chrome.runtime.MessageSender;
+
+  const answers: ClientGatewayDatasetCaptureAck[] = [];
+  for (let seq = 0; seq < 8; seq += 1) {
+    const appendReq: ClientGatewayDatasetCaptureRequest = {
+      requestId: `append.${seq}`,
+      commandId: "command.one",
+      operation: "append",
+      input: { captureId: "capture.one", sequence: seq, recordIndex: 0, partIndex: seq, finalPart: seq === 7, bytesBase64: "c2FmZQ==", digest: "0".repeat(64) }
+    };
+    for (const listener of listeners) listener({ type: CONTENT_DATASET_CAPTURE, token: "private.token", request: appendReq }, sender, (ack) => answers.push(ack));
+  }
+
+  // Only the first send is in flight until its transport promise resolves, preserving wire order.
+  await Promise.resolve();
+  assert.equal(sent.length, 1);
+  while (sendGates.length > 0) {
+    sendGates.shift()!();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  assert.deepEqual(sent.map((item) => item.requestId), Array.from({ length: 8 }, (_, seq) => `append.${seq}`));
+  assert.equal(answers.length, 0, "all 8 requests remain concurrently pending");
+
+  // Acknowledge independently (including out of arrival order) without disturbing siblings.
+  subject.acknowledged({ requestId: "append.3", commandId: "command.one", operation: "append", ok: true, result: { nextSequence: 4 } });
+  await Promise.resolve();
+  assert.deepEqual(answers.map((ack) => ack.requestId), ["append.3"]);
+
+  for (const seq of [0, 1, 2, 4, 5, 6, 7]) {
+    subject.acknowledged({ requestId: `append.${seq}`, commandId: "command.one", operation: "append", ok: true, result: { nextSequence: seq + 1 } });
+  }
+  await Promise.resolve();
+  assert.equal(answers.length, 8);
+  assert.equal(answers.every((ack) => ack.ok), true);
+  subject.end("command.one");
+  assert.equal(listeners.size, 0);
+});
+
+test("end, disconnect, and navigation reject every concurrent pending request without leaking queued sends", async () => {
+  for (const trigger of ["end", "disconnect", "navigated"] as const) {
+    const listeners = new Set<Listener>();
+    const navigation = new Set<(target: { tabId: number; frameId: number }) => void>();
+    const sent: ClientGatewayDatasetCaptureRequest[] = [];
+    const sendGates: Array<() => void> = [];
+    const subject = new DatasetCaptureCommands({
+      sessionId: () => "session.one",
+      extensionId: () => "extension.one",
+      token: () => "private.token",
+      events: { addListener: (listener) => { listeners.add(listener); }, removeListener: (listener) => { listeners.delete(listener); } },
+      navigation: { addListener: (listener) => { navigation.add(listener); }, removeListener: (listener) => { navigation.delete(listener); } },
+      send: async (value) => {
+        sent.push(value);
+        await new Promise<void>((resolve) => sendGates.push(resolve));
+      }
+    });
+    subject.begin("command.one", grant);
+    subject.dispatched("command.one", { tabId: 5, frameId: 2 });
+    const sender = { id: "extension.one", tab: { id: 5 }, frameId: 2 } as chrome.runtime.MessageSender;
+
+    const answers: ClientGatewayDatasetCaptureAck[] = [];
+    for (let seq = 0; seq < 6; seq += 1) {
+      const appendReq: ClientGatewayDatasetCaptureRequest = {
+        requestId: `append.${seq}`,
+        commandId: "command.one",
+        operation: "append",
+        input: { captureId: "capture.one", sequence: seq, recordIndex: 0, partIndex: seq, finalPart: false, bytesBase64: "c2FmZQ==", digest: "0".repeat(64) }
+      };
+      for (const listener of listeners) listener({ type: CONTENT_DATASET_CAPTURE, token: "private.token", request: appendReq }, sender, (ack) => answers.push(ack));
+    }
+
+    await Promise.resolve();
+    assert.equal(sent.length, 1, trigger);
+    if (trigger === "end") subject.end("command.one");
+    else if (trigger === "disconnect") subject.disconnect();
+    else for (const listener of [...navigation]) listener({ tabId: 5, frameId: 2 });
+
+    // Release the already-started send; queued sends 1..5 must NOT invoke ports.send.
+    sendGates.shift()!();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(sent.length, 1, `${trigger} must prevent unsent queued frames from reaching gateway`);
+    assert.equal(answers.length, 6, `${trigger} must settle every pending request`);
+    assert.equal(answers.every((ack) => !ack.ok && ack.code === "capture.command_closed"), true, trigger);
+    assert.equal(listeners.size, 0, trigger);
+    assert.equal(navigation.size, 0, trigger);
+  }
+});
