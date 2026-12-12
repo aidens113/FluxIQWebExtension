@@ -1,4 +1,5 @@
 import type { EnvironmentNodeAttributeMap } from "@fluxiq/contracts/environment-nodes";
+import { sanitizeDescriptorAttribute } from "../descriptor-attributes";
 import { isVolatileIdentifier } from "../selector";
 import type { DomElementDescriptor } from "../types";
 import { addressAttributes } from "./address";
@@ -198,7 +199,9 @@ export function matchedFromDescriptor(
       if (lower === "class" || lower.startsWith(INTERNAL_ATTR_PREFIX)) continue;
       if (lower === "id" && isVolatileIdentifier(val.trim())) continue;
       if (sensitive && HELD_SECRET_ATTRS.has(lower)) continue;
-      entries.push([key, val]);
+      const sanitized = sanitizeDescriptorAttribute(key, val);
+      if (sanitized === undefined) continue;
+      entries.push([key, sanitized]);
     }
     if (entries.length > 0) out.attributes = Object.fromEntries(entries);
   }

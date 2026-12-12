@@ -192,11 +192,12 @@ export class FluxIQConnection {
         },
         onSessionReady: (message) => {
           this.activity.noteSessionReady();
+          this.page.resetSentViews();
           void this.capturePolicy.refresh();
           void this.commands.handleSessionReady(message);
         },
         onCommand: (payload, messageId, sessionId) => void this.commands.handleCommand(payload, messageId, sessionId),
-        onHeartbeat: () => void this.page.sendBrowserState(),
+        onHeartbeat: () => void this.page.sendBrowserState(undefined, { reason: "heartbeat" }),
         onQueueLoss: (loss) => this.addActivity(
           "connection",
           "Some offline messages were lost",
@@ -298,7 +299,12 @@ export class FluxIQConnection {
         onLateView: (view) => void this.page.noteObservedEnvironmentView(tabId, view)
       }),
       isEnvironmentViewCapturePending: (tabId) => hasPendingEnvironmentViewCapture(this.transport, tabId),
-      awaitPendingEnvironmentViewCapture: (tabId) => waitForPendingEnvironmentViewCaptures(this.transport, tabId)
+      awaitPendingEnvironmentViewCapture: (tabId) => waitForPendingEnvironmentViewCaptures(this.transport, tabId),
+      isActionInFlight: (tabId) => {
+        const current = this.runtimeStatus.current();
+        if (current.state !== "running") return false;
+        return current.tabId === undefined || current.tabId === tabId;
+      }
     });
     this.recording = new ActiveRecording({
       send: this.gateway.send,

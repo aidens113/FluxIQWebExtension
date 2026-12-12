@@ -1,5 +1,5 @@
 import type { EnvironmentNodeAttributeMap } from "@fluxiq/contracts/environment-nodes";
-import { elementAttributes } from "../descriptor-attributes";
+import { elementAttributes, sanitizeDescriptorAttribute } from "../descriptor-attributes";
 import { setApartClasses } from "../evidence";
 import {
   accessibleNameFor,
@@ -18,7 +18,7 @@ import { composedParent } from "../shadow-dom";
 import { writtenRole } from "./roles";
 import { stripSensitiveHtmlAttributes } from "./secrets";
 
-const TEST_ID_ATTRIBUTES = ["data-testid", "data-test", "data-cy", "data-qa"] as const;
+const TEST_ID_ATTRIBUTES = ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa"] as const;
 const VOLATILE_RUN_PATTERN = /^(?:[([{\s]*[+\-·•]?\s*(?:[$€£¥]?\s*\d[\d.,]*)\s*[)\]}]?|[·•|/])$/u;
 const TRAILING_COUNT_PATTERN = /^(.+?)\s*(?:\(\s*\d[\d.,]*\s*\)|\[\s*\d[\d.,]*\s*\]|[·•]\s*\d[\d.,]*)$/u;
 const THREE_LETTERS_PATTERN = /\p{L}.*\p{L}.*\p{L}/u;
@@ -162,6 +162,9 @@ function formattedRecordKey(element: Element, allowText: boolean): string | unde
   const record = recordIdentity(element);
   if (!record) return undefined;
   if (record.key) {
+    if (record.keyAttribute && sanitizeDescriptorAttribute(record.keyAttribute, record.key) === undefined) {
+      return allowText ? record.text : undefined;
+    }
     return record.keyAttribute ? `${record.keyAttribute}:${record.key}` : record.key;
   }
   return allowText ? record.text : undefined;

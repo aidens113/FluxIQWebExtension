@@ -2,18 +2,18 @@ import type { ClientGatewayDatasetCaptureAck, ClientGatewayDatasetCaptureGrant, 
 import { CONTENT_DATASET_CAPTURE, type ContentDatasetCaptureContext } from "../../../shared/dataset-capture";
 
 type Listener = (message: unknown, sender: chrome.runtime.MessageSender, respond: (value: ClientGatewayDatasetCaptureAck) => void) => boolean | void;
-type Held = { context: ContentDatasetCaptureContext; sessionId: string; tabId?: number; frameId?: number; documentId?: string };
+type Held = { context: ContentDatasetCaptureContext; sessionId: string; sendTurn: Promise<void>; tabId?: number; frameId?: number; documentId?: string };
 type Pending = { commandId: string; operation: ClientGatewayDatasetCaptureRequest["operation"]; resolve(ack: ClientGatewayDatasetCaptureAck): void };
 type Navigation = (target: { tabId: number; frameId: number }) => void;
 
-/** Routes one acknowledged part at a time from the exact dispatched document to its live gateway session. */
+/** Routes pipelined acknowledged parts in arrival order from the exact dispatched document to its live gateway session. */
 export class DatasetCaptureCommands {
   private readonly commands = new Map<string, Held>();
   private readonly pending = new Map<string, Pending>();
   private listening = false;
   constructor(private readonly ports: { sessionId(): string | undefined; send(request: ClientGatewayDatasetCaptureRequest): Promise<void>; extensionId?(): string | undefined; events?: { addListener(listener: Listener): void; removeListener(listener: Listener): void }; navigation?: { addListener(listener: Navigation): void; removeListener(listener: Navigation): void }; token?(): string }) {}
   private readonly navigated: Navigation = (target) => {
-    for (const [commandId, held] of this.commands) {
+    for (const [commandId, held] of [...this.commands]) {
       if (held.tabId === target.tabId && (target.frameId === 0 || held.frameId === target.frameId)) this.end(commandId);
     }
   };
@@ -33,7 +33,7 @@ export class DatasetCaptureCommands {
       return true;
     }
     const pending = new Promise<ClientGatewayDatasetCaptureAck>((resolve) => this.pending.set(request.requestId, { commandId: request.commandId, operation: request.operation, resolve }));
-    void Promise.resolve().then(() => {
+    held.sendTurn = held.sendTurn.then(() => {
       if (this.commands.get(request.commandId) !== held || this.ports.sessionId() !== held.sessionId) throw new Error("capture.interrupted");
       return this.ports.send(request);
     }).catch(/* best-effort: report a source-free send failure through the pending content acknowledgement. */ () => this.reject(request.requestId, "capture.interrupted"));
@@ -45,7 +45,7 @@ export class DatasetCaptureCommands {
     const sessionId = this.ports.sessionId();
     if (!sessionId || !this.events()) throw new Error("capture.interrupted");
     if (this.commands.has(commandId)) throw new Error("capture.conflict");
-    this.commands.set(commandId, { context: { grant, token: this.ports.token?.() ?? crypto.randomUUID() }, sessionId });
+    this.commands.set(commandId, { context: { grant, token: this.ports.token?.() ?? crypto.randomUUID() }, sessionId, sendTurn: Promise.resolve() });
     if (!this.listening) {
       this.events()?.addListener(this.listener);
       this.navigation()?.addListener(this.navigated);
@@ -79,14 +79,14 @@ export class DatasetCaptureCommands {
   }
   end(commandId: string): void {
     this.commands.delete(commandId);
-    for (const [requestId, pending] of this.pending) if (pending.commandId === commandId) this.reject(requestId, "capture.command_closed");
+    for (const [requestId, pending] of [...this.pending]) if (pending.commandId === commandId) this.reject(requestId, "capture.command_closed");
     if (this.commands.size === 0 && this.listening) {
       this.events()?.removeListener(this.listener);
       this.navigation()?.removeListener(this.navigated);
       this.listening = false;
     }
   }
-  disconnect(): void { for (const commandId of this.commands.keys()) this.end(commandId); }
+  disconnect(): void { for (const commandId of [...this.commands.keys()]) this.end(commandId); }
   private reject(requestId: string, code: Extract<ClientGatewayDatasetCaptureAck, { ok: false }>["code"]): void {
     const pending = this.pending.get(requestId);
     if (!pending) return;
