@@ -104,6 +104,10 @@ async function targetFiles(manifestName, edit = (manifest) => manifest) {
     files.set(`${page}/index.css`, Buffer.from("body{}"));
     files.set(`${page}/index.js`, Buffer.from("export {};"));
   }
+  if (typeof manifest.storage?.managed_schema === "string") {
+    const schemaName = manifest.storage.managed_schema.replace(/^\.?\//, "");
+    files.set(schemaName, await readFile(path.join(extensionRoot, schemaName)));
+  }
   return { files, version: manifest.version };
 }
 
@@ -155,4 +159,16 @@ test("every reviewed permission carries its reason and use site", () => {
     assert.ok(entry.usedBy.length > 0, entry.permission);
     assert.ok(entry.targets.length > 0, entry.permission);
   }
+});
+
+test("verification checks Chrome managed_schema presence and top-level schema rules", async () => {
+  const missing = await targetFiles("manifest.chrome.json");
+  missing.files.delete("managed_schema.json");
+  const missingResult = await verifyExtensionTarget({ target: "chrome", files: missing.files, expectedVersion: missing.version });
+  assert.ok(missingResult.errors.some((error) => /storage\.managed_schema names managed_schema\.json, which is not in the build/.test(error)));
+
+  const invalid = await targetFiles("manifest.chrome.json");
+  invalid.files.set("managed_schema.json", Buffer.from(JSON.stringify({ type: "object", additionalProperties: false, properties: {} })));
+  const invalidResult = await verifyExtensionTarget({ target: "chrome", files: invalid.files, expectedVersion: invalid.version });
+  assert.ok(invalidResult.errors.some((error) => /additionalProperties/.test(error)));
 });

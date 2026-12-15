@@ -49,6 +49,7 @@ export async function verifyExtensionTarget(input) {
   await checkPages(manifest, files, errors);
   await checkScripts(manifest, files, errors);
   checkIcons(manifest, files, errors);
+  checkManagedSchema(manifest, target, files, errors);
   if (target === "firefox") checkFirefox(manifest, errors, warnings, input.release === true);
   else checkChromium(manifest, target, errors);
   if (target !== "e2e-chromium") checkReviewedPermissions(manifest, target, errors);
@@ -80,6 +81,7 @@ function referencedFiles(manifest) {
   });
   add(manifest.action?.default_popup, "action.default_popup");
   add(manifest.side_panel?.default_path, "side_panel.default_path");
+  add(manifest.storage?.managed_schema, "storage.managed_schema");
   for (const [size, file] of Object.entries(manifest.icons ?? {})) add(file, `icons.${size}`);
   for (const [size, file] of Object.entries(manifest.action?.default_icon ?? {})) add(file, `action.default_icon.${size}`);
   return found;
@@ -189,4 +191,37 @@ function resolveRelative(directory, reference) {
 
 function firstLine(error) {
   return (error instanceof Error ? error.message : String(error)).split("\n")[0];
+}
+
+function checkManagedSchema(manifest, target, files, errors) {
+  const schemaRef = manifest.storage?.managed_schema;
+  if (schemaRef === undefined) return;
+  if (typeof schemaRef !== "string" || !schemaRef.trim()) {
+    errors.push("storage.managed_schema must name a JSON schema file");
+    return;
+  }
+  if (target === "firefox") {
+    errors.push("storage.managed_schema is Chromium-only and not used on Firefox");
+    return;
+  }
+  const normalized = schemaRef.replace(/^\.?\//, "");
+  const schemaBytes = files.get(normalized);
+  if (!schemaBytes) return;
+  let schema;
+  try {
+    schema = JSON.parse(schemaBytes.toString("utf8"));
+  } catch (error) {
+    errors.push(`${normalized} is not valid JSON: ${firstLine(error)}`);
+    return;
+  }
+  if (!schema || typeof schema !== "object" || Array.isArray(schema) || schema.type !== "object") {
+    errors.push(`${normalized} must declare top-level "type": "object"`);
+    return;
+  }
+  if (Object.hasOwn(schema, "additionalProperties")) {
+    errors.push(`${normalized} must not declare top-level "additionalProperties" (Chrome rejects it)`);
+  }
+  if (!schema.properties || typeof schema.properties !== "object" || Array.isArray(schema.properties)) {
+    errors.push(`${normalized} must declare a "properties" object`);
+  }
 }

@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "gatewayUrl": {
+      "type": "string",
+      "title": "Client-gateway WebSocket URL",
+      "description": "WebSocket URL of the FluxIQ client-gateway (e.g. ws://127.0.0.1:4777/client)."
+    },
+    "coreApiUrl": {
+      "type": "string",
+      "title": "Core HTTP API URL",
+      "description": "HTTP base URL of the FluxIQ Core API (e.g. http://127.0.0.1:3000)."
+    },
+    "enrolmentTicket": {
+      "type": "string",
+      "title": "Enrolment ticket",
+      "description": "One-time host enrolment ticket issued by the FluxIQ runtime."
+    },
+    "clientId": {
+      "type": "string",
+      "title": "Client ID override",
+      "description": "Optional stable client ID override for managed containers."
+    },
+    "autoReconnect": {
+      "type": "boolean",
+      "title": "Auto-reconnect",
+      "description": "Whether the extension automatically reconnects after disconnection (default true)."
+    }
+  }
+}

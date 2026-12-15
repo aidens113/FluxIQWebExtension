@@ -7,7 +7,7 @@ import { FluxIQConnection } from "./connection";
 import { describeTab } from "./tabs";
 import { currentOwnPageAddresses, isOwnPage, isOwnPageTab, tabReads } from "./tab-gate";
 import { OWN_PAGE_ADDRESSES_MESSAGE } from "../shared/own-pages";
-import { clearSession, discardPersistentQueue, forgetDeliveryStorage, onSavedStateRepaired, readOrCreateClientId, readSession, readSettings, writeSession, writeSettings } from "./storage";
+import { clearSession, discardPersistentQueue, forgetDeliveryStorage, onSavedStateRepaired, readOrCreateClientId, readSession, readSettings, writeClientId, writeSession, writeSettings } from "./storage";
 import { acceptActionEvidencePort } from "./action-evidence";
 import { handleScriptedNavigationControl } from "./scripted-navigation-control";
 import { clearExtractionTab, handleExtractionControl } from "./extraction";
@@ -22,6 +22,7 @@ import { readBuildIdentity, handleReportProblem, localProblemLogStore, ProblemLo
 import { browserReconnectAlarms, RECONNECT_ALARM_NAME, ReconnectWatchdog } from "./reconnect-watchdog";
 import { handleAutomationRelay, type AutomationRelayDeps } from "./automation-relay";
 import { isDedicatedRuntimeMessage } from "./dedicated-runtime-message";
+import { attachManagedPolicyChangeListener, ManagedPolicyBootstrap } from "./managed-policy/index";
 
 let connection: FluxIQConnection | undefined;
 // One connection is built at a time. Without this, two events that wake the
@@ -42,6 +43,13 @@ const autoConnect = new AutoConnect(async () => {
 const problemLog = new ProblemLog(localProblemLogStore(), () => [connection?.coreApiCredentials().token, connection?.status().pairingReferenceCode]);
 const problemNoticer = new ProblemNoticer((input) => problemLog.note(input));
 const reconnectWatchdog = new ReconnectWatchdog(browserReconnectAlarms());
+const managedPolicy = new ManagedPolicyBootstrap({
+  readSettings,
+  writeSettings,
+  writeClientId,
+  noteAutoConnect: () => autoConnect.noteConnectedByPerson()
+});
+let startupManagedEnrolment = false;
 onSavedStateRepaired((message) => void problemLog.note({ source: "saved-state", message }));
 // The offline queue older builds kept in local storage, page data and all, is
 // removed at every start; the queue now lives in session storage.
@@ -57,11 +65,17 @@ function getConnection(): Promise<FluxIQConnection> {
 }
 
 async function buildConnection(): Promise<FluxIQConnection> {
+  startupManagedEnrolment = false;
+  const preparedManaged = await managedPolicy.prepareStartup();
   const settings = await readSettings();
   const clientId = await readOrCreateClientId();
   const storedSession = await readSession();
   const session = storedSession ?? { clientId };
   if (session.clientId !== clientId) session.clientId = clientId;
+  if (preparedManaged && session.token !== undefined) {
+    // Drop any previous credential before building `FluxIQConnection` so `paired` is false while enrolment starts.
+    delete session.token;
+  }
   await writeSession(session);
   const built = new FluxIQConnection(settings, session);
   connection = built;
@@ -77,6 +91,15 @@ async function buildConnection(): Promise<FluxIQConnection> {
       void syncReconnectWatchdog(built);
     }
   });
+  if (preparedManaged) {
+    startupManagedEnrolment = true;
+    void managedPolicy.commitPreparedStartup(preparedManaged, {
+      connectWithTicket: async (ticket) => {
+        await built.connect({ enrolmentTicket: ticket });
+        void syncReconnectWatchdog(built);
+      }
+    }).catch(noteMessageFailure);
+  }
   return built;
 }
 
@@ -93,8 +116,16 @@ chrome.runtime.onStartup.addListener(() => {
   void enableSidePanelFirst();
 });
 
+attachManagedPolicyChangeListener(() => {
+  void syncManagedPolicyChange().catch(noteMessageFailure);
+});
+
 void enableSidePanelFirst();
-void getConnection().then((manager) => reconnectIfPaired(manager)).catch(noteMessageFailure);
+void getConnection().then((manager) => {
+  const enrolledAtStartup = startupManagedEnrolment;
+  startupManagedEnrolment = false;
+  return enrolledAtStartup ? false : reconnectIfPaired(manager);
+}).catch(noteMessageFailure);
 
 // A browser alarm (`reconnect-watchdog.ts`) and the network coming back both
 // mean "try now": a live worker retries at once instead of waiting out its
@@ -109,6 +140,33 @@ function wakeConnection(): void {
   void getConnection()
     .then((manager) => (manager.retryConnection() ? true : reconnectIfPaired(manager)))
     .catch(noteMessageFailure);
+}
+
+async function syncManagedPolicyChange(): Promise<void> {
+  await getConnection();
+  await managedPolicy.sync({
+    currentClientId: async () => (await getConnection()).status().clientId,
+    applySettings: async (nextSettings) => {
+      (await getConnection()).updateSettings(nextSettings);
+    },
+    rebuildForClientId: async () => {
+      const existing = connection;
+      if (existing) existing.disconnect();
+      connection = undefined;
+      const rebuilt = await getConnection();
+      return {
+        connectWithTicket: async (ticket) => {
+          await rebuilt.connect({ enrolmentTicket: ticket });
+          void syncReconnectWatchdog(rebuilt);
+        }
+      };
+    },
+    connectWithTicket: async (ticket) => {
+      const manager = await getConnection();
+      await manager.connect({ enrolmentTicket: ticket });
+      void syncReconnectWatchdog(manager);
+    }
+  });
 }
 
 chrome.runtime.onConnect.addListener((port) => {

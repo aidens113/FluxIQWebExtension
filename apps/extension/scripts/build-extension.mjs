@@ -83,6 +83,8 @@ const BUILD_CODE = [
   "scripts/release/build-identity.mjs",
   "scripts/release/icon-png.mjs"
 ];
+const MANAGED_SCHEMA_FILE = "managed_schema.json";
+const MANAGED_SCHEMA_TARGETS = new Set(["chrome", "e2e-chromium"]);
 
 async function buildTarget(target, manifestName, bundleInputs) {
   const out = path.join(distDir, target);
@@ -92,9 +94,16 @@ async function buildTarget(target, manifestName, bundleInputs) {
   const pages = [...await copyStatic("popup", out), ...await copyStatic("sidepanel", out)];
   await ensureIcons(path.join(out, "icons"));
   await copyFile(path.join(root, manifestName), path.join(out, "manifest.json"));
+  const extraInputs = [];
+  if (MANAGED_SCHEMA_TARGETS.has(target)) {
+    const managedSchemaPath = path.join(root, MANAGED_SCHEMA_FILE);
+    await copyFile(managedSchemaPath, path.join(out, MANAGED_SCHEMA_FILE));
+    extraInputs.push(managedSchemaPath);
+  }
   const inputs = await hashBuildInputs(repoRoot, [
     ...bundleInputs,
     ...pages,
+    ...extraInputs,
     path.join(root, manifestName),
     path.join(root, "package.json"),
     ...BUILD_CODE.map((file) => path.join(root, file))

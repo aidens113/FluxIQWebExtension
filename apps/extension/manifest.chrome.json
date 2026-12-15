@@ -24,6 +24,9 @@
     "webNavigation",
     "sidePanel"
   ],
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
   "host_permissions": [
     "<all_urls>"
   ],
