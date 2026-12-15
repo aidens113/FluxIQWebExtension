@@ -34,6 +34,7 @@ that file's SHA-256:
 - every file esbuild read for any bundle, taken from its metafile, including
   the Core files linked in from the sibling checkout;
 - the HTML stubs;
+- `managed_schema.json` on the Chromium targets (`chrome`, `e2e-chromium`);
 - the manifest;
 - `package.json`;
 - the build code itself.
@@ -72,7 +73,8 @@ Each browser also has rules of its own:
 - **Firefox:** a gecko id, `background.scripts`, no side panel, a popup, and
   a minimum version of 128 when a content script uses `world: "MAIN"`.
 - **Chromium:** a service worker, no `browser_specific_settings`, a side panel,
-  and a minimum Chrome version of 116.
+  a minimum Chrome version of 116, and a valid `managed_schema.json` when
+  `storage.managed_schema` is declared (no top-level `additionalProperties`).
 
 The requested permissions must also match the reviewed set in
 `scripts/release/permission-review.mjs` exactly. That file records each

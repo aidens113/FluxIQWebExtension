@@ -54,7 +54,7 @@ export const REVIEWED_PERMISSIONS = Object.freeze([
     permission: "storage",
     targets: ["chrome", "firefox"],
     installWarning: "none",
-    usedBy: "chrome.storage.local and chrome.storage.session",
+    usedBy: "chrome.storage.local, chrome.storage.session, and chrome.storage.managed",
     why: "Keeps the connection address, pairing state and panel preferences on this device."
   },
   {

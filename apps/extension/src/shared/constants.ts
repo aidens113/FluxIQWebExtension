@@ -13,7 +13,9 @@ export const STORAGE_KEYS = {
   // In `chrome.storage.session`, not `local`: forgotten when the browser closes.
   disconnectedByPerson: "fluxiq.disconnectedByPerson",
   // The project the person chose, by server address (`background/projects/choice-storage.ts`).
-  projectChoice: "fluxiq.projectChoice"
+  projectChoice: "fluxiq.projectChoice",
+  // SHA-256 hex digest of the last consumed Chrome Enterprise managed enrolment ticket (`background/managed-policy/`).
+  managedTicketDigest: "fluxiq.managedTicketDigest"
 } as const;
 
 export const RUNTIME_MESSAGES = {

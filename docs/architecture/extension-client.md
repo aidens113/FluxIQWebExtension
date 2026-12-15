@@ -399,6 +399,20 @@ while it pairs, or while FluxIQ checks its token, a message is queued.
   so the worker that starts with the browser says hello with it, and Core
   rotates it and answers `server.session_ready`, with no new approval.
   Verified live on a relaunched profile (t929).
+- **Enterprise managed policy auto-enrolment.** Chrome builds declare
+  `storage.managed_schema` (`managed_schema.json`) for `gatewayUrl`,
+  `coreApiUrl`, `enrolmentTicket`, optional `clientId`, and optional
+  `autoReconnect` (default `true`). On service-worker boot and on
+  `chrome.storage.onChanged` (`areaName === "managed"`),
+  `background/managed-policy/` defensively reads `chrome.storage.managed`,
+  validates the addresses (`ws:`/`wss:` and `http:`/`https:`) and non-empty
+  ticket, compares the ticket's SHA-256 hex digest against
+  `fluxiq.managedTicketDigest` in `chrome.storage.local` so a one-time ticket
+  is never stored in plaintext and never retried across worker restarts once
+  consumed, persists the validated settings and optional `clientId`, and enrols
+  through `GatewaySession.prepareConnect(ticket)` and connection open.
+  Environments without `chrome.storage.managed` (such as Firefox) are a clean
+  no-op.
 
 ### When the approval ends
 

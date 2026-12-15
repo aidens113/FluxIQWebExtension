@@ -81,6 +81,10 @@ export async function clearSession(): Promise<void> {
   await chrome.storage.local.remove(STORAGE_KEYS.session);
 }
 
+export async function writeClientId(clientId: string): Promise<void> {
+  await chrome.storage.local.set({ [STORAGE_KEYS.clientId]: clientId });
+}
+
 export async function readOrCreateClientId(): Promise<string> {
   const stored = await chrome.storage.local.get(STORAGE_KEYS.clientId);
   const existing = readSavedClientId(stored[STORAGE_KEYS.clientId]);
