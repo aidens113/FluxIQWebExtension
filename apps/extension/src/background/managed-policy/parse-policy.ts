@@ -32,6 +32,20 @@ export type ManagedPageWorldPolicyResult =
   | { readonly status: "unavailable"; readonly reason: string }
   | { readonly status: "ready"; readonly disablePageWorldHooks: boolean };
 
+export type ManagedStorageReadOptions = {
+  readonly timeoutMs?: number | undefined;
+  readonly onLateSettle?: (() => void) | undefined;
+};
+
+/**
+ * Maximum time startup waits for Chromium's `chrome.storage.managed.get()` to
+ * settle before proceeding as unavailable. In unmanaged Chromium profiles where
+ * `storage.managed_schema` is declared without pushed enterprise policies,
+ * Chromium's ManagedValueStoreCache can leave `get()` pending indefinitely.
+ * If the promise settles later with policy keys, `onLateSettle` triggers sync.
+ */
+export const MANAGED_STORAGE_READ_TIMEOUT_MS = 500;
+
 const GATEWAY_PROTOCOLS = ["ws:", "wss:"] as const;
 const CORE_API_PROTOCOLS = ["http:", "https:"] as const;
 
@@ -79,37 +93,75 @@ export function parseDisablePageWorldHooks(raw: unknown): boolean {
 
 /**
  * Reads only `disablePageWorldHooks` from `chrome.storage.managed` so managed
- * stealth suppression applies even when auto-enrolment fields are absent or invalid.
+ * suppression applies even when auto-enrolment fields are absent or invalid.
  */
 export async function readManagedPageWorldPolicy(
-  area: ManagedStorageArea | undefined = browserManagedStorage()
+  area: ManagedStorageArea | undefined = browserManagedStorage(),
+  options?: ManagedStorageReadOptions
 ): Promise<ManagedPageWorldPolicyResult> {
-  if (!area?.get) return { status: "unavailable", reason: "managed_storage_unavailable" };
-  let raw: unknown;
-  try {
-    raw = await area.get(["disablePageWorldHooks"]);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return { status: "unavailable", reason: reason || "managed_storage_error" };
-  }
-  return { status: "ready", disablePageWorldHooks: parseDisablePageWorldHooks(raw) };
+  const fetched = await readManagedStorageKeys(area, ["disablePageWorldHooks"], options);
+  if (!fetched.ok) return { status: "unavailable", reason: fetched.reason };
+  return { status: "ready", disablePageWorldHooks: parseDisablePageWorldHooks(fetched.raw) };
 }
 
-/** Reads managed policy defensively, turning absent, throwing, or malformed managed storage into a non-fatal status. */
+/** Reads managed policy defensively, turning absent, throwing, unresponsive, or malformed managed storage into a non-fatal status. */
 export async function readManagedPolicy(
-  area: ManagedStorageArea | undefined = browserManagedStorage()
+  area: ManagedStorageArea | undefined = browserManagedStorage(),
+  options?: ManagedStorageReadOptions
 ): Promise<ManagedPolicyReadResult> {
-  if (!area?.get) return { status: "unavailable", reason: "managed_storage_unavailable" };
-  let raw: unknown;
-  try {
-    raw = await area.get([...MANAGED_POLICY_KEYS]);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return { status: "unavailable", reason: reason || "managed_storage_error" };
-  }
-  const policy = parseManagedPolicy(raw);
+  const fetched = await readManagedStorageKeys(area, [...MANAGED_POLICY_KEYS], options);
+  if (!fetched.ok) return { status: "unavailable", reason: fetched.reason };
+  const policy = parseManagedPolicy(fetched.raw);
   if (!policy) return { status: "empty_or_invalid" };
   return { status: "ready", policy };
+}
+
+async function readManagedStorageKeys(
+  area: ManagedStorageArea | undefined,
+  keys: readonly string[],
+  options?: ManagedStorageReadOptions
+): Promise<{ readonly ok: true; readonly raw: unknown } | { readonly ok: false; readonly reason: string }> {
+  if (!area?.get) return { ok: false, reason: "managed_storage_unavailable" };
+  let pending: Promise<Record<string, unknown>>;
+  try {
+    pending = Promise.resolve(area.get([...keys]));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { ok: false, reason: reason || "managed_storage_error" };
+  }
+
+  const timeoutMs = options?.timeoutMs ?? MANAGED_STORAGE_READ_TIMEOUT_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+
+  const outcome = await new Promise<{ readonly ok: true; readonly raw: unknown } | { readonly ok: false; readonly reason: string }>((resolve) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      resolve({ ok: false, reason: "managed_storage_unresponsive" });
+    }, timeoutMs);
+
+    pending.then(
+      (raw) => {
+        if (timer !== undefined) clearTimeout(timer);
+        if (!timedOut) {
+          resolve({ ok: true, raw });
+          return;
+        }
+        if (raw && typeof raw === "object" && Object.keys(raw).length > 0) {
+          options?.onLateSettle?.();
+        }
+      },
+      (error) => {
+        if (timer !== undefined) clearTimeout(timer);
+        if (!timedOut) {
+          const reason = error instanceof Error ? error.message : String(error);
+          resolve({ ok: false, reason: reason || "managed_storage_error" });
+        }
+      }
+    );
+  });
+
+  return outcome;
 }
 
 function nonEmptyString(value: unknown): string | undefined {

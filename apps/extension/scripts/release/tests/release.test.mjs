@@ -173,14 +173,12 @@ test("verification checks Chrome managed_schema presence and top-level schema ru
   assert.ok(invalidResult.errors.some((error) => /additionalProperties/.test(error)));
 });
 
-test("Chrome manifest enables native externally_connectable and omits static MAIN-world page-world injection", async () => {
+test("Chrome manifests omit static MAIN-world page-world injection and declare disablePageWorldHooks schema", async () => {
   const chromeManifest = JSON.parse(await readFile(path.join(extensionRoot, "manifest.chrome.json"), "utf8"));
-  assert.deepEqual(chromeManifest.externally_connectable, { matches: ["https://*/*", "http://*/*"] });
   assert.equal(chromeManifest.content_scripts.some((entry) => entry.world === "MAIN"), false);
   assert.deepEqual(chromeManifest.content_scripts.map((entry) => entry.js), [["content/index.js"]]);
 
   const e2eManifest = JSON.parse(await readFile(path.join(extensionRoot, "manifest.e2e.json"), "utf8"));
-  assert.deepEqual(e2eManifest.externally_connectable, { matches: ["http://127.0.0.1/*", "http://localhost/*"] });
   assert.equal(e2eManifest.content_scripts.some((entry) => entry.world === "MAIN"), false);
 
   const schema = JSON.parse(await readFile(path.join(extensionRoot, "managed_schema.json"), "utf8"));

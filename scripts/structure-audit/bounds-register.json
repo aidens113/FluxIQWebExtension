@@ -148,6 +148,12 @@
         "reason": "a pending forget older than Core's own 60 day credential expiry is dropped because there is nothing to tell"
       }
     },
+    "apps/extension/src/background/managed-policy/parse-policy.ts": {
+      "MANAGED_STORAGE_READ_TIMEOUT_MS": {
+        "class": "timing",
+        "reason": "how long startup waits for Chromium chrome.storage.managed.get() to settle (500 ms) so unmanaged profiles where Chromium leaves managed storage pending do not deadlock extension boot; late settlements still trigger a follow-up sync via onLateSettle and chrome.storage.onChanged"
+      }
+    },
     "apps/extension/src/background/page-pace/pace-settings.ts": {
       "cooledSpacingCapMs": {
         "class": "timing",

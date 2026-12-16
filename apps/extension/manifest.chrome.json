@@ -30,12 +30,6 @@
   "host_permissions": [
     "<all_urls>"
   ],
-  "externally_connectable": {
-    "matches": [
-      "https://*/*",
-      "http://*/*"
-    ]
-  },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],

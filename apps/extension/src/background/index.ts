@@ -22,7 +22,7 @@ import { readBuildIdentity, handleReportProblem, localProblemLogStore, ProblemLo
 import { browserReconnectAlarms, RECONNECT_ALARM_NAME, ReconnectWatchdog } from "./reconnect-watchdog";
 import { handleAutomationRelay, type AutomationRelayDeps } from "./automation-relay";
 import { isDedicatedRuntimeMessage } from "./dedicated-runtime-message";
-import { attachManagedPolicyChangeListener, ManagedPolicyBootstrap } from "./managed-policy/index";
+import { attachManagedPolicyChangeListener, ManagedPolicyBootstrap, readManagedPageWorldPolicy, readManagedPolicy } from "./managed-policy/index";
 
 let connection: FluxIQConnection | undefined;
 // One connection is built at a time. Without this, two events that wake the
@@ -43,13 +43,22 @@ const autoConnect = new AutoConnect(async () => {
 const problemLog = new ProblemLog(localProblemLogStore(), () => [connection?.coreApiCredentials().token, connection?.status().pairingReferenceCode]);
 const problemNoticer = new ProblemNoticer((input) => problemLog.note(input));
 const reconnectWatchdog = new ReconnectWatchdog(browserReconnectAlarms());
+const triggerManagedPolicySync = (): void => {
+  void syncManagedPolicyChange().catch(noteMessageFailure);
+};
 const managedPolicy = new ManagedPolicyBootstrap({
+  readManaged: () => readManagedPolicy(undefined, { onLateSettle: triggerManagedPolicySync }),
   readSettings,
   writeSettings,
   writeClientId,
   noteAutoConnect: () => autoConnect.noteConnectedByPerson()
 });
-const pageWorldScripts = new PageWorldScriptRegistry();
+const pageWorldScripts = new PageWorldScriptRegistry({
+  readDisablePageWorldHooks: async () => {
+    const reading = await readManagedPageWorldPolicy(undefined, { onLateSettle: triggerManagedPolicySync });
+    return reading.status === "ready" && reading.disablePageWorldHooks === true;
+  }
+});
 const startupPageWorldSync = pageWorldScripts.sync().catch(noteMessageFailure);
 let startupManagedEnrolment = false;
 onSavedStateRepaired((message) => void problemLog.note({ source: "saved-state", message }));

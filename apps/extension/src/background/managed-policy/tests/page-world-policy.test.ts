@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDisablePageWorldHooks, parseManagedPolicy, readManagedPageWorldPolicy } from "../index";
+import { parseDisablePageWorldHooks, parseManagedPolicy, readManagedPageWorldPolicy, readManagedPolicy } from "../index";
 
 test("parseDisablePageWorldHooks parses independently of enrolment fields and defaults to false", () => {
   assert.equal(parseDisablePageWorldHooks(undefined), false);
@@ -69,4 +69,45 @@ test("readManagedPageWorldPolicy reads chrome.storage.managed defensively", asyn
     if (previous) Object.defineProperty(globalThis, "chrome", previous);
     else Reflect.deleteProperty(globalThis, "chrome");
   }
+});
+
+test("unresponsive chrome.storage.managed.get does not deadlock startup and invokes onLateSettle if policy arrives later", async () => {
+  let resolvePageWorld!: (value: Record<string, unknown>) => void;
+  const hangingPageWorldArea = {
+    get: () => new Promise<Record<string, unknown>>((resolve) => {
+      resolvePageWorld = resolve;
+    })
+  };
+  let lateCount = 0;
+  const pageWorldResult = await readManagedPageWorldPolicy(hangingPageWorldArea, {
+    timeoutMs: 20,
+    onLateSettle: () => {
+      lateCount += 1;
+    }
+  });
+  assert.deepEqual(pageWorldResult, { status: "unavailable", reason: "managed_storage_unresponsive" });
+  assert.equal(lateCount, 0);
+
+  resolvePageWorld({ disablePageWorldHooks: true });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(lateCount, 1);
+
+  let resolveEnrol!: (value: Record<string, unknown>) => void;
+  const hangingEnrolArea = {
+    get: () => new Promise<Record<string, unknown>>((resolve) => {
+      resolveEnrol = resolve;
+    })
+  };
+  const enrolResult = await readManagedPolicy(hangingEnrolArea, {
+    timeoutMs: 20,
+    onLateSettle: () => {
+      lateCount += 1;
+    }
+  });
+  assert.deepEqual(enrolResult, { status: "unavailable", reason: "managed_storage_unresponsive" });
+
+  // Empty late settlement should not trigger an extra sync.
+  resolveEnrol({});
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(lateCount, 1);
 });

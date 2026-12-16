@@ -9,6 +9,7 @@ export {
 } from "./bootstrap";
 export {
   MANAGED_POLICY_KEYS,
+  MANAGED_STORAGE_READ_TIMEOUT_MS,
   browserManagedStorage,
   parseDisablePageWorldHooks,
   parseManagedPolicy,
@@ -17,7 +18,8 @@ export {
   type ManagedPageWorldPolicyResult,
   type ManagedPolicy,
   type ManagedPolicyReadResult,
-  type ManagedStorageArea
+  type ManagedStorageArea,
+  type ManagedStorageReadOptions
 } from "./parse-policy";
 export {
   chromeManagedDigestStorage,
