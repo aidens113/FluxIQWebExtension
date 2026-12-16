@@ -399,20 +399,29 @@ while it pairs, or while FluxIQ checks its token, a message is queued.
   so the worker that starts with the browser says hello with it, and Core
   rotates it and answers `server.session_ready`, with no new approval.
   Verified live on a relaunched profile (t929).
-- **Enterprise managed policy auto-enrolment.** Chrome builds declare
+- **Enterprise managed policy auto-enrolment and stealth page-world control.** Chrome builds declare
   `storage.managed_schema` (`managed_schema.json`) for `gatewayUrl`,
-  `coreApiUrl`, `enrolmentTicket`, optional `clientId`, and optional
-  `autoReconnect` (default `true`). On service-worker boot and on
-  `chrome.storage.onChanged` (`areaName === "managed"`),
-  `background/managed-policy/` defensively reads `chrome.storage.managed`,
-  validates the addresses (`ws:`/`wss:` and `http:`/`https:`) and non-empty
-  ticket, compares the ticket's SHA-256 hex digest against
-  `fluxiq.managedTicketDigest` in `chrome.storage.local` so a one-time ticket
-  is never stored in plaintext and never retried across worker restarts once
-  consumed, persists the validated settings and optional `clientId`, and enrols
-  through `GatewaySession.prepareConnect(ticket)` and connection open.
-  Environments without `chrome.storage.managed` (such as Firefox) are a clean
-  no-op.
+  `coreApiUrl`, `enrolmentTicket`, optional `clientId`, optional
+  `autoReconnect` (default `true`), and optional `disablePageWorldHooks`
+  (default `false`). On service-worker boot and on `chrome.storage.onChanged`
+  (`areaName === "managed"`), `background/managed-policy/` defensively reads
+  `chrome.storage.managed`, validates the addresses (`ws:`/`wss:` and
+  `http:`/`https:`) and non-empty ticket, compares the ticket's SHA-256 hex
+  digest against `fluxiq.managedTicketDigest` in `chrome.storage.local` so a
+  one-time ticket is never stored in plaintext and never retried across worker
+  restarts once consumed, persists the validated settings and optional
+  `clientId`, and enrols through `GatewaySession.prepareConnect(ticket)` and
+  connection open. Chromium builds omit static `world: "MAIN"` injection from
+  `manifest.chrome.json` / `manifest.e2e.json` and instead synchronize
+  `page-world/index.js` dynamically via `chrome.scripting.registerContentScripts`
+  (`background/tab-gate/main-world-scripts.ts`), skipping registration (and
+  unregistering any active registration) whenever `disablePageWorldHooks` is
+  `true` so page prototypes (`SendBeacon`, `fetch`, `addEventListener`, native
+  dialogs) remain untouched in hardened/anti-bot environments. `manifest.chrome.json`
+  also declares `externally_connectable` (`https://*/*`, `http://*/*`) so
+  Chromium exposes native `window.chrome.runtime` on ordinary pages.
+  Environments without `chrome.storage.managed` (such as Firefox) keep static
+  page-world injection and are a clean no-op for managed policy.
 
 ### When the approval ends
 

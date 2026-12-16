@@ -5,7 +5,7 @@ import type { ConnectRequest, ExtensionStatus, RecordingEventPayload } from "../
 import { joinsPendingConnect } from "./connect/pending";
 import { FluxIQConnection } from "./connection";
 import { describeTab } from "./tabs";
-import { currentOwnPageAddresses, isOwnPage, isOwnPageTab, tabReads } from "./tab-gate";
+import { currentOwnPageAddresses, isOwnPage, isOwnPageTab, PageWorldScriptRegistry, tabReads } from "./tab-gate";
 import { OWN_PAGE_ADDRESSES_MESSAGE } from "../shared/own-pages";
 import { clearSession, discardPersistentQueue, forgetDeliveryStorage, onSavedStateRepaired, readOrCreateClientId, readSession, readSettings, writeClientId, writeSession, writeSettings } from "./storage";
 import { acceptActionEvidencePort } from "./action-evidence";
@@ -49,6 +49,8 @@ const managedPolicy = new ManagedPolicyBootstrap({
   writeClientId,
   noteAutoConnect: () => autoConnect.noteConnectedByPerson()
 });
+const pageWorldScripts = new PageWorldScriptRegistry();
+const startupPageWorldSync = pageWorldScripts.sync().catch(noteMessageFailure);
 let startupManagedEnrolment = false;
 onSavedStateRepaired((message) => void problemLog.note({ source: "saved-state", message }));
 // The offline queue older builds kept in local storage, page data and all, is
@@ -66,7 +68,7 @@ function getConnection(): Promise<FluxIQConnection> {
 
 async function buildConnection(): Promise<FluxIQConnection> {
   startupManagedEnrolment = false;
-  const preparedManaged = await managedPolicy.prepareStartup();
+  const [, preparedManaged] = await Promise.all([startupPageWorldSync, managedPolicy.prepareStartup()]);
   const settings = await readSettings();
   const clientId = await readOrCreateClientId();
   const storedSession = await readSession();
@@ -106,6 +108,7 @@ async function buildConnection(): Promise<FluxIQConnection> {
 // Writes no saved state: the start-up below creates the client id, and
 // settings read with defaults (`extension-installed.ts` says why).
 chrome.runtime.onInstalled.addListener(() => {
+  void pageWorldScripts.sync().catch(noteMessageFailure);
   void handleExtensionInstalled({ enableSidePanel: enableSidePanelFirst }).catch(noteMessageFailure);
 });
 
@@ -113,6 +116,7 @@ chrome.runtime.onStartup.addListener(() => {
   // The reconnect itself is the worker's start-up below: a browser start always
   // starts the worker, and so do an extension reload and a stopped worker woken
   // by any event, none of which `onStartup` sees.
+  void pageWorldScripts.sync().catch(noteMessageFailure);
   void enableSidePanelFirst();
 });
 
@@ -143,6 +147,7 @@ function wakeConnection(): void {
 }
 
 async function syncManagedPolicyChange(): Promise<void> {
+  await pageWorldScripts.sync();
   await getConnection();
   await managedPolicy.sync({
     currentClientId: async () => (await getConnection()).status().clientId,

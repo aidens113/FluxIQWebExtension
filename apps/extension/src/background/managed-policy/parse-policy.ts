@@ -6,7 +6,8 @@ export const MANAGED_POLICY_KEYS = [
   "coreApiUrl",
   "enrolmentTicket",
   "clientId",
-  "autoReconnect"
+  "autoReconnect",
+  "disablePageWorldHooks"
 ] as const;
 
 export type ManagedPolicy = {
@@ -15,6 +16,7 @@ export type ManagedPolicy = {
   readonly enrolmentTicket: string;
   readonly clientId?: string | undefined;
   readonly autoReconnect: boolean;
+  readonly disablePageWorldHooks: boolean;
 };
 
 export type ManagedStorageArea = {
@@ -25,6 +27,10 @@ export type ManagedPolicyReadResult =
   | { readonly status: "unavailable"; readonly reason: string }
   | { readonly status: "empty_or_invalid" }
   | { readonly status: "ready"; readonly policy: ManagedPolicy };
+
+export type ManagedPageWorldPolicyResult =
+  | { readonly status: "unavailable"; readonly reason: string }
+  | { readonly status: "ready"; readonly disablePageWorldHooks: boolean };
 
 const GATEWAY_PROTOCOLS = ["ws:", "wss:"] as const;
 const CORE_API_PROTOCOLS = ["http:", "https:"] as const;
@@ -48,15 +54,45 @@ export function parseManagedPolicy(raw: unknown): ManagedPolicy | undefined {
   if (!gatewayUrl || !coreApiUrl || !enrolmentTicket) return undefined;
   if (record.clientId !== undefined && typeof record.clientId !== "string") return undefined;
   if (record.autoReconnect !== undefined && typeof record.autoReconnect !== "boolean") return undefined;
+  if (record.disablePageWorldHooks !== undefined && typeof record.disablePageWorldHooks !== "boolean") return undefined;
   const clientId = typeof record.clientId === "string" ? nonEmptyString(record.clientId) : undefined;
   const autoReconnect = record.autoReconnect ?? true;
+  const disablePageWorldHooks = record.disablePageWorldHooks ?? false;
   return {
     gatewayUrl,
     coreApiUrl,
     enrolmentTicket,
     autoReconnect,
+    disablePageWorldHooks,
     ...(clientId !== undefined ? { clientId } : {})
   };
+}
+
+/**
+ * Parses `disablePageWorldHooks` from a raw managed-policy object without
+ * requiring auto-enrolment fields (`gatewayUrl`, `coreApiUrl`, `enrolmentTicket`).
+ */
+export function parseDisablePageWorldHooks(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  return (raw as Record<string, unknown>).disablePageWorldHooks === true;
+}
+
+/**
+ * Reads only `disablePageWorldHooks` from `chrome.storage.managed` so managed
+ * stealth suppression applies even when auto-enrolment fields are absent or invalid.
+ */
+export async function readManagedPageWorldPolicy(
+  area: ManagedStorageArea | undefined = browserManagedStorage()
+): Promise<ManagedPageWorldPolicyResult> {
+  if (!area?.get) return { status: "unavailable", reason: "managed_storage_unavailable" };
+  let raw: unknown;
+  try {
+    raw = await area.get(["disablePageWorldHooks"]);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { status: "unavailable", reason: reason || "managed_storage_error" };
+  }
+  return { status: "ready", disablePageWorldHooks: parseDisablePageWorldHooks(raw) };
 }
 
 /** Reads managed policy defensively, turning absent, throwing, or malformed managed storage into a non-fatal status. */

@@ -10,8 +10,11 @@ export {
 export {
   MANAGED_POLICY_KEYS,
   browserManagedStorage,
+  parseDisablePageWorldHooks,
   parseManagedPolicy,
+  readManagedPageWorldPolicy,
   readManagedPolicy,
+  type ManagedPageWorldPolicyResult,
   type ManagedPolicy,
   type ManagedPolicyReadResult,
   type ManagedStorageArea

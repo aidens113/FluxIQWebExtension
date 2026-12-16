@@ -15,6 +15,16 @@ export { ownPageRefusalFor, refuseOwnPageTab } from "./guard";
 export { sendTabMessage } from "./page-message";
 export { revokeTabContent } from "./revoke";
 export { executeInTab } from "./page-script";
+export {
+  hasStaticPageWorldScript,
+  PAGE_WORLD_SCRIPT_ID,
+  pageWorldMatchesForManifest,
+  PageWorldScriptRegistry,
+  type PageWorldManifestLike,
+  type PageWorldScriptingApi,
+  type PageWorldScriptRegistryDeps,
+  type PageWorldSyncResult
+} from "./main-world-scripts";
 export { captureWindow } from "./window-capture";
 export { activateTab, closeTab, goBackInTab, navigateTab, openTab, openTabForPerson, reloadTab } from "./tab-acts";
 export { tabReads } from "./tab-reads";
