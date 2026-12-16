@@ -356,7 +356,8 @@ test("graceful no-op when chrome.storage.managed is absent, empty, throws, or ha
       { gatewayUrl: "ws:///client", coreApiUrl: "http://127.0.0.1:3000", enrolmentTicket: "t" },
       { gatewayUrl: "ws://127.0.0.1:4777/client", coreApiUrl: "http://127.0.0.1:3000", enrolmentTicket: "   " },
       { gatewayUrl: "ws://127.0.0.1:4777/client", coreApiUrl: "http://127.0.0.1:3000", enrolmentTicket: "t", autoReconnect: "yes" },
-      { gatewayUrl: "ws://127.0.0.1:4777/client", coreApiUrl: "http://127.0.0.1:3000", enrolmentTicket: "t", clientId: 42 }
+      { gatewayUrl: "ws://127.0.0.1:4777/client", coreApiUrl: "http://127.0.0.1:3000", enrolmentTicket: "t", clientId: 42 },
+      { gatewayUrl: "ws://127.0.0.1:4777/client", coreApiUrl: "http://127.0.0.1:3000", enrolmentTicket: "t", disablePageWorldHooks: "yes" }
     ];
     for (const bad of invalidCases) {
       assert.equal(parseManagedPolicy(bad), undefined);

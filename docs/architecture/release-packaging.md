@@ -16,10 +16,13 @@ of 2026-09-29 (t183). The user-facing side is in [docs/user](../user/README.md).
 | `e2e-chromium` | `manifest.e2e.json` | Test build limited to loopback hosts, loaded by the Playwright suite | Never |
 
 Each minimum version is set by an API the extension uses. Chrome 116 is needed
-for `sidePanel.setPanelBehavior`. Firefox 128 is the first version that honours
-`world: "MAIN"` on a manifest content script; the page-world dialog override
-depends on it. On an older Firefox, that key would be ignored, and the
-override would run in the wrong world without any error.
+for `sidePanel.setPanelBehavior` (Chromium builds register `page-world/index.js`
+dynamically via `chrome.scripting.registerContentScripts`, with
+`matchOriginAsFallback` enabled on Chrome 119+ and omitted on earlier versions).
+Firefox 128 is the first version that honours `world: "MAIN"` on a manifest
+content script; the page-world dialog override depends on it. On an older
+Firefox, that key would be ignored, and the override would run in the wrong
+world without any error.
 
 Icons are rendered at each declared size by
 `scripts/release/icon-png.mjs`. This replaced a single 128 px placeholder that

@@ -19,7 +19,7 @@ export const REVIEWED_PERMISSIONS = Object.freeze([
     permission: "<all_urls>",
     targets: ["chrome", "firefox"],
     installWarning: "Read and change all your data on all websites",
-    usedBy: "host_permissions; both content_scripts entries; chrome.tabs.captureVisibleTab (background/connection/state-assets.ts)",
+    usedBy: "host_permissions; content_scripts; dynamic page-world/index.js registration (background/tab-gate/main-world-scripts.ts); chrome.tabs.captureVisibleTab (background/connection/state-assets.ts)",
     why: "FluxIQ records and runs automations on whatever site the user chooses, so the recorder must already be in every frame at document_start when a recording or run begins. A fixed host list cannot be known in advance, and optional host permissions would miss the page load that the recording has to observe. Nothing is sent anywhere except the FluxIQ runtime the user connects to."
   },
   {
@@ -47,7 +47,7 @@ export const REVIEWED_PERMISSIONS = Object.freeze([
     permission: "scripting",
     targets: ["chrome", "firefox"],
     installWarning: "none beyond host access",
-    usedBy: "background/tabs.ts (reinject content/index.js into a frame); runtime/click-landing.ts (read the served HTTP status after a click)",
+    usedBy: "background/tabs.ts (reinject content/index.js into a frame); background/tab-gate/main-world-scripts.ts (register/unregister page-world/index.js in Chrome); runtime/click-landing.ts (read the served HTTP status after a click)",
     why: "Tabs that were open before the extension was installed or updated have no content script; reinjection is what lets the first run work without reloading them."
   },
   {

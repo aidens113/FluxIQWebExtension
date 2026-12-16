@@ -25,6 +25,11 @@
       "type": "boolean",
       "title": "Auto-reconnect",
       "description": "Whether the extension automatically reconnects after disconnection (default true)."
+    },
+    "disablePageWorldHooks": {
+      "type": "boolean",
+      "title": "Disable page-world hooks",
+      "description": "When true, skips registering the MAIN-world page-world hooks (page-world/index.js) so page prototypes remain untouched (default false)."
     }
   }
 }
