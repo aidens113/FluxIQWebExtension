@@ -1,1 +1,1 @@
-export { isModalDialog, isOpenDialogElement, scanDocumentLayers, type LayerScanResult } from "./scan";
+export { isModalDialog, isOffscreenOrClipped, isOpenDialogElement, scanDocumentLayers, type LayerScanResult } from "./scan";

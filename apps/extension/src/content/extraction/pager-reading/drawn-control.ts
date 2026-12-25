@@ -26,10 +26,27 @@ const SEMANTIC_CONTROL = 'a,button,input,select,textarea,[role="button"],[role="
 /** How many child elements a drawn control holds at most: its words, an arrow or an icon. */
 const MAX_CHILDREN = 2;
 
+const SKIP_DRAWN_TAGS = new Set(["script", "style", "noscript", "template"]);
+
 /** The page-drawn controls under `level` that `says` accepts, in document order; see the header. */
 export function pageDrawnControls(level: Element, says: (element: Element) => boolean): Element[] {
-  return Array.from(level.querySelectorAll("*")).filter((element) =>
-    element.children.length <= MAX_CHILDREN && !matchesSemantic(element) && says(element) && pageMadePressable(element));
+  const out: Element[] = [];
+  const stack: Element[] = [];
+  for (let i = level.children.length - 1; i >= 0; i -= 1) {
+    stack.push(level.children[i]!);
+  }
+  while (stack.length > 0) {
+    const element = stack.pop()!;
+    const tag = element.tagName.toLowerCase();
+    if (SKIP_DRAWN_TAGS.has(tag)) continue;
+    if (element.children.length <= MAX_CHILDREN && !matchesSemantic(element) && says(element) && pageMadePressable(element)) {
+      out.push(element);
+    }
+    for (let i = element.children.length - 1; i >= 0; i -= 1) {
+      stack.push(element.children[i]!);
+    }
+  }
+  return out;
 }
 
 function matchesSemantic(element: Element): boolean {

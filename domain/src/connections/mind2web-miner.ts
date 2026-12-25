@@ -69,7 +69,7 @@ export const MIND2WEB_PHRASE_CONCEPT_MAP: readonly PhraseConceptMapping[] = [
   { pattern: /\b(sign up|register|create account|apply now)\b/u, concept: "signup_link", polarity: "positive" },
   { pattern: /\b(reject all|decline all|necessary only|essential only)\b/u, concept: "cookie_reject", polarity: "negative" },
   { pattern: /\b(accept all|accept cookies|allow all)\b/u, concept: "cookie_accept", polarity: "positive" },
-  { pattern: /\b(close|dismiss|no thanks|not now|maybe later|skip)\b/u, concept: "dismiss_overlay", polarity: "neutral" },
+  { pattern: /\b(close|dismiss|no thanks|not now|maybe later|skip for now)\b/u, concept: "dismiss_overlay", polarity: "neutral" },
   { pattern: /\b(loading|please wait|fetching)\b/u, concept: "loading_indicator", polarity: "neutral" },
   { pattern: /\b(view details|see details|learn more|read more|view deal|view all)\b/u, concept: "view_details", polarity: "neutral" },
   { pattern: /\b(export|download csv|download report|download)\b/u, concept: "export_data", polarity: "neutral" },
@@ -484,10 +484,10 @@ export type CoreInduceRelationalRuleFn = (input: {
 function makeObsSample(sampleId: string, contextKey: string, action: string, kind: string, outcome: "matched" | "unexpected", concept?: { readonly name: string; readonly polarity: Polarity }): IlpSample {
   const targetNodeId = `n_${slugifyId(sampleId)}`;
   const beforeObservations: SymbolicObservation[] = [
-    { id: `obs_${sampleId}_kind`, predicate: "node_attr", args: [{ kind: "nodeId", nodeId: targetNodeId }, { kind: "literal", value: "kind" }, { kind: "literal", value: kind }], truth: "true", source: "observed" }
+    { id: `obs_${sampleId}_kind`, predicate: "node_attr", args: [{ kind: "nodeId", nodeId: targetNodeId }, { kind: "literal", value: "kind" }, { kind: "literal", value: kind }], truth: "true", evidenceGrade: "observed_fact", stepIndex: 0, observedAtMs: 0, source: "observed" }
   ];
   if (concept !== undefined) {
-    beforeObservations.push({ id: `obs_${sampleId}_concept`, predicate: "phrase_concept", args: [{ kind: "nodeId", nodeId: targetNodeId }, { kind: "literal", value: concept.name }, { kind: "literal", value: concept.polarity }], truth: "true", source: "observed" });
+    beforeObservations.push({ id: `obs_${sampleId}_concept`, predicate: "phrase_concept", args: [{ kind: "nodeId", nodeId: targetNodeId }, { kind: "literal", value: concept.name }, { kind: "literal", value: concept.polarity }], truth: "true", evidenceGrade: "observed_fact", stepIndex: 0, observedAtMs: 0, source: "observed" });
   }
   return {
     sampleId, contextKey, beforeObservations, action, targetNodeId, afterObservations: [],

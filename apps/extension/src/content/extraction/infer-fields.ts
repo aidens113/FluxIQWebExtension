@@ -151,6 +151,7 @@ import { recordControlType } from "./record-control";
 import { statedAttributes } from "./stated-name";
 import { separateKinds } from "./template-kind";
 import { hasCurrencyPriceValues, valueShape } from "./value-shape";
+import { buildTableGrid, type TableGrid } from "./table-grid";
 import { collectCompanionFieldSources } from "./table-stride";
 import { hasPairedValue, statedMoreTightly } from "./value-statement";
 import { definitionAssociations, definitionFieldSources } from "./definition-field";
@@ -252,7 +253,8 @@ function inferFieldsInPass(item: Element, run: readonly Element[], companionOffs
       }
     })
   ];
-  const measured = sources.map((source, position) => ({ source, position, coverage: coverageOf(source, run) }));
+  const tableGrids = new WeakMap<Element, TableGrid>();
+  const measured = sources.map((source, position) => ({ source, position, coverage: coverageOf(source, run, tableGrids) }));
   const kept = keptSources(measured);
   const taken = new Set<string>();
   return kept.map(({ source, coverage }) => {
@@ -396,20 +398,18 @@ function ownLinkSources(item: Element): FieldSource[] {
 function columnSources(item: Element): FieldSource[] {
   if (item.tagName !== "TR") return [];
   const table = item.closest("table");
-  const headerRow = table?.tHead?.rows[0]
-    ?? Array.from(table?.rows ?? []).find((row) => Array.from(row.cells).some((cell) => cell.tagName === "TH"));
-  if (!headerRow) return [];
-  return Array.from(headerRow.cells).flatMap((cell, columnIndex) => {
-    const header = collapsed(textOutsideSensitiveControls(cell));
-    if (!header) return [];
-    const bodyCell = (item as HTMLTableRowElement).cells[columnIndex];
-    return [{
+  if (!table) return [];
+  const grid = buildTableGrid(table);
+  if (grid.columns.length === 0 || grid.headerRows.has(item)) return [];
+  return grid.columns.map(({ colIndex, header, headerCell }) => {
+    const bodyCell = grid.cellAt(item, colIndex);
+    return {
       kind: "column" as const,
       label: header,
       header,
-      columnIndex,
-      sensitive: isWithinSensitiveControl(cell) || (bodyCell !== undefined && isWithinSensitiveControl(bodyCell))
-    }];
+      columnIndex: colIndex,
+      sensitive: isWithinSensitiveControl(headerCell) || (bodyCell !== undefined && isWithinSensitiveControl(bodyCell))
+    };
   });
 }
 
@@ -560,9 +560,9 @@ function drawsShadowText(item: Element, element: Element, selector: string, labe
 }
 
 /** The share of the run's items the field resolves in, from 0 to 1. */
-function coverageOf(source: FieldSource, run: readonly Element[]): number {
+function coverageOf(source: FieldSource, run: readonly Element[], tableGrids: WeakMap<Element, TableGrid>): number {
   if (run.length === 0) return 0;
-  const found = run.filter((item) => resolvesIn(source, item)).length;
+  const found = run.filter((item) => resolvesIn(source, item, tableGrids)).length;
   return Math.round((found / run.length) * 100) / 100;
 }
 
@@ -571,21 +571,24 @@ function coverageOf(source: FieldSource, run: readonly Element[]): number {
  * value is read, and a `text` field resolves wherever its element is, because
  * an element with no words still gives the record an empty string.
  */
-function resolvesIn(source: FieldSource, item: Element): boolean {
+function resolvesIn(source: FieldSource, item: Element, tableGrids: WeakMap<Element, TableGrid>): boolean {
   if (source.kind === "text" && source.definition !== undefined) {
     return definitionAssociations(item, source.selector).some((pair) => pair.term === source.definition!.term);
   }
   if (source.kind === "column") {
-    const cells = (item as HTMLTableRowElement).cells;
-    return source.columnIndex !== undefined && cells !== undefined && cells[source.columnIndex] !== undefined;
+    if (source.columnIndex === undefined) return false;
+    const table = item.closest("table");
+    if (!table) return false;
+    let grid = tableGrids.get(table);
+    if (!grid) {
+      grid = buildTableGrid(table);
+      tableGrids.set(table, grid);
+    }
+    return grid.cellAt(item, source.columnIndex) !== undefined;
   }
   const element = fieldElement(item, source.selector);
   if (!element) return false;
   if (source.kind === "attribute") return source.attribute !== undefined && element.hasAttribute(source.attribute);
   if (source.kind === "link") return element.getAttribute("href") !== null;
   return true;
-}
-
-function collapsed(text: string): string {
-  return text.replace(/\s+/gu, " ").trim();
 }

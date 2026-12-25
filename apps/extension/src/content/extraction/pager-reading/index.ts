@@ -5,3 +5,16 @@ export { currentPageNumber, followingPageControl, isDisabled, readPager } from "
 export type { PagerReading } from "./pager-reading";
 export { leadsToThisPage, linkAddress, sameDocument } from "./page-address";
 export { pageDrawnControls } from "./drawn-control";
+export {
+  FORWARD_LABEL,
+  PAGER_NEXT_LABEL,
+  STEP_BACK_LABEL,
+  controlLabelSource,
+  hasFastDrawnPagerLabel,
+  isBarePageForward,
+  isMarkedCurrentControl,
+  isMorePageLink,
+  isPageNumberArrow,
+  paginationKindForLabel,
+  type PaginationControlKind
+} from "./label";

@@ -9,9 +9,16 @@ export type CarrierMap = {
   readonly carrier: Map<Element, Element>;
   /** Carrier Element -> text resolved from associated label or single child. */
   readonly text: Map<Element, string>;
+  /** Trimmed element `id` values present in `elements` for O(1) lookup. */
+  readonly listedIds: ReadonlySet<string>;
 };
 
 const FORM_FIELD_TAGS = new Set(["input", "select", "textarea"]);
+const PRESERVED_SEMANTIC_ROLES = new Set([
+  "status", "alert", "progressbar", "combobox", "listbox", "tablist",
+  "navigation", "main", "table", "row", "columnheader", "rowheader",
+  "region", "dialog", "alertdialog"
+]);
 
 /** Computes word carriers so label-for, select options, and single-child controls do not repeat text. */
 export function computeWordCarriers(
@@ -22,9 +29,13 @@ export function computeWordCarriers(
   const carrier = new Map<Element, Element>();
   const text = new Map<Element, string>();
   const byId = new Map<string, Element>();
+  const listedIds = new Set<string>();
   for (const el of elements) {
     const id = el.getAttribute("id")?.trim();
-    if (id && !byId.has(id)) byId.set(id, el);
+    if (id) {
+      listedIds.add(id);
+      if (!byId.has(id)) byId.set(id, el);
+    }
   }
 
   for (const el of elements) {
@@ -42,7 +53,7 @@ export function computeWordCarriers(
     carryOnlyWords(el, childrenOf, carrier, text);
   }
 
-  return { carrier, text };
+  return { carrier, text, listedIds };
 }
 
 /** Builds shown text, authored labels, kind, column, group, and state attributes for `element`. */
@@ -77,6 +88,7 @@ export function shownAttributesFor(
   const words = rawWords !== undefined ? readableWords(element, rawWords) : undefined;
 
   const role = writtenRole(element);
+  const semanticRoleKind = role !== undefined && PRESERVED_SEMANTIC_ROLES.has(role) ? role : undefined;
   const resolvedKind = facts.unavailable
     ? "frame"
     : tag === "iframe"
@@ -84,11 +96,16 @@ export function shownAttributesFor(
       : isControlNode
         ? controlKind(element)
         : words === undefined
-          ? (facts.list ? "list" : undefined)
-          : textKind(element) ?? (carriedText ? (facts.list ? "list" : undefined) : role ?? tag);
+          ? (facts.list ? "list" : semanticRoleKind)
+          : textKind(element) ?? semanticRoleKind ?? (carriedText ? (facts.list ? "list" : undefined) : role ?? tag);
 
   if (resolvedKind) out.kind = resolvedKind;
   if (words !== undefined) out.text = words;
+
+  if (tag === "time" && !facts.sensitive) {
+    const datetime = readAttr(element, "datetime");
+    if (datetime) out.datetime = datetime;
+  }
 
   const explicitName = authored ?? alt ?? svgTitleText;
   if (explicitName && explicitName !== words) out.name = explicitName;
@@ -124,14 +141,11 @@ export function ownText(element: Element): string {
 }
 
 /** True when `element` is `<label for="...">` pointing outside listed nodes. */
-export function isMissingForLabel(element: Element, listed: ReadonlySet<Element>): boolean {
+export function isMissingForLabel(element: Element, listedIds: ReadonlySet<string>): boolean {
   if (element.tagName.toLowerCase() !== "label") return false;
   const targetId = element.getAttribute("for")?.trim();
   if (!targetId) return false;
-  for (const candidate of listed) {
-    if (candidate.getAttribute("id")?.trim() === targetId) return false;
-  }
-  return true;
+  return !listedIds.has(targetId);
 }
 
 function carryLabel(

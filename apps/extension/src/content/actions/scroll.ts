@@ -181,8 +181,10 @@ async function scrollByDirection(
     const { element, resolution } = deps.resolveTarget(action);
     const step = Math.max(1, Math.round(element.clientHeight || window.innerHeight || 1));
     const fromTop = Math.round(element.scrollTop);
+    const beforeScrollHeight = element.scrollHeight;
     const nextTop = Math.max(0, fromTop + sign * step);
     element.scrollTop = nextTop;
+    if (direction === "down") await waitForLazyGrowth(element, beforeScrollHeight);
     if (human) await dwellAfterScroll(action, deps, startedAt, human);
     return deps.success(
       action,
@@ -198,7 +200,38 @@ async function scrollByDirection(
   }
   const from = currentPosition();
   const step = Math.max(1, Math.round(window.innerHeight || document.documentElement.clientHeight || 1));
-  return await scrollToPosition(action, clampToDocument({ x: from.x, y: from.y + sign * step }), deps, startedAt, human);
+  return await scrollToPosition(action, clampToDocument({ x: from.x, y: from.y + sign * step }), deps, startedAt, human, direction === "down");
+}
+
+/** Briefly watches for lazy-loaded content triggered by scrolling down, returning early if static. */
+async function waitForLazyGrowth(target: Element | null | undefined, previousHeight: number): Promise<void> {
+  if (!target || typeof MutationObserver !== "function") return;
+  let sawMutation = false;
+  const observer = new MutationObserver((records) => {
+    if (records.some((record) => record.type === "childList")) sawMutation = true;
+  });
+  observer.observe(target, { childList: true, subtree: true });
+  try {
+    await delay(120);
+    if (!sawMutation && measureHeight(target) <= previousHeight) return;
+    const deadline = Date.now() + GROWTH_WINDOW_MS;
+    let lastHeight = measureHeight(target);
+    while (Date.now() < deadline) {
+      await delay(GROWTH_POLL_MS);
+      const nextHeight = measureHeight(target);
+      if (nextHeight <= lastHeight) break;
+      lastHeight = nextHeight;
+    }
+  } finally {
+    observer.disconnect();
+  }
+}
+
+function measureHeight(target: Element): number {
+  if (typeof document !== "undefined" && (target === document.body || target === document.documentElement)) {
+    return documentHeight();
+  }
+  return target.scrollHeight;
 }
 
 /** `by` a delta, or the legacy absolute move when the command carries no scroll request. */
@@ -216,12 +249,15 @@ async function scrollToPosition(
   target: Point,
   deps: ContentActionDependencies,
   startedAt: number,
-  human: CommandHumanness | undefined
+  human: CommandHumanness | undefined,
+  watchLazyGrowth = false
 ): Promise<BrowserActionResult> {
   const from = currentPosition();
+  const beforeHeight = documentHeight();
   const smooth = action.options?.smooth === true;
   window.scrollTo({ left: target.x, top: target.y, behavior: smooth ? "smooth" : "instant" });
   if (smooth) await settleAt(target);
+  if (watchLazyGrowth) await waitForLazyGrowth(document.body ?? document.documentElement, beforeHeight);
   if (human) await dwellAfterScroll(action, deps, startedAt, human);
   return deps.success(action, startedAt, "Page scrolled.", positionValidation(target, currentPosition(), from), {
     snapshot: deps.captureSnapshot()

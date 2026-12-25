@@ -14,7 +14,12 @@ const CONTROL_ROLES = new Set([
 const BUTTON_TYPES = new Set(["submit", "button", "reset", "image"]);
 const FIELD_ROLES = new Set(["textbox", "searchbox", "spinbutton"]);
 const TEXT_KINDS = new Set([
-  "li", "td", "th", "dt", "dd", "figcaption", "caption", "legend", "blockquote", "img"
+  "li", "td", "th", "dt", "dd", "figcaption", "caption", "legend", "blockquote", "img", "time"
+]);
+const PRESERVED_SEMANTIC_ROLES = new Set([
+  "status", "alert", "progressbar", "combobox", "listbox", "tablist",
+  "navigation", "main", "table", "row", "columnheader", "rowheader",
+  "region", "dialog", "alertdialog"
 ]);
 const RECORD_TAGS = new Set(["li", "tr", "article"]);
 const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "article"]);
@@ -29,7 +34,7 @@ const ROLE_KINDS: Readonly<Record<string, string>> = {
   switch: "switch",
   textbox: "field",
   searchbox: "field[search]",
-  combobox: "field",
+  combobox: "combobox",
   spinbutton: "field",
   listbox: "listbox",
   tab: "tab",
@@ -67,14 +72,20 @@ export function shownFromDescriptor(
   const words = textVal ?? authored ?? alt ?? title;
 
   const role = normalizedText(desc.role)?.toLowerCase();
+  const semanticRoleKind = role !== undefined && PRESERVED_SEMANTIC_ROLES.has(role) ? role : undefined;
   const kind = control
     ? controlKindForDescriptor(desc)
     : words === undefined
-      ? undefined
-      : textKindForTag(tag) ?? (textVal ? undefined : role ?? tag);
+      ? semanticRoleKind
+      : textKindForTag(tag) ?? semanticRoleKind ?? (textVal ? undefined : role ?? tag);
 
   if (kind) out.kind = kind;
   if (words !== undefined) out.text = words;
+
+  if (tag === "time" && !extra.sensitive) {
+    const datetime = normalizedText(attrs.datetime);
+    if (datetime) out.datetime = datetime;
+  }
 
   const explicitName = authored ?? alt;
   if (explicitName && explicitName !== words) out.name = explicitName;
@@ -238,6 +249,11 @@ export function actionsForDescriptor(desc: DomElementDescriptor): string[] {
       actions.push("upload");
     } else if (tag === "select") {
       actions.push("select");
+    } else if (normalizedText(desc.role)?.toLowerCase() === "combobox") {
+      const editable = tag === "textarea" || isEditableDescriptor(desc)
+        || (tag === "input" && desc.inputType?.toLowerCase() !== "checkbox" && desc.inputType?.toLowerCase() !== "radio" && desc.inputType?.toLowerCase() !== "range" && desc.inputType?.toLowerCase() !== "file" && !BUTTON_TYPES.has(desc.inputType?.toLowerCase() || "text"));
+      const ro = desc.attributes?.readonly !== undefined || desc.attributes?.["aria-readonly"] === "true";
+      actions.push(...(!editable || ro ? ["click", "select"] : ["click", "type", "clear", "select"]));
     } else if (isFieldDescriptor(desc)) {
       const ro = desc.attributes?.readonly !== undefined || desc.attributes?.["aria-readonly"] === "true";
       actions.push(...(ro ? ["click"] : ["click", "type", "clear"]));
@@ -297,8 +313,12 @@ function controlKindForDescriptor(desc: DomElementDescriptor): string {
       || name === "search"
       || name === "search_query"
       || name === "query"
-      || /^\s*search\b/iu.test(placeholder)
-      || /^\s*search\b/iu.test(ariaLabel)
+      || name === "keyword"
+      || name === "keywords"
+      || name === "term"
+      || name === "s"
+      || /^\s*(?:search|find)\b/iu.test(placeholder)
+      || /^\s*(?:search|find)\b/iu.test(ariaLabel)
     ) {
       return "field[search]";
     }

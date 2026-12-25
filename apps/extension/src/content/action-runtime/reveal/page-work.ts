@@ -26,6 +26,7 @@
 // when the target shows or when a look finds the page showing no work. Its only other bound is
 // the command's own budget, which Core gave the node.
 
+import { isOffscreenOrClipped } from "../../document-layers";
 import { loadingEvidence } from "../../evidence";
 import { textOutsideSensitiveControls } from "../../sensitive-text";
 import { markRequestStarts, type RequestStartMark } from "../ignored-press";
@@ -79,11 +80,16 @@ export function watchPageWork(target: Element): PageWork {
   };
 }
 
-/** Whether the element is connected and rendered, by the browser's own measure. */
+/** Whether the element is connected, rendered, and not permanently clipped/off-screen. */
 function isShown(element: Element): boolean {
   if (!element.isConnected) return false;
   const check = (element as Element & { checkVisibility?: (options?: Record<string, boolean>) => boolean }).checkVisibility;
-  return typeof check === "function" ? check.call(element, { checkVisibilityCSS: true, visibilityProperty: true }) : element.getClientRects().length > 0;
+  const visibleByCss = typeof check === "function"
+    ? check.call(element, { checkVisibilityCSS: true, visibilityProperty: true })
+    : element.getClientRects().length > 0;
+  if (!visibleByCss) return false;
+  if (typeof element.getClientRects === "function" && element.getClientRects().length === 0) return false;
+  return !isOffscreenOrClipped(element, element.ownerDocument);
 }
 
 /** Whether the element draws a box with room in it: a placeholder stands in for content, so it takes up space. */

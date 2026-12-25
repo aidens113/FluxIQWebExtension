@@ -89,17 +89,19 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
   transitionRule(
     "web.trans.dismiss-modal-close",
-    "Close/dismiss active modal, dialog, or interrupting overlay",
+    "Close/dismiss control inside an active modal, dialog, or covering overlay",
     [
       when(atom("view_overlay_active", v("overlayKind", "string"))),
-      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_overlay"), lit("neutral"))),
+      when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_control"), lit("neutral"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId"))
     ],
     "click",
     v("ctrl", "nodeId"),
     "reversible",
-    { supportCount: 16, specificity: 6 }
+    { supportCount: 16, specificity: 7 }
   ),
   transitionRule(
     "web.trans.dismiss-cookie-accept-fallback",
@@ -131,6 +133,28 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
 
   // ---- TransitionRules: Search, Multi-Facet Filter, Sort & Pagination ----
   transitionRule(
+    "web.trans.click-nav-category",
+    "Click navigation category link or tab matching navCategory input binding",
+    [
+      when(atom("web_nav_category_control", v("ctrl", "nodeId"))),
+      when(atom("input_binding", lit("navCategory"), v("cat", "string"))),
+      when(atom("matches_query", v("ctrl", "nodeId"), v("cat", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "read_only",
+    { supportCount: 23, specificity: 9 }
+  ),
+  transitionRule(
     "web.trans.type-search-query",
     "Enter searchQuery into search input field and submit (state-guarded)",
     [
@@ -146,6 +170,22 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     v("field", "nodeId"),
     "read_only",
     { params: { text: v("query", "string"), submit: lit(true) }, supportCount: 22, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.click-search-submit-after-entry",
+    "Fallback: click search submit button after searchQuery is entered when results have not loaded",
+    [
+      when(atom("web_search_query_entered", lit(true))),
+      when(atom("view_state", lit("search_results")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("search_submit"), lit("neutral"))),
+      when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("button"))),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("btn", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_LOADING
+    ],
+    "click",
+    v("btn", "nodeId"),
+    "read_only",
+    { supportCount: 21, specificity: 10 }
   ),
   transitionRule(
     "web.trans.click-search-submit",
@@ -166,6 +206,38 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     { supportCount: 12, specificity: 6 }
   ),
   transitionRule(
+    "web.trans.choose-combobox-sort-option",
+    "Choose matching option inside an opened ARIA combobox listbox for sortOption",
+    [
+      when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("option"))),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("offers_action", v("optNode", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("optNode", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("optNode", "nodeId"),
+    "read_only",
+    { supportCount: 21, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.choose-menuitem-sort-option",
+    "Choose matching menuitem inside an opened ARIA sort menu for sortOption",
+    [
+      when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("menuitem"))),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("offers_action", v("optNode", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("optNode", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("optNode", "nodeId"),
+    "read_only",
+    { supportCount: 21, specificity: 9 }
+  ),
+  transitionRule(
     "web.trans.select-sort-option",
     "Choose sort order option in a sort select dropdown (state-guarded)",
     [
@@ -182,6 +254,57 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     v("sel", "nodeId"),
     "read_only",
     { params: { option: v("opt", "string") }, supportCount: 20, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.open-sort-combobox",
+    "Open ARIA combobox sort trigger matching sort_control when sortOption differs",
+    [
+      when(atom("web_combobox_control", v("cb", "nodeId"))),
+      when(atom("phrase_concept", v("cb", "nodeId"), lit("sort_control"), lit("neutral"))),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("cb", "nodeId"), lit("value"), v("opt", "string")), "unknown"),
+      when(atom("node_attr", v("cb", "nodeId"), lit("open"), lit(true)), "unknown"),
+      when(atom("offers_action", v("cb", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("cb", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("cb", "nodeId"),
+    "read_only",
+    { supportCount: 20, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.click-sort-option",
+    "Click sort tab, link, or button matching sortOption input binding",
+    [
+      when(atom("web_sort_control", v("ctrl", "nodeId"))),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("ctrl", "nodeId"), v("opt", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "read_only",
+    { supportCount: 20, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.click-sort-column-header",
+    "Click sortable table columnheader matching sortOption input binding",
+    [
+      when(atom("web_sortable_header", v("hdr", "nodeId"))),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("hdr", "nodeId"), v("opt", "string"))),
+      when(atom("node_attr", v("hdr", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      NOT_UNAVAILABLE(v("hdr", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("hdr", "nodeId"),
+    "read_only",
+    { supportCount: 19, specificity: 8 }
   ),
   transitionRule(
     "web.trans.select-category-filter",
@@ -256,10 +379,11 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
   transitionRule(
     "web.trans.read-list-extract",
-    "Read structured rows from a visible list or table",
+    "Read structured rows from a visible list or table without colliding with pagination controls",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
+      when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       NOT_UNAVAILABLE(v("list", "nodeId")),
       NOT_BLOCKED_BY_OVERLAY,
       NOT_AUTH_BLOCKED,
@@ -291,8 +415,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Click explicit Next Page control",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
-      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("next_page_control"), lit("neutral"))),
-      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      when(atom("web_pagination_control", v("ctrl", "nodeId"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId")),
       NOT_BLOCKED_BY_OVERLAY,
       NOT_AUTH_BLOCKED,
@@ -302,6 +425,35 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     v("ctrl", "nodeId"),
     "read_only",
     { supportCount: 8, specificity: 4 }
+  ),
+  transitionRule(
+    "web.trans.scroll-lazy-list",
+    "Scroll down to load additional items on lazy-loaded lists when scrollForMore is requested",
+    [
+      when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("web_extractable_list", v("list", "nodeId"))),
+      when(atom("offers_action", v("list", "nodeId"), lit("next_page")), "unknown"),
+      when(atom("web_pagination_control", v("pg", "nodeId")), "unknown"),
+      when(atom("input_binding", lit("scrollForMore"), lit(true))),
+      NOT_UNAVAILABLE(v("list", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "scroll",
+    undefined,
+    "read_only",
+    { params: { direction: lit("down") }, supportCount: 6, specificity: 3 }
+  ),
+  transitionRule(
+    "web.trans.navigate-back-after-read",
+    "Return to previous listing after a drill-down read when returnToList is requested",
+    [
+      when(atom("input_binding", lit("returnToList"), lit(true))),
+      when(atom("node_present", v("anyNode", "nodeId"))),
+      NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "back",
+    undefined,
+    "read_only",
+    { supportCount: 5, specificity: 2 }
   ),
 
   // ---- TransitionRules: Variants, Catalog, Cart, Checkout (Lasting Safety Preserved!) ----
@@ -384,21 +536,24 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
   transitionRule(
     "web.trans.open-matching-target",
-    "Click link or control matching targetQuery binding",
+    "Click link or control matching targetQuery binding across achieve_facts, extract_data, and sequence goals",
     [
-      when(atom("active_goal_kind", lit("achieve_facts"))),
       when(atom("input_binding", lit("targetQuery"), v("query", "string"))),
       when(atom("matches_query", v("ctrl", "nodeId"), v("query", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
-      NOT_UNAVAILABLE(v("ctrl", "nodeId")),
-      NOT_BLOCKED_BY_OVERLAY,
-      NOT_AUTH_BLOCKED,
-      NOT_LOADING
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
     ],
     "click",
     v("ctrl", "nodeId"),
     "read_only",
-    { supportCount: 14, specificity: 7 }
+    { supportCount: 18, specificity: 8 }
   ),
   transitionRule(
     "web.trans.proceed-to-checkout",

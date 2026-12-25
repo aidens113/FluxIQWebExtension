@@ -22,7 +22,17 @@ export function watchActionTransition(view: Window | undefined = typeof window =
   const beforeHref = currentHref(view);
   let leaving = false;
   let sameDocumentMoved = false;
+  let sawDomMutation = false;
   let onLeaveWake: (() => void) | undefined;
+
+  const observer = typeof document !== "undefined" && typeof MutationObserver === "function" && document.body
+    ? new MutationObserver((records) => {
+      if (records.some((record) => record.type === "childList" || record.type === "characterData")) {
+        sawDomMutation = true;
+      }
+    })
+    : undefined;
+  observer?.observe?.(document.body, { childList: true, subtree: true, characterData: true });
 
   const onNavigate = (event: Event): void => {
     if ((event as NavigateEventLike).destination?.sameDocument === true) {
@@ -46,6 +56,7 @@ export function watchActionTransition(view: Window | undefined = typeof window =
   const stop = (): void => {
     if (stopped) return;
     stopped = true;
+    observer?.disconnect?.();
     nav?.removeEventListener?.("navigate", onNavigate);
     view?.removeEventListener?.("beforeunload", onUnload);
     view?.removeEventListener?.("pagehide", onUnload);
@@ -66,7 +77,7 @@ export function watchActionTransition(view: Window | undefined = typeof window =
       if (leaving) return { settled: false, leaving: true };
 
       const moved = movedBeforeFrames || sameDocumentMoved || (beforeHref !== undefined && currentHref(view) !== beforeHref);
-      const pendingWork = !moved && isPageWorkBusy(view!);
+      const pendingWork = !moved && (isPageWorkBusy(view!) || sawDomMutation);
       if (!moved && !pendingWork) return { settled: true, leaving: false };
 
       const budget = transitionBudgetMs(action, startedAt);

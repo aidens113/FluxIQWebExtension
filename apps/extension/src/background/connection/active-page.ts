@@ -82,6 +82,7 @@ type SentViewRecord = {
 type SettledViewWatch = {
   timer: ReturnType<typeof setTimeout> | undefined;
   followUpUsed: boolean;
+  pollAttempts: number;
   pendingCompleteHint: boolean;
   rescheduledForCapture: boolean;
 };
@@ -154,6 +155,7 @@ export class ActivePage {
     const watch: SettledViewWatch = {
       timer: undefined,
       followUpUsed: false,
+      pollAttempts: 0,
       pendingCompleteHint: false,
       rescheduledForCapture: false
     };
@@ -488,7 +490,10 @@ export class ActivePage {
         this.rescheduleSkippedSettledView(tabId, watch, tabCompleteHint);
         return;
       }
-      if (!tabCompleteHint) watch.followUpUsed = true;
+      if (!tabCompleteHint) {
+        watch.followUpUsed = true;
+        watch.pollAttempts += 1;
+      }
       const view = await this.runExclusiveViewCapture(tabId);
       if (this.settledViewWatches.get(tabId) !== watch) return;
       if (view !== undefined && unsupportedPageForUrl(view.context?.url)) {
@@ -512,7 +517,11 @@ export class ActivePage {
           return;
         }
       }
-      if (tabComplete) {
+      // Do not permanently drop the watch on `tabComplete` while an SPA is still fetching/rendering.
+      if (tabComplete && view !== undefined && !view.settled && !isQuietPaintedViewCandidate(view)) {
+        watch.followUpUsed = false;
+        this.scheduleSettledViewPoll(tabId, watch);
+      } else if (tabComplete && view === undefined) {
         this.clearSettledViewWatch(tabId);
       }
     } finally {
@@ -671,8 +680,37 @@ function isOwnExtensionPage(url: string | undefined): boolean {
 
 function isQuietPaintedViewCandidate(view: EnvironmentView): boolean {
   if (view.nodes.length === 0) return false;
+  if (hasEmptyMainShell(view)) return false;
   const loading = view.context?.loading?.trim();
   return loading === undefined || loading === "" || PASSIVE_LOADING_SUMMARY.test(loading);
+}
+
+function hasEmptyMainShell(view: EnvironmentView): boolean {
+  let foundMain = false;
+  let mainHasContent = false;
+  const hasContent = (node: EnvironmentView["nodes"][number]): boolean => {
+    if (node.hidden === true) return false;
+    const text = typeof node.attributes.text === "string" ? node.attributes.text.trim() : "";
+    if (text.length > 0 || (node.actions?.length ?? 0) > 0) return true;
+    return (node.children ?? []).some(hasContent);
+  };
+  const visit = (nodes: EnvironmentView["nodes"]): void => {
+    for (const node of nodes) {
+      if (node.hidden === true) continue;
+      if (node.attributes.kind === "main" || node.attributes.role === "main") {
+        foundMain = true;
+        if ((node.children ?? []).some(hasContent)) {
+          mainHasContent = true;
+          return;
+        }
+      } else if (node.children) {
+        visit(node.children);
+        if (mainHasContent) return;
+      }
+    }
+  };
+  visit(view.nodes);
+  return foundMain && !mainHasContent;
 }
 
 function asSettledView(view: EnvironmentView): EnvironmentView {

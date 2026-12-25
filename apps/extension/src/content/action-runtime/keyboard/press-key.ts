@@ -33,6 +33,8 @@ export type KeyPressOutcome = {
   expected: string;
   /** Whether `expected` was observed. An `unsupported` default action never holds. */
   held: boolean;
+  /** True when Enter reached a field with no owning form or default submit button and the page did not cancel keydown. */
+  noFormSubmission?: boolean;
 };
 
 const ARROW_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
@@ -94,8 +96,8 @@ function enterPressed(target: Element): KeyPressOutcome {
   if (submission.kind === "blocked") {
     return { dispatched: true, defaultAction: "none", expected: `Enter submits ${submission.form ?? "the form"}`, detail: submission.detail, held: false };
   }
-  // No form, no default button, or not a field: a trusted Enter would do nothing here either.
-  return { dispatched: true, defaultAction: "none", expected: "the page receives the Enter key", detail: submission.detail, held: true };
+  // No form, no default button, or not a field: a trusted Enter would not submit a form either.
+  return { dispatched: true, defaultAction: "none", expected: "the page receives the Enter key", detail: submission.detail, held: true, noFormSubmission: true };
 }
 
 function tabPressed(target: Element, backwards: boolean): KeyPressOutcome {

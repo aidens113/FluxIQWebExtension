@@ -15,6 +15,12 @@ export type LayerScanResult = {
 type ClipBox = { left: number; top: number; right: number; bottom: number };
 type ViewportInfo = { width: number; height: number; scrollX: number; scrollY: number };
 
+const CHROME_LANDMARK_TAGS = new Set(["header", "nav", "footer"]);
+const CHROME_LANDMARK_ROLES = new Set(["banner", "navigation", "contentinfo", "search"]);
+const NON_OVERLAY_CONTENT_TAGS = new Set(["a", "button", "p", "span", "li", "h1", "h2", "h3", "h4", "h5", "h6", "label", "img"]);
+const BACKDROP_CONTAINER_TAGS = new Set(["div", "section", "aside"]);
+const INTERACTIVE_CHILD_SELECTOR = 'a[href],button,input,select,textarea,h1,h2,h3,h4,h5,h6';
+
 /** Scans open dialogs and live viewport covering layers via clipped center hit-testing. */
 export function scanDocumentLayers(
   renderedElements: readonly Element[],
@@ -34,6 +40,7 @@ export function scanDocumentLayers(
     const clips = new Map<Element, ClipBox | null>();
     for (const candidate of renderedElements) {
       if (!isControlEl(candidate)) continue;
+      if (isOffscreenOrClipped(candidate, doc) || hasZeroOpacity(candidate)) continue;
       const point = clippedHitPoint(candidate, clips, view);
       if (!point) continue;
       const hit = deepElementFromPoint(point.x, point.y);
@@ -46,9 +53,41 @@ export function scanDocumentLayers(
       bucket.push(candidate);
       victimsMap.set(blocker, bucket);
     }
+
+    // Filter out non-blocking chrome bars and incidental overlaps from ordinary page content.
+    for (const [blocker, victims] of [...victimsMap.entries()]) {
+      if (isBlockingLayer(blocker, victims, view, doc)) continue;
+      victimsMap.delete(blocker);
+      for (const victim of victims) {
+        if (blockerByVictim.get(victim) === blocker) blockerByVictim.delete(victim);
+      }
+    }
   }
 
   return { dialogs, blockerByVictim, victimsByBlocker: victimsMap };
+}
+
+/**
+ * True when an element is visually hidden via screen-reader clipping (`sr-only`)
+ * or positioned permanently outside the scrollable viewport origin (such as off-screen
+ * skip links). Zero-sized stub rects in unit harnesses are left untouched.
+ */
+export function isOffscreenOrClipped(element: Element, doc: Document): boolean {
+  if (typeof element.getBoundingClientRect !== "function") return false;
+  const rect = element.getBoundingClientRect();
+  const hasStyle = typeof getComputedStyle === "function";
+  const style = hasStyle ? getComputedStyle(element) : undefined;
+  if (style && isClippedHidden(style, rect)) return true;
+  if (!(rect.width > 0 && rect.height > 0)) return false;
+
+  const view = resolveViewport(doc);
+  if (!view) return false;
+  if (style?.position === "fixed") {
+    return rect.right <= 0 || rect.bottom <= 0 || rect.left >= view.width || rect.top >= view.height;
+  }
+  const docRight = rect.right + view.scrollX;
+  const docBottom = rect.bottom + view.scrollY;
+  return docRight <= 0 || docBottom <= 0;
 }
 
 /** True when `element` is an open dialog (`<dialog open>`, `role="dialog"|"alertdialog"`, or `aria-modal="true"`). */
@@ -168,4 +207,92 @@ function overlayRoot(hit: Element, candidate: Element, doc: Document): Element {
     root = parent;
   }
   return root;
+}
+
+function isBlockingLayer(
+  blocker: Element,
+  victims: readonly Element[],
+  view: ViewportInfo,
+  doc: Document
+): boolean {
+  if (isOpenDialogElement(blocker)) return true;
+  if (typeof blocker.querySelector === "function" && blocker.querySelector("dialog[open],[role='dialog'],[role='alertdialog'],[aria-modal='true']") !== null) {
+    return true;
+  }
+  const tag = blocker.tagName.toLowerCase();
+  const role = blocker.getAttribute("role")?.trim().toLowerCase().split(/\s+/u)[0];
+  const isChromeLandmark = CHROME_LANDMARK_TAGS.has(tag) || (role !== undefined && CHROME_LANDMARK_ROLES.has(role));
+  const rect = typeof blocker.getBoundingClientRect === "function" ? blocker.getBoundingClientRect() : undefined;
+  const coversCenter = rect !== undefined
+    && rect.left <= view.width / 2
+    && rect.right >= view.width / 2
+    && rect.top <= view.height / 2
+    && rect.bottom >= view.height / 2;
+  const blockerArea = rect !== undefined ? Math.max(0, rect.width) * Math.max(0, rect.height) : 0;
+  const viewportArea = view.width * view.height;
+  const isLarge = viewportArea > 0 && blockerArea >= viewportArea * 0.25;
+  const pinned = isPinned(blocker, doc);
+
+  if (pinned && !isChromeLandmark) {
+    // Exclude thin top/bottom navigation or announcement bars that do not cover the center of the page.
+    if (rect !== undefined && isThinEdgeBar(rect, victims, view, coversCenter)) return false;
+    return true;
+  }
+
+  if (coversCenter && !NON_OVERLAY_CONTENT_TAGS.has(tag) && !isChromeLandmark) {
+    if (pinned || isLarge || hasRaisedZIndex(blocker)) return true;
+  }
+
+  // Empty backdrop/scrim containers (`div.scrim`) covering controls are genuine overlays even without dialog ARIA.
+  if (BACKDROP_CONTAINER_TAGS.has(tag) && !isChromeLandmark && rect !== undefined && rect.width >= 80 && rect.height >= 80) {
+    const hasText = (blocker.textContent ?? "").trim().length > 0;
+    const hasControls = typeof blocker.querySelector === "function"
+      ? blocker.querySelector(INTERACTIVE_CHILD_SELECTOR) !== null
+      : (blocker.children?.length ?? 0) > 0;
+    if (!hasText && !hasControls) return true;
+  }
+
+  return false;
+}
+
+function isThinEdgeBar(rect: ClipBox & { width?: number; height?: number }, victims: readonly Element[], view: ViewportInfo, coversCenter: boolean): boolean {
+  if (coversCenter) return false;
+  const height = rect.bottom - rect.top;
+  const edgeBand = view.height * 0.25;
+  if (!(height > 0 && height <= edgeBand)) return false;
+  const atTop = rect.top <= 4 && rect.bottom <= edgeBand + 4;
+  if (atTop) return true;
+  const atBottom = rect.bottom >= view.height - 4 && rect.top >= view.height - edgeBand - 4;
+  return atBottom && victims.length < 2;
+}
+
+function hasRaisedZIndex(element: Element): boolean {
+  if (typeof getComputedStyle !== "function") return false;
+  const raw = getComputedStyle(element).zIndex;
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0;
+}
+
+function hasZeroOpacity(element: Element): boolean {
+  if (typeof getComputedStyle !== "function") return false;
+  const raw = getComputedStyle(element).opacity;
+  return raw !== undefined && raw !== "" && Number(raw) === 0;
+}
+
+function isClippedHidden(style: CSSStyleDeclaration, rect: DOMRect): boolean {
+  const clip = (style.clip ?? "").replace(/\s+/gu, " ").trim().toLowerCase();
+  const clipPath = (style.clipPath ?? "").replace(/\s+/gu, " ").trim().toLowerCase();
+  if (clip === "rect(0px, 0px, 0px, 0px)" || clip === "rect(0, 0, 0, 0)" || clip === "rect(1px, 1px, 1px, 1px)") {
+    return true;
+  }
+  if (/^inset\(\s*(?:5\d|[6-9]\d|100)%/u.test(clipPath)) {
+    return true;
+  }
+  if (rect.width > 0 && rect.height > 0 && rect.width <= 2 && rect.height <= 2) {
+    const overflow = style.overflow ?? "";
+    if (overflow === "hidden" || overflow === "clip" || style.overflowX === "hidden" || style.overflowY === "hidden") {
+      return true;
+    }
+  }
+  return false;
 }

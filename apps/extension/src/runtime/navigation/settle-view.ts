@@ -59,8 +59,26 @@ async function viewStillWaitingForHydration(tabId: number, view: EnvironmentView
 }
 
 function isSparseView(view: EnvironmentView): boolean {
-  const stats = inspectViewNodes(view.nodes, { nodes: 0, chars: 0 });
+  const mains = findMainNodes(view.nodes);
+  const scope = mains.length > 0 ? mains : view.nodes;
+  const stats = inspectViewNodes(scope, { nodes: 0, chars: 0 });
   return stats.nodes < 3 && stats.chars < 80;
+}
+
+function findMainNodes(nodes: readonly EnvironmentNode[]): EnvironmentNode[] {
+  const found: EnvironmentNode[] = [];
+  const visit = (list: readonly EnvironmentNode[]): void => {
+    for (const node of list) {
+      if (node.hidden === true) continue;
+      if (node.attributes.kind === "main" || node.attributes.role === "main") {
+        found.push(node);
+      } else if (Array.isArray(node.children) && node.children.length > 0) {
+        visit(node.children);
+      }
+    }
+  };
+  visit(nodes);
+  return found;
 }
 
 function inspectViewNodes(nodes: readonly EnvironmentNode[], acc: { nodes: number; chars: number }): { nodes: number; chars: number } {
@@ -122,16 +140,20 @@ function observeDomHydrationInPage(quietMs: number, waitBudgetMs: number): Promi
       return;
     }
     const skipTags = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "META", "LINK"]);
+    const chromeTags = new Set(["NAV", "HEADER", "FOOTER"]);
     const hasHydratedContent = (): boolean => {
       const hasScripts = Boolean(document.querySelector("script[src],script[type='module'],link[rel='modulepreload']"));
       const busy = document.querySelector("[aria-busy='true']") !== null;
       if (busy) return false;
+      const mainRoot = document.querySelector("main,[role='main']");
+      const scanRoot = mainRoot ?? root;
       let count = 0;
       let chars = 0;
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      const walker = document.createTreeWalker(scanRoot, NodeFilter.SHOW_ELEMENT);
       let node = walker.nextNode() as Element | null;
       while (node) {
-        if (!skipTags.has(node.tagName) && !node.hasAttribute("hidden") && node.getAttribute("aria-hidden") !== "true") {
+        const insideChrome = mainRoot === null && node.closest?.("nav,header,footer,[role='navigation'],[role='banner'],[role='contentinfo']") !== null;
+        if (!insideChrome && !skipTags.has(node.tagName) && !chromeTags.has(node.tagName) && !node.hasAttribute("hidden") && node.getAttribute("aria-hidden") !== "true") {
           const text = (node.textContent ?? "").trim();
           const role = node.getAttribute("role");
           const isControl = node.tagName === "INPUT" || node.tagName === "BUTTON" || node.tagName === "A" || role === "button" || role === "link";

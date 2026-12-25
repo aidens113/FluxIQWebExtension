@@ -77,6 +77,17 @@ test("check enforces select against target.options and refuses missing or unlist
   assert.equal(typeof check(makeCall("select", { target: "n3", option: "Alpha" }, { target: { options: [] } }), view), "string");
   assert.equal(typeof check(makeCall("select", { target: "n_missing", option: "Alpha" }), view), "string");
   assert.equal(typeof check(makeCall("select", { target: "n1", option: 123 as unknown as string }, { target: { options: ["Alpha", "Beta"] } }), view), "string");
+
+  const comboView: EnvironmentView = {
+    settled: true,
+    context: { url: "https://example.test/search" },
+    nodes: [{ ref: "c1", attributes: { kind: "combobox", role: "combobox" }, actions: ["click", "select"] }]
+  };
+  assert.equal(check(makeCall("select", { target: "c1", option: "Most stars" }, { target: { kind: "combobox", role: "combobox" } }), comboView), true);
+  assert.equal(
+    typeof check(makeCall("select", { target: "c1", option: "Unknown" }, { target: { kind: "combobox", options: ["Most stars"] } }), comboView),
+    "string"
+  );
 });
 
 test("check refuses next_page on disabled pagination control or settled list offering no next_page", () => {

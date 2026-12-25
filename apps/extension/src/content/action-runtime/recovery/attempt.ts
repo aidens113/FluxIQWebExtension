@@ -118,6 +118,8 @@ export async function runWithRecovery(
   let attempts = 0;
   let dismissed = 0;
   let revealed = 0;
+  // Counts consecutive `obstructed_target` retries where `pageWork` saw no work and claimed `shown()` already.
+  let unshownWithoutWorkAttempts = 0;
   // The disabled control the previous attempt was refused at, while the
   // attempts in a row keep being refused that way; `NOT_SEEN` otherwise.
   let disabledBefore: RefusedControlState | undefined | typeof NOT_SEEN = NOT_SEEN;
@@ -186,7 +188,11 @@ export async function runWithRecovery(
     // rungs as the one it replaces (`budget.ts`), so the bound on attempts is
     // unchanged; one that moved nothing woke nothing, and the wait is as before.
     const scrolled = fault === "obstructed_target" && reveal(result);
-    if (scrolled) revealed += 1;
+    if (scrolled) {
+      revealed += 1;
+      unshownWithoutWorkAttempts = 0;
+    }
+    if (fault !== "obstructed_target") unshownWithoutWorkAttempts = 0;
     const revealMs = scrolled ? recoveryBackoffMs(fault, absorbed.length - 1, action, startedAt, now(), true) : undefined;
     if (work !== undefined && revealMs === undefined) {
       // Told as a target still missing: the page is working toward it, for as long as it shows work (t1099).
@@ -197,6 +203,16 @@ export async function runWithRecovery(
       // for a hidden target (`record.ts`).
       if (!waited.worked && !waited.shown) {
         return { result, account: account(attempts, absorbed, waitedMs, dismissed, revealed, result) };
+      }
+      // If `pageWork` reports the target already shown while no page work occurred, re-try once
+      // and then stop instead of spinning for the entire command timeout on a visibility mismatch.
+      if (!waited.worked && waited.shown) {
+        unshownWithoutWorkAttempts += 1;
+        if (unshownWithoutWorkAttempts >= 2) {
+          return { result, account: account(attempts, absorbed, waitedMs, dismissed, revealed, result) };
+        }
+      } else {
+        unshownWithoutWorkAttempts = 0;
       }
       if (pageWorkBudgetRemainingMs(action, startedAt, now()) <= 0) {
         return { result, account: account(attempts, absorbed, waitedMs, dismissed, revealed, result) };

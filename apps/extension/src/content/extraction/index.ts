@@ -35,3 +35,5 @@ export { detectStructure, detectStructureWhenPresent } from "./detect-structure"
 export { paginationBound } from "./pagination";
 export { activeFilterPlaceValue } from "./list-place";
 export { hasOverlayCoveringItems } from "./read-coverage";
+export { buildTableGrid, type TableCellPlacement, type TableColumnSpec, type TableGrid } from "./table-grid";
+export { companionRowAt, detectTableRowStride, isEmptySpacerRow, type TableRowStride } from "./table-stride";

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { EnvironmentNode } from "@fluxiq/contracts/environment-nodes";
+import { captureEnvironmentView } from "../capture";
 import { analyzeLists } from "../lists";
 import { createTestDocument, withTestDom, type TestElement } from "./dom-harness";
 
@@ -197,4 +199,121 @@ test("analyzeLists detects 1-2 item trailing pagination pages and explicit lists
   assert.equal(analysis.lists.has(layoutDiv as unknown as Element), false, "ordinary 2-child layout <div> must not be detected");
   assert.equal(analysis.lists.has(navUl as unknown as Element), false, "plain 2-link <ul> must not be detected");
   assert.equal(analysis.lists.has(unpaginatedDiv as unknown as Element), false, "unpaginated 2-card <div> must not be detected");
+});
+
+function flatten(nodes: readonly EnvironmentNode[]): EnvironmentNode[] {
+  const out: EnvironmentNode[] = [];
+  for (const n of nodes) {
+    out.push(n);
+    if (n.children) out.push(...flatten(n.children));
+  }
+  return out;
+}
+
+test("captureEnvironmentView groups paired multi-row table strides, preserves mixed headers, spans, containers, time[datetime], and nav query strings", () => {
+  const doc = createTestDocument("https://news.test/", "News");
+
+  // Paired multi-row table stride (title row + subtext row + spacer row)
+  const strideRows: TestElement[] = [];
+  for (let i = 1; i <= 4; i += 1) {
+    strideRows.push(
+      doc.el("tr", { class: "athing" }, [
+        doc.el("td", {}, [`${i}.`]),
+        doc.el("td", {}, [doc.el("a", { href: `https://story-${i}.test/` }, [`Story ${i}`])])
+      ]),
+      doc.el("tr", {}, [
+        doc.el("td", { colspan: "2", class: "subtext" }, [
+          doc.el("span", {}, [`${i * 10} points`]),
+          doc.el("time", { datetime: `2026-12-0${i}T12:00:00Z` }, [`${i} hours ago`])
+        ])
+      ]),
+      doc.el("tr", { class: "spacer" }, [])
+    );
+  }
+  const hnTable = doc.el("table", {}, [doc.el("tbody", { id: "hn-tbody" }, strideRows)]);
+
+  // Mixed th/td header row with colspan
+  const mixedTable = doc.el("table", {}, [
+    doc.el("tr", {}, [doc.el("td", {}, []), doc.el("th", { colspan: "2" }, ["Details"])]),
+    doc.el("tr", {}, [doc.el("td", {}, ["1"]), doc.el("td", {}, ["Alpha"]), doc.el("td", {}, ["Beta"])])
+  ]);
+
+  // Long navigation/pagination link preserving query params beyond 120 chars
+  const longNavHref = `/search?q=${"typescript+".repeat(12)}playwright&page=2&sort=stars`;
+  const nav = doc.el("nav", {}, [doc.el("a", { href: longNavHref, rel: "next" }, ["Next page"])]);
+  const main = doc.el("main", {}, [hnTable, mixedTable]);
+  const form = doc.el("form", {}, [doc.el("div", { role: "combobox", "aria-haspopup": "listbox", "aria-label": "Sort" }, ["Best match"])]);
+  doc.body.appendChild(main);
+  doc.body.appendChild(nav);
+  doc.body.appendChild(form);
+
+  withTestDom(doc, () => {
+    const view = captureEnvironmentView();
+    const all = flatten(view.nodes);
+
+    // Semantic containers preserved
+    assert.equal(all.some((n) => n.attributes.kind === "main"), true);
+    assert.equal(all.some((n) => n.attributes.kind === "nav"), true);
+    assert.equal(all.some((n) => n.attributes.kind === "form"), true);
+    assert.equal(all.some((n) => n.attributes.kind === "table"), true);
+
+    // Multi-row stride grouped into 4 logical story records (no flat subtext/spacer siblings)
+    const tbodyNode = all.find((n) => n.attributes.elementId === "hn-tbody")!;
+    assert.equal(tbodyNode.children?.length, 4, `expected 4 grouped records, got ${tbodyNode.children?.length}`);
+    assert.ok(JSON.stringify(tbodyNode.children![0]).includes("10 points"));
+
+    // time[datetime] preserved
+    const timeNode = all.find((n) => n.attributes.kind === "time")!;
+    assert.equal(timeNode.attributes.datetime, "2026-12-01T12:00:00Z");
+
+    // Mixed header row preserved column name
+    const alphaCell = all.find((n) => n.attributes.text === "Alpha")!;
+    assert.equal(alphaCell.attributes.column, "Details");
+
+    // Long navigation link query params preserved
+    const nextNode = all.find((n) => n.attributes.text === "Next page")!;
+    assert.equal(nextNode.attributes.link, longNavHref);
+
+    // ARIA combobox emitted with kind=combobox and select action
+    const combo = all.find((n) => n.attributes.kind === "combobox")!;
+    assert.ok(combo.actions?.includes("select"));
+  });
+});
+
+test("captureEnvironmentView completes on a 5,000-node DOM without quadratic xpath id scans", () => {
+  const doc = createTestDocument("https://docs.test/reference", "Reference");
+  const container = doc.el("main", { id: "doc-main" }, []);
+  const dupWrapper = doc.el("div", { id: "dup-id" }, []);
+  // 1,000 sections x 5 nodes = 5,000+ nodes sharing duplicate IDs and deep siblings
+  for (let i = 0; i < 1000; i += 1) {
+    container.appendChild(
+      doc.el("section", {}, [
+        doc.el("h3", {}, [`Heading ${i}`]),
+        doc.el("p", {}, [doc.el("span", {}, [`Summary line ${i} for method documentation.`]), doc.el("a", { href: `/m/${i}` }, [`Link ${i}`])])
+      ])
+    );
+  }
+  doc.body.appendChild(dupWrapper);
+  doc.body.appendChild(doc.el("div", { id: "dup-id" }, []));
+  doc.body.appendChild(container);
+
+  let perIdQueries = 0;
+  let allIdQueries = 0;
+  const origQuery = doc.querySelectorAll.bind(doc);
+  doc.querySelectorAll = (selector: string) => {
+    if (selector.includes('[id="')) perIdQueries += 1;
+    if (selector === "[id]") allIdQueries += 1;
+    return origQuery(selector);
+  };
+
+  const startMs = performance.now();
+  const view = withTestDom(doc, () => captureEnvironmentView());
+  const elapsedMs = performance.now() - startMs;
+
+  assert.ok(countNodes(doc.body as unknown as Element) >= 5000);
+  assert.ok(view.nodes.length >= 1);
+  assert.equal(perIdQueries, 0, "captureEnvironmentView must not run per-element [id=\"...\"] queries");
+  assert.equal(allIdQueries, 1, "captureEnvironmentView must index document IDs in a single pass");
+  // Pure-JS dom-harness runs loadingEvidence + recordIdentity in ~155ms; native Chromium is much faster.
+  assert.ok(elapsedMs < 600, `expected 5,000-node capture < 600ms in JS dom-harness, took ${elapsedMs.toFixed(1)}ms`);
 });

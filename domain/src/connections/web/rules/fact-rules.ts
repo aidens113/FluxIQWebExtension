@@ -218,6 +218,129 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("web_in_modal_root", v("dlg", "nodeId"))
   ),
   factRule(
+    "web.fact.overlay-root-modal",
+    "Mark modal root node as an active overlay container",
+    0,
+    [when(atom("node_attr", v("ov", "nodeId"), lit("modal"), lit(true)))],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.overlay-root-dialog-kind",
+    "Mark dialog node as an active overlay container",
+    0,
+    [when(atom("node_attr", v("ov", "nodeId"), lit("kind"), lit("dialog")))],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.overlay-root-dialog-layer",
+    "Mark dialog-layer node as an active overlay container",
+    0,
+    [when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("dialog")))],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.overlay-root-layer",
+    "Mark covering layer node as an active overlay container",
+    0,
+    [when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("layer")))],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.overlay-root-consent",
+    "Mark consent banner layer node as an active overlay container",
+    0,
+    [when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("consent")))],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.overlay-root-covers",
+    "Mark node declaring covers attribute as an active overlay container",
+    0,
+    [when(atom("node_attr", v("ov", "nodeId"), lit("covers"), v("cov", "string")))],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.combobox-control",
+    "Classify ARIA combobox control",
+    0,
+    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("combobox")))],
+    atom("web_combobox_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.sort-control-tab",
+    "Classify tab matching sort_option concept",
+    0,
+    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("tab"))), when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral")))],
+    atom("web_sort_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.sort-control-link",
+    "Classify link matching sort_option concept",
+    0,
+    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("link"))), when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral")))],
+    atom("web_sort_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.sort-control-button",
+    "Classify button matching sort_option concept",
+    0,
+    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("button"))), when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral")))],
+    atom("web_sort_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.nav-category-link",
+    "Classify link matching nav_category concept",
+    0,
+    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("link"))), when(atom("phrase_concept", v("c", "nodeId"), lit("nav_category"), lit("neutral")))],
+    atom("web_nav_category_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.nav-category-tab",
+    "Classify tab matching nav_category concept",
+    0,
+    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("tab"))), when(atom("phrase_concept", v("c", "nodeId"), lit("nav_category"), lit("neutral")))],
+    atom("web_nav_category_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.data-region-table",
+    "Classify table landmark as structured data region",
+    0,
+    [when(atom("node_attr", v("t", "nodeId"), lit("kind"), lit("table")))],
+    atom("web_data_region", v("t", "nodeId"))
+  ),
+  factRule(
+    "web.fact.sortable-column-header",
+    "Classify clickable table columnheader as sortable",
+    0,
+    [when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("columnheader"))), when(atom("offers_action", v("h", "nodeId"), lit("click")))],
+    atom("web_sortable_header", v("h", "nodeId"))
+  ),
+  factRule(
+    "web.fact.extractable-list",
+    "Mark node offering read_list as an extractable list or table",
+    0,
+    [when(atom("offers_action", v("l", "nodeId"), lit("read_list")))],
+    atom("web_extractable_list", v("l", "nodeId"))
+  ),
+  factRule(
+    "web.fact.pagination-control",
+    "Classify clickable pagination control while excluding view_details phrases such as Learn more",
+    0,
+    [
+      when(atom("phrase_concept", v("c", "nodeId"), lit("next_page_control"), lit("neutral"))),
+      when(atom("phrase_concept", v("c", "nodeId"), lit("view_details"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("c", "nodeId"), lit("click")))
+    ],
+    atom("web_pagination_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.metadata-node-time",
+    "Classify time node as structured metadata value",
+    0,
+    [when(atom("node_attr", v("m", "nodeId"), lit("kind"), lit("time")))],
+    atom("web_metadata_node", v("m", "nodeId"))
+  ),
+  factRule(
     "web.fact.card-matches-target",
     "Mark parent card whose child matches targetQuery binding",
     0,
@@ -385,6 +508,24 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("web_in_modal_depth1", v("n", "nodeId"))
   ),
   factRule(
+    "web.fact.in-overlay-depth1",
+    "Mark direct child inside an active overlay container",
+    1,
+    [when(atom("web_in_overlay_root", v("ov", "nodeId"))), when(atom("child_of", v("n", "nodeId"), v("ov", "nodeId")))],
+    atom("web_in_overlay_depth1", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.search-query-entered",
+    "Detect search field that already contains the requested searchQuery binding",
+    1,
+    [
+      when(atom("web_search_field", v("f", "nodeId"))),
+      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+      when(atom("matches_query", v("f", "nodeId"), lit("value"), v("q", "string")))
+    ],
+    atom("web_search_query_entered", lit(true))
+  ),
+  factRule(
     "web.fact.variant-pending-flag",
     "Block add-to-cart until pending variant button is selected",
     1,
@@ -458,5 +599,42 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
       when(atom("view_overlay_active", v("overlayKind", "string")), "unknown")
     ],
     atom("web_view_clear", lit(true))
+  ),
+  factRule(
+    "web.fact.in-overlay-depth2",
+    "Mark second-level descendant inside an active overlay container",
+    2,
+    [when(atom("web_in_overlay_depth1", v("p", "nodeId"))), when(atom("child_of", v("n", "nodeId"), v("p", "nodeId")))],
+    atom("web_in_overlay_depth2", v("n", "nodeId"))
+  ),
+
+  // ---- Stratum 3 & 4 FactRules (bounded overlay descendant closure) ----
+  factRule(
+    "web.fact.in-overlay-depth3",
+    "Mark third-level descendant inside an active overlay container",
+    3,
+    [when(atom("web_in_overlay_depth2", v("p", "nodeId"))), when(atom("child_of", v("n", "nodeId"), v("p", "nodeId")))],
+    atom("web_in_overlay_depth3", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-overlay-node-d1",
+    "Expose depth-1 overlay descendant for dismiss gating",
+    4,
+    [when(atom("web_in_overlay_depth1", v("n", "nodeId")))],
+    atom("web_in_overlay_node", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-overlay-node-d2",
+    "Expose depth-2 overlay descendant for dismiss gating",
+    4,
+    [when(atom("web_in_overlay_depth2", v("n", "nodeId")))],
+    atom("web_in_overlay_node", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-overlay-node-d3",
+    "Expose depth-3 overlay descendant for dismiss gating",
+    4,
+    [when(atom("web_in_overlay_depth3", v("n", "nodeId")))],
+    atom("web_in_overlay_node", v("n", "nodeId"))
   )
 ];

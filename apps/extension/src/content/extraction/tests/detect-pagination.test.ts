@@ -430,3 +430,48 @@ test("disabled-only last-page pager does not mark analyzeListPagination paginate
     stood.restore();
   }
 }));
+
+test("detectPagination and analyzeListPagination recognize Page 2 >>, bare Page 2, title=Next page, deep ancestors, and pageDrawnControls", () => withElementNames(() => {
+  assert.equal(paginationKindForLabel("Page 2 >>", undefined), "next");
+  assert.equal(paginationKindForLabel("Page 3 »", undefined), "next");
+  assert.equal(paginationKindForLabel("Page 1 >>", undefined), undefined);
+
+  // Nested 8 levels deep inside <main>, with Lobste.rs-style "Page 2 >>" and title="Next page"
+  const { list, cards } = results();
+  let wrapped: PageElement = list;
+  for (let i = 0; i < 8; i += 1) wrapped = pageEl("div", {}, [wrapped]);
+  const nextTitle = pageEl("a", { href: "?page=2", title: "Next page" }, "›");
+  const stoodTitle = page(pageEl("body", {}, [pageEl("main", {}, [wrapped, nextTitle])]));
+  try {
+    assert.equal(detectPagination(pageElements(cards), list as unknown as Element)?.mode, "next");
+    assert.deepEqual(analyzeListPagination(pageElements(cards), list as unknown as Element, createPaginationScanCache()), {
+      paginated: true,
+      controls: [nextTitle as unknown as Element]
+    });
+  } finally {
+    stoodTitle.restore();
+  }
+
+  // Bare "Page 2" link with no lower "Page 1" link
+  const list2 = results();
+  const pageTwoLink = pageEl("a", { href: "/newest/page/2" }, "Page 2");
+  const stoodBare = page(pageEl("body", {}, [pageEl("main", {}, [list2.list, pageTwoLink])]));
+  try {
+    assert.equal(detectPagination(pageElements(list2.cards), list2.list as unknown as Element)?.mode, "next");
+    assert.equal(paginationControls(pageElements(list2.cards), list2.list as unknown as Element).length, 1);
+  } finally {
+    stoodBare.restore();
+  }
+
+  // pageDrawnControls recognized in analyzeListPagination too
+  const list3 = results();
+  const drawnNext = pageEl("div", { onclick: "goNext()" }, "Next ›");
+  const stoodDrawn = page(pageEl("body", {}, [pageEl("main", {}, [list3.list, drawnNext])]));
+  try {
+    const summary = analyzeListPagination(pageElements(list3.cards), list3.list as unknown as Element, createPaginationScanCache());
+    assert.equal(summary.paginated, true);
+    assert.deepEqual(summary.controls, [drawnNext as unknown as Element]);
+  } finally {
+    stoodDrawn.restore();
+  }
+}));

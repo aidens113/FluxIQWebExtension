@@ -105,9 +105,12 @@ export async function selectAction(action: BrowserActionCommand, deps: ContentAc
     }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.INVALID_PARAMETER);
   }
   if (!(element instanceof HTMLSelectElement)) {
+    if (isAriaComboboxOrListbox(element)) {
+      return await selectAriaOption(action, element, request, withheld, deps, startedAt, evidence);
+    }
     return deps.success(action, startedAt, "The target is not a select element.", {
       status: "failed",
-      expected: `a select element to choose ${describeRequest(request, withheld)} in`,
+      expected: `a select or combobox element to choose ${describeRequest(request, withheld)} in`,
       actual: `the target is a <${element.tagName.toLowerCase()}>`,
       redacted: withheld
     }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE);
@@ -272,4 +275,182 @@ function optionLabel(option: HTMLOptionElement): string {
 /** Labels are matched on their visible form: page markup wraps and indents option text freely. */
 function normalizeLabel(label: string): string {
   return label.replace(/\s+/gu, " ").trim();
+}
+
+function isAriaComboboxOrListbox(element: Element): boolean {
+  const role = element.getAttribute("role")?.trim().toLowerCase().split(/\s+/u)[0];
+  if (role === "combobox" || role === "listbox") return true;
+  return element.getAttribute("aria-haspopup")?.trim().toLowerCase() === "listbox";
+}
+
+function dispatchPointerClick(element: Element): void {
+  if (typeof (element as HTMLElement).focus === "function") (element as HTMLElement).focus();
+  if (typeof (element as HTMLElement).click === "function") {
+    (element as HTMLElement).click();
+    return;
+  }
+  if (typeof MouseEvent === "function" && typeof element.dispatchEvent === "function") {
+    element.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  }
+}
+
+function findAssociatedListbox(element: Element): Element | undefined {
+  const role = element.getAttribute("role")?.trim().toLowerCase().split(/\s+/u)[0];
+  if (role === "listbox") return element;
+  const doc = element.ownerDocument;
+  if (!doc) return undefined;
+  const ids = `${element.getAttribute("aria-controls") ?? ""} ${element.getAttribute("aria-owns") ?? ""}`
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean);
+  for (const id of ids) {
+    const controlled = typeof doc.getElementById === "function" ? doc.getElementById(id) : null;
+    if (!controlled) continue;
+    const controlledRole = controlled.getAttribute("role")?.trim().toLowerCase().split(/\s+/u)[0];
+    if (controlledRole === "listbox") return controlled;
+    if (typeof controlled.querySelector === "function") {
+      const nested = controlled.querySelector('[role="listbox"]');
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
+function visibleListboxes(doc: Document): Element[] {
+  if (typeof doc.querySelectorAll !== "function") return [];
+  return Array.from(doc.querySelectorAll('[role="listbox"]')).filter((el) => {
+    if (el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") return false;
+    if (typeof getComputedStyle === "function") {
+      const style = getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+    }
+    return true;
+  });
+}
+
+function ariaOptionLabel(option: Element): string {
+  return normalizeLabel(option.getAttribute("aria-label") ?? option.textContent ?? "");
+}
+
+function ariaOptionValue(option: Element): string {
+  return option.getAttribute("data-value") ?? option.getAttribute("value") ?? ariaOptionLabel(option);
+}
+
+function findAriaOption(options: readonly Element[], request: WebAutomationOptionSelector): Element | undefined {
+  if (request.by === "index") {
+    return Number.isInteger(request.index) ? options[request.index] : undefined;
+  }
+  if (request.by === "label") {
+    const wanted = normalizeLabel(request.label);
+    return options.find((opt) => ariaOptionLabel(opt) === wanted)
+      ?? onlyAriaOptionReading(options, request.label);
+  }
+  const byValue = options.find((opt) => {
+    const val = opt.getAttribute("data-value") ?? opt.getAttribute("value");
+    return val !== null && val === request.value;
+  });
+  return byValue ?? onlyAriaOptionReading(options, request.value);
+}
+
+function onlyAriaOptionReading(options: readonly Element[], words: string): Element | undefined {
+  const wanted = normalizeLabel(words).toLowerCase();
+  if (!wanted) return undefined;
+  const matches = options.filter((opt) => ariaOptionLabel(opt).toLowerCase() === wanted);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function collectAriaOptions(listbox: Element): Element[] {
+  if (typeof listbox.querySelectorAll !== "function") return [];
+  return Array.from(listbox.querySelectorAll('[role="option"]'));
+}
+
+async function selectAriaOption(
+  action: BrowserActionCommand,
+  element: Element,
+  request: WebAutomationOptionSelector,
+  withheld: boolean,
+  deps: ContentActionDependencies,
+  startedAt: number,
+  evidence: () => Record<string, unknown>
+): Promise<BrowserActionResult> {
+  const doc = element.ownerDocument ?? document;
+  const priorVisible = new Set(visibleListboxes(doc));
+  let openedPopup = false;
+  let listbox = findAssociatedListbox(element);
+  let options = listbox ? collectAriaOptions(listbox) : [];
+
+  if (options.length === 0 && element.getAttribute("role")?.trim().toLowerCase().split(/\s+/u)[0] !== "listbox") {
+    openedPopup = true;
+    dispatchPointerClick(element);
+    const deadline = Date.now() + OPTION_WAIT_MS;
+    while (options.length === 0 && Date.now() < deadline && element.isConnected) {
+      listbox = findAssociatedListbox(element)
+        ?? visibleListboxes(doc).find((candidate) => !priorVisible.has(candidate))
+        ?? visibleListboxes(doc)[0];
+      options = listbox ? collectAriaOptions(listbox) : [];
+      if (options.length > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, OPTION_POLL_MS));
+    }
+  }
+
+  let matched = findAriaOption(options, request);
+  if (!matched && options.length === 0) {
+    const deadline = Date.now() + OPTION_WAIT_MS;
+    while (!matched && Date.now() < deadline && element.isConnected) {
+      await new Promise((resolve) => setTimeout(resolve, OPTION_POLL_MS));
+      listbox = findAssociatedListbox(element) ?? visibleListboxes(doc).find((candidate) => !priorVisible.has(candidate));
+      options = listbox ? collectAriaOptions(listbox) : [];
+      matched = findAriaOption(options, request);
+    }
+  }
+
+  if (!matched) {
+    if (openedPopup && typeof KeyboardEvent === "function" && typeof element.dispatchEvent === "function") {
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    }
+    const offered = withheld
+      ? `${options.length} withheld option${options.length === 1 ? "" : "s"}`
+      : options.length === 0
+        ? "no options"
+        : options.slice(0, OPTIONS_LISTED_ON_FAILURE).map((opt) => `"${ariaOptionValue(opt)}" (${ariaOptionLabel(opt)})`).join(", ");
+    return deps.success(action, startedAt, `No option matched ${describeRequest(request, withheld)}.`, {
+      status: "failed",
+      expected: `an option matching ${describeRequest(request, withheld)} is selected`,
+      actual: `no option matched; the combobox offers ${offered}`,
+      redacted: withheld
+    }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.OPTION_NOT_OFFERED);
+  }
+
+  if (matched.getAttribute("aria-disabled")?.trim().toLowerCase() === "true" || matched.hasAttribute("disabled")) {
+    const optIndex = options.indexOf(matched);
+    const label = withheld ? `the matched option at index ${optIndex}` : `the option "${ariaOptionValue(matched)}" (${ariaOptionLabel(matched)})`;
+    return deps.rejected(action, startedAt, "disabled", `a selectable option matching ${describeRequest(request, withheld)}`, `${label} is disabled`, { ...evidence(), refusedBeforeDispatch: true });
+  }
+
+  const chosenLabel = ariaOptionLabel(matched);
+  const chosenValue = ariaOptionValue(matched);
+  if (typeof matched.scrollIntoView === "function") matched.scrollIntoView({ block: "nearest" });
+  dispatchPointerClick(matched);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const triggerText = normalizeLabel(
+    (element as Element & { value?: unknown }).value !== undefined && typeof (element as Element & { value?: unknown }).value === "string"
+      ? String((element as Element & { value?: unknown }).value)
+      : (element.textContent ?? "")
+  );
+  const held = matched.getAttribute("aria-selected") === "true"
+    || !matched.isConnected
+    || (chosenLabel.length > 0 && triggerText.toLowerCase().includes(chosenLabel.toLowerCase()))
+    || (chosenValue.length > 0 && triggerText === chosenValue);
+
+  return deps.success(action, startedAt, held ? "Option selected." : "The combobox did not keep the chosen option.", {
+    status: held ? "passed" : "failed",
+    expected: `selected option ${describeFieldValue(chosenLabel || chosenValue, withheld)} (${describeRequest(request, withheld)})`,
+    actual: withheld
+      ? (held ? `selected ${describeFieldValue(chosenLabel || chosenValue, true)}` : "the combobox did not reflect the chosen withheld option")
+      : `combobox shows "${triggerText || chosenLabel}"`,
+    redacted: withheld
+  }, evidence());
 }

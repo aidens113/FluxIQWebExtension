@@ -98,3 +98,27 @@ test("work that outlasts the command's budget ends the wait there, with the page
   assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_SHOWN);
   assert.equal(page.now(), 3_000);
 });
+
+test("obstructed_target where pageWork keeps reporting shown=true with no work stops after 2 attempts instead of spinning", async () => {
+  let clock = 0;
+  let attempts = 0;
+  const mismatched: PageWork = { shown: () => true, working: () => false };
+  const { result, account } = await runWithRecovery(
+    command(12_000),
+    0,
+    async () => {
+      attempts += 1;
+      return notShown();
+    },
+    async (ms) => { clock += ms; },
+    () => clock,
+    () => 0,
+    () => false,
+    () => false,
+    (res) => (res.status === "failed" ? mismatched : undefined)
+  );
+  assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_SHOWN);
+  assert.equal(attempts, 2);
+  assert.ok(clock < 500, `expected quick stop, waited ${clock}ms`);
+  assert.equal(account.outcome, "exhausted");
+});

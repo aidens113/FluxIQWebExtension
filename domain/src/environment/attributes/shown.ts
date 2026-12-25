@@ -48,6 +48,7 @@ export const WEB_SHOWN_ATTRIBUTES: EnvironmentNodeAttributes = {
   invalid: { ...FLAG, state: true },
   focused: { ...FLAG, state: true },
   column: NAMED,
+  datetime: NAMED,
   link: BARE,
   group: NAMED,
   layer: BARE,

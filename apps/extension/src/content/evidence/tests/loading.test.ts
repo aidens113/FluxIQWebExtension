@@ -62,7 +62,11 @@ function matchesSimple(element: FakeElement, raw: string): boolean {
   if (notMatch) {
     return matchesSimple(element, notMatch[1]!.trim()) && !matchesSimple(element, notMatch[2]!.trim());
   }
-  if (/^[a-z]+$/iu.test(raw)) return element.tagName === raw.toUpperCase();
+  if (/^[a-z0-9]+$/iu.test(raw)) return element.tagName === raw.toUpperCase();
+  const tagAttr = /^([a-z0-9]+)\[([\w-]+)\]$/iu.exec(raw);
+  if (tagAttr) {
+    return element.tagName === tagAttr[1]!.toUpperCase() && Object.prototype.hasOwnProperty.call(element.attributes, tagAttr[2]!);
+  }
   const attr = /^\[([\w-]+)(?:(\*)?='([^']*)')?\]$/u.exec(raw);
   if (!attr) return false;
   const value = element.attributes[attr[1]!];
@@ -256,4 +260,31 @@ test("complete SPA shell with hydrating script and sparse empty DOM marks pendin
   const hydrated = withDom([shellScript, navLink, searchBox, heading], () => loadingEvidence());
   assert.equal(hydrated.pendingNavigation, false);
   assert.equal(hydrated.busy, false);
+});
+
+test("content-bearing loading containers, negated/idle classes, and static non-animated spinner SVGs are not reported as spinners", () => {
+  const carousel = new FakeElement("div", { class: "carousel-loading" });
+  append(carousel, new FakeElement("h2", {}, "Trending"));
+  append(carousel, new FakeElement("a", { href: "/trending" }, "See all"));
+
+  const heading = new FakeElement("h2", { class: "loading-title" }, "Trending");
+  const link = new FakeElement("a", { class: "loader-link", href: "/all" }, "See all");
+  const negated = new FakeElement("div", { class: "is-not-loading" });
+  const done = new FakeElement("div", { class: "loading-done" });
+  const lazy = new FakeElement("div", { class: "lazy-loading" });
+  const downloader = new FakeElement("div", { class: "downloader" });
+  const staticSvg = new FakeElement("svg", { class: "icon-spinner" });
+  (staticSvg.style as Style & { animationName?: string }).animationName = "none";
+
+  const evidence = withDom([carousel, heading, link, negated, done, lazy, downloader, staticSvg], () => loadingEvidence());
+  assert.equal(evidence.busy, false);
+  assert.deepEqual(evidence.indicators, []);
+
+  const animatedSpinner = new FakeElement("div", { class: "spinner" });
+  (animatedSpinner.style as Style & { animationName?: string; animationPlayState?: string }).animationName = "spin";
+  (animatedSpinner.style as Style & { animationName?: string; animationPlayState?: string }).animationPlayState = "running";
+  const busyEvidence = withDom([animatedSpinner], () => loadingEvidence());
+  assert.equal(busyEvidence.busy, true);
+  assert.equal(busyEvidence.indicators.length, 1);
+  assert.equal(busyEvidence.indicators[0]?.kind, "spinner");
 });

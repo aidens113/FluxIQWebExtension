@@ -109,9 +109,8 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
   const human = commandHumanness(action);
   if (human) await typeWithGaps(element, text, fitWithinCommand(typingGaps(text, human), action, startedAt), deps);
   else deps.keyboard.typeText(element, text);
-  // Observe queued page handlers before proving the edit or sending its form.
-  // This bounded window does not certify arbitrary future application updates.
-  await new Promise<void>((resolve) => setTimeout(resolve, 50));
+  // Observe queued page handlers / controlled framework updates before proving the edit or sending its form.
+  await waitForInputSettle();
 
   const actual = enteredText(element);
   // Event handlers may replace the field while the detached original still holds text.
@@ -124,11 +123,34 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
     if (!sendReport.actionable) {
       return deps.rejected(action, startedAt, sendReport.code, "an edited field reachable for Enter", sendReport.detail, { ...evidence(), blockedAt: sendReport.point, target: element, actEffect: "ambiguous" });
     }
-    const sent = deps.keyboard.pressKey(element, "Enter");
-    return deps.success(action, startedAt, sent.held ? "Text entered, then Enter pressed in the field." : "Text entered, but Enter did not send the field's form.", {
-      status: sent.held ? "passed" : "failed",
+    const beforeHref = typeof location !== "undefined" ? location.href : undefined;
+    let sawEnterReaction = false;
+    const enterObserver = typeof document !== "undefined" && typeof MutationObserver === "function" && document.body
+      ? new MutationObserver((records) => {
+        if (records.some((record) => record.type === "childList" || record.type === "characterData")) {
+          sawEnterReaction = true;
+        }
+      })
+      : undefined;
+    enterObserver?.observe?.(document.body, { childList: true, subtree: true, characterData: true });
+    let sent: ReturnType<ContentActionDependencies["keyboard"]["pressKey"]>;
+    try {
+      sent = deps.keyboard.pressKey(element, "Enter");
+      if (sent.noFormSubmission === true) {
+        await waitForInputSettle();
+      }
+    } finally {
+      enterObserver?.disconnect?.();
+    }
+    const urlMoved = beforeHref !== undefined && typeof location !== "undefined" && location.href !== beforeHref;
+    const submitted = sent.noFormSubmission === true ? (urlMoved || sawEnterReaction) : sent.held;
+    const detail = sent.noFormSubmission === true && !submitted
+      ? `${sent.detail}, and neither the URL nor the page content changed after Enter`
+      : sent.detail;
+    return deps.success(action, startedAt, submitted ? "Text entered, then Enter pressed in the field." : "Text entered, but Enter did not send the field's form.", {
+      status: submitted ? "passed" : "failed",
       expected: `${typed.expected}, then ${sent.expected}`,
-      actual: `${typed.actual}; ${sent.detail}`,
+      actual: `${typed.actual}; ${detail}`,
       redacted: withheld
     }, evidence());
   }
@@ -181,4 +203,31 @@ function unsentForm(element: Element): string | undefined {
 function controlName(control: Element): string {
   const named = control.getAttribute("aria-label") || control.textContent || (control instanceof HTMLInputElement ? control.value : "");
   return named.replace(/\s+/gu, " ").trim().slice(0, MAX_CONTROL_NAME);
+}
+
+/** Waits for queued microtasks/animation frames so controlled framework inputs settle before read-back. */
+async function waitForInputSettle(): Promise<void> {
+  const view = typeof window !== "undefined" ? window : undefined;
+  if (typeof view?.requestAnimationFrame !== "function") {
+    await new Promise<void>((resolve) => setTimeout(resolve, 16));
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    let done = false;
+    let remaining = 2;
+    const timer = setTimeout(finish, 50);
+    function finish(): void {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve();
+    }
+    const step = (): void => {
+      if (done) return;
+      remaining -= 1;
+      if (remaining <= 0) finish();
+      else view.requestAnimationFrame(step);
+    };
+    view.requestAnimationFrame(step);
+  });
 }

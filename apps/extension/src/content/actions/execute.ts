@@ -267,6 +267,7 @@ function promoteQuietPaintedView(view: EnvironmentView): EnvironmentView {
   if (view.settled !== false || view.nodes.length === 0) return view;
   const loading = view.context?.loading?.trim();
   if (loading !== undefined && loading !== "" && !PASSIVE_LOADING.test(loading)) return view;
+  if (hasEmptyMainShell(view)) return view;
   if (typeof document !== "undefined") {
     const liveLoading = loadingEvidence();
     if (liveLoading.busyRegions.length > 0 || liveLoading.indicators.length > 0) return view;
@@ -280,9 +281,38 @@ function promoteQuietPaintedView(view: EnvironmentView): EnvironmentView {
   };
 }
 
+function hasEmptyMainShell(view: EnvironmentView): boolean {
+  let foundMain = false;
+  let mainHasContent = false;
+  const hasContent = (node: EnvironmentView["nodes"][number]): boolean => {
+    if (node.hidden === true) return false;
+    const text = typeof node.attributes.text === "string" ? node.attributes.text.trim() : "";
+    if (text.length > 0 || (node.actions?.length ?? 0) > 0) return true;
+    return (node.children ?? []).some(hasContent);
+  };
+  const visit = (nodes: EnvironmentView["nodes"]): void => {
+    for (const node of nodes) {
+      if (node.hidden === true) continue;
+      if (node.attributes.kind === "main" || node.attributes.role === "main") {
+        foundMain = true;
+        if ((node.children ?? []).some(hasContent)) {
+          mainHasContent = true;
+          return;
+        }
+      } else if (node.children) {
+        visit(node.children);
+        if (mainHasContent) return;
+      }
+    }
+  };
+  visit(view.nodes);
+  return foundMain && !mainHasContent;
+}
+
 function tracksNavigationTransition(action: BrowserActionCommand): boolean {
   const verb = contentVerbName(action.actionType);
-  return verb === "click" || verb === "type" || verb === "keypress";
+  return verb === "click" || verb === "type" || verb === "keypress"
+    || verb === "select" || verb === "check" || verb === "scroll" || verb === "next_page";
 }
 
 function initiatedLinkNavigation(result: BrowserActionResult): boolean {

@@ -101,3 +101,60 @@ test("visible words two options share choose neither, and the failure stays opti
   assert.equal(reported[0]?.failureCode, WEB_AUTOMATION_FAILURE_CODES.OPTION_NOT_OFFERED);
   assert.equal(select.value, "a", "nothing was chosen");
 });
+
+test("selectAction opens an ARIA combobox popup and selects the matching role=option", async (t) => {
+  const selectAction = await installPlatform(t);
+  let opened = false;
+  let selectedLabel = "Best match";
+  const optStars = {
+    tagName: "LI",
+    isConnected: true,
+    textContent: "Most stars",
+    getAttribute: (name: string) => (name === "role" ? "option" : name === "data-value" ? "stars" : name === "aria-selected" ? String(selectedLabel === "Most stars") : null),
+    hasAttribute: () => false,
+    click: () => {
+      selectedLabel = "Most stars";
+      opened = false;
+    }
+  };
+  const optRecent = {
+    tagName: "LI",
+    isConnected: true,
+    textContent: "Recently updated",
+    getAttribute: (name: string) => (name === "role" ? "option" : name === "data-value" ? "updated" : name === "aria-selected" ? String(selectedLabel === "Recently updated") : null),
+    hasAttribute: () => false,
+    click: () => {
+      selectedLabel = "Recently updated";
+      opened = false;
+    }
+  };
+  const listbox = {
+    tagName: "UL",
+    getAttribute: (name: string) => (name === "role" ? "listbox" : null),
+    hasAttribute: () => false,
+    querySelectorAll: (sel: string) => (sel === '[role="option"]' ? [optStars, optRecent] : [])
+  };
+  const fakeDoc = {
+    getElementById: (id: string) => (id === "sort-lb" && opened ? listbox : null),
+    querySelectorAll: (sel: string) => (sel === '[role="listbox"]' && opened ? [listbox] : [])
+  };
+  const combobox = {
+    tagName: "BUTTON",
+    isConnected: true,
+    ownerDocument: fakeDoc,
+    get textContent() { return selectedLabel; },
+    getAttribute: (name: string) => (name === "role" ? "combobox" : name === "aria-controls" ? "sort-lb" : null),
+    hasAttribute: () => false,
+    focus: () => undefined,
+    click: () => { opened = true; }
+  } as unknown as Element;
+
+  const reported: Reported[] = [];
+  const result = await selectAction(
+    { commandId: "c-aria", actionType: "web-automation.select", option: { by: "label", label: "Most stars" } },
+    dependencies(combobox, reported),
+    0
+  );
+  assert.equal(result.status, "succeeded", JSON.stringify(reported));
+  assert.equal(selectedLabel, "Most stars");
+});

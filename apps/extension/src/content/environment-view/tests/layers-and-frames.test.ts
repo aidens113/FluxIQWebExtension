@@ -270,3 +270,56 @@ test("buildEnvironmentViewFromSnapshot produces valid EnvironmentView with secre
   assert.equal(view.context?.selected, "Express shipping");
   assert.ok(view.context?.dialog?.includes("Confirm"));
 });
+
+test("thin fixed top navbars, stray content links, and off-screen/sr-only skip links do not produce false covering layers or visible controls", () => {
+  const doc = createTestDocument("https://archive.test/", "Archive");
+
+  const skipLink = doc.el("a", { href: "#main-content", class: "skip-link" }, ["Skip to main content"]);
+  skipLink.stubRect = rect(0, -40, 140, 30);
+
+  const srSkip = doc.el("a", { href: "#content", class: "sr-only" }, ["Jump to content"]);
+  (srSkip as TestElement).stubStyle = { display: "block", visibility: "visible", position: "absolute", overflowX: "hidden", overflowY: "hidden" };
+  srSkip.stubRect = rect(0, 0, 1, 1);
+
+  const navbar = doc.el("header", { role: "banner" }, [doc.el("a", { href: "/" }, ["Home"])]);
+  navbar.stubStyle = { display: "block", visibility: "visible", position: "fixed" };
+  navbar.stubRect = rect(0, 0, 1280, 64);
+
+  const thinTopBar = doc.el("div", { class: "announcement" }, [doc.el("button", {}, ["Dismiss"])]);
+  thinTopBar.stubStyle = { display: "block", visibility: "visible", position: "fixed" };
+  thinTopBar.stubRect = rect(0, 0, 1280, 48);
+
+  const strayLink = doc.el("a", { href: "/cond-mat" }, ["Condensed Matter"]);
+  strayLink.stubRect = rect(100, 100, 180, 30);
+
+  const targetLink = doc.el("a", { href: "/physics", id: "target-link" }, ["Physics"]);
+  targetLink.stubRect = rect(100, 100, 180, 30);
+
+  const topLink = doc.el("a", { href: "/about", id: "top-link" }, ["About"]);
+  topLink.stubRect = rect(40, 20, 80, 24);
+
+  doc.body.appendChild(skipLink);
+  doc.body.appendChild(srSkip);
+  doc.body.appendChild(navbar);
+  doc.body.appendChild(thinTopBar);
+  doc.body.appendChild(strayLink);
+  doc.body.appendChild(targetLink);
+  doc.body.appendChild(topLink);
+
+  doc.elementFromPointFn = (x, y) => {
+    if (y <= 64) return thinTopBar;
+    if (x >= 100 && x <= 280 && y >= 100 && y <= 130) return strayLink;
+    return targetLink;
+  };
+
+  withTestDom(doc, () => {
+    const view = captureEnvironmentView();
+    assertValidView(view);
+    assert.equal(view.context?.covering, undefined);
+    const all = findAll(view.nodes, () => true);
+    assert.equal(all.some((n) => n.attributes.text === "Skip to main content"), false);
+    assert.equal(all.some((n) => n.attributes.text === "Jump to content"), false);
+    assert.equal(all.find((n) => n.attributes.elementId === "target-link")?.attributes.covered, undefined);
+    assert.equal(all.find((n) => n.attributes.elementId === "top-link")?.attributes.covered, undefined);
+  });
+});

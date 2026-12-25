@@ -1,7 +1,7 @@
 import type { EnvironmentNodeAttributeMap } from "@fluxiq/contracts/environment-nodes";
 import { setApartFromLikeSiblings } from "../evidence";
 import { normalizedText } from "./identity-readers";
-import { isEditable, isField } from "./roles";
+import { isEditable, isField, writtenRole } from "./roles";
 
 const FIELD_VALUE_OMITTED_TAGS = new Set([
   "checkbox", "radio", "range", "file", "submit", "button", "reset", "image", "hidden"
@@ -120,9 +120,49 @@ function applyHeldValue(
     return;
   }
 
+  if (writtenRole(element) === "combobox") {
+    applyComboboxOptions(out, element);
+    if (out.value === undefined) {
+      const val = readEnteredValue(element);
+      if (val !== undefined) out.value = val;
+    }
+    return;
+  }
+
   const ariaValue = normalizedText(element.getAttribute("aria-valuetext"))
     ?? normalizedText(element.getAttribute("aria-valuenow"));
   if (ariaValue !== undefined) out.value = ariaValue;
+}
+
+function applyComboboxOptions(out: EnvironmentNodeAttributeMap, element: Element): void {
+  const doc = element.ownerDocument;
+  if (!doc || typeof doc.getElementById !== "function") return;
+  const ids = `${element.getAttribute("aria-controls") ?? ""} ${element.getAttribute("aria-owns") ?? ""}`
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean);
+  for (const id of ids) {
+    const target = doc.getElementById(id);
+    if (!target) continue;
+    const role = writtenRole(target);
+    const listbox = role === "listbox"
+      ? target
+      : (typeof target.querySelector === "function" ? target.querySelector('[role="listbox"]') : null);
+    if (!listbox || typeof listbox.querySelectorAll !== "function") continue;
+    const optionEls = Array.from(listbox.querySelectorAll('[role="option"]'));
+    if (optionEls.length === 0) continue;
+    const labels: string[] = [];
+    const chosen: string[] = [];
+    for (const opt of optionEls) {
+      const label = (opt.getAttribute("aria-label") ?? opt.textContent ?? "").replace(/\s+/gu, " ").trim();
+      if (!label) continue;
+      labels.push(label);
+      if (isAriaTrue(opt, "aria-selected")) chosen.push(label);
+    }
+    if (labels.length > 0) out.options = labels;
+    if (chosen.length > 0) out.value = chosen.join(", ");
+    return;
+  }
 }
 
 function readCheckedState(element: Element): boolean | undefined {

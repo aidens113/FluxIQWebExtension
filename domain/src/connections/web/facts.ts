@@ -21,6 +21,11 @@ function isAFact(child: string, parent: string): KnowledgeFact {
   return l2Fact(`web.fact.is_a.${child}.${parent}`, "is_a", [child, parent]);
 }
 
+function fieldAliasFact(canonical: string, alias: string): KnowledgeFact {
+  const slug = alias.toLowerCase().replace(/[^a-z0-9]+/gu, "_").replace(/^_+|_+$/gu, "");
+  return l2Fact(`web.fact.field_alias.${canonical}.${slug}`, "field_alias", [canonical, alias]);
+}
+
 /**
  * Generalized HTML / WAI-ARIA / `webEnvironment` taxonomy, action aliases,
  * and safety classifications (preserving lasting-action protections).
@@ -120,5 +125,57 @@ export const WEB_L2_FACTS: readonly KnowledgeFact[] = [
   isAFact("progressbar", "loading_control"),
   isAFact("live_region", "ui_region"),
   isAFact("loading_control", "ui_region"),
-  isAFact("variant_control", "ui_control")
+  isAFact("variant_control", "ui_control"),
+
+  // Generalized WAI-ARIA combobox, landmark, table, and metadata taxonomy
+  isAFact("combobox", "selection_control"),
+  isAFact("combobox", "interactive_control"),
+  isAFact("navigation", "landmark_region"),
+  isAFact("main", "landmark_region"),
+  isAFact("landmark_region", "ui_region"),
+  isAFact("table", "data_container"),
+  isAFact("data_container", "ui_region"),
+  isAFact("row", "record_item"),
+  isAFact("columnheader", "table_header"),
+  isAFact("rowheader", "table_header"),
+  isAFact("table_header", "table_cell"),
+  isAFact("time", "metadata_value"),
+  isAFact("metadata_value", "text_landmark"),
+
+  // Web-domain `field_alias(canonical, alias)` facts mapping common web labels to Core neutral concepts
+  fieldAliasFact("resource_ref", "url"),
+  fieldAliasFact("resource_ref", "href"),
+  fieldAliasFact("resource_ref", "link"),
+  fieldAliasFact("score", "points"),
+  fieldAliasFact("score", "votes"),
+  fieldAliasFact("score", "upvotes"),
+  fieldAliasFact("score", "stars"),
+  fieldAliasFact("score", "karma"),
+  fieldAliasFact("comments", "replies"),
+  fieldAliasFact("comments", "answers"),
+  fieldAliasFact("author", "by"),
+  fieldAliasFact("author", "owner"),
+  fieldAliasFact("author", "posted by"),
+  fieldAliasFact("author", "submitted by"),
+  fieldAliasFact("published_at", "submitted"),
+  fieldAliasFact("published_at", "published"),
+  fieldAliasFact("published_at", "released"),
+  fieldAliasFact("published_at", "updated"),
+  fieldAliasFact("published_at", "date"),
+  fieldAliasFact("views", "downloads"),
+  fieldAliasFact("views", "installs"),
+  fieldAliasFact("duration", "length"),
+  fieldAliasFact("tags", "language"),
+  fieldAliasFact("tags", "category"),
+  fieldAliasFact("tags", "difficulty"),
+  fieldAliasFact("tags", "license"),
+  fieldAliasFact("version", "release"),
+  fieldAliasFact("version", "edition"),
+  fieldAliasFact("level", "rank"),
+  fieldAliasFact("level", "lvl"),
+
+  // General numeric suffix multipliers for abbreviated web metrics
+  l2Fact("web.fact.metric_unit.k", "metric_unit_multiplier", ["k", 1_000]),
+  l2Fact("web.fact.metric_unit.m", "metric_unit_multiplier", ["m", 1_000_000]),
+  l2Fact("web.fact.metric_unit.b", "metric_unit_multiplier", ["b", 1_000_000_000])
 ];

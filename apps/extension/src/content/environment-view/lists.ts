@@ -1,6 +1,6 @@
-import { analyzeListPagination, createPaginationScanCache } from "../extraction";
-import { textOutsideSensitiveControls } from "../sensitive-text";
+import { analyzeListPagination, buildTableGrid, companionRowAt, createPaginationScanCache, detectTableRowStride } from "../extraction";
 import { writtenRole } from "./roles";
+import { detectSmallList, type SmallListDeps, type SmallPagerScanCache } from "./small-list";
 
 const NAV_ROLES = new Set(["navigation", "toolbar", "menu", "menubar", "tablist", "banner", "search"]);
 const NAV_TAGS = new Set(["nav", "header", "footer"]);
@@ -11,18 +11,8 @@ const STRUCTURE_TAGS = new Set(["article", "h1", "h2", "h3", "h4", "h5", "h6", "
 const RECORD_CONTAINER_TAGS = new Set(["li", "tr", "article"]);
 const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "article"]);
 const FACET_ROLES = new Set(["checkbox", "radio", "switch", "search", "searchbox", "combobox", "slider", "spinbutton"]);
-const TABLE_SECTIONS = new Set(["thead", "tbody", "tfoot"]);
-const INACTIVE_TEXT_TAGS = new Set(["script", "style", "noscript", "template"]);
-const FRAMEWORK_WRAPPER_CLASSES = new Set(["style-scope", "ng-star-inserted", "ng-scope", "ng-binding", "ember-view"]);
 const EXPLICIT_LIST_CONTAINER_TAGS = new Set(["ul", "ol", "dl", "table", "tbody"]);
 const EXPLICIT_LIST_CONTAINER_ROLES = new Set(["list", "feed", "grid", "listbox"]);
-const PAGER_COMBINED_SELECTOR = 'a,button,[role="button"],[role="link"],[aria-disabled="true"],[disabled],[aria-current]';
-const PAGER_BOUNDARY_TAGS = new Set(["aside", "li", "tr", "article"]);
-const PAGER_STOP_AFTER_TAGS = new Set(["main", "section", "body"]);
-const PAGER_BOUNDARY_ROLES = new Set(["complementary", "listitem", "row", "article"]);
-const PAGER_PREV_LABEL = /\bprev(?:ious)?\s+(?:(?:\p{L}+\s+){0,2})?page\b|^[^\p{L}\p{N}]*(?:prev(?:ious)?|earlier|newer)(?:\s+\p{L}+)?[^\p{L}\p{N}]*$/u;
-const PAGER_NEXT_LABEL = /\bnext\s+(?:(?:\p{L}+\s+){0,2})?page\b|^next\b[^\p{L}\p{N}]*$/u;
-const PAGER_STEP_BACK_LABEL = /^back\b[^\p{L}\p{N}]*$/u;
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
@@ -32,6 +22,8 @@ export type ListAnalysis = {
   readonly tableColumns: ReadonlyMap<Element, string>;
   readonly paginatedLists: ReadonlySet<Element>;
   readonly nextPageControls: ReadonlySet<Element>;
+  readonly rowGroups: ReadonlyMap<Element, readonly Element[]>;
+  readonly groupedCompanions: ReadonlySet<Element>;
 };
 
 type SubtreeRecordStats = {
@@ -56,6 +48,7 @@ type ListAnalysisCache = {
   readonly sigClasses: WeakMap<Element, readonly string[]>;
   readonly sigClassSet: WeakMap<Element, ReadonlySet<string>>;
   readonly classSig: WeakMap<Element, string | undefined>;
+  readonly customTagSet: WeakMap<Element, ReadonlySet<string>>;
 };
 
 function createAnalysisCache(childrenOf: (el: Element) => readonly Element[]): ListAnalysisCache {
@@ -71,28 +64,42 @@ function createAnalysisCache(childrenOf: (el: Element) => readonly Element[]): L
     shape1: new WeakMap(),
     sigClasses: new WeakMap(),
     sigClassSet: new WeakMap(),
-    classSig: new WeakMap()
+    classSig: new WeakMap(),
+    customTagSet: new WeakMap()
   };
 }
 
-type SmallPagerScanCache = {
-  readonly branch: WeakMap<Element, readonly Element[]>;
-  readonly hidden: WeakMap<Element, boolean>;
-};
+const INACTIVE_TEXT_TAGS = new Set(["script", "style", "noscript", "template"]);
+const FRAMEWORK_WRAPPER_CLASSES = new Set(["style-scope", "ng-star-inserted", "ng-scope", "ng-binding", "ember-view"]);
 
-/** Detects repeating data lists/records and table column headers for one DOM capture. */
+/** Detects repeating data lists/records, paired multi-row table strides, and table column headers for one DOM capture. */
 export function analyzeLists(root: Element | null, childrenOf: (el: Element) => readonly Element[]): ListAnalysis {
   const lists = new Set<Element>();
   const records = new Set<Element>();
   const tableColumns = new Map<Element, string>();
   const paginatedLists = new Set<Element>();
   const nextPageControls = new Set<Element>();
+  const rowGroups = new Map<Element, readonly Element[]>();
+  const groupedCompanions = new Set<Element>();
   const listRuns = new Map<Element, readonly Element[]>();
-  if (!root) return { lists, records, tableColumns, paginatedLists, nextPageControls };
+  if (!root) return { lists, records, tableColumns, paginatedLists, nextPageControls, rowGroups, groupedCompanions };
 
   const cache = createAnalysisCache(childrenOf);
   const paginationCache = createPaginationScanCache();
   const smallPagerCache: SmallPagerScanCache = { branch: new WeakMap(), hidden: new WeakMap() };
+  const smallListDeps: SmallListDeps = {
+    childrenOf,
+    isExplicitListContainer,
+    isExplicitRecord,
+    hasExplicitRecordAncestor: (el) => hasExplicitRecordAncestor(el, cache),
+    isChromeOrControlSlot: (el) => isChromeOrControlSlot(el, cache),
+    isDataRecord: (el) => isDataRecord(el, cache),
+    hasContentLinkOrMedia: (el) => hasContentLinkOrMedia(el, cache),
+    shapeSignature: (el) => shapeSignature(el, cache, 0),
+    classSignature: (el) => classSignature(el, cache),
+    structureCount: (el) => subtreeRecordStats(el, cache).structures,
+    hasContentLink: (el) => subtreeRecordStats(el, cache).hasContentLink
+  };
   const listSubtrees = new Set<Element>();
   const visit = (parent: Element, inNav: boolean): boolean => {
     const tag = parent.tagName.toLowerCase();
@@ -104,7 +111,27 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     if (tag === "table") collectTableColumns(parent, childrenOf, tableColumns);
 
     let foundHere = false;
-    if (!blocked && !isControlHost && children.length >= 3) {
+    if (!blocked && !isControlHost && (tag === "tbody" || tag === "table")) {
+      const stride = detectTableRowStride(parent, undefined, (row) => shapeSignature(row, cache, 0));
+      if (stride) {
+        lists.add(parent);
+        const primarySet = new Set(stride.primary);
+        for (const primaryRow of stride.primary) {
+          records.add(primaryRow);
+          const companions: Element[] = [];
+          for (const offset of stride.companionOffsets) {
+            const companion = companionRowAt(primaryRow, offset, primarySet);
+            if (!companion) continue;
+            companions.push(companion);
+            groupedCompanions.add(companion);
+          }
+          if (companions.length > 0) rowGroups.set(primaryRow, companions);
+        }
+        listRuns.set(parent, stride.primary);
+        foundHere = true;
+      }
+    }
+    if (!blocked && !isControlHost && !foundHere && children.length >= 3) {
       foundHere = detectSiblingRuns(parent, children, cache, lists, records, listRuns);
     }
 
@@ -114,7 +141,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     }
 
     if (!blocked && !isControlHost && !foundHere && !childHasList && children.length >= 1) {
-      foundHere = detectSmallList(parent, children, cache, paginationCache, smallPagerCache, listSubtrees, lists, records, listRuns);
+      foundHere = detectSmallList(parent, children, smallListDeps, paginationCache, smallPagerCache, listSubtrees, lists, records, listRuns);
     }
 
     const subtreeHasList = foundHere || childHasList;
@@ -129,7 +156,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     if (paginated) paginatedLists.add(container);
     for (const control of controls) nextPageControls.add(control);
   }
-  return { lists, records, tableColumns, paginatedLists, nextPageControls };
+  return { lists, records, tableColumns, paginatedLists, nextPageControls, rowGroups, groupedCompanions };
 }
 
 /** True when `element` should emit a record container node (F2) wrapping multiple parts. */
@@ -305,156 +332,10 @@ function appendNonContiguousRuns(
   return found;
 }
 
-function detectSmallList(
-  parent: Element,
-  children: readonly Element[],
-  cache: ListAnalysisCache,
-  paginationCache: ReturnType<typeof createPaginationScanCache>,
-  smallPagerCache: SmallPagerScanCache,
-  listSubtrees: ReadonlySet<Element>,
-  lists: Set<Element>,
-  records: Set<Element>,
-  listRuns: Map<Element, readonly Element[]>
-): boolean {
-  const parentTag = parent.tagName.toLowerCase();
-  if (parentTag === "table" && children.some((child) => child.tagName.toLowerCase() === "tbody")) return false;
-  const explicitContainer = isExplicitListContainer(parent);
-  if (parentTag !== "tbody" && hasExplicitRecordAncestor(parent, cache)) return false;
-
-  const candidates = children.filter((child) => isSmallListCandidate(child, parent, cache));
-  if (candidates.length === 0 || candidates.length > 2) return false;
-  if (candidates.length === 2 && !sameSmallShapeOrClass(candidates[0]!, candidates[1]!, cache)) return false;
-
-  const sample = candidates[0]!;
-  const stats = subtreeRecordStats(sample, cache);
-  const accept = explicitContainer
-    ? isTableBodyDataRow(sample, parent, cache)
-      || stats.structures > 0
-      || (candidates.length === 2 && stats.hasContentLink)
-      || hasSurroundingPager(candidates, parent, paginationCache, smallPagerCache, listSubtrees)
-    : isExplicitRecord(sample)
-      ? (stats.structures > 0 || hasContentLinkOrMedia(sample, cache))
-        && hasSurroundingPager(candidates, parent, paginationCache, smallPagerCache, listSubtrees)
-      : stats.structures > 0
-        && hasContentLinkOrMedia(sample, cache)
-        && hasSurroundingPager(candidates, parent, paginationCache, smallPagerCache, listSubtrees);
-
-  if (!accept) return false;
-  lists.add(parent);
-  for (const member of candidates) records.add(member);
-  listRuns.set(parent, candidates);
-  return true;
-}
-
-function isTableBodyDataRow(element: Element, parent: Element, cache: ListAnalysisCache): boolean {
-  const parentTag = parent.tagName.toLowerCase();
-  if ((parentTag !== "tbody" && parentTag !== "table") || element.tagName.toLowerCase() !== "tr") return false;
-  if (isChromeOrControlSlot(element, cache)) return false;
-  let dataCells = 0;
-  for (const cell of cache.childrenOf(element)) {
-    if (cell.tagName.toLowerCase() === "td" && textOutsideSensitiveControls(cell).trim().length > 0) dataCells += 1;
-  }
-  return dataCells >= 2;
-}
-
-function isSmallListCandidate(element: Element, parent: Element, cache: ListAnalysisCache): boolean {
-  const tag = element.tagName.toLowerCase();
-  const role = writtenRole(element);
-  if (NAV_TAGS.has(tag) || (role !== undefined && NAV_ROLES.has(role))) return false;
-  return !isControlElement(element) && !isChromeOrControlSlot(element, cache) && (isTableBodyDataRow(element, parent, cache) || isDataRecord(element, cache));
-}
-
-function sameSmallShapeOrClass(left: Element, right: Element, cache: ListAnalysisCache): boolean {
-  if (shapeSignature(left, cache, 0) === shapeSignature(right, cache, 0)) return true;
-  const leftClass = classSignature(left, cache);
-  return leftClass !== undefined && leftClass === classSignature(right, cache);
-}
-
-function hasSurroundingPager(
-  run: readonly Element[],
-  container: Element,
-  paginationCache: ReturnType<typeof createPaginationScanCache>,
-  smallPagerCache: SmallPagerScanCache,
-  listSubtrees: ReadonlySet<Element>
-): boolean {
-  if (run.length === 0) return false;
-  const runSet = new Set(run);
-  let level: Element | null = container;
-  let prevChild: Element | null = null;
-  while (level) {
-    const found = collectOutsideListSubtrees(level, prevChild, runSet, listSubtrees, smallPagerCache.branch).filter((el) => !isHiddenInPager(el, smallPagerCache));
-    if (found.some((el) => isPagerDirectionalControl(el, paginationCache))) return true;
-    const digitCount = found.filter((el) => /^\d+$/u.test(pagerControlLabel(el, paginationCache))).length;
-    if (digitCount >= 2 && found.some((el) => {
-      const text = pagerControlLabel(el, paginationCache);
-      return (el.getAttribute("aria-current") ?? "false") !== "false" && /^\d+$/u.test(text) && Number(text) > 1;
-    })) return true;
-    const levelTag = level.tagName.toLowerCase();
-    const levelRole = writtenRole(level);
-    if (PAGER_BOUNDARY_TAGS.has(levelTag) || PAGER_STOP_AFTER_TAGS.has(levelTag) || (levelRole !== undefined && PAGER_BOUNDARY_ROLES.has(levelRole))) break;
-    prevChild = level;
-    level = level.parentElement;
-  }
-  return false;
-}
-
-function collectOutsideListSubtrees(level: Element, skipChild: Element | null, runSet: ReadonlySet<Element>, listSubtrees: ReadonlySet<Element>, cache: WeakMap<Element, readonly Element[]>): readonly Element[] {
-  const out: Element[] = [];
-  for (const child of level.children) {
-    if (child === skipChild || runSet.has(child) || listSubtrees.has(child)) continue;
-    let found = cache.get(child);
-    if (found === undefined) {
-      const matches = typeof (child as { querySelectorAll?: unknown }).querySelectorAll === "function" ? Array.from(child.querySelectorAll(PAGER_COMBINED_SELECTOR)) : [];
-      if (typeof child.matches === "function" && child.matches(PAGER_COMBINED_SELECTOR)) matches.unshift(child);
-      found = matches;
-      cache.set(child, found);
-    }
-    for (const el of found) out.push(el);
-  }
-  return out;
-}
-
-function isHiddenInPager(el: Element, smallPagerCache: SmallPagerScanCache): boolean {
-  const cached = smallPagerCache.hidden.get(el);
-  if (cached !== undefined) return cached;
-  let hidden = false;
-  for (let cur: Element | null = el; cur; cur = cur.parentElement) {
-    if (cur.getAttribute("hidden") !== null || cur.getAttribute("aria-hidden")?.trim().toLowerCase() === "true") {
-      hidden = true;
-      break;
-    }
-    if (typeof getComputedStyle === "function") {
-      const s = getComputedStyle(cur);
-      if (s?.display === "none" || s?.visibility === "hidden" || s?.visibility === "collapse") {
-        hidden = true;
-        break;
-      }
-    }
-  }
-  smallPagerCache.hidden.set(el, hidden);
-  return hidden;
-}
-
-function pagerControlLabel(el: Element, paginationCache: ReturnType<typeof createPaginationScanCache>): string {
-  const existing = paginationCache.plainText.get(el);
-  const rawText = existing ?? textOutsideSensitiveControls(el);
-  if (existing === undefined) paginationCache.plainText.set(el, rawText);
-  return (el.getAttribute("aria-label") ?? rawText).replace(/\s+/gu, " ").trim().toLowerCase();
-}
-
-function isPagerDirectionalControl(el: Element, paginationCache: ReturnType<typeof createPaginationScanCache>): boolean {
-  const relTokens = el.getAttribute("rel")?.trim().toLowerCase().split(/\s+/u) ?? [];
-  if (relTokens.includes("prev") || relTokens.includes("next")) return true;
-  const label = pagerControlLabel(el, paginationCache);
-  if (PAGER_PREV_LABEL.test(label)) return true;
-  if (!PAGER_NEXT_LABEL.test(label)) return false;
-  return !Array.from(el.parentElement?.children ?? []).some((sib) => sib !== el && PAGER_STEP_BACK_LABEL.test(pagerControlLabel(sib, paginationCache)));
-}
-
 function significantClasses(element: Element, cache: ListAnalysisCache): readonly string[] {
   const cached = cache.sigClasses.get(element);
   if (cached !== undefined) return cached;
-  const hostTags = ancestorCustomTagSet(element);
+  const hostTags = ancestorCustomTagSet(element, cache);
   const filtered: string[] = [];
   for (const name of element.classList) {
     if (!name || FRAMEWORK_WRAPPER_CLASSES.has(name)) continue;
@@ -465,14 +346,25 @@ function significantClasses(element: Element, cache: ListAnalysisCache): readonl
   return filtered;
 }
 
-function ancestorCustomTagSet(element: Element): ReadonlySet<string> {
-  const tags = new Set<string>();
-  for (let current: Element | null = element; current; current = current.parentElement) {
-    const tag = current.tagName.toLowerCase();
-    if (tag.includes("-")) tags.add(tag);
+function ancestorCustomTagSet(element: Element, cache: ListAnalysisCache): ReadonlySet<string> {
+  const cached = cache.customTagSet.get(element);
+  if (cached !== undefined) return cached;
+  const parent = element.parentElement;
+  const parentTags = parent ? ancestorCustomTagSet(parent, cache) : undefined;
+  const tag = element.tagName.toLowerCase();
+  let result: ReadonlySet<string>;
+  if (tag.includes("-")) {
+    const next = parentTags ? new Set(parentTags) : new Set<string>();
+    next.add(tag);
+    result = next;
+  } else {
+    result = parentTags ?? EMPTY_TAG_SET;
   }
-  return tags;
+  cache.customTagSet.set(element, result);
+  return result;
 }
+
+const EMPTY_TAG_SET: ReadonlySet<string> = new Set();
 
 function isExplicitListContainer(element: Element): boolean {
   const tag = element.tagName.toLowerCase();
@@ -618,7 +510,7 @@ function hasContentLinkOrMedia(element: Element, cache: ListAnalysisCache): bool
   const cached = cache.media.get(element);
   if (cached !== undefined) return cached;
   let result = false;
-  for (const child of element.children) {
+  for (const child of cache.childrenOf(element)) {
     if (isSelfContentLinkOrMedia(child) || hasContentLinkOrMedia(child, cache)) {
       result = true;
       break;
@@ -765,28 +657,11 @@ function collectTableColumns(
   childrenOf: (el: Element) => readonly Element[],
   columns: Map<Element, string>
 ): void {
-  const rows = collectTableRows(table, childrenOf);
-  const [first, ...rest] = rows;
-  if (!first) return;
-  const headers = childrenOf(first);
-  if (headers.length === 0 || headers.some((cell) => cell.tagName.toLowerCase() !== "th")) return;
-  for (const row of rest) {
-    const cells = childrenOf(row);
-    cells.forEach((cell, index) => {
-      if (cell.tagName.toLowerCase() !== "td") return;
-      const headerCell = headers[index];
-      const headerText = headerCell ? textOutsideSensitiveControls(headerCell).replace(/\s+/gu, " ").trim() : "";
-      if (headerText) columns.set(cell, headerText);
-    });
+  const grid = buildTableGrid(table, childrenOf);
+  if (grid.columns.length === 0) return;
+  for (const [cell, placement] of grid.placements) {
+    if (placement.isHeader) continue;
+    const header = grid.columnHeaders[placement.colIndex];
+    if (header) columns.set(cell, header);
   }
-}
-
-function collectTableRows(table: Element, childrenOf: (el: Element) => readonly Element[]): Element[] {
-  const rows: Element[] = [];
-  for (const child of childrenOf(table)) {
-    const tag = child.tagName.toLowerCase();
-    if (tag === "tr") rows.push(child);
-    else if (TABLE_SECTIONS.has(tag)) rows.push(...collectTableRows(child, childrenOf));
-  }
-  return rows;
 }

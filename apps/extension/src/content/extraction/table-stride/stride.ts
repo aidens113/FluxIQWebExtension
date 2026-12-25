@@ -59,19 +59,44 @@ export function detectTableRowStride(
   const contentRows = allRows.filter((row) => !isEmptySpacerRow(row));
   if (contentRows.length < 4) return undefined;
 
-  const groups: Array<{ baseSig: string; signature: string; cellSig: string; rows: Element[] }> = [];
+  const cellSigCache = new WeakMap<Element, string>();
+  const cachedCellStructure = (row: Element): string => {
+    const existing = cellSigCache.get(row);
+    if (existing !== undefined) return existing;
+    const value = cellStructure(row);
+    cellSigCache.set(row, value);
+    return value;
+  };
+
+  type RowGroup = { baseSig: string; signature: string; cellSig: string; rows: Element[] };
+  const groups: RowGroup[] = [];
+  const bySignature = new Map<string, RowGroup>();
+  const byBaseSig = new Map<string, RowGroup[]>();
+  const byCellSig = new Map<string, RowGroup[]>();
   for (const row of contentRows) {
     const baseSig = signatureOf(row);
-    const signature = `${baseSig}|${cellStructure(row)}`;
-    const cellSig = cellStructure(row);
-    const existing = groups.find(
-      (group) =>
-        group.signature === signature
-        || (compatibleTemplate !== undefined && group.cellSig === cellSig && compatibleTemplate(group.rows[0]!, row))
-        || (hasNamedRowTemplate(row, baseSig) && group.baseSig === baseSig && compatibleRowVariant(group.rows[0]!, row))
-    );
-    if (existing) existing.rows.push(row);
-    else groups.push({ baseSig, signature, cellSig, rows: [row] });
+    const cellSig = cachedCellStructure(row);
+    const signature = `${baseSig}|${cellSig}`;
+    let existing = bySignature.get(signature);
+    if (!existing && compatibleTemplate !== undefined) {
+      existing = byCellSig.get(cellSig)?.find((group) => compatibleTemplate(group.rows[0]!, row));
+    }
+    if (!existing && hasNamedRowTemplate(row, baseSig)) {
+      existing = byBaseSig.get(baseSig)?.find((group) => compatibleRowVariant(group.rows[0]!, row));
+    }
+    if (existing) {
+      existing.rows.push(row);
+    } else {
+      const created: RowGroup = { baseSig, signature, cellSig, rows: [row] };
+      groups.push(created);
+      bySignature.set(signature, created);
+      const baseBucket = byBaseSig.get(baseSig);
+      if (baseBucket) baseBucket.push(created);
+      else byBaseSig.set(baseSig, [created]);
+      const cellBucket = byCellSig.get(cellSig);
+      if (cellBucket) cellBucket.push(created);
+      else byCellSig.set(cellSig, [created]);
+    }
   }
 
   // Primary row is the first repeating non-spacer template in document order so forward `:scope + tr`
@@ -89,7 +114,7 @@ export function detectTableRowStride(
     let offset = 1;
     for (let cursor = start.nextElementSibling; cursor && cursor !== boundary; cursor = cursor.nextElementSibling) {
       if (cursor.tagName.toUpperCase() === "TR" && !isEmptySpacerRow(cursor)) {
-        const cellSig = cellStructure(cursor);
+        const cellSig = cachedCellStructure(cursor);
         let atOffset = byOffset.get(offset);
         if (!atOffset) {
           atOffset = new Map();

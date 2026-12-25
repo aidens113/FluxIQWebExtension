@@ -129,6 +129,12 @@ class StubElement extends TestNode {
     const idx = parent.children.indexOf(this as unknown as TestElement);
     return idx > 0 ? (parent.children[idx - 1] ?? null) : null;
   }
+  get nextElementSibling(): TestElement | null {
+    const parent = this.parentNode as { children?: TestElement[] } | null;
+    if (!parent?.children) return null;
+    const idx = parent.children.indexOf(this as unknown as TestElement);
+    return idx >= 0 && idx + 1 < parent.children.length ? (parent.children[idx + 1] ?? null) : null;
+  }
   override get textContent(): string { return this.childNodes.map((n) => n.textContent).join(""); }
   getAttribute(name: string): string | null { return this.attrs.get(name) ?? null; }
   getAttributeNames(): string[] { return [...this.attrs.keys()]; }

@@ -26,6 +26,52 @@ const INTERNAL_ATTR_PREFIX = "data-fluxiq-";
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
+type IdentityCaptureCache = {
+  readonly doc: Document;
+  readonly idCounts: ReadonlyMap<string, number>;
+  readonly tagIndex: WeakMap<Element, number>;
+  readonly indexedParents: WeakSet<object>;
+  readonly xpath: WeakMap<Element, string>;
+};
+
+let activeIdentityCache: IdentityCaptureCache | undefined;
+
+/** Scopes O(1) document `id` uniqueness, sibling-tag indexing, and XPath memoization to one capture. */
+export function withIdentityCaptureCache<T>(doc: Document, elements: readonly Element[], fn: () => T): T {
+  const prev = activeIdentityCache;
+  const idCounts = new Map<string, number>();
+  let counted = false;
+  if (typeof doc.querySelectorAll === "function") {
+    try {
+      for (const el of doc.querySelectorAll("[id]")) {
+        const rawId = el.getAttribute("id")?.trim();
+        if (rawId) idCounts.set(rawId, (idCounts.get(rawId) ?? 0) + 1);
+      }
+      counted = true;
+    } catch {
+      counted = false;
+    }
+  }
+  if (!counted) {
+    for (const el of elements) {
+      const rawId = el.getAttribute("id")?.trim();
+      if (rawId) idCounts.set(rawId, (idCounts.get(rawId) ?? 0) + 1);
+    }
+  }
+  activeIdentityCache = {
+    doc,
+    idCounts,
+    tagIndex: new WeakMap(),
+    indexedParents: new WeakSet(),
+    xpath: new WeakMap()
+  };
+  try {
+    return fn();
+  } finally {
+    activeIdentityCache = prev;
+  }
+}
+
 export type IdentityFacts = {
   readonly href?: string | undefined;
   readonly labelOverride?: string | undefined;
@@ -124,23 +170,49 @@ function selectorWithShadowHosts(element: Element): string {
   return hosts && hosts.length > 0 ? `${hosts.join(" >> ")} >> ${local}` : local;
 }
 
-/** Stable XPath for `element`, anchoring on non-volatile IDs and falling back cleanly on stub DOMs. */
+/** Stable XPath for `element`, anchoring on non-volatile IDs and memoizing parent prefixes per capture. */
 function xpathForElement(element: Element): string {
-  const parts: string[] = [];
-  let current: Element | null = element;
-  let anchored = false;
-  while (current) {
-    const rawId = current.getAttribute("id")?.trim();
-    if (rawId && !isVolatileIdentifier(rawId) && isUniqueDocumentId(current, rawId)) {
-      parts.unshift(`*[@id=${xpathString(rawId)}]`);
-      anchored = true;
-      break;
-    }
-    const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
-    parts.unshift(`${current.tagName.toLowerCase()}[${index}]`);
-    current = composedParent(current);
+  const cache = activeIdentityCache;
+  if (cache) {
+    const existing = cache.xpath.get(element);
+    if (existing !== undefined) return existing;
   }
-  return `${anchored ? "//" : "/"}${parts.join("/")}`;
+  const rawId = element.getAttribute("id")?.trim();
+  let result: string;
+  if (rawId && !isVolatileIdentifier(rawId) && isUniqueDocumentId(element, rawId)) {
+    result = `//*[@id=${xpathString(rawId)}]`;
+  } else {
+    const step = `${element.tagName.toLowerCase()}[${cachedTagIndex(element)}]`;
+    const parent = composedParent(element);
+    result = parent ? `${xpathForElement(parent)}/${step}` : `/${step}`;
+  }
+  cache?.xpath.set(element, result);
+  return result;
+}
+
+function cachedTagIndex(element: Element): number {
+  const parent = parentNodeOf(element);
+  const cache = activeIdentityCache;
+  if (!cache || !parent || !("children" in parent)) {
+    return siblingPosition(element, parent, "tag-name").index;
+  }
+  const existing = cache.tagIndex.get(element);
+  if (existing !== undefined) return existing;
+  if (!cache.indexedParents.has(parent)) {
+    cache.indexedParents.add(parent);
+    const counts = new Map<string, number>();
+    const children = (parent as { children: ArrayLike<Element> }).children;
+    for (let i = 0; i < children.length; i += 1) {
+      const child = children[i]!;
+      const tag = child.tagName.toLowerCase();
+      const next = (counts.get(tag) ?? 0) + 1;
+      counts.set(tag, next);
+      cache.tagIndex.set(child, next);
+    }
+    const computed = cache.tagIndex.get(element);
+    if (computed !== undefined) return computed;
+  }
+  return siblingPosition(element, parent, "tag-name").index;
 }
 
 function readTestId(element: Element): string | undefined {
@@ -265,12 +337,12 @@ function proseStructuralTokens(element: Element, heading: string | undefined): s
           hasIdAnchor = true;
           break;
         }
-        const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
+        const index = cachedTagIndex(current);
         steps.unshift(`${cleanTag}${index}${cleanId}`);
         continue;
       }
     }
-    const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
+    const index = cachedTagIndex(current);
     steps.unshift(`${cleanTag}${index}`);
     if (SECTION_CONTEXT_TAGS.has(tag)) {
       if (lastRegionIndex === -1) lastRegionIndex = steps.length - 1;
@@ -379,12 +451,12 @@ function listStructuralSignature(element: Element): string | undefined {
           steps.unshift(cleanId);
           break;
         }
-        const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
+        const index = cachedTagIndex(current);
         steps.unshift(`${cleanTag}${index}${cleanId}`);
         continue;
       }
     }
-    const { index } = siblingPosition(current, parentNodeOf(current), "tag-name");
+    const index = cachedTagIndex(current);
     steps.unshift(`${cleanTag}${index}`);
     if (tag === "main") break;
   }
@@ -432,6 +504,10 @@ function parentNodeOf(element: Element): ParentNode | null {
 
 function isUniqueDocumentId(element: Element, rawId: string): boolean {
   const doc = element.ownerDocument;
+  const cache = activeIdentityCache;
+  if (cache && (!doc || cache.doc === doc)) {
+    return (cache.idCounts.get(rawId) ?? 0) <= 1;
+  }
   if (!doc || typeof doc.querySelectorAll !== "function") return true;
   const escaped = rawId.replace(/\\/gu, "\\\\").replace(/"/gu, '\\"');
   try {

@@ -104,9 +104,35 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "no thanks",
       "not now",
       "maybe later",
-      "skip",
       "skip for now",
       "continue shopping"
+    ],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.dismiss-control",
+    "dismiss_control",
+    [
+      "close",
+      "close dialog",
+      "close modal",
+      "close popup",
+      "close notification",
+      "close toast",
+      "close notice",
+      "close banner",
+      "close overlay",
+      "close window",
+      "dismiss",
+      "dismiss announcement",
+      "dismiss notification",
+      "dismiss alert",
+      "dismiss banner",
+      "dismiss notice",
+      "no thanks",
+      "not now",
+      "maybe later",
+      "skip for now"
     ],
     "neutral"
   ),
@@ -156,7 +182,9 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "run search",
       "search catalog",
       "search listings",
-      "apply search"
+      "apply search",
+      "submit search",
+      "search now"
     ],
     "neutral"
   ),
@@ -229,11 +257,19 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     [
       "next page",
       "next",
+      "more",
+      "page 2",
       "older",
+      "older posts",
+      "next results",
       "load more",
       "show more",
+      "show more results",
       "more results",
-      "see more"
+      "see more",
+      "see more results",
+      "view more",
+      "load older"
     ],
     "neutral"
   ),
@@ -241,6 +277,112 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "web.lex.prev-page",
     "prev_page_control",
     ["previous page", "previous", "prev", "newer", "back to previous"],
+    "neutral"
+  ),
+
+  // Sorting options, navigation categories, and general card/table metadata concepts
+  webLex(
+    "web.lex.sort-option",
+    "sort_option",
+    [
+      "newest",
+      "oldest",
+      "latest",
+      "top",
+      "most stars",
+      "most votes",
+      "most points",
+      "most popular",
+      "best match",
+      "relevance",
+      "recently updated",
+      "most downloads",
+      "submitted date",
+      "highest rated",
+      "lowest price",
+      "price low to high",
+      "price high to low",
+      "alphabetical",
+      "ascending",
+      "descending"
+    ],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.nav-category",
+    "nav_category",
+    [
+      "show",
+      "new",
+      "newest",
+      "top",
+      "best",
+      "ask",
+      "active",
+      "popular",
+      "trending",
+      "list",
+      "index",
+      "docs",
+      "documentation",
+      "reference",
+      "guides",
+      "releases",
+      "changelog",
+      "browse",
+      "all",
+      "archive",
+      "recent",
+      "latest"
+    ],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.score-metric",
+    "score_metric",
+    ["points", "votes", "upvotes", "score", "stars", "karma"],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.comment-count",
+    "comment_count",
+    ["comments", "replies", "answers"],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.view-count",
+    "view_count",
+    ["views", "downloads", "installs"],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.author-meta",
+    "author_meta",
+    ["by", "author", "posted by", "submitted by", "owner"],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.date-meta",
+    "date_meta",
+    ["submitted", "published", "released", "updated", "created", "ago"],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.version-meta",
+    "version_meta",
+    ["version", "release", "edition"],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.tag-meta",
+    "tag_meta",
+    ["tags", "language", "category", "difficulty", "license", "status"],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.duration-meta",
+    "duration_meta",
+    ["duration", "length", "runtime"],
     "neutral"
   ),
 

@@ -1,11 +1,12 @@
 import type { EnvironmentNode, EnvironmentNodeAttributeMap, EnvironmentView } from "@fluxiq/contracts/environment-nodes";
+import { isOffscreenOrClipped } from "../document-layers";
 import { loadingEvidence } from "../evidence";
 import { renderedElements } from "../rendered-elements";
 import { withSelectorMemo } from "../selector";
 import { composedParent } from "../shadow-dom";
 import { addressAttributes } from "./address";
 import { buildViewContext, collectTextLines } from "./context";
-import { identityAttributes } from "./identity-readers";
+import { identityAttributes, withIdentityCaptureCache } from "./identity-readers";
 import { createFrontLayerPredicate, isModalDialog, isOpenDialogElement, layerAttributeFor, layerFlagsFor, scanDocumentLayers, summarizeCovering, summarizeDialogs } from "./layers";
 import { analyzeLists, isRecordNode } from "./lists";
 import { mintElementRef, pruneFrameRegistry } from "./refs";
@@ -30,10 +31,11 @@ const SHOWN_ATTRIBUTE_NAMES = new Set([
   "kind", "text", "name", "title", "description", "placeholder", "value", "options",
   "checked", "unchecked", "open", "closed", "selected", "pressed", "current", "marked",
   "disabled", "required", "readonly", "invalid", "focused",
-  "column", "link", "group", "layer", "modal", "covered", "coveredBy", "covers", "unavailable", "frame"
+  "column", "datetime", "link", "group", "layer", "modal", "covered", "coveredBy", "covers", "unavailable", "frame"
 ]);
 
 const RECORD_TAG_KINDS = new Set(["li", "tr", "article"]);
+const SEMANTIC_CONTAINER_TAGS = new Set(["table", "thead", "tbody", "nav", "main", "form", "ul", "ol"]);
 
 /** Captures the live `Document` as a conforming `webEnvironment` `EnvironmentView` and populates the live ref registry. */
 export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = {}): EnvironmentView {
@@ -52,11 +54,11 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
         ? walk.elements.filter((el) => !hiddenSet.has(el))
         : walk.elements;
 
-      const childrenAll = buildChildrenMap(walk.elements, allListedSet);
+      const { children: childrenAll, parents: parentOf } = buildTreeMaps(walk.elements, allListedSet);
       const renderedSet = new Set(renderedOnly);
-      const childrenRendered = buildChildrenMap(renderedOnly, renderedSet);
-      const parentOf = buildParentMap(walk.elements, allListedSet);
-      const renderedParentOf = includeHidden ? buildParentMap(renderedOnly, renderedSet) : parentOf;
+      const { children: childrenRendered, parents: renderedParentOf } = includeHidden
+        ? buildTreeMaps(renderedOnly, renderedSet)
+        : { children: childrenAll, parents: parentOf };
       const pageRoot = doc.body ?? doc.documentElement;
       if (pageRoot) {
         childrenAll.set(pageRoot, walk.elements.filter((el) => !parentOf.has(el)));
@@ -66,133 +68,148 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
       const childGetterAll = (el: Element): readonly Element[] => childrenAll.get(el) ?? [];
       const childGetterRendered = (el: Element): readonly Element[] => childrenRendered.get(el) ?? [];
 
-      const listInfo = analyzeLists(pageRoot, childGetterRendered);
-      const carriers = computeWordCarriers(renderedOnly, childGetterRendered, doc);
+      return withIdentityCaptureCache(doc, walk.elements, () => {
+        const listInfo = analyzeLists(pageRoot, childGetterRendered);
+        const carriers = computeWordCarriers(renderedOnly, childGetterRendered, doc);
 
-      const rawLayers = scanDocumentLayers(renderedOnly, (el) => isControl(el), doc);
-      const frontLayer = createFrontLayerPredicate();
-      const blockerByVictim = new Map<Element, Element>();
-      const victimsByBlocker = new Map<Element, Element[]>();
-      for (const [victim, blocker] of rawLayers.blockerByVictim) {
-        if (!renderedSet.has(blocker)) continue;
-        blockerByVictim.set(victim, blocker);
-        const list = victimsByBlocker.get(blocker) ?? [];
-        list.push(victim);
-        victimsByBlocker.set(blocker, list);
-      }
-
-      const pageUrl = readPageHref(doc);
-      const activeEl = deepestActiveElement(doc);
-      const loading = safeLoadingSummary(doc);
-      const settled = options.settled ?? !loading.busy;
-
-      const buildNode = (element: Element): EnvironmentNode[] => {
-        const isHidden = hiddenSet.has(element);
-        const tag = element.tagName.toLowerCase();
-        const childElements = tag === "select" ? [] : childGetterAll(element);
-        const emittedChildren = childElements.flatMap((child) => buildNode(child));
-
-        if (isHidden && emittedChildren.some((child) => child.hidden !== true)) {
-          return emittedChildren;
+        const rawLayers = scanDocumentLayers(renderedOnly, (el) => isControl(el), doc);
+        const frontLayer = createFrontLayerPredicate();
+        const blockerByVictim = new Map<Element, Element>();
+        const victimsByBlocker = new Map<Element, Element[]>();
+        for (const [victim, blocker] of rawLayers.blockerByVictim) {
+          if (!renderedSet.has(blocker)) continue;
+          blockerByVictim.set(victim, blocker);
+          const list = victimsByBlocker.get(blocker) ?? [];
+          list.push(victim);
+          victimsByBlocker.set(blocker, list);
         }
 
-        const control = !isHidden && isControl(element);
-        const hiddenControl = isHidden && isControl(element, { allowOwnCursor: false });
-        const effectiveControl = control || hiddenControl;
-        const pressesField = !isHidden && isMissingForLabel(element, renderedSet);
-        const isList = !isHidden && listInfo.lists.has(element);
-        const hasNextPage = isList && listInfo.paginatedLists.has(element);
-        const nextPageControl = !isHidden && listInfo.nextPageControls.has(element);
-        const actions = elementActions(element, { control: effectiveControl, list: isList, pressesField, hasNextPage, nextPageControl });
+        const pageUrl = readPageHref(doc);
+        const activeEl = deepestActiveElement(doc);
+        const loading = safeLoadingSummary(doc);
+        const settled = options.settled ?? !loading.busy;
 
-        const carriedLabelWords = !isHidden && (tag === "input" || tag === "select" || tag === "textarea")
-          ? carriers.text.get(element)
-          : undefined;
-        const secret = secretAttributeNames(
-          element,
-          carriedLabelWords !== undefined ? [carriedLabelWords] : undefined
-        );
-        const sensitive = secret !== undefined;
-        const unavailable = isUnavailableFrame(element, doc);
-
-        const shown = shownAttributesFor(element, parentOf.get(element), {
-          carriers,
-          columns: listInfo.tableColumns,
-          control: effectiveControl,
-          list: isList,
-          pressesField,
-          sensitive,
-          unavailable,
-          frameId,
-          isHidden,
-          activeElement: activeEl,
-          childrenOf: isHidden ? childGetterAll : childGetterRendered
-        });
-
-        const address = !isHidden && !sensitive ? addressAttributes(element, pageUrl) : {};
-        if (address.link !== undefined) shown.link = address.link;
-
-        const dialogLayer = !isHidden && isOpenDialogElement(element);
-        const victims = !isHidden ? victimsByBlocker.get(element) : undefined;
-        const isBlocker = victims !== undefined && victims.length > 0;
-        const blockerLayerKind = !isHidden ? layerAttributeFor(element, isBlocker) : undefined;
-        if (blockerLayerKind) {
-          shown.layer = blockerLayerKind;
-          if (!shown.kind && (dialogLayer || isBlocker)) {
-            shown.kind = dialogLayer ? "dialog" : "layer";
+        const buildNode = (element: Element): EnvironmentNode[] => {
+          const isHidden = hiddenSet.has(element);
+          const tag = element.tagName.toLowerCase();
+          const childElements = tag === "select" ? [] : childGetterAll(element);
+          const emittedChildren = childElements
+            .filter((child) => !listInfo.groupedCompanions.has(child))
+            .flatMap((child) => buildNode(child));
+          const companions = !isHidden ? listInfo.rowGroups.get(element) : undefined;
+          if (companions) {
+            for (const companion of companions) emittedChildren.push(...buildNode(companion));
           }
-        }
-        if (dialogLayer && isModalDialog(element)) shown.modal = true;
 
-        const coveringBlocker = !isHidden ? blockerByVictim.get(element) : undefined;
-        if (coveringBlocker) {
-          shown.covered = true;
-          shown.coveredBy = mintElementRef(coveringBlocker, frameId);
-        }
-        if (isBlocker) shown.covers = victims.length;
+          if (isHidden && emittedChildren.some((child) => child.hidden !== true)) {
+            return emittedChildren;
+          }
 
-        const hasLine = hasShownContent(shown, actions, secret);
-        const isRecord = !hasLine && isRecordNode(element, emittedChildren.length, listInfo.records, isHidden);
-        if (!hasLine && !isRecord) return emittedChildren;
-        if (isRecord && !shown.kind) shown.kind = RECORD_TAG_KINDS.has(tag) ? tag : "item";
+          // Exclude visually-hidden / off-screen / sr-only controls (e.g. skip links) from visible nodes.
+          if (!isHidden && isOffscreenOrClipped(element, doc)) {
+            return emittedChildren;
+          }
 
-        const matched = identityAttributes(element, {
-          href: address.href,
-          labelOverride: carriedLabelWords,
-          sensitive,
-          shownText: typeof shown.text === "string" ? shown.text : undefined,
-          isList
+          const control = !isHidden && isControl(element);
+          const hiddenControl = isHidden && isControl(element, { allowOwnCursor: false });
+          const effectiveControl = control || hiddenControl;
+          const pressesField = !isHidden && isMissingForLabel(element, carriers.listedIds);
+          const isList = !isHidden && listInfo.lists.has(element);
+          const hasNextPage = isList && listInfo.paginatedLists.has(element);
+          const nextPageControl = !isHidden && listInfo.nextPageControls.has(element);
+          const actions = elementActions(element, { control: effectiveControl, list: isList, pressesField, hasNextPage, nextPageControl });
+
+          const carriedLabelWords = !isHidden && (tag === "input" || tag === "select" || tag === "textarea")
+            ? carriers.text.get(element)
+            : undefined;
+          const secret = secretAttributeNames(
+            element,
+            carriedLabelWords !== undefined ? [carriedLabelWords] : undefined
+          );
+          const sensitive = secret !== undefined;
+          const unavailable = isUnavailableFrame(element, doc);
+
+          const shown = shownAttributesFor(element, parentOf.get(element), {
+            carriers,
+            columns: listInfo.tableColumns,
+            control: effectiveControl,
+            list: isList,
+            pressesField,
+            sensitive,
+            unavailable,
+            frameId,
+            isHidden,
+            activeElement: activeEl,
+            childrenOf: isHidden ? childGetterAll : childGetterRendered
+          });
+
+          const address = !isHidden && !sensitive ? addressAttributes(element, pageUrl) : {};
+          if (address.link !== undefined) shown.link = address.link;
+
+          const dialogLayer = !isHidden && isOpenDialogElement(element);
+          const victims = !isHidden ? victimsByBlocker.get(element) : undefined;
+          const isBlocker = victims !== undefined && victims.length > 0;
+          const blockerLayerKind = !isHidden ? layerAttributeFor(element, isBlocker) : undefined;
+          if (blockerLayerKind) {
+            shown.layer = blockerLayerKind;
+            if (!shown.kind && (dialogLayer || isBlocker)) {
+              shown.kind = dialogLayer ? "dialog" : "layer";
+            }
+          }
+          if (dialogLayer && isModalDialog(element)) shown.modal = true;
+
+          const coveringBlocker = !isHidden ? blockerByVictim.get(element) : undefined;
+          if (coveringBlocker) {
+            shown.covered = true;
+            shown.coveredBy = mintElementRef(coveringBlocker, frameId);
+          }
+          if (isBlocker) shown.covers = victims.length;
+
+          const hasLine = hasShownContent(shown, actions, secret);
+          const isRecord = !hasLine && isRecordNode(element, emittedChildren.length, listInfo.records, isHidden);
+          const isSemanticContainer = !hasLine && !isRecord && !isHidden && SEMANTIC_CONTAINER_TAGS.has(tag) && emittedChildren.length > 0;
+          if (!hasLine && !isRecord && !isSemanticContainer) return emittedChildren;
+          if (isRecord && !shown.kind) shown.kind = RECORD_TAG_KINDS.has(tag) ? tag : "item";
+          if (isSemanticContainer && !shown.kind) shown.kind = tag;
+
+          const matched = identityAttributes(element, {
+            href: address.href,
+            labelOverride: carriedLabelWords,
+            sensitive,
+            shownText: typeof shown.text === "string" ? shown.text : undefined,
+            isList
+          });
+
+          const layerFlags = !isHidden ? layerFlagsFor(element, effectiveControl, victimsByBlocker, frontLayer) : undefined;
+          const attributes: EnvironmentNodeAttributeMap = {
+            ...matched,
+            ...shown,
+            ...(layerFlags?.wayOut === true ? { wayOut: true } : {}),
+            ...(layerFlags?.offer === true ? { offer: true } : {})
+          };
+          sanitizeNodeSecrets(attributes, secret);
+
+          const node: EnvironmentNode = { ref: mintElementRef(element, frameId), attributes };
+          if (secret && secret.length > 0) node.secret = secret;
+          if (actions.length > 0) node.actions = actions;
+          if (isHidden) node.hidden = true;
+          if (emittedChildren.length > 0) node.children = emittedChildren;
+          return [node];
+        };
+
+        const topRoots = walk.elements.filter((el) => !parentOf.has(el) && !listInfo.groupedCompanions.has(el));
+        const nodes = topRoots.flatMap((root) => buildNode(root));
+        const framesUnavailable = countUnavailableFrames(nodes);
+        const context = buildViewContext(doc, {
+          loadingSummary: loading.summary,
+          framesSummary: framesUnavailable > 0 ? `${framesUnavailable} unreachable` : undefined,
+          coveringSummary: summarizeCovering(victimsByBlocker),
+          dialogSummary: summarizeDialogs(rawLayers.dialogs),
+          resultCountTextNodes: collectTextLines(nodes)
         });
 
-        const layerFlags = !isHidden ? layerFlagsFor(element, effectiveControl, victimsByBlocker, frontLayer) : undefined;
-        const attributes: EnvironmentNodeAttributeMap = {
-          ...matched,
-          ...shown,
-          ...(layerFlags?.wayOut === true ? { wayOut: true } : {}),
-          ...(layerFlags?.offer === true ? { offer: true } : {})
-        };
-        sanitizeNodeSecrets(attributes, secret);
-
-        const node: EnvironmentNode = { ref: mintElementRef(element, frameId), attributes };
-        if (secret && secret.length > 0) node.secret = secret;
-        if (actions.length > 0) node.actions = actions;
-        if (isHidden) node.hidden = true;
-        if (emittedChildren.length > 0) node.children = emittedChildren;
-        return [node];
-      };
-
-      const topRoots = walk.elements.filter((el) => !parentOf.has(el));
-      const nodes = topRoots.flatMap((root) => buildNode(root));
-      const framesUnavailable = countUnavailableFrames(nodes);
-      const context = buildViewContext(doc, {
-        loadingSummary: loading.summary,
-        framesSummary: framesUnavailable > 0 ? `${framesUnavailable} unreachable` : undefined,
-        coveringSummary: summarizeCovering(victimsByBlocker),
-        dialogSummary: summarizeDialogs(rawLayers.dialogs),
-        resultCountTextNodes: collectTextLines(nodes)
+        return context ? { nodes, settled, context } : { nodes, settled };
       });
-
-      return context ? { nodes, settled, context } : { nodes, settled };
     }));
   });
 }
@@ -214,7 +231,7 @@ export function describeElementAsEnvironmentNode(
       const hidden = isSingleElementHidden(element);
 
       const shown = shownAttributesFor(element, element.parentElement ?? undefined, {
-        carriers: { carrier: new Map(), text: new Map() },
+        carriers: { carrier: new Map(), text: new Map(), listedIds: new Set() },
         columns: new Map(),
         control,
         list: false,
@@ -263,25 +280,21 @@ export function describeElementAsEnvironmentNode(
   });
 }
 
-function buildChildrenMap(elements: readonly Element[], listedSet: ReadonlySet<Element>): Map<Element, Element[]> {
+function buildTreeMaps(
+  elements: readonly Element[],
+  listedSet: ReadonlySet<Element>
+): { children: Map<Element, Element[]>; parents: Map<Element, Element> } {
   const children = new Map<Element, Element[]>();
+  const parents = new Map<Element, Element>();
   for (const element of elements) {
     const parent = nearestListedAncestor(element, listedSet);
     if (!parent) continue;
+    parents.set(element, parent);
     const bucket = children.get(parent) ?? [];
     bucket.push(element);
     children.set(parent, bucket);
   }
-  return children;
-}
-
-function buildParentMap(elements: readonly Element[], listedSet: ReadonlySet<Element>): Map<Element, Element> {
-  const parents = new Map<Element, Element>();
-  for (const element of elements) {
-    const parent = nearestListedAncestor(element, listedSet);
-    if (parent) parents.set(element, parent);
-  }
-  return parents;
+  return { children, parents };
 }
 
 function nearestListedAncestor(element: Element, listedSet: ReadonlySet<Element>): Element | undefined {

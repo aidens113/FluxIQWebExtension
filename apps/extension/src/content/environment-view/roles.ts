@@ -8,8 +8,8 @@ const CONTROL_ROLES = new Set([
   "searchbox", "slider", "spinbutton", "listbox", "treeitem"
 ]);
 const BUTTON_TYPES = new Set(["submit", "button", "reset", "image"]);
-const SEARCH_FIELD_NAMES = new Set(["q", "search", "search_query", "query"]);
-const SEARCH_TEXT_CUE = /^\s*search\b/iu;
+const SEARCH_FIELD_NAMES = new Set(["q", "search", "search_query", "query", "keyword", "keywords", "term", "s"]);
+const SEARCH_TEXT_CUE = /^\s*(?:search|find)\b/iu;
 const FIELD_ROLES = new Set(["textbox", "searchbox", "spinbutton"]);
 const NON_TEXT_INPUT_TYPES = new Set(["checkbox", "radio", "range", "file", ...BUTTON_TYPES]);
 const CHECK_KINDS = new Set(["checkbox", "radio", "switch"]);
@@ -23,7 +23,7 @@ const ROLE_KINDS: Readonly<Record<string, string>> = {
   switch: "switch",
   textbox: "field",
   searchbox: "field[search]",
-  combobox: "field",
+  combobox: "combobox",
   spinbutton: "field",
   listbox: "listbox",
   tab: "tab",
@@ -38,7 +38,7 @@ const ROLE_KINDS: Readonly<Record<string, string>> = {
 
 /** Text elements whose tag names what their words mean; `p`, `div`, and `span` say nothing extra. */
 const TEXT_KINDS = new Set([
-  "li", "td", "th", "dt", "dd", "figcaption", "caption", "legend", "blockquote", "img"
+  "li", "td", "th", "dt", "dd", "figcaption", "caption", "legend", "blockquote", "img", "time"
 ]);
 
 /** First ARIA role token explicitly written by the page, lowercased. */
@@ -168,8 +168,17 @@ function inputKind(element: Element): string {
 
 function controlActions(element: Element): string[] {
   const tag = element.tagName.toLowerCase();
+  const role = writtenRole(element);
   if (tag === "input" && inputType(element) === "file") return ["upload"];
   if (tag === "select") return ["select"];
+  if (role === "combobox") {
+    const editable = (tag === "input" && !NON_TEXT_INPUT_TYPES.has(inputType(element))) || tag === "textarea" || isEditable(element);
+    if (!editable) return ["click", "select"];
+    const readOnlyAttr = element.hasAttribute("readonly");
+    const readOnlyAria = element.getAttribute("aria-readonly")?.trim().toLowerCase() === "true";
+    const readOnlyProp = (element as Element & { readOnly?: unknown }).readOnly === true;
+    return readOnlyAttr || readOnlyAria || readOnlyProp ? ["click", "select"] : ["click", "type", "clear", "select"];
+  }
   if (isField(element)) {
     const readOnlyAttr = element.hasAttribute("readonly");
     const readOnlyAria = element.getAttribute("aria-readonly")?.trim().toLowerCase() === "true";
