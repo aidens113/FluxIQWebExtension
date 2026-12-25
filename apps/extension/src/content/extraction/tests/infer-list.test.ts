@@ -10,6 +10,8 @@ import { detectStructure } from "../detect-structure";
 import { normalizeExtractField, readField } from "../field";
 import { compatibleTemplateRuns, directListProposal, inferListFromElement, inwardListProposal, isRecordItemTag, outranksProposal } from "../infer-list";
 import { largestRunsFirst } from "../largest-runs";
+import { extractList } from "../list-reader";
+import type { WebReadCapture } from "../read-capture";
 import { el, page } from "./selector-page";
 
 test("a table cell is never a record: it is a column of one", () => {
@@ -270,6 +272,141 @@ test("auto-inferred list proposals keep fields optional so sparse rows yield nul
     assert.equal(reader.required, false);
     assert.equal(readField(sparseCard as unknown as Element, metricField.key, reader), null);
   } finally {
+    stood.restore();
+  }
+});
+
+test("tbody with leading th header row, footnotes, links, and rowspans maps clean column keys, skips header row, and extracts < 500ms on a 4,000+ node DOM", async () => {
+  const headerRow = el("tr", {}, [
+    el("th", {}, "Mission"),
+    el("th", {}, "Date"),
+    el("th", {}, "Crew"),
+    el("th", {}, "Summary")
+  ]);
+  const dataRows = [];
+  for (let i = 1; i <= 20; i += 1) {
+    const sharedCrewStart = i % 2 === 1;
+    const cells = [
+      el("th", { scope: "row" }, [
+        el("a", { href: `/missions/flight-${i}` }, `Flight ${i}`),
+        el("sup", { class: "ref" }, [el("a", { href: `#note-${i}` }, `[${i}]`)])
+      ]),
+      el("td", {}, `196${i % 10}-0${(i % 9) + 1}-1${i % 9}`),
+      ...(sharedCrewStart
+        ? [el("td", { rowspan: "2" }, [el("a", { href: `/crew/team-${Math.ceil(i / 2)}` }, `Team ${Math.ceil(i / 2)}`)])]
+        : []),
+      el("td", {}, [
+        "Completed ",
+        el("i", {}, `orbital objective ${i}`),
+        " with ",
+        el("a", { href: `/logs/${i}` }, `telemetry ${i}`),
+        el("sup", { class: "ref" }, [el("a", { href: `#cite-${i}` }, `[a${i}]`)])
+      ])
+    ];
+    dataRows.push(el("tr", {}, cells));
+  }
+  const tbody = el("tbody", { id: "mission-tbody" }, [headerRow, ...dataRows]);
+  const table = el("table", { class: "data-grid" }, [tbody]);
+
+  // Surround table with 4,000+ nodes of classed prose, links, and references to catch O(N^2) pagination/filter scans.
+  const proseBlocks = Array.from({ length: 350 }, (_, idx) =>
+    el("p", { class: "article-para" }, [
+      el("span", { class: "lead-seg" }, `Narrative sentence ${idx} referencing `),
+      el("a", { class: "inline-ref", href: `/ref/${idx}` }, `Reference ${idx}`),
+      el("sup", { class: "note-marker" }, [el("a", { class: "note-link", href: `#fn-${idx}` }, `[${idx}]`)]),
+      el("span", { class: "tail-seg" }, ` and follow-up details ${idx}.`),
+      el("i", { class: "term-emph" }, `Term ${idx}`),
+      el("span", { class: "meta-chip" }, `Tag ${idx}`)
+    ])
+  );
+  const refsList = el("ol", { class: "footnotes" }, Array.from({ length: 120 }, (_, idx) =>
+    el("li", { id: `fn-${idx}`, class: idx === 0 ? "footnote-item highlight" : "footnote-item" }, [
+      el("span", { class: "fn-text" }, `Citation entry ${idx} `),
+      el("a", { class: "ext-link", href: `https://archive.example/${idx}` }, `Source ${idx}`)
+    ])
+  ));
+  const section = el("section", { id: "missions-section" }, [table, ...proseBlocks, refsList]);
+  const stood = page(el("body", {}, [el("main", {}, [section])]));
+  let styleCalls = 0;
+  const fakeView = {
+    getComputedStyle: () => {
+      styleCalls += 1;
+      return {
+        display: "block",
+        visibility: "visible",
+        opacity: "1",
+        cursor: "auto",
+        fontSize: "14px",
+        marginLeft: "0px",
+        marginRight: "0px",
+        borderLeftWidth: "0px",
+        borderRightWidth: "0px",
+        paddingLeft: "0px",
+        paddingRight: "0px"
+      };
+    }
+  };
+  Object.defineProperty(stood.document, "defaultView", { value: fakeView, configurable: true });
+  const attachDoc = (node: ReturnType<typeof el>): void => {
+    Object.defineProperty(node, "ownerDocument", { value: stood.document, configurable: true });
+    for (const child of node.children) attachDoc(child);
+  };
+  attachDoc(stood.document.body as ReturnType<typeof el>);
+
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevObserver = scope.MutationObserver;
+  scope.MutationObserver = class {
+    observe(): void {}
+    disconnect(): void {}
+    takeRecords(): unknown[] { return []; }
+  };
+  const stubReceipt = {
+    version: 1 as const,
+    captureId: "capture.test",
+    datasetId: "dataset.test",
+    state: "complete" as const,
+    recordCount: 0,
+    byteCount: 0,
+    chunkCount: 0,
+    digest: "0".repeat(64),
+    exclusions: { count: 0, reasons: [] },
+    issues: []
+  };
+  const readCapture: WebReadCapture = {
+    watch: () => ({ check: () => undefined, close: () => undefined, excluded: () => false, attributeBlocked: () => false, stateBlocked: () => false }),
+    hierarchy: async () => stubReceipt,
+    records: async (rows, check) => {
+      check();
+      return { ...stubReceipt, recordCount: rows.length };
+    }
+  };
+
+  try {
+    const startMs = performance.now();
+    const proposal = directListProposal(tbody as unknown as Element);
+    assert.ok(proposal, "expected proposal for tbody with leading th header row");
+    assert.equal(proposal.itemCount, 20, "header row must be excluded from itemCount");
+    assert.deepEqual(
+      proposal.fields.map((field) => field.key),
+      ["mission", "date", "crew", "summary"],
+      `expected clean header keys, got ${JSON.stringify(proposal.fields.map((f) => [f.key, f.spec]))}`
+    );
+    assert.ok(proposal.fields.every((field) => field.spec.kind === "column"));
+
+    const fields = Object.fromEntries(proposal.fields.map((field) => [field.key, field.spec]));
+    const outcome = await extractList({ item: proposal.item, fields, minItems: 1 }, { readCapture });
+    const elapsedMs = performance.now() - startMs;
+
+    assert.equal(outcome.records.length, 20, "extracted records must exclude header row");
+    assert.equal(outcome.records[0]?.mission, "Flight 1 [1]");
+    assert.equal(outcome.records[0]?.crew, "Team 1");
+    assert.equal(outcome.records[1]?.mission, "Flight 2 [2]");
+    assert.equal(outcome.records[1]?.crew, "Team 1", "rowspan=2 crew cell must propagate to second row");
+    assert.match(outcome.records[19]?.summary ?? "", /orbital objective 20/u);
+    assert.ok(elapsedMs < 500, `expected 20-row table extraction on 4,000+ node DOM < 500ms, took ${elapsedMs.toFixed(1)}ms (styleCalls=${styleCalls})`);
+  } finally {
+    if (prevObserver === undefined) delete scope.MutationObserver;
+    else scope.MutationObserver = prevObserver;
     stood.restore();
   }
 });

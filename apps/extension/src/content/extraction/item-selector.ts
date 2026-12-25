@@ -114,15 +114,61 @@ export function generalizedItemSelector(run: readonly Element[], container: stri
   const narrowed = narrowedCandidates.find((candidate) => selects(candidate.selector, run));
   if (narrowed !== undefined) return narrowed;
 
+  const allCandidates = [...directCandidates, ...narrowedCandidates];
+  if (first.tagName.toUpperCase() === "TR") {
+    const rowCandidate = tableDataRowCandidate(allCandidates, run);
+    if (rowCandidate !== undefined) return rowCandidate;
+  }
+
   // When a container mixes visible items of a template with hidden/unrendered ones
   // (e.g. YouTube collapsed/template items), prefer `:not([hidden])` if exact, else accept
   // a candidate whose rendered matches equal `run` (`list-reader` skips `!isRenderedItem`).
-  for (const candidate of [...directCandidates, ...narrowedCandidates]) {
+  for (const candidate of allCandidates) {
     const notHidden = `${candidate.selector}:not([hidden])`;
     if (selects(notHidden, run)) return { selector: notHidden, confidence: candidate.confidence };
     if (selectsVisible(candidate.selector, run)) return candidate;
+    if (first.tagName.toUpperCase() === "TR") {
+      const withTd = `${candidate.selector}:has(> td)`;
+      const withTdNotHidden = `${withTd}:not([hidden])`;
+      if (selects(withTdNotHidden, run)) return { selector: withTdNotHidden, confidence: candidate.confidence };
+      if (selectsVisible(withTd, run)) return { selector: withTd, confidence: candidate.confidence };
+    }
   }
   return undefined;
+}
+
+/** Excludes pure-`<th>` header rows (or leading mixed header rows) when naming `<tbody>`/`<table>` data rows. */
+function tableDataRowCandidate(
+  candidates: readonly ItemSelectorCandidate[],
+  run: readonly Element[]
+): ItemSelectorCandidate | undefined {
+  for (const candidate of candidates) {
+    const withTd = `${candidate.selector}:has(> td)`;
+    if (selects(withTd, run)) return { selector: withTd, confidence: candidate.confidence };
+  }
+  const offset = trailingSameTagOffset(run);
+  if (offset !== undefined) {
+    for (const candidate of candidates) {
+      const withOffset = `${candidate.selector}:nth-of-type(n+${offset})`;
+      if (selects(withOffset, run)) {
+        return { selector: withOffset, confidence: Math.max(0.5, Math.round((candidate.confidence - 0.05) * 100) / 100) };
+      }
+    }
+  }
+  return undefined;
+}
+
+function trailingSameTagOffset(run: readonly Element[]): number | undefined {
+  const first = run[0];
+  const parent = first?.parentElement;
+  if (!first || !parent) return undefined;
+  const sameTag = Array.from(parent.children).filter((child) => child.tagName === first.tagName);
+  const start = sameTag.indexOf(first);
+  if (start <= 0 || sameTag.length - start !== run.length) return undefined;
+  for (let i = 0; i < run.length; i += 1) {
+    if (sameTag[start + i] !== run[i]) return undefined;
+  }
+  return start + 1;
 }
 
 function isVisibleElement(element: Element): boolean {

@@ -519,3 +519,66 @@ test("analyzeLists skips document <section> outlines while preserving nested <dl
   assert.equal(analysis.lists.has(liList as unknown as Element), true, "repeating <li> list must remain detected");
   assert.equal(analysis.lists.has(dataTbody as unknown as Element), true, "<table>/<tbody> list must remain detected");
 });
+
+test("analyzeLists excludes editorial <section> holding style, summary div, infobox table, paragraphs, and figures while keeping nested <tbody>", () => {
+  const doc = createTestDocument("https://docs.example/articles/program", "Program Overview");
+
+  const infoTbody = doc.el("tbody", { id: "infobox-tbody" }, [
+    doc.el("tr", {}, [doc.el("th", {}, ["Country"]), doc.el("td", {}, ["United States"])]),
+    doc.el("tr", {}, [doc.el("th", {}, ["Duration"]), doc.el("td", {}, ["1961–1972"])]),
+    doc.el("tr", {}, [doc.el("th", {}, ["Flights"]), doc.el("td", {}, ["11 crewed"])]),
+    doc.el("tr", {}, [doc.el("th", {}, ["Landings"]), doc.el("td", {}, ["6 lunar"])])
+  ]);
+  const infoTable = doc.el("table", { class: "infobox" }, [infoTbody]);
+
+  const figures = Array.from({ length: 3 }, (_, idx) =>
+    doc.el("figure", { class: "editorial-figure" }, [
+      doc.el("a", { href: `/media/photo-${idx + 1}` }, [
+        doc.el("img", { src: `/img/photo-${idx + 1}.jpg`, alt: `Vehicle ${idx + 1}` }, [])
+      ]),
+      doc.el("figcaption", {}, [
+        doc.el("span", {}, [`Launch vehicle stage ${idx + 1} during `]),
+        doc.el("a", { href: `/tests/stage-${idx + 1}` }, [`test flight ${idx + 1}`])
+      ])
+    ])
+  );
+
+  const paragraphs = Array.from({ length: 4 }, (_, idx) =>
+    doc.el("p", {}, [
+      doc.el("span", {}, [`Editorial overview paragraph ${idx + 1} covering `]),
+      doc.el("a", { href: `/phase/${idx + 1}` }, [`phase ${idx + 1}`]),
+      doc.el("span", {}, [" engineering milestones and mission outcomes."])
+    ])
+  );
+
+  const leadSection = doc.el("section", { id: "lead-section" }, [
+    doc.el("style", {}, [".infobox { float: right; }"]),
+    doc.el("div", { class: "shortdescription" }, ["Spaceflight program summary"]),
+    infoTable,
+    paragraphs[0]!,
+    figures[0]!,
+    paragraphs[1]!,
+    figures[1]!,
+    paragraphs[2]!,
+    figures[2]!,
+    paragraphs[3]!
+  ]);
+
+  // Also check contiguous figures inside a <section> with no nested table at all
+  const figureOnlySection = doc.el("section", { id: "figures-section" }, [
+    doc.el("h2", {}, ["Gallery"]),
+    ...Array.from({ length: 3 }, (_, idx) =>
+      doc.el("figure", { class: "editorial-figure" }, [
+        doc.el("a", { href: `/gallery/${idx}` }, [doc.el("img", { src: `/g/${idx}.jpg`, alt: `Slide ${idx}` }, [])]),
+        doc.el("figcaption", {}, [doc.el("span", {}, [`Diagram ${idx} `]), doc.el("a", { href: `/d/${idx}` }, [`details ${idx}`])])
+      ])
+    )
+  ]);
+
+  doc.body.appendChild(doc.el("main", {}, [leadSection, figureOnlySection]));
+
+  const analysis = withTestDom(doc, () => analyzeLists(doc.body as unknown as Element, (el) => Array.from(el.children)));
+  assert.equal(analysis.lists.has(leadSection as unknown as Element), false, "editorial <section> with style, shortdescription, infobox table, <p>, and <figure> must not be in lists");
+  assert.equal(analysis.lists.has(figureOnlySection as unknown as Element), false, "<section> whose repeating children are <figure> elements must not be in lists");
+  assert.equal(analysis.lists.has(infoTbody as unknown as Element), true, "nested infobox <tbody> inside <section> must remain in lists");
+});

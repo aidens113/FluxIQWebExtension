@@ -37,6 +37,67 @@ type SectionRow = {
   readonly sectionId: number;
 };
 
+let activeTableGridCache: WeakMap<Element, TableGrid> | undefined;
+
+/** Runs synchronous extraction work with a per-table `TableGrid` cache so rows/cells share one grid build. */
+export function withTableGridCache<T>(fn: () => T): T {
+  if (activeTableGridCache !== undefined) return fn();
+  activeTableGridCache = new WeakMap();
+  try {
+    return fn();
+  } finally {
+    activeTableGridCache = undefined;
+  }
+}
+
+/** Enters a scoped `TableGrid` cache across an async page read; nested entries share the active scope. */
+export function enterTableGridCache(): { dispose(): void } {
+  if (activeTableGridCache !== undefined) return { dispose: () => undefined };
+  activeTableGridCache = new WeakMap();
+  return {
+    dispose: () => {
+      activeTableGridCache = undefined;
+    }
+  };
+}
+
+/** Clears any active `TableGrid` cache after mid-read DOM mutations (such as text disclosure). */
+export function invalidateTableGridCache(): void {
+  if (activeTableGridCache !== undefined) activeTableGridCache = new WeakMap();
+}
+
+/** Returns the cached `TableGrid` for `table` when inside a cache scope, otherwise builds it directly. */
+export function cachedTableGrid(
+  table: Element,
+  childrenOf?: (el: Element) => readonly Element[]
+): TableGrid {
+  if (childrenOf !== undefined || activeTableGridCache === undefined) {
+    return buildTableGrid(table, childrenOf);
+  }
+  let grid = activeTableGridCache.get(table);
+  if (!grid) {
+    grid = buildTableGrid(table);
+    activeTableGridCache.set(table, grid);
+  }
+  return grid;
+}
+
+/** True when `row` is a `<tr>` whose direct cell elements are all `<th>` (at least one `<th>`, zero `<td>`). */
+export function isPureHeaderRow(
+  row: Element,
+  childrenOf: (el: Element) => readonly Element[] = (el) => Array.from(el.children)
+): boolean {
+  if (row.tagName.toLowerCase() !== "tr") return false;
+  let th = 0;
+  let td = 0;
+  for (const child of childrenOf(row)) {
+    const tag = child.tagName.toLowerCase();
+    if (tag === "th") th += 1;
+    else if (tag === "td") td += 1;
+  }
+  return th > 0 && td === 0;
+}
+
 /** Builds a visual row/column grid honoring `thead`, mixed `th`/`td` header rows, `colspan`, and `rowspan`. */
 export function buildTableGrid(
   table: Element,

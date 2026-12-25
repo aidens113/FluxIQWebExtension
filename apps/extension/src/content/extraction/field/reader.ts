@@ -78,7 +78,7 @@ import { assertTextDisclosed } from "../text-disclosure";
 import { definitionAssociations } from "../definition-field";
 import { normalizeExtractField } from "./spec";
 import { fieldElement } from "../field-element";
-import { buildTableGrid } from "../table-grid";
+import { cachedTableGrid } from "../table-grid";
 import type { WebHierarchySourceWatch } from "../hierarchy";
 import { readCaptureSourceText } from "./source-text";
 
@@ -125,7 +125,7 @@ function readColumn(item: Element, name: string, header: string, completeness: "
   const row = item as HTMLTableRowElement;
   const table = row.tagName === "TR" ? row.closest("table") : null;
   if (!table) throw new Error("A column field needs extract_list items that are table rows.");
-  const grid = buildTableGrid(table);
+  const grid = cachedTableGrid(table);
   const cell = grid.cellForHeader(row, header);
   if (!cell) return undefined;
   if (source?.excluded(cell) || isWithinSensitiveControl(cell)) throw sensitiveFieldRefusal(name);

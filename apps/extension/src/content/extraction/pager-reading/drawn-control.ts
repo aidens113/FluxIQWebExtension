@@ -29,11 +29,12 @@ const MAX_CHILDREN = 2;
 const SKIP_DRAWN_TAGS = new Set(["script", "style", "noscript", "template"]);
 
 /** The page-drawn controls under `level` that `says` accepts, in document order; see the header. */
-export function pageDrawnControls(level: Element, says: (element: Element) => boolean): Element[] {
+export function pageDrawnControls(level: Element, says: (element: Element) => boolean, skipChild?: Element | null): Element[] {
   const out: Element[] = [];
   const stack: Element[] = [];
   for (let i = level.children.length - 1; i >= 0; i -= 1) {
-    stack.push(level.children[i]!);
+    const child = level.children[i]!;
+    if (child !== skipChild) stack.push(child);
   }
   while (stack.length > 0) {
     const element = stack.pop()!;

@@ -151,7 +151,7 @@ import { recordControlType } from "./record-control";
 import { statedAttributes } from "./stated-name";
 import { separateKinds } from "./template-kind";
 import { hasCurrencyPriceValues, valueShape } from "./value-shape";
-import { buildTableGrid, type TableGrid } from "./table-grid";
+import { cachedTableGrid, isPureHeaderRow, withTableGridCache, type TableGrid } from "./table-grid";
 import { collectCompanionFieldSources } from "./table-stride";
 import { hasPairedValue, statedMoreTightly } from "./value-statement";
 import { definitionAssociations, definitionFieldSources } from "./definition-field";
@@ -245,7 +245,7 @@ const selectorWithinItem = (item: Element, element: Element, peers: readonly Ele
  * them. Empty when the item exposes nothing a record could read.
  */
 export function inferFields(item: Element, run: readonly Element[], companionOffsets: readonly number[] = []): WebAutomationExtractionProposalField[] {
-  return styleMemo.run(() => inferFieldsInPass(item, run, companionOffsets));
+  return styleMemo.run(() => withTableGridCache(() => inferFieldsInPass(item, run, companionOffsets)));
 }
 
 function inferFieldsInPass(item: Element, run: readonly Element[], companionOffsets: readonly number[]): WebAutomationExtractionProposalField[] {
@@ -349,7 +349,7 @@ export function proposedFieldSpec(source: FieldSource, coverage: number): WebAut
  * first.
  */
 function fieldSources(item: Element, run: readonly Element[], marks: WordMarks): FieldSource[] {
-  const columns = columnSources(item);
+  const columns = columnSources(item, run);
   if (columns.length > 0) return columns;
   const collected = new Map<string, { source: FieldSource; position: number; labels: Map<string, number> }>();
   // `peers` check a field's own name (`ownName`), are walked first and vote on
@@ -414,14 +414,18 @@ function ownLinkSources(item: Element): FieldSource[] {
  * no header row -- there the cells have no names, and reading them by position
  * is what a column reorder breaks.
  */
-function columnSources(item: Element): FieldSource[] {
+function columnSources(item: Element, run: readonly Element[]): FieldSource[] {
   if (item.tagName !== "TR") return [];
   const table = item.closest("table");
   if (!table) return [];
-  const grid = buildTableGrid(table);
-  if (grid.columns.length === 0 || grid.headerRows.has(item)) return [];
+  const grid = cachedTableGrid(table);
+  if (grid.columns.length === 0) return [];
+  const sample = grid.headerRows.has(item) || isPureHeaderRow(item)
+    ? run.find((row) => row.tagName === "TR" && !grid.headerRows.has(row) && !isPureHeaderRow(row))
+    : item;
+  if (!sample) return [];
   return grid.columns.map(({ colIndex, header, headerCell }) => {
-    const bodyCell = grid.cellAt(item, colIndex);
+    const bodyCell = grid.cellAt(sample, colIndex);
     return {
       kind: "column" as const,
       label: header,
@@ -601,7 +605,7 @@ function resolvesIn(source: FieldSource, item: Element, tableGrids: WeakMap<Elem
     if (!table) return false;
     let grid = tableGrids.get(table);
     if (!grid) {
-      grid = buildTableGrid(table);
+      grid = cachedTableGrid(table);
       tableGrids.set(table, grid);
     }
     return grid.cellAt(item, source.columnIndex) !== undefined;

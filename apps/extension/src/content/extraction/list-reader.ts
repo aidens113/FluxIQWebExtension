@@ -23,6 +23,7 @@ import { hasOverlayCoveringItems, listContinuesPast, type ListContinues } from "
 import { readDisclosing } from "./text-disclosure";
 import { awaitListPresent, awaitPageRendered, type ListPresence, type ListWait } from "./page-render";
 import { querySelectorAllDeep } from "./shadow-query";
+import { enterTableGridCache, invalidateTableGridCache } from "./table-grid";
 import {
   advancePage,
   BROWSER_PAGE_HOST,
@@ -481,6 +482,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
     // Every item this page showed that was read, by content, for the repeat check below.
     const shownThisPage: string[] = [];
     const pageMemo = styleMemo.enter();
+    const gridMemo = enterTableGridCache();
     try {
       for (const [itemOrdinal, element] of shown.entries()) {
         sourceWatch?.check();
@@ -500,6 +502,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
           const judged = disclose && options.readCapture === undefined
             ? await readDisclosing(element, judge, progress.deadline, () => {
               styleMemo.invalidate();
+              invalidateTableGridCache();
               conditionNotes(seenEach, keptValuesEach)();
             })
             : { value: judge(), pressed: 0 };
@@ -539,6 +542,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
         }
       }
     } finally {
+      gridMemo.dispose();
       pageMemo.dispose();
     }
     if (pageByPage) for (const content of thisPage) earlierPages?.add(content);
@@ -608,12 +612,14 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
 
   // A read of one page says whether its list visibly goes on past what it read (`read-coverage/`).
   const currentRun = querySelectorAllDeep(item);
-  activeTab = activeFilterPlaceValue(currentRun);
-  coveredByOverlay = hasOverlayCoveringItems(currentRun);
-  if (paginate === undefined) {
-    listContinues = listContinuesPast(currentRun, stillGrowing);
-    place = readPlace({ item, run: currentRun, listContinues: listContinues?.kind, itemsAtStart, firstReturned, whole: !resume && order?.sorts !== true });
-  }
+  styleMemo.run(() => {
+    activeTab = activeFilterPlaceValue(currentRun);
+    coveredByOverlay = hasOverlayCoveringItems(currentRun);
+    if (paginate === undefined) {
+      listContinues = listContinuesPast(currentRun, stillGrowing);
+      place = readPlace({ item, run: currentRun, listContinues: listContinues?.kind, itemsAtStart, firstReturned, whole: !resume && order?.sorts !== true });
+    }
+  });
   sourceWatch?.check("phase");
   return outcome({ timedOut });
   } catch (error) { sourceWatch?.close();

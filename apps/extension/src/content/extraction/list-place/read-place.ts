@@ -9,8 +9,8 @@
 // returns. A list that continues by a way the page does not mark says nothing.
 
 import type { ExtractionPlace } from "./place";
-import { hasPagerOnPage, nextControlOnPage } from "../detect-pagination";
-import { pageShownNow } from "../page-advance";
+import { backControlOnPage, nextControlOnPage } from "../detect-pagination";
+import { readPager } from "../pager-reading";
 import { placeFromAddress } from "./address-place";
 import { grewByAppending } from "./appended-offset";
 import { isDeclaredFeed } from "../feed-signal";
@@ -33,15 +33,22 @@ export type ReadPlaceFacts = {
 export function readPlace(facts: ReadPlaceFacts): ExtractionPlace | undefined {
   // A document with no element classes (a stood-in one) has no pager controls to read.
   if (typeof HTMLElement === "undefined") return undefined;
-  const page = pageShownNow(undefined, facts.item);
-  if (page !== undefined) return page >= 1 ? { kind: "page", value: page } : undefined;
   const next = nextControlOnPage(null, facts.run);
-  if (next !== undefined) return placeFromAddress(next.control);
+  if (next !== undefined) {
+    const page = next.control instanceof HTMLElement ? readPager(next.control)?.current : undefined;
+    if (page !== undefined) return page >= 1 ? { kind: "page", value: page } : undefined;
+    return placeFromAddress(next.control);
+  }
+  const back = backControlOnPage(facts.run);
+  if (back !== undefined) {
+    const page = back instanceof HTMLElement ? readPager(back)?.current : undefined;
+    return page !== undefined && page >= 1 ? { kind: "page", value: page } : undefined;
+  }
   const loadsMore = facts.listContinues === "load_more" || facts.listContinues === "infinite_scroll";
   const appended = facts.whole && loadsMore && grewByAppending(facts.itemsAtStart, facts.run);
   // A whole noncontinuing DOM list has an observed origin, even when all its items were filtered out.
   // Partial/growing/paged windows cannot claim it: their actual pager or append evidence must name their place.
-  if (facts.whole && facts.run.length > 0 && facts.listContinues === undefined && !hasPagerOnPage(facts.run) && !isDeclaredFeed(facts.run, facts.run[0]?.parentElement ?? null) && !declaredWindow(facts.run)) return { kind: "offset", value: 0 };
+  if (facts.whole && facts.run.length > 0 && facts.listContinues === undefined && !isDeclaredFeed(facts.run, facts.run[0]?.parentElement ?? null) && !declaredWindow(facts.run)) return { kind: "offset", value: 0 };
   return appended && facts.firstReturned !== undefined ? { kind: "offset", value: facts.firstReturned } : undefined;
 }
 

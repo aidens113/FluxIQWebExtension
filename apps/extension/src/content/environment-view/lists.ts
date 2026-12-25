@@ -15,6 +15,8 @@ const EXPLICIT_LIST_CONTAINER_TAGS = new Set(["ul", "ol", "dl", "table", "tbody"
 const EXPLICIT_LIST_CONTAINER_ROLES = new Set(["list", "feed", "grid", "listbox"]);
 const PROSE_LIST_ROLES = new Set(["list", "feed"]);
 const DOCUMENT_CONTAINER_TAGS = new Set(["section", "main", "article"]);
+const EDITORIAL_PROSE_ITEM_TAGS = new Set(["p", "figure", "blockquote", "pre"]);
+const STRUCTURED_DATA_LIST_TAGS = new Set(["table", "tbody", "dl"]);
 const SECTION_HEADING_TAGS = new Set(["h1", "h2", "h3"]);
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -38,6 +40,7 @@ type SubtreeRecordStats = {
   readonly hasContentLink: boolean;
   readonly hasSectionHeading: boolean;
   readonly hasNestedListTag: boolean;
+  readonly hasNestedTableOrDl: boolean;
 };
 
 type ListAnalysisCache = {
@@ -172,7 +175,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
   };
 
   visit(root, false, isInsideShadowRoot(root));
-  suppressWrapperLists(lists, records, listRuns);
+  suppressWrapperLists(lists, records, listRuns, cache);
   suppressNestedCardLists(lists, records, listRuns);
   assignPaginationOwners(listRuns, paginationCache, paginatedLists, nextPageControls);
   return { lists, records, tableColumns, paginatedLists, nextPageControls, rowGroups, groupedCompanions };
@@ -231,7 +234,7 @@ function detectSiblingRuns(
         for (let offset = 0; offset < width; offset += 1) {
           const left = start + offset;
           const right = start + count * width + offset;
-          if (chromeFlags[left] || chromeFlags[right] || (width === 1 && (skipFlags[left] || skipFlags[right]))) {
+          if (chromeFlags[left] || chromeFlags[right] || skipFlags[left] || skipFlags[right]) {
             matches = false;
             break;
           }
@@ -401,9 +404,10 @@ function isExplicitProseListContainer(parent: Element | null): boolean {
 
 function isProseOrDocumentSectionItem(element: Element, parent: Element | null, cache: ListAnalysisCache): boolean {
   const tag = element.tagName.toLowerCase();
-  if (tag !== "p" && tag !== "section") return false;
+  if (tag !== "section" && !EDITORIAL_PROSE_ITEM_TAGS.has(tag)) return false;
   if (isExplicitProseListContainer(parent) || isExplicitRecord(element)) return false;
   if (tag === "p") return true;
+  if (EDITORIAL_PROSE_ITEM_TAGS.has(tag)) return parent !== null && DOCUMENT_CONTAINER_TAGS.has(parent.tagName.toLowerCase()) && !isExplicitListContainer(parent);
   const stats = subtreeRecordStats(element, cache);
   return stats.hasSectionHeading || stats.hasNestedListTag;
 }
@@ -418,7 +422,8 @@ function hasDetectedRecordAncestor(element: Element, records: ReadonlySet<Elemen
 function suppressWrapperLists(
   lists: Set<Element>,
   records: Set<Element>,
-  listRuns: Map<Element, readonly Element[]>
+  listRuns: Map<Element, readonly Element[]>,
+  cache: ListAnalysisCache
 ): void {
   const suppressed = new Set<Element>();
   let changed = true;
@@ -428,20 +433,21 @@ function suppressWrapperLists(
       if (suppressed.has(outer)) continue;
       const outerTag = outer.tagName.toLowerCase();
       if (outerTag === "table" || outerTag === "tbody" || outerTag === "dl") continue;
-      const descendants = [...listRuns.entries()].filter(
-        ([inner]) => inner !== outer && !suppressed.has(inner) && outer.contains(inner)
-      );
-      if (descendants.length === 0) continue;
-      if (
-        DOCUMENT_CONTAINER_TAGS.has(outerTag)
-        && outerMembers.length > 0
-        && outerMembers.every((member) => member.tagName.toLowerCase() === "p")
-        && descendants.some(([inner]) => EXPLICIT_LIST_CONTAINER_TAGS.has(inner.tagName.toLowerCase()))
-      ) {
+      const descendants = [...listRuns.entries()].filter(([inner]) => inner !== outer && !suppressed.has(inner) && outer.contains(inner));
+      const isDocOuter = DOCUMENT_CONTAINER_TAGS.has(outerTag);
+      const isEditorialOuter = isDocOuter && !isExplicitListContainer(outer)
+        && (outerMembers.some((m) => EDITORIAL_PROSE_ITEM_TAGS.has(m.tagName.toLowerCase()))
+          || descendants.some(([inner]) => STRUCTURED_DATA_LIST_TAGS.has(inner.tagName.toLowerCase()))
+          || subtreeRecordStats(outer, cache).hasNestedTableOrDl);
+      const isProseOverList = isDocOuter && outerMembers.length > 0
+        && outerMembers.every((m) => m.tagName.toLowerCase() === "p")
+        && descendants.some(([inner]) => EXPLICIT_LIST_CONTAINER_TAGS.has(inner.tagName.toLowerCase()));
+      if (isEditorialOuter || isProseOverList) {
         suppressed.add(outer);
         changed = true;
         continue;
       }
+      if (descendants.length === 0) continue;
       let wrappedMembers = 0;
       let largestInnerSize = 0;
       for (const member of outerMembers) {
@@ -705,6 +711,7 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
   let hasContentLink = false;
   let hasSectionHeading = false;
   let hasNestedListTag = false;
+  let hasNestedTableOrDl = false;
 
   for (const child of element.childNodes) {
     if (child.nodeType === TEXT_NODE) {
@@ -729,6 +736,7 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
     }
     if (SECTION_HEADING_TAGS.has(childTag) || childStats.hasSectionHeading) hasSectionHeading = true;
     if (EXPLICIT_LIST_CONTAINER_TAGS.has(childTag) || childStats.hasNestedListTag) hasNestedListTag = true;
+    if (STRUCTURED_DATA_LIST_TAGS.has(childTag) || childStats.hasNestedTableOrDl) hasNestedTableOrDl = true;
     if (!isControlElement(childEl)) {
       outsideControlChars += childStats.outsideControlChars;
       if ((childTag === "a" && childEl.hasAttribute("href")) || childStats.hasContentLink) {
@@ -745,7 +753,8 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
     hasInput,
     hasContentLink,
     hasSectionHeading,
-    hasNestedListTag
+    hasNestedListTag,
+    hasNestedTableOrDl
   };
   cache.recordStats.set(element, stats);
   return stats;

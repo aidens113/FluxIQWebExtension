@@ -1,6 +1,7 @@
 import type { ExtractFieldReader } from "./spec";
 import { fieldElement, fieldElements } from "../field-element";
 import { definitionAssociations } from "../definition-field";
+import { cachedTableGrid } from "../table-grid";
 
 /** Locate source elements without reading their field values; exclusions cover every matching source. */
 export function extractFieldSources(item: Element, reader: ExtractFieldReader, includeContext = false): Element[] {
@@ -8,10 +9,12 @@ export function extractFieldSources(item: Element, reader: ExtractFieldReader, i
     const row = item as HTMLTableRowElement;
     const table = row.tagName === "TR" ? row.closest("table") : null;
     if (!table) throw new Error("source.policy_unenforceable");
-    const header = table.tHead?.rows[0] ?? Array.from(table.rows).find((candidate) => Array.from(candidate.cells).some((cell) => cell.tagName === "TH"));
-    const index = header ? Array.from(header.cells).findIndex((cell) => (cell.textContent ?? "").replace(/\s+/gu, " ").trim() === reader.header) : -1;
-    const cell = index < 0 ? undefined : row.cells[index];
-    return [...(includeContext && header ? [header] : []), ...(cell ? [cell] : [])];
+    const grid = cachedTableGrid(table);
+    const cell = grid.cellForHeader(row, reader.header);
+    const headerRow = includeContext
+      ? grid.columns.find((col) => col.header === reader.header)?.headerCell.closest("tr") ?? undefined
+      : undefined;
+    return [...(headerRow ? [headerRow] : []), ...(cell ? [cell] : [])];
   }
   if (reader.kind === "text" && reader.definition !== undefined) {
     return definitionAssociations(item, reader.selector).filter((pair) => pair.term === reader.definition!.term).map((pair) => reader.definition!.part === "term" ? pair.name : pair.value);

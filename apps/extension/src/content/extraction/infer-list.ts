@@ -70,6 +70,7 @@ import { groupRecordsStart } from "./record-group";
 import { isRecordPair } from "./record-pair";
 import { keyValueRecord } from "./single-record";
 import { definitionListProposal, detectDefinitionList } from "./definition-list";
+import { cachedTableGrid, isPureHeaderRow, withTableGridCache } from "./table-grid";
 import { detectTableRowStride, type TableRowStride } from "./table-stride";
 
 /** What the page's own repeating evidence calls a template rather than a coincidence (`evidence/repeating.ts`). */
@@ -106,7 +107,7 @@ export function inferListFromElement(
   picked: Element,
   runs?: Map<Element, WebAutomationExtractionProposal | undefined>
 ): WebAutomationExtractionProposal | undefined {
-  return styleMemo.run(() => {
+  return styleMemo.run(() => withTableGridCache(() => {
     const keyValue = enclosingKeyValueRecord(picked);
     let nearest: WebAutomationExtractionProposal | undefined;
     let searchedInward = false;
@@ -128,7 +129,7 @@ export function inferListFromElement(
       }
     }
     return nearest;
-  });
+  }));
 }
 
 /** The label/value list `picked` is, or sits inside, read as its one record, or `undefined` when it is in none (`single-record/`). */
@@ -222,7 +223,7 @@ function runProposal(
   container: Element,
   companionOffsets: readonly number[] = []
 ): WebAutomationExtractionProposal | undefined {
-  const visibleRun = run.filter(isVisibleCandidate);
+  const visibleRun = excludeTableHeaderRows(run.filter(isVisibleCandidate), container);
   if (visibleRun.length === 0) return undefined;
   const pair = visibleRun.length < MIN_ITEMS_PER_RUN;
   if (pair && !isRecordPair(visibleRun)) return undefined;
@@ -276,7 +277,7 @@ export function directListProposal(
   root: Element,
   runs?: Map<Element, WebAutomationExtractionProposal | undefined>
 ): WebAutomationExtractionProposal | undefined {
-  return styleMemo.run(() => {
+  return styleMemo.run(() => withTableGridCache(() => {
     if (!isVisibleCandidate(root)) return undefined;
     let best: WebAutomationExtractionProposal | undefined;
     const consider = (proposal: WebAutomationExtractionProposal | undefined): void => {
@@ -301,14 +302,14 @@ export function directListProposal(
       }
     }
     return best;
-  });
+  }));
 }
 
 export function inwardListProposal(
   root: Element,
   runs?: Map<Element, WebAutomationExtractionProposal | undefined>
 ): WebAutomationExtractionProposal | undefined {
-  return styleMemo.run(() => {
+  return styleMemo.run(() => withTableGridCache(() => {
     let best: WebAutomationExtractionProposal | undefined;
     const seenContainers = new Set<Element>();
     const matchedCardItems = new Set<Element>();
@@ -345,7 +346,7 @@ export function inwardListProposal(
       for (const child of Array.from(current.children)) queue.push(child);
     }
     return best;
-  });
+  }));
 }
 
 function runProposalCached(
@@ -381,9 +382,14 @@ function sameTemplateSiblings(element: Element, container: Element): Element[] {
  * never pulling unrelated singletons like a table header row into the list.
  */
 export function compatibleTemplateRuns(container: Element): Element[][] {
+  const containerTag = container.tagName.toUpperCase();
+  const rawChildren = Array.from(container.children);
+  const candidateChildren = containerTag === "TBODY" || containerTag === "TABLE"
+    ? excludeTableHeaderRows(rawChildren, container)
+    : rawChildren;
   const exactGroups: Element[][] = [];
   const bySignature = new Map<string, Element[]>();
-  for (const child of Array.from(container.children)) {
+  for (const child of candidateChildren) {
     if (!isRecordItemTag(child.tagName)) continue;
     const signature = itemTemplateSignature(child);
     let group = bySignature.get(signature);
@@ -413,9 +419,21 @@ export function compatibleTemplateRuns(container: Element): Element[][] {
     }
     // Preserve document order across merged template variants.
     const memberSet = new Set(members);
-    merged.push(Array.from(container.children).filter((child) => memberSet.has(child)));
+    merged.push(candidateChildren.filter((child) => memberSet.has(child)));
   }
   return merged;
+}
+
+/** Excludes `<thead>`/leading `<th>` header rows and pure-`<th>` subheader rows from table row runs when data rows exist. */
+function excludeTableHeaderRows(rows: readonly Element[], container: Element): Element[] {
+  const trRows = rows.filter((el) => el.tagName.toUpperCase() === "TR");
+  if (trRows.length === 0) return [...rows];
+  const table = container.tagName.toUpperCase() === "TABLE" ? container : container.closest("table");
+  const grid = table ? cachedTableGrid(table) : undefined;
+  const isHeader = (row: Element): boolean =>
+    row.tagName.toUpperCase() === "TR" && (grid?.headerRows.has(row) === true || isPureHeaderRow(row));
+  const dataRows = rows.filter((row) => !isHeader(row));
+  return dataRows.some((row) => row.tagName.toUpperCase() === "TR") ? dataRows : [...rows];
 }
 
 function compatibleGroupMember(group: readonly Element[], candidate: Element): boolean {

@@ -6,6 +6,8 @@
 // When a repeating primary row has consistent non-empty companion rows following it
 // before the next primary row, all rows in that stride belong to one logical record.
 
+import { isPureHeaderRow } from "../table-grid";
+
 /** One multi-row stride pattern inside a table container. */
 export type TableRowStride = {
   container: Element;
@@ -56,7 +58,7 @@ export function detectTableRowStride(
 ): TableRowStride | undefined {
   const allRows = Array.from(container.children).filter((child) => child.tagName.toUpperCase() === "TR");
   if (allRows.length < 4) return undefined;
-  const contentRows = allRows.filter((row) => !isEmptySpacerRow(row));
+  const contentRows = allRows.filter((row) => !isEmptySpacerRow(row) && !isPureHeaderRow(row));
   if (contentRows.length < 4) return undefined;
 
   const cellSigCache = new WeakMap<Element, string>();

@@ -204,6 +204,8 @@ type Compound = {
   classes: string[];
   attributes: Array<{ name: string; operator: "" | "^" | "~" | "has" | "absent"; value: string }>;
   nth?: number;
+  nthFrom?: number;
+  has: string[];
   root: boolean;
   scope: boolean;
 };
@@ -256,7 +258,7 @@ function parseComplex(selector: string): Complex {
 }
 
 function parseCompound(text: string, whole: string): [Compound, string] {
-  const compound: Compound = { classes: [], attributes: [], root: false, scope: false };
+  const compound: Compound = { classes: [], attributes: [], has: [], root: false, scope: false };
   let rest = text;
   const tag = /^(\*|[a-zA-Z][\w-]*)/u.exec(rest);
   if (tag) {
@@ -265,15 +267,17 @@ function parseCompound(text: string, whole: string): [Compound, string] {
   }
   for (let parsed = true; parsed;) {
     parsed = false;
-    const simple = /^#([\w-]+)|^\.([\w-]+)|^\[([\w-]+)(?:([~^]?)="((?:[^"\\]|\\.)*)")?\]|^:not\(\[([\w-]+)\]\)|^:nth-of-type\((\d+)\)|^:root|^:scope/u.exec(rest);
+    const simple = /^#([\w-]+)|^\.([\w-]+)|^\[([\w-]+)(?:([~^]?)="((?:[^"\\]|\\.)*)")?\]|^:not\(\[([\w-]+)\]\)|^:nth-of-type\(n\+(\d+)\)|^:nth-of-type\((\d+)\)|^:has\(([^()]+)\)|^:root|^:scope/u.exec(rest);
     if (!simple) break;
     parsed = true;
-    const [all, id, className, attribute, operator, value, absentAttr, nth] = simple;
+    const [all, id, className, attribute, operator, value, absentAttr, nthFrom, nth, hasSel] = simple;
     if (id !== undefined) compound.id = id;
     else if (className !== undefined) compound.classes.push(className);
     else if (attribute !== undefined) compound.attributes.push({ name: attribute, operator: value === undefined ? "has" : operator === "^" ? "^" : operator === "~" ? "~" : "", value: (value ?? "").replace(/\\(.)/gu, "$1") });
     else if (absentAttr !== undefined) compound.attributes.push({ name: absentAttr, operator: "absent", value: "" });
+    else if (nthFrom !== undefined) compound.nthFrom = Number(nthFrom);
     else if (nth !== undefined) compound.nth = Number(nth);
+    else if (hasSel !== undefined) compound.has.push(hasSel.trim());
     else if (all === ":scope") compound.scope = true;
     else compound.root = true;
     rest = rest.slice(all.length);
@@ -299,9 +303,15 @@ function matchesCompound(element: PageElement, compound: Compound, scopeRoot?: P
   }
   if (compound.root && element !== current?.root) return false;
   if (compound.scope && element !== scopeRoot) return false;
-  if (compound.nth !== undefined) {
+  if (compound.nth !== undefined || compound.nthFrom !== undefined) {
     const sameTag = (element.parentElement?.children ?? [element]).filter((sibling) => sibling.tagName === element.tagName);
-    if (sameTag.indexOf(element) !== compound.nth - 1) return false;
+    const pos = sameTag.indexOf(element) + 1;
+    if (compound.nth !== undefined && pos !== compound.nth) return false;
+    if (compound.nthFrom !== undefined && pos < compound.nthFrom) return false;
+  }
+  for (const rel of compound.has) {
+    const scoped = rel.startsWith(">") || rel.startsWith("+") ? `:scope ${rel}` : rel;
+    if (element.querySelectorAll(scoped).length === 0) return false;
   }
   return true;
 }
