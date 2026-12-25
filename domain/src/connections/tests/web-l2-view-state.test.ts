@@ -20,6 +20,12 @@ function view(nodes: readonly EnvironmentNode[]): EnvironmentView {
 
 const SYMBOLIC_OPTS = { reasoner: "symbolic", offlineEngine: true, recordings: true } as const;
 
+async function loadKb() {
+  const core = await loadCoreConnectionsRuntime();
+  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  return { core, kb };
+}
+
 function verifyOffline(recordings: readonly unknown[]) {
   return Promise.resolve({ ok: recordings.length > 0, checkedSteps: recordings.length, summary: `Offline verified ${String(recordings.length)} step(s).` });
 }
@@ -62,7 +68,7 @@ test("Iter 4 lexicon and view-state FactRules cover triggers, sort controls, pag
     sortOption.surfaceForms.length,
     "sort_option must not contain duplicate surface forms"
   );
-  for (const form of ["learn more", "read more", "see more", "more info", "more details"]) {
+  for (const form of ["learn more", "find out more", "read more", "see more", "more info", "more information", "for more information", "more details"]) {
     assert.ok(viewDetails.surfaceForms.includes(form), `view_details missing '${form}'`);
   }
   assert.deepEqual(
@@ -103,8 +109,7 @@ test("Iter 4 lexicon and view-state FactRules cover triggers, sort controls, pag
 });
 
 test("Table-hosted nav links, lowercase navCategory, unlisted button category, and targetQuery prefer short nav labels", async () => {
-  const core = await loadCoreConnectionsRuntime();
-  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const { core, kb } = await loadKb();
 
   for (const bindings of [
     { navCategory: "Show", targetSection: "show_section" },
@@ -126,31 +131,16 @@ test("Table-hosted nav links, lowercase navCategory, unlisted button category, a
       node("feed", { kind: "table", text: inSection ? "Show items" : "Front items" }, ["read_list"])
     ]);
     const goal: GoalSpec = "navCategory" in bindings
-      ? {
-          id: "goal.table-nav",
-          kind: "sequence",
-          inputBindings: { ...bindings },
-          steps: [
-            { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "show_section" }] } }] },
-            { id: "s2", kind: "extract_data", fields: ["title"] }
-          ]
-        }
+      ? viewStateExtractGoal("goal.table-nav", "show_section", bindings)
       : { id: "goal.target-nav", kind: "extract_data", fields: ["title"], inputBindings: { ...bindings } };
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
-      goal,
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
+      environment: webEnvironment, kb, goal, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       dispatch: async (req) => {
         if (req.action === "click") clicked.push(req.targetRef ?? "");
         if (req.targetRef === "nav-show") inSection = true;
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: "Item 1" }], coverage: { more: false } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: "Item 1" }], coverage: { more: false } } };
         return { ok: true, view: currentView() };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(clicked, ["nav-show"], `Expected nav-show for ${JSON.stringify(bindings)}, got ${JSON.stringify(clicked)}`);
@@ -164,20 +154,14 @@ test("Table-hosted nav links, lowercase navCategory, unlisted button category, a
       node("list", { kind: "table", text: "Items" }, ["read_list"])
     ]);
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       goal: viewStateExtractGoal("goal.unlisted-btn-nav", "packages_view", { navCategory: "packages", targetSection: "packages_view" }),
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
       dispatch: async (req) => {
         if (req.action === "click") clicked.push(req.targetRef ?? "");
         if (req.targetRef === "btn-packages") active = true;
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: "Pkg A" }], coverage: { more: false } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: "Pkg A" }], coverage: { more: false } } };
         return { ok: true, view: currentView() };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(clicked, ["btn-packages"]);
@@ -185,8 +169,7 @@ test("Table-hosted nav links, lowercase navCategory, unlisted button category, a
 });
 
 test("Collapsed search trigger button/link opens search, latches search_results via h1, and never re-opens on results", async () => {
-  const core = await loadCoreConnectionsRuntime();
-  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const { core, kb } = await loadKb();
 
   for (const triggerKind of ["button", "link"] as const) {
     let searchOpen = false;
@@ -201,11 +184,8 @@ test("Collapsed search trigger button/link opens search, latches search_results 
       node("table", { kind: "table", text: "Records" }, ["read_list"])
     ]);
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       goal: viewStateExtractGoal(`goal.search-trigger-${triggerKind}`, "search_results", { searchQuery: "quantum optics" }),
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
       dispatch: async (req) => {
         events.push(`${req.action}:${req.targetRef ?? ""}`);
         if (req.targetRef === "search-toggle") searchOpen = true;
@@ -214,12 +194,9 @@ test("Collapsed search trigger button/link opens search, latches search_results 
           resultsShown = true;
           searchOpen = false;
         }
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: "Paper 1" }], coverage: { more: false } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: "Paper 1" }], coverage: { more: false } } };
         return { ok: true, view: currentView() };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(events, ["click:search-toggle", "type:search-in", "read_list:table"]);
@@ -227,8 +204,7 @@ test("Collapsed search trigger button/link opens search, latches search_results 
 });
 
 test("Sort select prefers Order over unrelated Display dropdown, handles unlabeled options-only select, and latches sorted_results", async () => {
-  const core = await loadCoreConnectionsRuntime();
-  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const { core, kb } = await loadKb();
 
   {
     let orderVal = "Relevance";
@@ -239,20 +215,14 @@ test("Sort select prefers Order over unrelated Display dropdown, handles unlabel
       node("results", { kind: "table", text: "Items" }, ["read_list"])
     ]);
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       goal: viewStateExtractGoal("goal.order-vs-display", "sorted_results", { sortOption: "Submission date" }),
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
       dispatch: async (req) => {
         events.push(`${req.action}:${req.targetRef ?? ""}`);
         if (req.targetRef === "sort-order" && req.action === "select") orderVal = String(req.params.option ?? "");
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: "Newest" }], coverage: { more: false } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: "Newest" }], coverage: { more: false } } };
         return { ok: true, view: currentView() };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(events, ["select:sort-order", "read_list:results"]);
@@ -266,20 +236,14 @@ test("Sort select prefers Order over unrelated Display dropdown, handles unlabel
       node("results", { kind: "table", text: "Packages" }, ["read_list"])
     ]);
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       goal: viewStateExtractGoal("goal.unlabeled-sort-select", "sorted_results", { sortOption: "Downloads" }),
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
       dispatch: async (req) => {
         events.push(`${req.action}:${req.targetRef ?? ""}`);
         if (req.targetRef === "unlabeled-sort" && req.action === "select") selVal = String(req.params.option ?? "");
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: "Top pkg" }], coverage: { more: false } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: "Top pkg" }], coverage: { more: false } } };
         return { ok: true, view: currentView() };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(events, ["select:unlabeled-sort", "read_list:results"]);
@@ -287,8 +251,7 @@ test("Sort select prefers Order over unrelated Display dropdown, handles unlabel
 });
 
 test("2-page pagination fires immediately after batch_read past secondary lists and skips all 5 non-pagination distractors", async () => {
-  const core = await loadCoreConnectionsRuntime();
-  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const { core, kb } = await loadKb();
 
   {
     let page = 1;
@@ -310,23 +273,17 @@ test("2-page pagination fires immediately after batch_read past secondary lists 
       ...(page === 1 ? [node("more", { kind: "link", text: "More" }, ["click"])] : [])
     ]);
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       goal: { id: "goal.2page-distractors", kind: "extract_data", fields: ["title"], extraction: { batchLimit: 2 } },
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
       dispatch: async (req) => {
         events.push(`${req.action}:${req.targetRef ?? ""}`);
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: `Row ${String(page)}` }], coverage: { more: page === 1 } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: `Row ${String(page)}` }], coverage: { more: page === 1 } } };
         if (req.action === "click" && req.targetRef === "more") {
           page = 2;
           return { ok: true, view: currentView() };
         }
         return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(events, ["read_list:items", "click:more", "read_list:items"]);
@@ -341,28 +298,20 @@ test("2-page pagination fires immediately after batch_read past secondary lists 
         node(`p2-${String(page)}`, { kind: "row", text: `Page ${String(page)}B` }),
         node(`p3-${String(page)}`, { kind: "row", text: `Page ${String(page)}C` })
       ]),
-      node("sidebar", { kind: "list", text: "Sidebar links" }, ["read_list"], [
-        node(`sb-${String(page)}`, { kind: "li", text: "About" })
-      ])
+      node("sidebar", { kind: "list", text: "Sidebar links" }, ["read_list"], [node(`sb-${String(page)}`, { kind: "li", text: "About" })])
     ]);
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       goal: { id: "goal.2page-next-action", kind: "extract_data", fields: ["title"], extraction: { batchLimit: 2 } },
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
       dispatch: async (req) => {
         events.push(`${req.action}:${req.targetRef ?? ""}`);
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: `Page ${String(page)}` }], coverage: { more: page === 1 } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: `Page ${String(page)}` }], coverage: { more: page === 1 } } };
         if (req.action === "next_page" && req.targetRef === "items") {
           page = 2;
           return { ok: true, view: currentView() };
         }
         return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(events, ["read_list:items", "next_page:items", "read_list:items"]);
@@ -370,8 +319,7 @@ test("2-page pagination fires immediately after batch_read past secondary lists 
 });
 
 test("Sort controls exclude repeating data-card links mentioning downloads and guard menuitems by sorted_results", async () => {
-  const core = await loadCoreConnectionsRuntime();
-  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const { core, kb } = await loadKb();
 
   // Case 1: repeating package cards inside a read_list container mention "downloads" — click sort bar link, never card link
   {
@@ -477,8 +425,7 @@ test("Sort controls exclude repeating data-card links mentioning downloads and g
 });
 
 test("Disagreeing sort select prevents premature sorted_results URL latch, and sort-option trigger button opens sort menu", async () => {
-  const core = await loadCoreConnectionsRuntime();
-  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const { core, kb } = await loadKb();
 
   // Case 1: default URL already carries order= param, but active <select> disagrees with requested sortOption
   {
@@ -580,8 +527,7 @@ test("Disagreeing sort select prevents premature sorted_results URL latch, and s
 });
 
 test("next_page never targets a pagination link node after read_list on a list", async () => {
-  const core = await loadCoreConnectionsRuntime();
-  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const { core, kb } = await loadKb();
 
   // Case 1: Both list and pagination link advertise next_page — target ONLY the list just read
   {
@@ -647,8 +593,7 @@ test("next_page never targets a pagination link node after read_list on a list",
 });
 
 test("Record/prose cookie, loading, and auth cues never false-block read_list, real blockers still fire, and search submit respects search_results", async () => {
-  const core = await loadCoreConnectionsRuntime();
-  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const { core, kb } = await loadKb();
   const runExtract = (getView: () => EnvironmentView, goal: GoalSpec, onDispatch?: (action: string, ref: string) => void) =>
     core.runSymbolicFluxNode({
       environment: webEnvironment,
@@ -781,5 +726,71 @@ test("Record/prose cookie, loading, and auth cues never false-block read_list, r
     const out = await runExtract(() => articleView, viewStateExtractGoal("goal.no-repeat-search-submit", "search_results", { searchQuery: "Orbital mechanics" }), (a, r) => events.push(`${a}:${r}`));
     assert.equal(out.status, "achieved");
     assert.deepEqual(events, ["read_list:tbl"]);
+  }
+});
+
+test("Informational 'more information' links never derive web_pagination_control and click-next-page-link respects unread lists", async () => {
+  const { core, kb } = await loadKb();
+  const verification = core.verifyKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment, { rejectShadowedRules: true });
+  assert.equal(verification.ok, true, `Expected 0 verification errors, got: ${JSON.stringify(verification.issues)}`);
+  assert.equal(verification.issues.filter((i) => i.severity === "error").length, 0);
+  const inferApi = core as unknown as {
+    groundAttributeText: unknown;
+    ingestEnvironmentView: (input: { environment: typeof webEnvironment; view: EnvironmentView; lexicon: readonly unknown[]; groundText: unknown }) => { resolveRef: (nodeId: string) => string | undefined };
+    runStratifiedInference: (input: { kb: typeof kb; workingMemory: unknown }) => { derivedFacts: readonly { predicate: string; args: readonly { kind: string; nodeId?: string; value?: unknown }[] }[] };
+  };
+  // 1. Direct stratified inference: informational links do NOT derive web_pagination_control; genuine "Next" does
+  const infoView = view([
+    node("info-1", { kind: "link", text: "Click here for more information." }, ["click"]),
+    node("info-2", { kind: "link", text: "This is a good article. Click here for more information." }, ["click"]),
+    node("next-1", { kind: "link", text: "Next" }, ["click"])
+  ]);
+  const wm = inferApi.ingestEnvironmentView({ environment: webEnvironment, view: infoView, lexicon: kb.lexicon, groundText: inferApi.groundAttributeText });
+  const inferred = inferApi.runStratifiedInference({ kb, workingMemory: wm });
+  const paginationRefs = inferred.derivedFacts
+    .filter((f) => f.predicate === "web_pagination_control")
+    .map((f) => wm.resolveRef(String(f.args[0]?.nodeId ?? f.args[0]?.value ?? "")));
+  assert.deepEqual(paginationRefs, ["next-1"], `Expected only genuine 'Next' to derive web_pagination_control, got ${JSON.stringify(paginationRefs)}`);
+
+  // 2. End-to-end: article view with only informational links never fires click-next-page-link
+  {
+    const events: string[] = [];
+    const proseOnly = view([
+      node("info-1", { kind: "link", text: "Click here for more information." }, ["click"]),
+      node("info-2", { kind: "link", text: "This is a good article. Click here for more information." }, ["click"]),
+      node("art-h1", { kind: "h1", text: "Summary" })
+    ]);
+    const out = await core.runSymbolicFluxNode({
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: () => proseOnly, verifyOffline,
+      goal: { id: "goal.no-info-pagination", kind: "extract_data", fields: ["title"] },
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        return { ok: true, view: proseOnly };
+      }
+    });
+    assert.deepEqual(events.filter((e) => e.startsWith("click:")), [], `Informational links must never be clicked, got ${JSON.stringify(events)}`);
+    assert.equal(out.proofTrees.some((pt) => pt.winner?.ruleId === "web.trans.click-next-page-link" || pt.runnerUps.some((r) => r.ruleId === "web.trans.click-next-page-link" && r.reason === "outranked")), false);
+  }
+
+  // 3. Fallback click-next-page-link never fires (nor competes as candidate) while an unread extractable list exists
+  {
+    const events: string[] = [];
+    const unreadView = view([
+      node("tbl", { kind: "table", text: "Records" }, ["read_list"], [node("r1", { kind: "row", text: "Row 1" }), node("r2", { kind: "row", text: "Row 2" })]),
+      node("next-1", { kind: "link", text: "Next" }, ["click"])
+    ]);
+    const out = await core.runSymbolicFluxNode({
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: () => unreadView, verifyOffline,
+      goal: { id: "goal.no-premature-pagination", kind: "extract_data", fields: ["title"], extraction: { batchLimit: 1 } },
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.action === "read_list") return { ok: true, view: unreadView, data: { rows: [{ title: "Row 1" }], coverage: { more: true } } };
+        return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
+      }
+    });
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["read_list:tbl"]);
+    const firstStepRules = [out.proofTrees[0]?.winner?.ruleId, ...(out.proofTrees[0]?.runnerUps.filter((r) => r.reason === "outranked").map((r) => r.ruleId) ?? [])];
+    assert.equal(firstStepRules.includes("web.trans.click-next-page-link"), false, "click-next-page-link must not match before read_list");
   }
 });

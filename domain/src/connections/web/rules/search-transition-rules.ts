@@ -440,9 +440,10 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
   transitionRule(
     "web.trans.click-next-page-link",
-    "Click explicit Next Page control",
+    "Click explicit Next Page control when no unread extractable list is visible",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("web_extractable_list", v("l", "nodeId")), "unknown"),
       when(atom("web_pagination_control", v("ctrl", "nodeId"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId")),
       NOT_BLOCKED_BY_OVERLAY,
