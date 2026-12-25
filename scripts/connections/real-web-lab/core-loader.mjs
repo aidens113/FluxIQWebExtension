@@ -163,6 +163,10 @@ export function createInstrumentedSymbolicHost({ core, modelDb, flowStore, webEn
               return dec;
             } catch (err) {
               tracker?.stepDurationsMs.push(performance.now() - t0);
+              console.error(
+                `    [${activeRef.current?.task?.id ?? "?"}] decide#${(tracker?.stepDurationsMs.length ?? 0)} THREW:`,
+                err instanceof Error ? (err.stack ?? err.message) : err
+              );
               throw err;
             }
           }

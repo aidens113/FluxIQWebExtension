@@ -162,7 +162,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
   transitionRule(
     "web.trans.select-sort-option",
-    "Choose sort order option in a sort select dropdown (state-guarded)",
+    "Choose sort order option in a sort select dropdown without exposed options (fallback below options-matched and dropdown triggers)",
     [
       when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
@@ -177,7 +177,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "select",
     v("sel", "nodeId"),
     "read_only",
-    { params: { option: v("opt", "string") }, supportCount: 20, specificity: 9 }
+    { params: { option: v("opt", "string") }, supportCount: 16, specificity: 7 }
   ),
   transitionRule(
     "web.trans.select-sort-option-by-options",
@@ -215,6 +215,48 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     v("cb", "nodeId"),
     "read_only",
     { supportCount: 20, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.open-sort-dropdown-button",
+    "Open sort dropdown trigger button displaying a default/active sort option label when sortOption differs",
+    [
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("view_state", lit("sorted_results")), "unknown"),
+      when(atom("web_visible_sort_option_match", lit(true)), "unknown"),
+      when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("button"))),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("sort_option_label"), lit("neutral"))),
+      when(atom("matches_query", v("btn", "nodeId"), v("opt", "string")), "unknown"),
+      when(atom("node_attr", v("btn", "nodeId"), lit("open"), lit(true)), "unknown"),
+      when(atom("web_in_extractable_record", v("btn", "nodeId")), "unknown"),
+      when(atom("web_pagination_control", v("btn", "nodeId")), "unknown"),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("btn", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("btn", "nodeId"),
+    "read_only",
+    { supportCount: 20, specificity: 8 }
+  ),
+  transitionRule(
+    "web.trans.open-sort-trigger-button",
+    "Open sort dropdown trigger button labeled with sort_control when sortOption differs",
+    [
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("view_state", lit("sorted_results")), "unknown"),
+      when(atom("web_visible_sort_option_match", lit(true)), "unknown"),
+      when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("button"))),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("sort_control"), lit("neutral"))),
+      when(atom("matches_query", v("btn", "nodeId"), v("opt", "string")), "unknown"),
+      when(atom("node_attr", v("btn", "nodeId"), lit("open"), lit(true)), "unknown"),
+      when(atom("web_in_extractable_record", v("btn", "nodeId")), "unknown"),
+      when(atom("web_pagination_control", v("btn", "nodeId")), "unknown"),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("btn", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("btn", "nodeId"),
+    "read_only",
+    { supportCount: 20, specificity: 8 }
   ),
   transitionRule(
     "web.trans.click-sort-option",

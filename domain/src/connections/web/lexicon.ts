@@ -271,6 +271,21 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "neutral"
   ),
   webLex(
+    "web.lex.sort-option-label",
+    "sort_option_label",
+    [
+      "relevance",
+      "best match",
+      "most relevant",
+      "featured",
+      "recommended",
+      "popular",
+      "newest",
+      "top rated"
+    ],
+    "neutral"
+  ),
+  webLex(
     "web.lex.variant-selector",
     "variant_selector",
     ["size", "color", "colour", "variant", "edition", "capacity", "finish", "style"],

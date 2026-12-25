@@ -107,21 +107,30 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
   }
 
   const human = commandHumanness(action);
-  if (human) await typeWithGaps(element, text, fitWithinCommand(typingGaps(text, human), action, startedAt), deps);
-  else deps.keyboard.typeText(element, text);
+  await enterText(element, text, human, action, startedAt, deps);
   // Observe queued page handlers / controlled framework updates before proving the edit or sending its form.
   await waitForInputSettle();
 
-  const actual = enteredText(element);
+  // Lazy-hydrated inputs (e.g., SSR search fields replaced by a framework component on focus/input)
+  // can detach the original node while replacing it with a connected live field.
+  let target = liveTypedTarget(element, action, deps);
+  if (target !== element && enteredText(target) !== text && deps.checkActionability(target).actionable) {
+    await enterText(target, text, human, action, startedAt, deps);
+    await waitForInputSettle();
+    target = liveTypedTarget(target, action, deps);
+  }
+  const targetEvidence = () => ({ element: deps.describeElement(target), snapshot: deps.captureSnapshot(), resolution });
+
+  const actual = enteredText(target);
   // Event handlers may replace the field while the detached original still holds text.
   // That object's value cannot prove the current page accepted the requested edit.
-  const connected = element.isConnected;
+  const connected = target.isConnected;
   const held = connected && actual === text;
   const typed = { expected: `the field holds ${describeFieldValue(text, withheld)}`, actual: connected ? heldText(actual, text, withheld) : "the original field was detached during typing", redacted: withheld };
   if (held && submit) {
-    const sendReport = deps.checkActionability(element);
+    const sendReport = deps.checkActionability(target);
     if (!sendReport.actionable) {
-      return deps.rejected(action, startedAt, sendReport.code, "an edited field reachable for Enter", sendReport.detail, { ...evidence(), blockedAt: sendReport.point, target: element, actEffect: "ambiguous" });
+      return deps.rejected(action, startedAt, sendReport.code, "an edited field reachable for Enter", sendReport.detail, { ...targetEvidence(), blockedAt: sendReport.point, target, actEffect: "ambiguous" });
     }
     const beforeHref = typeof location !== "undefined" ? location.href : undefined;
     let sawEnterReaction = false;
@@ -135,7 +144,7 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
     enterObserver?.observe?.(document.body, { childList: true, subtree: true, characterData: true });
     let sent: ReturnType<ContentActionDependencies["keyboard"]["pressKey"]>;
     try {
-      sent = deps.keyboard.pressKey(element, "Enter");
+      sent = deps.keyboard.pressKey(target, "Enter");
       if (sent.noFormSubmission === true) {
         await waitForInputSettle();
       }
@@ -152,10 +161,52 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
       expected: `${typed.expected}, then ${sent.expected}`,
       actual: `${typed.actual}; ${detail}`,
       redacted: withheld
-    }, evidence());
+    }, targetEvidence());
   }
-  const unsent = held ? unsentForm(element) : undefined;
-  return deps.success(action, startedAt, held ? `Text entered.${unsent ? ` ${unsent}` : ""}` : "The field did not keep the text.", { status: held ? "passed" : "failed", ...typed }, evidence());
+  const unsent = held ? unsentForm(target) : undefined;
+  return deps.success(action, startedAt, held ? `Text entered.${unsent ? ` ${unsent}` : ""}` : "The field did not keep the text.", { status: held ? "passed" : "failed", ...typed }, targetEvidence());
+}
+
+async function enterText(
+  element: Element,
+  text: string,
+  human: ReturnType<typeof commandHumanness>,
+  action: BrowserActionCommand,
+  startedAt: number,
+  deps: ContentActionDependencies
+): Promise<void> {
+  if (human) await typeWithGaps(element, text, fitWithinCommand(typingGaps(text, human), action, startedAt), deps);
+  else deps.keyboard.typeText(element, text);
+}
+
+/**
+ * When a lazy-hydrated widget replaces a field during focus/typing, resolves its connected
+ * replacement so verification and Enter submission act on the live field instead of a detached node.
+ */
+function liveTypedTarget(element: Element, action: BrowserActionCommand, deps: ContentActionDependencies): Element {
+  if (element.isConnected !== false) return element;
+  try {
+    const again = deps.resolveTarget(action).element;
+    if (again !== element && again.isConnected !== false && holdsText(again)) return again;
+  } catch {
+    /* best-effort: detached original may fail re-resolution before falling back to activeElement */
+  }
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  if (active && active !== element && active.isConnected !== false && sameHydratedField(element, active)) {
+    return active;
+  }
+  return element;
+}
+
+function sameHydratedField(original: Element, candidate: Element): boolean {
+  if (!(original instanceof HTMLInputElement) || !(candidate instanceof HTMLInputElement)) return false;
+  if (!holdsText(candidate)) return false;
+  const origName = original.getAttribute("name")?.trim();
+  const candName = candidate.getAttribute("name")?.trim();
+  if (origName && candName && origName === candName) return true;
+  const origLabel = (original.getAttribute("aria-label") || original.getAttribute("placeholder") || "").trim();
+  const candLabel = (candidate.getAttribute("aria-label") || candidate.getAttribute("placeholder") || "").trim();
+  return Boolean(origLabel && candLabel && origLabel === candLabel);
 }
 
 /**

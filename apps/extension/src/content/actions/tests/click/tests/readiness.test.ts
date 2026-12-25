@@ -95,3 +95,43 @@ test("the command's deadline ends pending readiness without an extra press or a 
   assert.equal(p.state.presses, 1);
   assert.equal(p.state.stopped, 1);
 });
+
+test("script-driven button clicked while document is still interactive holds its extra press until load completes", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 0 });
+  installMouseEvent(t);
+  const p = fakePage({ link: false, prevent: false });
+  const doc = p.element.ownerDocument as unknown as { readyState?: string };
+  doc.readyState = "interactive";
+  Object.assign(p.element, { tagName: "BUTTON", type: "button", form: null });
+  const deps = dependencies(p.element, fakeWatch(undefined, p.events).make, fakeNoticeWatch(undefined, p.events), fakeCheckWatch(undefined, p.events), fakeIgnoredWatch([], p.events), true);
+  let presses = 0;
+  let note: (signal: PressSignal) => void = () => undefined;
+  deps.watchIgnoredPress = pressed => watchIgnoredPress(pressed, (_target, onSignal) => {
+    note = onSignal;
+    return { flush: () => undefined, stop: () => undefined };
+  }, () => ({ settle: async () => false, stop: () => undefined }));
+  const dispatch = p.element.dispatchEvent;
+  p.element.dispatchEvent = event => {
+    const accepted = dispatch.call(p.element, event);
+    if (event.type === "click") {
+      presses += 1;
+      if (presses === 2 && doc.readyState === "complete") note("focus");
+    }
+    return accepted;
+  };
+  let finished = false;
+  const result = clickAction({ ...CLICK, timeoutMs: 6_000 }, deps, 0).then(value => {
+    finished = true;
+    return value;
+  });
+  assert.equal(presses, 1);
+  t.mock.timers.tick(800);
+  await setImmediate();
+  assert.equal(finished, false, "must wait for interactive document hydration rather than wasting the extra press");
+  assert.equal(presses, 1);
+  doc.readyState = "complete";
+  t.mock.timers.tick(50);
+  const answer = await result;
+  assert.equal(answer.status, "succeeded");
+  assert.equal(presses, 2);
+});

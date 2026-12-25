@@ -507,6 +507,30 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("web_sort_control", v("c", "nodeId"))
   ),
   factRule(
+    "web.fact.visible-sort-option-match-option",
+    "Detect visible listbox option outside extractable records matching sortOption",
+    1,
+    [
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("option"))),
+      when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
+      when(atom("web_in_extractable_record", v("optNode", "nodeId")), "unknown")
+    ],
+    atom("web_visible_sort_option_match", lit(true))
+  ),
+  factRule(
+    "web.fact.visible-sort-option-match-menuitem",
+    "Detect visible menuitem outside extractable records matching sortOption",
+    1,
+    [
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("menuitem"))),
+      when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
+      when(atom("web_in_extractable_record", v("optNode", "nodeId")), "unknown")
+    ],
+    atom("web_visible_sort_option_match", lit(true))
+  ),
+  factRule(
     "web.fact.field-needs-required",
     "Mark empty required text field as needing input",
     1,

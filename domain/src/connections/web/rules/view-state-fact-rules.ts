@@ -105,22 +105,48 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
   }
   rules.push(
     factRule(
-      "web.fact.view-state-sorted-url-sort-param",
-      "Detect sorted_results when sortOption is bound and URL context contains sort=",
+      "web.fact.sort-control-mismatch-select-options",
+      "Detect sort control mismatch when a select whose options match sortOption still shows a different value",
       0,
       [
         when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("context_matches", lit("url"), lit("sort=")))
+        when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
+        when(atom("matches_query", v("sel", "nodeId"), lit("options"), v("opt", "string"))),
+        when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")), "unknown")
+      ],
+      atom("web_sort_control_mismatch", lit(true))
+    ),
+    factRule(
+      "web.fact.sort-control-mismatch-combobox",
+      "Detect sort control mismatch when a sort combobox still shows a different value than sortOption",
+      0,
+      [
+        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+        when(atom("node_attr", v("cb", "nodeId"), lit("kind"), lit("combobox"))),
+        when(atom("phrase_concept", v("cb", "nodeId"), lit("sort_control"), lit("neutral"))),
+        when(atom("matches_query", v("cb", "nodeId"), lit("value"), v("opt", "string")), "unknown")
+      ],
+      atom("web_sort_control_mismatch", lit(true))
+    ),
+    factRule(
+      "web.fact.view-state-sorted-url-sort-param",
+      "Detect sorted_results when sortOption matches URL context carrying sort= (stays stratum 0 for L1 view_state consumers)",
+      0,
+      [
+        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+        when(atom("context_matches", lit("url"), lit("sort="))),
+        when(atom("context_matches", lit("url"), v("opt", "string")))
       ],
       atom("view_state", lit("sorted_results"))
     ),
     factRule(
       "web.fact.view-state-sorted-url-order-param",
-      "Detect sorted_results when sortOption is bound and URL context contains order=",
+      "Detect sorted_results when sortOption matches URL context carrying order= (stays stratum 0 for L1 view_state consumers)",
       0,
       [
         when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("context_matches", lit("url"), lit("order=")))
+        when(atom("context_matches", lit("url"), lit("order="))),
+        when(atom("context_matches", lit("url"), v("opt", "string")))
       ],
       atom("view_state", lit("sorted_results"))
     )

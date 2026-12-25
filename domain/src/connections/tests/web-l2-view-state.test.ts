@@ -39,16 +39,20 @@ function verifyOffline(recordings: readonly unknown[]) {
 test("Iter 4 lexicon and view-state FactRules cover triggers, sort controls, pagination exclusions, and context_matches", () => {
   const searchSubmit = WEB_L2_LEXICON.find((e) => e.concept === "search_submit");
   const sortControl = WEB_L2_LEXICON.find((e) => e.concept === "sort_control");
+  const sortOptionLabel = WEB_L2_LEXICON.find((e) => e.concept === "sort_option_label");
   const sortOption = WEB_L2_LEXICON.find((e) => e.concept === "sort_option");
   const viewDetails = WEB_L2_LEXICON.find((e) => e.concept === "view_details");
   const nextPage = WEB_L2_LEXICON.find((e) => e.concept === "next_page_control");
-  assert.ok(searchSubmit && sortControl && sortOption && viewDetails && nextPage);
+  assert.ok(searchSubmit && sortControl && sortOptionLabel && sortOption && viewDetails && nextPage);
 
   for (const form of ["search", "open search", "toggle search", "search bar", "find"]) {
     assert.ok(searchSubmit.surfaceForms.includes(form), `search_submit missing '${form}'`);
   }
   for (const form of ["sort", "sort by", "order", "display"]) {
     assert.ok(sortControl.surfaceForms.includes(form), `sort_control missing '${form}'`);
+  }
+  for (const form of ["relevance", "best match", "most relevant", "featured", "recommended", "popular", "newest", "top rated"]) {
+    assert.ok(sortOptionLabel.surfaceForms.includes(form), `sort_option_label missing '${form}'`);
   }
   for (const form of ["submission date", "downloads"]) {
     assert.ok(sortOption.surfaceForms.includes(form), `sort_option missing '${form}'`);
@@ -86,11 +90,21 @@ test("Iter 4 lexicon and view-state FactRules cover triggers, sort controls, pag
     "web.fact.view-state-sorted-option-selected",
     "web.fact.view-state-sorted-menuitem-selected",
     "web.fact.view-state-sorted-url-sort-param",
-    "web.fact.view-state-sorted-url-order-param"
+    "web.fact.view-state-sorted-url-order-param",
+    "web.fact.sort-control-mismatch-select-options",
+    "web.fact.sort-control-mismatch-combobox"
   ]) {
     const rule = factRules.find((r) => r.id === ruleId);
     assert.ok(rule !== undefined, `Missing FactRule '${ruleId}'`);
     assert.equal(rule.stratum, 0, `${ruleId} must stay at stratum 0`);
+  }
+  for (const ruleId of [
+    "web.fact.visible-sort-option-match-option",
+    "web.fact.visible-sort-option-match-menuitem"
+  ]) {
+    const rule = factRules.find((r) => r.id === ruleId);
+    assert.ok(rule !== undefined, `Missing FactRule '${ruleId}'`);
+    assert.equal(rule.stratum, 1, `${ruleId} must stay at stratum 1`);
   }
   for (const rule of factRules) {
     for (const clause of rule.when) {
@@ -528,5 +542,124 @@ test("Sort controls exclude repeating data-card links mentioning downloads and g
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(events, ["click:mi-dl", "read_list:pkg-list"]);
+  }
+});
+
+test("Disagreeing sort select prevents premature sorted_results URL latch, and sort-option trigger button opens sort menu", async () => {
+  const core = await loadCoreConnectionsRuntime();
+  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+
+  // Case 1: default URL already carries order= param, but active <select> disagrees with requested sortOption
+  {
+    let orderVal = "Announcement date (newest first)";
+    let currentUrl = "https://papers.example/search?query=transformers&order=-announced_date_first";
+    const events: string[] = [];
+    const currentView = () => ({
+      context: { url: currentUrl },
+      settled: true,
+      nodes: [
+        node("page-size", { kind: "select", name: "Display", value: "50", options: ["25", "50", "100"] }, ["select"]),
+        node("sort-order", {
+          kind: "select",
+          name: "Order",
+          value: orderVal,
+          options: ["Announcement date (newest first)", "Submission date (newest first)"]
+        }, ["select"]),
+        node("results", { kind: "list", text: "Search results" }, ["read_list"])
+      ]
+    });
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: {
+        id: "goal.disagreeing-order-url",
+        kind: "sequence",
+        inputBindings: { sortOption: "Submission date (newest first)" },
+        steps: [
+          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
+          { id: "s2", kind: "extract_data", fields: ["title"] }
+        ]
+      },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "sort-order" && req.action === "select") {
+          orderVal = String(req.params.option ?? "");
+          currentUrl = "https://papers.example/search?query=transformers&order=-submitted_date";
+        }
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "Paper 1" }], coverage: { more: false } } };
+        }
+        return { ok: true, view: currentView() };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.deepEqual(events, ["select:sort-order", "read_list:results"]);
+  }
+
+  // Case 2: <button>Relevance</button> (unlabeled by "Sort by") opens sort menu when sortOption="Downloads",
+  // and unrelated Display select does not block URL sort latch after choosing Downloads.
+  {
+    let menuOpen = false;
+    let activeSort = "Relevance";
+    let currentUrl = "https://packages.example/search?q=serde";
+    const events: string[] = [];
+    const currentView = () => ({
+      context: { url: currentUrl },
+      settled: true,
+      nodes: [
+        node("page-size", { kind: "select", name: "Display", value: "25", options: ["25", "50", "100"] }, ["select"]),
+        node("sort-trigger", { kind: "button", text: activeSort, ...(menuOpen ? { open: true } : {}) }, ["click"]),
+        ...(menuOpen
+          ? [
+              node("mi-rel", { kind: "menuitem", text: "Relevance" }, ["click"]),
+              node("mi-dl", { kind: "menuitem", text: "Downloads" }, ["click"]),
+              node("mi-recent-dl", { kind: "menuitem", text: "Recent Downloads" }, ["click"])
+            ]
+          : []),
+        node("pkg-list", { kind: "list", text: "Packages" }, ["read_list"], [
+          node("card-1", { kind: "li" }, [], [
+            node("card-1-link", { kind: "link", text: "alpha-crate 1.0 - 900k downloads" }, ["click"]),
+            node("card-1-btn", { kind: "button", text: "Relevance" }, ["click"])
+          ]),
+          node("card-2", { kind: "li" }, [], [
+            node("card-2-link", { kind: "link", text: "beta-crate 2.0 - 400k downloads" }, ["click"])
+          ])
+        ])
+      ]
+    });
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: {
+        id: "goal.sort-option-label-button-trigger",
+        kind: "sequence",
+        inputBindings: { sortOption: "Downloads" },
+        steps: [
+          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
+          { id: "s2", kind: "extract_data", fields: ["title"] }
+        ]
+      },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "sort-trigger") menuOpen = true;
+        if (req.targetRef === "mi-dl") {
+          activeSort = "Downloads";
+          menuOpen = false;
+          currentUrl = "https://packages.example/search?q=serde&sort=downloads";
+        }
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "alpha-crate" }], coverage: { more: false } } };
+        }
+        return { ok: true, view: currentView() };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.deepEqual(events, ["click:sort-trigger", "click:mi-dl", "read_list:pkg-list"]);
   }
 });

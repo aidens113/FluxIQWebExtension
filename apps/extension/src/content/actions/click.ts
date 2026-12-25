@@ -249,6 +249,12 @@ const ROBOT_CHECK_REPLY_MARGIN_MS = 1_000;
 const IGNORED_PRESS_WINDOW_MS = 800;
 
 /**
+ * Maximum extra hydration wait before spending the second press on a script-driven
+ * button clicked while the document is still executing deferred scripts (`readyState !== "complete"`).
+ */
+const DOCUMENT_LOAD_HYDRATION_MS = 3_000;
+
+/**
  * How long a first press answered only by a change in its section is given to
  * settle back to exactly how the page was before it (`settled-look.ts`). Paid
  * in full only by a press whose section is still moving, or changed and stayed
@@ -572,6 +578,15 @@ async function press(
   // the notice and check windows as their end does (task speed S10).
   let served = undefined as PressAnswered | undefined;
   const readiness = lookAgain && expectsAnswer(element) ? deps.watchPressReadiness?.(element) : undefined;
+  const docHydrating = lookAgain && expectsAnswer(element) && scriptDrivenButton(element) && isDocumentLoading(element);
+  const loadDeadline = docHydrating ? Date.now() + DOCUMENT_LOAD_HYDRATION_MS : 0;
+  const pressReadiness = readiness || docHydrating
+    ? {
+        pending: () => (readiness?.pending() ?? false)
+          || (docHydrating && element.isConnected !== false && isDocumentLoading(element) && Date.now() < loadDeadline),
+        remainingMs: () => pageWorkBudgetRemainingMs(action, startedAt, Date.now())
+      }
+    : undefined;
   try {
     const accepted = dispatchClickGesture(element, point, () => {
       notice = deps.watchRateLimitNotice(element);
@@ -583,10 +598,7 @@ async function press(
     const [refused, sighting, answer] = await Promise.all([
       notice ? notice.settle(windowMs, served) : undefined,
       check ? check.settle(windowMs, robotCheckWaitMs(action, startedAt), served) : undefined,
-      ignored ? ignored.settle(windowWithin(action, IGNORED_PRESS_WINDOW_MS), readiness ? {
-        pending: readiness.pending,
-        remainingMs: () => pageWorkBudgetRemainingMs(action, startedAt, Date.now())
-      } : undefined) : undefined
+      ignored ? ignored.settle(windowWithin(action, IGNORED_PRESS_WINDOW_MS), pressReadiness) : undefined
     ]);
     const changedOnly = answer !== undefined && answer.seen.length === 1 && answer.seen[0] === "change";
     // Looked at on any control, since a notice may answer one that is not a
@@ -698,6 +710,20 @@ function expectsAnswer(element: Element): boolean {
   const current = control.getAttribute?.("aria-current");
   if (current !== null && current !== undefined && current !== "false") return false;
   return control.getAttribute?.("aria-selected") !== "true";
+}
+
+function isDocumentLoading(element: Element): boolean {
+  const readyState = element.ownerDocument?.readyState;
+  return readyState === "loading" || readyState === "interactive";
+}
+
+function scriptDrivenButton(element: Element): boolean {
+  const control = element.closest?.(COMMAND_CONTROL);
+  if (!control) return false;
+  const tag = String(control.tagName ?? "").toLowerCase();
+  const type = String((control as { type?: unknown }).type ?? "").toLowerCase();
+  if (tag === "button" || tag === "input") return type === "button" || (control as { form?: unknown }).form == null;
+  return true;
 }
 
 /**

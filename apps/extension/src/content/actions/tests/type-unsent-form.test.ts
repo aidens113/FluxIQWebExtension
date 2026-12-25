@@ -96,3 +96,82 @@ test("a command with submit types, then presses Enter in the field, and fails wh
   assert.equal(await run(typeAction, field(form({ textContent: "Search" })), false, kept), "The field did not keep the text.");
   assert.deepEqual(kept.pressed, []);
 });
+
+test("lazy-hydrated field replacement recovers connected control and submits Enter on the live field", async (t) => {
+  const typeAction = await installPlatform(t);
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevDoc = scope.document;
+  t.after(() => { scope.document = prevDoc; });
+
+  const attrs = (map: Record<string, string>) => (name: string) => map[name] ?? null;
+  const makeInput = (name: string, value = "") =>
+    Object.assign(Object.create(FakeInputElement.prototype as object) as object, {
+      tagName: "INPUT",
+      type: "search",
+      isConnected: true,
+      value,
+      form: form({ textContent: "Search" }),
+      getAttribute: attrs({ name })
+    }) as unknown as Element & { isConnected: boolean; value: string };
+
+  // Case 1: SSR field detaches during typing while hydrated activeElement inherits the typed value
+  const original = makeInput("search");
+  const hydrated = makeInput("search");
+  scope.document = { activeElement: hydrated };
+  let enterTarget: Element | undefined;
+  let lastValidation: BrowserActionValidation | undefined;
+  const deps = {
+    resolveTarget: () => ({ element: original, resolution: {} }),
+    checkActionability: () => ({ actionable: true, point: { x: 4, y: 4 }, detail: "the point 4,4 landed on the target" }),
+    describeElement: () => ({}),
+    captureSnapshot: () => ({}),
+    keyboard: {
+      typeText: (target: { value: string; isConnected: boolean }, text: string) => {
+        target.value = text;
+        if (target === original) {
+          original.isConnected = false;
+          hydrated.value = text;
+        }
+      },
+      pressKey: (target: Element, key: string) => {
+        enterTarget = target;
+        assert.equal(key, "Enter");
+        return { dispatched: true, defaultAction: "submitted", expected: "Enter submits the form", detail: "the form was submitted", held: true };
+      }
+    },
+    success: (action: BrowserActionCommand, startedAt: number, message: string, validation: BrowserActionValidation): BrowserActionResult => {
+      lastValidation = validation;
+      return { commandId: action.commandId, actionType: action.actionType, status: "succeeded", message, validation, startedAt, finishedAt: startedAt };
+    }
+  } as unknown as ContentActionDependencies;
+
+  const res = await typeAction({ commandId: "c-hydrated", actionType: "web.dom.type", text: "quantum optics", submit: true }, deps, 0);
+  assert.equal(res.message, "Text entered, then Enter pressed in the field.");
+  assert.equal(lastValidation?.status, "passed");
+  assert.equal(enterTarget, hydrated, "Enter must run on the live hydrated replacement field");
+
+  // Case 2: detached field with NO matching live replacement still reports detached failure
+  const gone = makeInput("search");
+  const unrelated = makeInput("email");
+  scope.document = { activeElement: unrelated };
+  let pressedGone = false;
+  const goneDeps = {
+    ...deps,
+    resolveTarget: () => ({ element: gone, resolution: {} }),
+    keyboard: {
+      typeText: (target: { value: string; isConnected: boolean }, text: string) => {
+        target.value = text;
+        target.isConnected = false;
+      },
+      pressKey: () => {
+        pressedGone = true;
+        return { dispatched: true, defaultAction: "submitted", expected: "Enter submits the form", detail: "submitted", held: true };
+      }
+    }
+  } as unknown as ContentActionDependencies;
+
+  const goneRes = await typeAction({ commandId: "c-gone", actionType: "web.dom.type", text: "quantum optics", submit: true }, goneDeps, 0);
+  assert.equal(goneRes.message, "The field did not keep the text.");
+  assert.equal(lastValidation?.status, "failed");
+  assert.equal(pressedGone, false);
+});
