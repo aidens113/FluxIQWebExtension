@@ -13,6 +13,9 @@ const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "article"]);
 const FACET_ROLES = new Set(["checkbox", "radio", "switch", "search", "searchbox", "combobox", "slider", "spinbutton"]);
 const EXPLICIT_LIST_CONTAINER_TAGS = new Set(["ul", "ol", "dl", "table", "tbody"]);
 const EXPLICIT_LIST_CONTAINER_ROLES = new Set(["list", "feed", "grid", "listbox"]);
+const PROSE_LIST_ROLES = new Set(["list", "feed"]);
+const DOCUMENT_CONTAINER_TAGS = new Set(["section", "main", "article"]);
+const SECTION_HEADING_TAGS = new Set(["h1", "h2", "h3"]);
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
@@ -33,6 +36,8 @@ type SubtreeRecordStats = {
   readonly structures: number;
   readonly hasInput: boolean;
   readonly hasContentLink: boolean;
+  readonly hasSectionHeading: boolean;
+  readonly hasNestedListTag: boolean;
 };
 
 type ListAnalysisCache = {
@@ -93,7 +98,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     isExplicitRecord,
     hasExplicitRecordAncestor: (el) => hasExplicitRecordAncestor(el, cache),
     isChromeOrControlSlot: (el) => isChromeOrControlSlot(el, cache),
-    isDataRecord: (el) => isDataRecord(el, cache),
+    isDataRecord: (el) => !isProseOrDocumentSectionItem(el, el.parentElement, cache) && isDataRecord(el, cache),
     hasContentLinkOrMedia: (el) => hasContentLinkOrMedia(el, cache),
     shapeSignature: (el) => shapeSignature(el, cache, 0),
     classSignature: (el) => classSignature(el, cache),
@@ -199,7 +204,8 @@ function detectSiblingRuns(
 ): boolean {
   const signatures = children.map((node) => shapeSignature(node, cache, 0));
   const classSigs = children.map((node) => classSignature(node, cache));
-  const recordFlags = children.map((node) => isDataRecord(node, cache));
+  const skipFlags = children.map((node) => isProseOrDocumentSectionItem(node, parent, cache));
+  const recordFlags = children.map((node, idx) => !skipFlags[idx] && isDataRecord(node, cache));
   const chromeFlags = children.map((node) => isChromeOrControlSlot(node, cache));
   let start = 0;
   let found = false;
@@ -225,7 +231,7 @@ function detectSiblingRuns(
         for (let offset = 0; offset < width; offset += 1) {
           const left = start + offset;
           const right = start + count * width + offset;
-          if (chromeFlags[left] || chromeFlags[right]) {
+          if (chromeFlags[left] || chromeFlags[right] || (width === 1 && (skipFlags[left] || skipFlags[right]))) {
             matches = false;
             break;
           }
@@ -387,6 +393,21 @@ function isExplicitListContainer(element: Element): boolean {
   return role !== undefined && EXPLICIT_LIST_CONTAINER_ROLES.has(role);
 }
 
+function isExplicitProseListContainer(parent: Element | null): boolean {
+  if (!parent) return false;
+  const role = writtenRole(parent);
+  return role !== undefined && PROSE_LIST_ROLES.has(role);
+}
+
+function isProseOrDocumentSectionItem(element: Element, parent: Element | null, cache: ListAnalysisCache): boolean {
+  const tag = element.tagName.toLowerCase();
+  if (tag !== "p" && tag !== "section") return false;
+  if (isExplicitProseListContainer(parent) || isExplicitRecord(element)) return false;
+  if (tag === "p") return true;
+  const stats = subtreeRecordStats(element, cache);
+  return stats.hasSectionHeading || stats.hasNestedListTag;
+}
+
 function hasDetectedRecordAncestor(element: Element, records: ReadonlySet<Element>): boolean {
   for (let current = element.parentElement; current; current = current.parentElement) {
     if (records.has(current)) return true;
@@ -411,6 +432,16 @@ function suppressWrapperLists(
         ([inner]) => inner !== outer && !suppressed.has(inner) && outer.contains(inner)
       );
       if (descendants.length === 0) continue;
+      if (
+        DOCUMENT_CONTAINER_TAGS.has(outerTag)
+        && outerMembers.length > 0
+        && outerMembers.every((member) => member.tagName.toLowerCase() === "p")
+        && descendants.some(([inner]) => EXPLICIT_LIST_CONTAINER_TAGS.has(inner.tagName.toLowerCase()))
+      ) {
+        suppressed.add(outer);
+        changed = true;
+        continue;
+      }
       let wrappedMembers = 0;
       let largestInnerSize = 0;
       for (const member of outerMembers) {
@@ -672,6 +703,8 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
   let structures = 0;
   let hasInput = false;
   let hasContentLink = false;
+  let hasSectionHeading = false;
+  let hasNestedListTag = false;
 
   for (const child of element.childNodes) {
     if (child.nodeType === TEXT_NODE) {
@@ -694,6 +727,8 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
     if (childTag === "input" || childTag === "select" || childTag === "textarea" || childStats.hasInput) {
       hasInput = true;
     }
+    if (SECTION_HEADING_TAGS.has(childTag) || childStats.hasSectionHeading) hasSectionHeading = true;
+    if (EXPLICIT_LIST_CONTAINER_TAGS.has(childTag) || childStats.hasNestedListTag) hasNestedListTag = true;
     if (!isControlElement(childEl)) {
       outsideControlChars += childStats.outsideControlChars;
       if ((childTag === "a" && childEl.hasAttribute("href")) || childStats.hasContentLink) {
@@ -702,7 +737,16 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
     }
   }
 
-  const stats: SubtreeRecordStats = { textLeaves, textChars, outsideControlChars, structures, hasInput, hasContentLink };
+  const stats: SubtreeRecordStats = {
+    textLeaves,
+    textChars,
+    outsideControlChars,
+    structures,
+    hasInput,
+    hasContentLink,
+    hasSectionHeading,
+    hasNestedListTag
+  };
   cache.recordStats.set(element, stats);
   return stats;
 }

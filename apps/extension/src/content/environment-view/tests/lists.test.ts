@@ -398,8 +398,8 @@ test("analyzeLists preserves <dl> definition lists inside multi-<section> docume
   doc.body.appendChild(doc.el("article", { id: "content" }, [doc.el("h1", {}, ["Collection"]), sectionsHost]));
 
   const analysis = withTestDom(doc, () => analyzeLists(doc.body as unknown as Element, (el) => Array.from(el.children)));
-  assert.equal(analysis.lists.has(sectionsHost as unknown as Element), true, "outer multi-section container detected as list");
-  assert.equal(analysis.lists.has(dl as unknown as Element), true, "<dl> inside <section> must survive suppressNestedCardLists");
+  assert.equal(analysis.lists.has(sectionsHost as unknown as Element), false, "outer multi-section document outline must not be detected as list");
+  assert.equal(analysis.lists.has(dl as unknown as Element), true, "<dl> inside <section> must be detected as list");
 
   const view = withTestDom(doc, () => captureEnvironmentView());
   const allNodes = flatten(view.nodes);
@@ -408,4 +408,114 @@ test("analyzeLists preserves <dl> definition lists inside multi-<section> docume
   assert.ok(dlNode.actions?.includes("read_list"), "expected <dl> node to offer read_list");
   assert.equal(dlNode.children?.length, 4);
   assert.equal(dlNode.attributes.label, "Instance methods");
+});
+
+test("analyzeLists skips prose <p> runs inside document sections while preserving nested tables and explicit role=list", () => {
+  const doc = createTestDocument("https://docs.example/articles/overview", "Article Overview");
+
+  const paragraphs = Array.from({ length: 5 }, (_, idx) =>
+    doc.el("p", {}, [
+      doc.el("span", {}, [`Paragraph ${idx + 1} explains historical milestones `]),
+      doc.el("a", { href: `/topic/${idx + 1}` }, [`Topic ${idx + 1}`]),
+      doc.el("span", {}, [" with detailed narrative context."])
+    ])
+  );
+  const summaryBody = doc.el("tbody", { id: "summary-tbody" }, [
+    doc.el("tr", {}, [doc.el("td", {}, ["Flight 1"]), doc.el("td", {}, ["1968"]), doc.el("td", {}, ["Orbit"])]),
+    doc.el("tr", {}, [doc.el("td", {}, ["Flight 2"]), doc.el("td", {}, ["1969"]), doc.el("td", {}, ["Landing"])]),
+    doc.el("tr", {}, [doc.el("td", {}, ["Flight 3"]), doc.el("td", {}, ["1970"]), doc.el("td", {}, ["Survey"])])
+  ]);
+  const summaryTable = doc.el("table", {}, [
+    doc.el("thead", {}, [doc.el("tr", {}, [doc.el("th", {}, ["Mission"]), doc.el("th", {}, ["Year"]), doc.el("th", {}, ["Goal"])])]),
+    summaryBody
+  ]);
+  const introSection = doc.el("section", { id: "intro-section" }, [...paragraphs, summaryTable]);
+
+  // Explicit role="list" container with <p> items (no child table) remains allowed
+  const explicitProseList = doc.el("div", { id: "explicit-p-list", role: "list" }, [
+    doc.el("p", {}, [doc.el("strong", {}, ["Alpha"]), doc.el("span", {}, [" — status active"])]),
+    doc.el("p", {}, [doc.el("strong", {}, ["Beta"]), doc.el("span", {}, [" — status pending"])]),
+    doc.el("p", {}, [doc.el("strong", {}, ["Gamma"]), doc.el("span", {}, [" — status archived"])])
+  ]);
+
+  // <main> holding prose paragraphs + child <ul> list must not mark <main> itself as a list
+  const childUl = doc.el("ul", { id: "child-ul" }, [
+    doc.el("li", {}, [doc.el("a", { href: "/r/1" }, ["Record One"]), doc.el("span", {}, [" — Category A"])]),
+    doc.el("li", {}, [doc.el("a", { href: "/r/2" }, ["Record Two"]), doc.el("span", {}, [" — Category B"])]),
+    doc.el("li", {}, [doc.el("a", { href: "/r/3" }, ["Record Three"]), doc.el("span", {}, [" — Category C"])])
+  ]);
+  const mainWithRole = doc.el("main", { id: "main-article", role: "list" }, [
+    doc.el("p", {}, [doc.el("span", {}, ["Lead note one "]), doc.el("a", { href: "/n/1" }, ["detail one"])]),
+    doc.el("p", {}, [doc.el("span", {}, ["Lead note two "]), doc.el("a", { href: "/n/2" }, ["detail two"])]),
+    doc.el("p", {}, [doc.el("span", {}, ["Lead note three "]), doc.el("a", { href: "/n/3" }, ["detail three"])]),
+    childUl
+  ]);
+
+  doc.body.appendChild(introSection);
+  doc.body.appendChild(explicitProseList);
+  doc.body.appendChild(mainWithRole);
+
+  const analysis = withTestDom(doc, () => analyzeLists(doc.body as unknown as Element, (el) => Array.from(el.children)));
+  assert.equal(analysis.lists.has(introSection as unknown as Element), false, "prose <section> with <p> paragraphs must not be a list");
+  assert.equal(analysis.lists.has(summaryBody as unknown as Element), true, "nested <tbody> inside prose <section> must be a list");
+  assert.equal(analysis.lists.has(explicitProseList as unknown as Element), true, "explicit role=list container with <p> items stays a list");
+  assert.equal(analysis.lists.has(mainWithRole as unknown as Element), false, "<main> containing a child <ul> list must not be a list from <p> items");
+  assert.equal(analysis.lists.has(childUl as unknown as Element), true, "child <ul> inside <main> must be a list");
+});
+
+test("analyzeLists skips document <section> outlines while preserving nested <dl> and genuine repeating cards/lists", () => {
+  const doc = createTestDocument("https://docs.example/guide", "Reference Guide");
+
+  const nestedDl = doc.el("dl", { id: "api-dl" }, [
+    doc.el("dt", {}, [doc.el("code", {}, ["open()"])]),
+    doc.el("dd", {}, ["Opens the handle for reading."]),
+    doc.el("dt", {}, [doc.el("code", {}, ["read()"])]),
+    doc.el("dd", {}, ["Reads buffered records sequentially."]),
+    doc.el("dt", {}, [doc.el("code", {}, ["close()"])]),
+    doc.el("dd", {}, ["Closes the handle and frees resources."])
+  ]);
+  const docOutline = doc.el("div", { id: "section-outline" }, [
+    doc.el("section", {}, [doc.el("h2", {}, ["Overview"]), doc.el("p", {}, ["Intro prose ", doc.el("a", { href: "/a" }, ["link A"]), " details."])]),
+    doc.el("section", {}, [doc.el("h2", {}, ["Install"]), doc.el("p", {}, ["Setup prose ", doc.el("a", { href: "/b" }, ["link B"]), " details."])]),
+    doc.el("section", {}, [doc.el("h2", {}, ["Methods"]), doc.el("div", {}, [nestedDl])]),
+    doc.el("section", {}, [doc.el("h2", {}, ["Errors"]), doc.el("p", {}, ["Error prose ", doc.el("a", { href: "/c" }, ["link C"]), " details."])]),
+    doc.el("section", {}, [doc.el("h2", {}, ["Notes"]), doc.el("p", {}, ["Extra prose ", doc.el("a", { href: "/d" }, ["link D"]), " details."])])
+  ]);
+
+  const divCards = doc.el("div", { id: "product-grid" }, Array.from({ length: 4 }, (_, i) =>
+    doc.el("div", { class: "result-card" }, [
+      doc.el("h3", {}, [doc.el("a", { href: `/item/${i}` }, [`Item ${i}`])]),
+      doc.el("p", {}, [`$${10 + i}.00 · In stock`])
+    ])
+  ));
+  const articleCards = doc.el("div", { id: "article-feed" }, Array.from({ length: 4 }, (_, i) =>
+    doc.el("article", { class: "entry-card" }, [
+      doc.el("h3", {}, [doc.el("a", { href: `/post/${i}` }, [`Entry ${i}`])]),
+      doc.el("p", {}, [`Published summary ${i} with full details.`])
+    ])
+  ));
+  const liList = doc.el("ul", { id: "repo-list" }, Array.from({ length: 4 }, (_, i) =>
+    doc.el("li", {}, [
+      doc.el("a", { href: `/repo/${i}` }, [`repo-${i}`]),
+      doc.el("span", {}, [`${100 + i} stars`])
+    ])
+  ));
+  const dataTbody = doc.el("tbody", { id: "metrics-tbody" }, Array.from({ length: 3 }, (_, i) =>
+    doc.el("tr", {}, [doc.el("td", {}, [`Metric ${i + 1}`]), doc.el("td", {}, [`${(i + 1) * 100}ms`])])
+  ));
+  const dataTable = doc.el("table", {}, [dataTbody]);
+
+  doc.body.appendChild(docOutline);
+  doc.body.appendChild(divCards);
+  doc.body.appendChild(articleCards);
+  doc.body.appendChild(liList);
+  doc.body.appendChild(dataTable);
+
+  const analysis = withTestDom(doc, () => analyzeLists(doc.body as unknown as Element, (el) => Array.from(el.children)));
+  assert.equal(analysis.lists.has(docOutline as unknown as Element), false, "<div> of document <section>s must not be a list");
+  assert.equal(analysis.lists.has(nestedDl as unknown as Element), true, "nested <dl> inside document <section> must be a list");
+  assert.equal(analysis.lists.has(divCards as unknown as Element), true, "repeating <div> cards must remain detected");
+  assert.equal(analysis.lists.has(articleCards as unknown as Element), true, "repeating <article> cards must remain detected");
+  assert.equal(analysis.lists.has(liList as unknown as Element), true, "repeating <li> list must remain detected");
+  assert.equal(analysis.lists.has(dataTbody as unknown as Element), true, "<table>/<tbody> list must remain detected");
 });
