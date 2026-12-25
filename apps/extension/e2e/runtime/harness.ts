@@ -27,7 +27,7 @@ import type { RuntimeHarnessApi, RuntimeHarnessRun } from "./harness-entry.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const extensionRoot = path.resolve(here, "..", "..");
 const repoRoot = path.resolve(extensionRoot, "..", "..");
-const fluxiqRoot = path.resolve(repoRoot, "..", "!FluxIQ");
+const fluxiqRoot = path.resolve(repoRoot, "..", "FluxIQ_Connections_Experimental");
 
 /** The page global `harness-entry.ts` installs. */
 const HARNESS_GLOBAL = "__fluxiqRuntimeHarness";

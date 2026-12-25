@@ -29,10 +29,10 @@
     "@fluxiq-web-extension/domain": "workspace:*",
     "@fluxiq-web-extension/test-contracts": "workspace:*",
     "@fluxiq-web-extension/test-evidence": "workspace:*",
-    "@fluxiq/sdk": "link:../../../!FluxIQ/packages/sdk",
+    "@fluxiq/sdk": "link:../../../FluxIQ_Connections_Experimental/packages/sdk",
     "@playwright/test": "1.51.1",
     "@resvg/resvg-wasm": "2.6.2",
-    "fluxiq": "link:../../../!FluxIQ/packages/fluxiq"
+    "fluxiq": "link:../../../FluxIQ_Connections_Experimental/packages/fluxiq"
   },
   "bin": {
     "fluxiq-lab": "./dist/cli.js"

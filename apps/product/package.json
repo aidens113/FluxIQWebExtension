@@ -11,7 +11,7 @@
     "test": "node ../../scripts/check/core-build.mjs && node scripts/test-product.mjs"
   },
   "dependencies": {
-    "fluxiq": "link:../../../!FluxIQ/packages/fluxiq"
+    "fluxiq": "link:../../../FluxIQ_Connections_Experimental/packages/fluxiq"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

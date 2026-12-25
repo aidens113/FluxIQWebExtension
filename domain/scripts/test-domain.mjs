@@ -139,7 +139,11 @@ async function runDomainTests() {
       "fluxiq",
       "fluxiq/*",
       "@fluxiq/client-gateway-websocket",
-      "@fluxiq/client-gateway-websocket/*"
+      "@fluxiq/client-gateway-websocket/*",
+      "@fluxiq/fxkm",
+      "@fluxiq/fxkm/*",
+      "@fluxiq/sdk",
+      "@fluxiq/sdk/*"
     ],
     sourcemap: false,
     logLevel: "silent"

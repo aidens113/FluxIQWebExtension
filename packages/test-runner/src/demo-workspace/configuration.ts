@@ -53,7 +53,7 @@ export function resolveDemoWorkspaceConfiguration(repositoryRoot: string, env: N
   if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
     throw new Error(overrides?.workspaceDirectory ? "The allocated workspace must resolve below FLUXIQ_TEST_RUNS_DIR" : "FLUXIQ_DEMO_RUN_DIR must resolve below FLUXIQ_TEST_RUNS_DIR");
   }
-  const fluxiqRepositoryRoot = path.resolve(env.FLUXIQ_CORE_ROOT?.trim() || path.join(root, "..", "!FluxIQ"));
+  const fluxiqRepositoryRoot = path.resolve(env.FLUXIQ_CORE_ROOT?.trim() || path.join(root, "..", "FluxIQ_Connections_Experimental"));
   const fluxiqRoot = path.join(workspaceDirectory, "fluxiq-root");
   const extensionLabel = overrides?.extensionSourceDirectory ? "The pinned extension build" : "FLUXIQ_DEMO_EXTENSION_DIR";
   const extensionOverride = overrides?.extensionSourceDirectory ?? env.FLUXIQ_DEMO_EXTENSION_DIR?.trim();

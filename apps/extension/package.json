@@ -14,11 +14,11 @@
   },
   "dependencies": {
     "@fluxiq-web-extension/domain": "workspace:*",
-    "@fluxiq/client-gateway-websocket": "link:../../../!FluxIQ/packages/client-gateway-websocket",
-    "@fluxiq/contracts": "link:../../../!FluxIQ/packages/contracts",
-    "@fluxiq/sdk": "link:../../../!FluxIQ/packages/sdk",
-    "@fluxiq/ui-components": "link:../../../!FluxIQ/packages/ui-components",
-    "fluxiq": "link:../../../!FluxIQ/packages/fluxiq"
+    "@fluxiq/client-gateway-websocket": "link:../../../FluxIQ_Connections_Experimental/packages/client-gateway-websocket",
+    "@fluxiq/contracts": "link:../../../FluxIQ_Connections_Experimental/packages/contracts",
+    "@fluxiq/sdk": "link:../../../FluxIQ_Connections_Experimental/packages/sdk",
+    "@fluxiq/ui-components": "link:../../../FluxIQ_Connections_Experimental/packages/ui-components",
+    "fluxiq": "link:../../../FluxIQ_Connections_Experimental/packages/fluxiq"
   },
   "devDependencies": {
     "@playwright/test": "1.51.1",

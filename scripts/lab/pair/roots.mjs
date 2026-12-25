@@ -30,7 +30,7 @@ export async function resolvePairRoots({ repositoryRoot, extRoot, readText }) {
     throw new Error(`${manifestPath} links fluxiq to ${packageDir}, which is not <core>/packages/fluxiq`);
   }
   const core = path.dirname(path.dirname(packageDir));
-  const workingCore = path.resolve(repositoryRoot, "..", "!FluxIQ");
-  if (samePath(core, workingCore)) throw new Error(`The pair's Core side would be ${core}, the working Core checkout; place the extension worktree where its ../!FluxIQ is a Core worktree of its own`);
+  const workingCore = path.resolve(repositoryRoot, "..", "FluxIQ_Connections_Experimental");
+  if (samePath(core, workingCore)) throw new Error(`The pair's Core side would be ${core}, the working Core checkout; place the extension worktree where its ../FluxIQ_Connections_Experimental is a Core worktree of its own`);
   return { extRoot: ext, coreRoot: core };
 }

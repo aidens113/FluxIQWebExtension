@@ -9,7 +9,7 @@ import { buildIdentity, hashBuildInputs, readTargetFiles, renderIconPng, verifyE
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(root, "..", "..");
-const fluxiqRoot = path.resolve(repoRoot, "..", "!FluxIQ");
+const fluxiqRoot = path.resolve(repoRoot, "..", "FluxIQ_Connections_Experimental");
 const fluxiqClientGatewayContracts = path.join(fluxiqRoot, "packages", "fluxiq", "src", "client-gateway", "contracts.ts");
 const fluxiqFingerprinting = path.join(fluxiqRoot, "packages", "fluxiq", "src", "runtime", "target-matching", "fingerprinting", "index.ts");
 const webAutomationDomainClient = path.join(repoRoot, "domain", "src", "client", "index.ts");

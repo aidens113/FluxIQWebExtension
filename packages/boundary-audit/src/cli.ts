@@ -7,7 +7,7 @@ import { findPackageConsumers, readCandidateSources } from "./repository-scan.js
 
 async function main(argv = process.argv.slice(2)): Promise<void> {
   const repositoryRoot = path.resolve(valueAfter(argv, "--repository") ?? process.cwd());
-  const coreRoot = path.resolve(valueAfter(argv, "--core") ?? path.join(repositoryRoot, "..", "!FluxIQ"));
+  const coreRoot = path.resolve(valueAfter(argv, "--core") ?? path.join(repositoryRoot, "..", "FluxIQ_Connections_Experimental"));
   const candidateRoot = path.resolve(valueAfter(argv, "--candidate") ?? path.join(repositoryRoot, "packages", "test-contracts"));
   const packageName = valueAfter(argv, "--package") ?? "@fluxiq-web-extension/test-contracts";
   const output = valueAfter(argv, "--output");

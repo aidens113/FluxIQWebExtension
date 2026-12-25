@@ -44,6 +44,6 @@
     "@types/chrome": "^0.0.287",
     "typescript": "^5.7.0",
     "@fluxiq-web-extension/test-runner": "workspace:*",
-    "fluxiq": "link:../!FluxIQ/packages/fluxiq"
+    "fluxiq": "link:../FluxIQ_Connections_Experimental/packages/fluxiq"
   }
 }

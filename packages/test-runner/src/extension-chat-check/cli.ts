@@ -18,7 +18,7 @@ const scrubbed = withoutProviderSecrets(process.env);
 for (const key of Object.keys(process.env)) if (!(key in scrubbed)) delete process.env[key];
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
-const fluxiqRepositoryRoot = path.resolve(repositoryRoot, "..", "!FluxIQ");
+const fluxiqRepositoryRoot = path.resolve(repositoryRoot, "..", "FluxIQ_Connections_Experimental");
 const args = process.argv.slice(2);
 const option = (name: string, fallback: string) => { const at = args.indexOf(name); return at >= 0 && args[at + 1] ? args[at + 1]! : fallback; };
 

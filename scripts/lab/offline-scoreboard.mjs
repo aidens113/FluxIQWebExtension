@@ -10,7 +10,7 @@ if (args.length !== 2 || args[0] !== "--evidence" || !args[1]) throw new Error("
 const evidenceDirectory = path.resolve(repositoryRoot, args[1]);
 const relative = path.relative(path.join(repositoryRoot, "test-runs"), evidenceDirectory);
 if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("The scoreboard evidence must be in a run-scoped test-runs directory");
-const scoreboard = await collectOfflineScoreboard({ repositoryRoot, fluxiqRepositoryRoot: path.resolve(repositoryRoot, "../!FluxIQ"), evidenceDirectory });
+const scoreboard = await collectOfflineScoreboard({ repositoryRoot, fluxiqRepositoryRoot: path.resolve(repositoryRoot, "../FluxIQ_Connections_Experimental"), evidenceDirectory });
 await mkdir(evidenceDirectory, { recursive: true });
 await writeFile(path.join(evidenceDirectory, "scoreboard.json"), JSON.stringify(scoreboard, null, 2));
 const lines = ["| Site | Task | Verdict | Cause |", "| --- | --- | --- | --- |", ...scoreboard.rows.map((row) => `| ${row.scenarioId} | ${row.taskId} | ${row.verdict} | ${row.reasons.join(", ") || "four right, three continuations, zero later logical calls"} |`)];

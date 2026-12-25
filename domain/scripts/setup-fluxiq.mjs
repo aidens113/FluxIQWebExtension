@@ -7,7 +7,7 @@ import { assertEagerFiles } from "../../scripts/check/lazy-modules/index.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(root, "..");
-const fluxiqRoot = path.resolve(repoRoot, "..", "!FluxIQ");
+const fluxiqRoot = path.resolve(repoRoot, "..", "FluxIQ_Connections_Experimental");
 const fluxiqRequire = Module.createRequire(path.join(fluxiqRoot, "packages", "fluxiq", "package.json"));
 const externalEntrypoints = new Map([
   ["sqlite3", fluxiqRequire.resolve("sqlite3")],

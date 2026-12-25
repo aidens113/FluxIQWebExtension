@@ -21,6 +21,6 @@
     "typescript": "^5.7.0"
   },
   "dependencies": {
-    "@fluxiq/contracts": "link:../../../!FluxIQ/packages/contracts"
+    "@fluxiq/contracts": "link:../../../FluxIQ_Connections_Experimental/packages/contracts"
   }
 }

@@ -60,7 +60,7 @@ const MAX_FILES = 100_000;
  */
 export function coreRepositoryRoot(env, root) {
   const declared = env.FLUXIQ_CORE_ROOT?.trim();
-  return declared ? path.resolve(declared) : path.resolve(root, "..", "!FluxIQ");
+  return declared ? path.resolve(declared) : path.resolve(root, "..", "FluxIQ_Connections_Experimental");
 }
 
 /**

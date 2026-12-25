@@ -15,8 +15,8 @@ importers:
         specifier: ^0.0.287
         version: 0.0.287
       fluxiq:
-        specifier: link:../!FluxIQ/packages/fluxiq
-        version: link:../!FluxIQ/packages/fluxiq
+        specifier: link:../FluxIQ_Connections_Experimental/packages/fluxiq
+        version: link:../FluxIQ_Connections_Experimental/packages/fluxiq
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -27,20 +27,20 @@ importers:
         specifier: workspace:*
         version: link:../../domain
       '@fluxiq/client-gateway-websocket':
-        specifier: link:../../../!FluxIQ/packages/client-gateway-websocket
-        version: link:../../../!FluxIQ/packages/client-gateway-websocket
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/client-gateway-websocket
+        version: link:../../../FluxIQ_Connections_Experimental/packages/client-gateway-websocket
       '@fluxiq/contracts':
-        specifier: link:../../../!FluxIQ/packages/contracts
-        version: link:../../../!FluxIQ/packages/contracts
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/contracts
+        version: link:../../../FluxIQ_Connections_Experimental/packages/contracts
       '@fluxiq/sdk':
-        specifier: link:../../../!FluxIQ/packages/sdk
-        version: link:../../../!FluxIQ/packages/sdk
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/sdk
+        version: link:../../../FluxIQ_Connections_Experimental/packages/sdk
       '@fluxiq/ui-components':
-        specifier: link:../../../!FluxIQ/packages/ui-components
-        version: link:../../../!FluxIQ/packages/ui-components
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/ui-components
+        version: link:../../../FluxIQ_Connections_Experimental/packages/ui-components
       fluxiq:
-        specifier: link:../../../!FluxIQ/packages/fluxiq
-        version: link:../../../!FluxIQ/packages/fluxiq
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/fluxiq
+        version: link:../../../FluxIQ_Connections_Experimental/packages/fluxiq
     devDependencies:
       '@playwright/test':
         specifier: 1.51.1
@@ -64,8 +64,8 @@ importers:
   apps/product:
     dependencies:
       fluxiq:
-        specifier: link:../../../!FluxIQ/packages/fluxiq
-        version: link:../../../!FluxIQ/packages/fluxiq
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/fluxiq
+        version: link:../../../FluxIQ_Connections_Experimental/packages/fluxiq
     devDependencies:
       '@types/node':
         specifier: ^22.10.0
@@ -96,14 +96,20 @@ importers:
   domain:
     dependencies:
       '@fluxiq/client-gateway-websocket':
-        specifier: link:../../!FluxIQ/packages/client-gateway-websocket
-        version: link:../../!FluxIQ/packages/client-gateway-websocket
+        specifier: link:../../FluxIQ_Connections_Experimental/packages/client-gateway-websocket
+        version: link:../../FluxIQ_Connections_Experimental/packages/client-gateway-websocket
       '@fluxiq/contracts':
-        specifier: link:../../!FluxIQ/packages/contracts
-        version: link:../../!FluxIQ/packages/contracts
+        specifier: link:../../FluxIQ_Connections_Experimental/packages/contracts
+        version: link:../../FluxIQ_Connections_Experimental/packages/contracts
+      '@fluxiq/fxkm':
+        specifier: link:../../FluxIQ_Connections_Experimental/packages/fxkm
+        version: link:../../FluxIQ_Connections_Experimental/packages/fxkm
+      '@fluxiq/sdk':
+        specifier: link:../../FluxIQ_Connections_Experimental/packages/sdk
+        version: link:../../FluxIQ_Connections_Experimental/packages/sdk
       fluxiq:
-        specifier: link:../../!FluxIQ/packages/fluxiq
-        version: link:../../!FluxIQ/packages/fluxiq
+        specifier: link:../../FluxIQ_Connections_Experimental/packages/fluxiq
+        version: link:../../FluxIQ_Connections_Experimental/packages/fluxiq
     devDependencies:
       '@types/node':
         specifier: ^22.10.0
@@ -134,8 +140,8 @@ importers:
         specifier: ^22.10.0
         version: 22.20.1
       fluxiq:
-        specifier: link:../../../!FluxIQ/packages/fluxiq
-        version: link:../../../!FluxIQ/packages/fluxiq
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/fluxiq
+        version: link:../../../FluxIQ_Connections_Experimental/packages/fluxiq
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -152,8 +158,8 @@ importers:
   packages/test-contracts:
     dependencies:
       '@fluxiq/contracts':
-        specifier: link:../../../!FluxIQ/packages/contracts
-        version: link:../../../!FluxIQ/packages/contracts
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/contracts
+        version: link:../../../FluxIQ_Connections_Experimental/packages/contracts
     devDependencies:
       typescript:
         specifier: ^5.7.0
@@ -196,8 +202,8 @@ importers:
         specifier: workspace:*
         version: link:../test-evidence
       '@fluxiq/sdk':
-        specifier: link:../../../!FluxIQ/packages/sdk
-        version: link:../../../!FluxIQ/packages/sdk
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/sdk
+        version: link:../../../FluxIQ_Connections_Experimental/packages/sdk
       '@playwright/test':
         specifier: 1.51.1
         version: 1.51.1
@@ -205,8 +211,8 @@ importers:
         specifier: 2.6.2
         version: 2.6.2
       fluxiq:
-        specifier: link:../../../!FluxIQ/packages/fluxiq
-        version: link:../../../!FluxIQ/packages/fluxiq
+        specifier: link:../../../FluxIQ_Connections_Experimental/packages/fluxiq
+        version: link:../../../FluxIQ_Connections_Experimental/packages/fluxiq
     devDependencies:
       '@types/node':
         specifier: ^22.10.0

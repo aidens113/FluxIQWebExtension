@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "fluxiq": "link:../../../!FluxIQ/packages/fluxiq",
+    "fluxiq": "link:../../../FluxIQ_Connections_Experimental/packages/fluxiq",
     "typescript": "^5.7.0"
   }
 }

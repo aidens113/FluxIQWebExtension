@@ -72,7 +72,7 @@ for (const name of EXTENSION_ENTRY_NAMES) {
 // complete metafile to compare.
 if (bundled) {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-  const coreRoot = realpathSync(path.resolve(repoRoot, "..", "!FluxIQ"));
+  const coreRoot = realpathSync(path.resolve(repoRoot, "..", "FluxIQ_Connections_Experimental"));
   const load = async (root) => (await import(pathToFileURL(path.join(root, "scripts", "structure-audit", "config.mjs")).href)).CONFIG;
   const drift = browserEntryDrift({
     metafiles,

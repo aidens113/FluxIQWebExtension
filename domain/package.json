@@ -20,9 +20,11 @@
     "test": "node ../scripts/check/core-build.mjs && node scripts/test-domain.mjs"
   },
   "dependencies": {
-    "@fluxiq/client-gateway-websocket": "link:../../!FluxIQ/packages/client-gateway-websocket",
-    "@fluxiq/contracts": "link:../../!FluxIQ/packages/contracts",
-    "fluxiq": "link:../../!FluxIQ/packages/fluxiq"
+    "@fluxiq/client-gateway-websocket": "link:../../FluxIQ_Connections_Experimental/packages/client-gateway-websocket",
+    "@fluxiq/contracts": "link:../../FluxIQ_Connections_Experimental/packages/contracts",
+    "@fluxiq/fxkm": "link:../../FluxIQ_Connections_Experimental/packages/fxkm",
+    "@fluxiq/sdk": "link:../../FluxIQ_Connections_Experimental/packages/sdk",
+    "fluxiq": "link:../../FluxIQ_Connections_Experimental/packages/fluxiq"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

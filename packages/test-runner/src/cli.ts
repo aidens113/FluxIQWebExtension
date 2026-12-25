@@ -32,7 +32,7 @@ export async function runCli(argv: string[], given: NodeJS.ProcessEnv = process.
   const repositoryRoot = path.resolve(env.FLUXIQ_WEB_EXTENSION_ROOT ?? process.cwd());
   try {
     const resolvedEnvironment = await loadTestEnvironment(repositoryRoot, env);
-    const fluxiqRepositoryRoot = path.resolve(resolvedEnvironment.FLUXIQ_CORE_ROOT ?? path.join(repositoryRoot, "..", "!FluxIQ"));
+    const fluxiqRepositoryRoot = path.resolve(resolvedEnvironment.FLUXIQ_CORE_ROOT ?? path.join(repositoryRoot, "..", "FluxIQ_Connections_Experimental"));
     const labPaths = resolveLabPaths(repositoryRoot, resolvedEnvironment);
     const runsDirectory = labPaths.runsDirectory;
     const command = parseLabCommand(argv);

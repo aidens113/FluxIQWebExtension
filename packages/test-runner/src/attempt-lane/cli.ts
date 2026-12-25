@@ -22,7 +22,7 @@ const stamp = new Date().toISOString().replace(/[:.]/gu, "-");
 
 const result = await runAttemptProof({
   repositoryRoot,
-  fluxiqRepositoryRoot: path.resolve(repositoryRoot, "..", "!FluxIQ"),
+  fluxiqRepositoryRoot: path.resolve(repositoryRoot, "..", "FluxIQ_Connections_Experimental"),
   scenarioId: option("--scenario", "everything-store"),
   taskId: option("--task", "everything-store-kettle-to-cart"),
   // Past the "Added to cart" sheet by its own "Continue shopping", and the same button pressed again: the retry that adds them a second time.
