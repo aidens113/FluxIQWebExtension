@@ -3386,6 +3386,42 @@
         "reason": "owned by environment phase 2 (t1134); apparent class safety: safeLayerId: a name or id shaped to at most 80 characters so it is a legal key; it names things and carries no data"
       }
     },
+    "domain/src/connections/mind2web-trainer.ts": {
+      "attempts": {
+        "class": "timing",
+        "reason": "Default HTTP retry count (8) when fetching Mind2Web dataset batches from the Hugging Face API; retries transient 429/5xx/network failures and throws on exhaustion."
+      },
+      "fetchJsonWithRetry:min:20000": {
+        "class": "timing",
+        "reason": "Maximum retry wait in milliseconds (20 s) after a transient fetch error before the next HTTP attempt."
+      },
+      "fetchJsonWithRetry:min:4": {
+        "class": "timing",
+        "reason": "Maximum exponent (2^4) for exponential backoff spacing between HTTP 429/5xx retries."
+      },
+      "fetchJsonWithRetry:min:45000": {
+        "class": "timing",
+        "reason": "Maximum exponential backoff wait in milliseconds (45 s) between HTTP 429/5xx retries."
+      },
+      "fetchJsonWithRetry:min:60000": {
+        "class": "timing",
+        "reason": "Maximum Retry-After wait in milliseconds (60 s) honored per HTTP 429/5xx response."
+      },
+      "fetchOrLoadMind2WebSample:min:10": {
+        "class": "wire",
+        "reason": "Maximum rows requested per Hugging Face datasets-server HTTP page (10); all requested tasks are fetched across pages so no data is dropped."
+      },
+      "fetchOrLoadMind2WebSample:min:4": {
+        "class": "wire",
+        "reason": "Maximum concurrent HTTP batch fetches against the Hugging Face datasets-server API (4); throttles request concurrency without dropping rows."
+      }
+    },
+    "domain/src/connections/train-web-l2-cli.ts": {
+      "main:slice:from:2": {
+        "class": "wire",
+        "reason": "Strips the Node executable path and script path from process.argv to parse CLI flags."
+      }
+    },
     "domain/src/extraction/dataset-id.ts": {
       "MAX_ID_LENGTH": {
         "class": "wire",

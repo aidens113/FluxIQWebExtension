@@ -5,11 +5,11 @@ import type {
   KnowledgePack
 } from "@fluxiq/contracts/connections";
 import { defineKnowledgePack } from "@fluxiq/sdk";
-import { webEnvironment } from "../environment";
-import { filterRulesByObservabilityGate } from "./observability-gate";
-import { WEB_L2_FACTS } from "./web-l2-facts";
-import { WEB_L2_LEXICON } from "./web-l2-lexicon";
-import { WEB_L2_RULES } from "./web-l2-rules";
+import { webEnvironment } from "../../environment";
+import { filterRulesByObservabilityGate } from "../observability-gate";
+import { WEB_L2_FACTS } from "./facts";
+import { WEB_L2_LEXICON } from "./lexicon";
+import { WEB_L2_RULES } from "./rules";
 
 export const WEB_L2_PACK_ID = "fluxiq.env-web.l2" as const;
 export const WEB_L2_PACK_VERSION = "0.1.0" as const;

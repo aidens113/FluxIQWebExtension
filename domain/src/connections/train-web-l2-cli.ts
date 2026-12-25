@@ -7,8 +7,8 @@ import { openFxkmLayeredStore } from "@fluxiq/fxkm";
 import { webEnvironment } from "../environment";
 import { loadCoreConnectionsRuntime, loadCoreModelDbModule, resolveCoreRoot } from "./core-bridge";
 import { extractWebL2KnowledgeFromMind2Web, fetchOrLoadMind2WebSample } from "./mind2web-trainer";
-import { buildWebL2Pack } from "./web-l2-pack";
-import type { FxkmLookupBenchmark } from "./web-l2-types";
+import { buildWebL2Pack } from "./web";
+import type { FxkmLookupBenchmark } from "./web";
 
 function findRepoRoot(startDir: string): string {
   let cursor = path.resolve(startDir);
@@ -88,7 +88,7 @@ function benchmarkLayeredStore(l1Path: string, l2Path: string): {
       for (let i = 0; i < iterations; i += 1) {
         const t0 = performance.now();
         const a = store.isSubtypeOf("field[search]", "ui_control");
-        const b = store.isSubtypeOf("mug", "object");
+        const b = store.isSubtypeOf("mug", "container");
         const c = store.isSubtypeOf("dialog", "ui_region");
         times.push(performance.now() - t0);
         hits = Number(a) + Number(b) + Number(c);

@@ -183,7 +183,7 @@ test("Layered L1 + Web L2 .fxkm compiles cleanly and answers sub-ms queries", as
       const elapsedMs = performance.now() - t0;
       assert.ok((cookieHits.cookie?.length ?? 0) + (cookieHits.cookies?.length ?? 0) > 0);
       assert.ok(store.isSubtypeOf("field[search]", "ui_control"));
-      assert.ok(store.isSubtypeOf("mug", "object"));
+      assert.ok(store.isSubtypeOf("mug", "container"));
       assert.ok(elapsedMs < 50, `Expected fast lookup, got ${elapsedMs}ms`);
     } finally {
       store.close();

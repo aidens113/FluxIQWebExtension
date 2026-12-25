@@ -14,7 +14,7 @@ import type {
   Mind2WebExtractionResult,
   Mind2WebStructuralAction,
   Mind2WebStructuralDataset
-} from "./web-l2-types";
+} from "./web";
 
 const MIND2WEB_META_URL = "https://huggingface.co/api/datasets/osunlp/Mind2Web";
 const MIND2WEB_ROWS_BASE =
@@ -177,8 +177,11 @@ function parseAttributesObject(rawAttrs: unknown): {
       ...(roleAttr !== undefined && roleAttr.length > 0 ? { roleAttr } : {}),
       ...(inputTypeAttr !== undefined && inputTypeAttr.length > 0 ? { inputTypeAttr } : {})
     };
-  } catch {
-    return { attributeNames: [] };
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return { attributeNames: [] };
+    }
+    throw error;
   }
 }
 
@@ -256,8 +259,12 @@ export async function fetchOrLoadMind2WebSample(
       }
       sampledTasks = partial.sampledTasks ?? 0;
       options.log?.(`Resumed ${String(completedOffsetActions.size)}/${String(requests.length)} batches from partial cache`);
-    } catch {
-      // Ignore corrupt partial cache.
+    } catch (error) {
+      if (error instanceof SyntaxError || (error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        options.log?.(`Ignoring unreadable partial cache (${error instanceof Error ? error.message : String(error)}); starting fresh`);
+      } else {
+        throw error;
+      }
     }
   }
 
@@ -368,7 +375,13 @@ export async function fetchOrLoadMind2WebSample(
 
   await mkdir(path.dirname(options.cachePath), { recursive: true });
   await writeFile(options.cachePath, JSON.stringify(dataset, null, 2), "utf8");
-  await rm(partialPath, { force: true }).catch(() => undefined);
+  await rm(partialPath, { force: true }).catch(
+    /* best-effort: temporary partial cache cleanup after full dataset write */
+    (error) => {
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return;
+      options.log?.(`Failed to remove partial cache: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  );
   return dataset;
 }
 
@@ -661,10 +674,10 @@ export function extractWebL2KnowledgeFromMind2Web(
   }
   const rawGated = filterRulesByObservabilityGate(rawCandidateRules, webEnvironment);
 
-  // Induce strictly-exposed, non-shadowing cross-website affordance FactRules (top <= 12).
+  // Induce strictly-exposed, non-shadowing cross-website affordance FactRules.
   const inducedCandidates: ConnectionRule[] = [];
   for (const [pairKey, stat] of [...tagActionCounts.entries()].sort(([, a], [, b]) => b.count - a.count)) {
-    if (stat.sites.size < 5 || stat.count < 15 || inducedCandidates.length >= 12) continue;
+    if (stat.sites.size < 5 || stat.count < 15) continue;
     const [kind, actionName] = pairKey.split("::");
     if (!kind || !actionName) continue;
     inducedCandidates.push(buildSyntheticAffordanceFactRule(kind, actionName, stat.count, stat.sites.size));

@@ -7,7 +7,7 @@ import type { Environment } from "@fluxiq/contracts/environment-nodes";
 import type {
   ObservabilityGapReport,
   ObservabilityRuleRejection
-} from "./web-l2-types";
+} from "./web";
 
 const SECRET_ATTRIBUTE_PATTERN =
   /(?:^|_)(?:password|passwd|secret|token|api_?key|cvv|cvc|pin|ssn|otp|card_?number|credit_?card)(?:$|_)/iu;

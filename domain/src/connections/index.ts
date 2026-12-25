@@ -5,19 +5,19 @@ export type {
   Mind2WebStructuralDataset,
   ObservabilityGapReport,
   ObservabilityRuleRejection
-} from "./web-l2-types";
+} from "./web";
 export { filterRulesByObservabilityGate } from "./observability-gate";
-export { WEB_L2_FACTS } from "./web-l2-facts";
-export { WEB_L2_LEXICON } from "./web-l2-lexicon";
-export { WEB_L2_RULES } from "./web-l2-rules";
 export {
   buildWebL2Pack,
   FLUXIQ_WEB_L2_PACK,
   GLOBAL_MODEL_V1_PACK_ID,
+  WEB_L2_FACTS,
+  WEB_L2_LEXICON,
   WEB_L2_PACK_ID,
   WEB_L2_PACK_VERSION,
+  WEB_L2_RULES,
   type BuildWebL2PackInput
-} from "./web-l2-pack";
+} from "./web";
 export {
   extractWebL2KnowledgeFromMind2Web,
   fetchOrLoadMind2WebSample,
