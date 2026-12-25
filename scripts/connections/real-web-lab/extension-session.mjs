@@ -147,6 +147,19 @@ export async function waitForRealPageSettle(page) {
     /* best-effort: sparse or interstitial pages may remain below text threshold */
   }
   await page.waitForTimeout(800);
+  try {
+    const hasAriaBusy = await page.evaluate(() => document.querySelector('[aria-busy="true"]') !== null);
+    if (hasAriaBusy) {
+      const deadline = Date.now() + 2_500;
+      while (Date.now() < deadline) {
+        await page.waitForTimeout(150);
+        const stillBusy = await page.evaluate(() => document.querySelector('[aria-busy="true"]') !== null);
+        if (!stillBusy) break;
+      }
+    }
+  } catch {
+    /* best-effort: SPA hydration wait may fail if page navigates or closes during settle */
+  }
 }
 
 export async function detectCaptchaOrAntiBot(extSession, tabId, page, httpStatus) {

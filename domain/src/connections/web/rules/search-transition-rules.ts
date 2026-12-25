@@ -388,7 +388,9 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "Advance paginated list immediately after batch_read using webEnvironment next_page action",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
-      when(atom("batch_read", v("prevList"), v("stateSig", "string"))),
+      when(atom("batch_read", v("list", "nodeId"), v("stateSig", "string"))),
+      when(atom("web_extractable_list", v("list", "nodeId"))),
+      when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       when(atom("offers_action", v("list", "nodeId"), lit("next_page"))),
       NOT_UNAVAILABLE(v("list", "nodeId")),
       NOT_BLOCKED_BY_OVERLAY,
@@ -422,6 +424,8 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "Advance paginated list using webEnvironment next_page action",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("web_extractable_list", v("list", "nodeId"))),
+      when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       when(atom("offers_action", v("list", "nodeId"), lit("next_page"))),
       NOT_UNAVAILABLE(v("list", "nodeId")),
       NOT_BLOCKED_BY_OVERLAY,

@@ -37,3 +37,5 @@ export { activeFilterPlaceValue } from "./list-place";
 export { hasOverlayCoveringItems } from "./read-coverage";
 export { buildTableGrid, type TableCellPlacement, type TableColumnSpec, type TableGrid } from "./table-grid";
 export { companionRowAt, detectTableRowStride, isEmptySpacerRow, type TableRowStride } from "./table-stride";
+export { definitionListProposal, detectDefinitionList, type DefinitionListEntry, type DefinitionListStructure } from "./definition-list";
+export { isInsideShadowRoot, querySelectorAllDeep, querySelectorDeep } from "./shadow-query";

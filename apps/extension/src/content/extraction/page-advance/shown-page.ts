@@ -6,6 +6,7 @@
 import type { WebAutomationNextPageWay } from "../../../shared/protocol";
 import { backControlOnPage, nextControlOnPage } from "../detect-pagination";
 import { currentPageNumber, readPager } from "../pager-reading";
+import { querySelectorAllDeep, querySelectorDeep } from "../shadow-query";
 
 /**
  * The number the pager marks current, or `undefined` where it marks none or
@@ -16,12 +17,12 @@ import { currentPageNumber, readPager } from "../pager-reading";
 export function pageShownNow(way: WebAutomationNextPageWay | undefined, item: string): number | undefined {
   if (way?.mode === "loadMore" || way?.mode === "scroll") return undefined;
   if (way?.mode === "numbered") {
-    const controls = Array.from(document.querySelectorAll(way.pages));
+    const controls = querySelectorAllDeep(way.pages);
     const first = controls[0];
     return currentPageNumber(controls) ?? (first instanceof HTMLElement ? readPager(first)?.current : undefined);
   }
-  const items = Array.from(document.querySelectorAll(item));
-  const named = way === undefined ? null : document.querySelector(way.next);
+  const items = querySelectorAllDeep(item);
+  const named = way === undefined ? null : querySelectorDeep(way.next);
   const found = nextControlOnPage(named, items);
   if (found?.control instanceof HTMLElement) return readPager(found.control)?.current;
   const back = backControlOnPage(items);

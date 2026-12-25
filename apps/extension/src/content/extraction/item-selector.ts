@@ -28,6 +28,7 @@
 // container's selector are page structure (decision D3).
 
 import { isRenderedItem } from "./item-record";
+import { querySelectorAllDeep } from "./shadow-query";
 
 /** What the page reads off one item to name the run it belongs to. */
 export type ItemSelectorParts = {
@@ -134,7 +135,7 @@ function isVisibleElement(element: Element): boolean {
 function selectsVisible(selector: string, run: readonly Element[]): boolean {
   let matched: Element[];
   try {
-    matched = Array.from(document.querySelectorAll(selector));
+    matched = querySelectorAllDeep(selector);
   } catch {
     return false;
   }
@@ -173,7 +174,7 @@ function sharedClasses(run: readonly Element[]): string[] {
 function selects(selector: string, run: readonly Element[]): boolean {
   let matched: Element[];
   try {
-    matched = Array.from(document.querySelectorAll(selector));
+    matched = querySelectorAllDeep(selector);
   } catch {
     // A selector the browser cannot parse names nothing; the next candidate is tried.
     return false;

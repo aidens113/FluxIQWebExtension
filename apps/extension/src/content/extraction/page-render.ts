@@ -111,6 +111,7 @@
 import type { WebAutomationExtractListPagination } from "../types";
 import { askPageQuiet } from "../action-runtime/page-work";
 import { waitUntil } from "./list-wait";
+import { querySelectorAllDeep, querySelectorDeep } from "./shadow-query";
 
 /** Whether the page arrived, or the command's deadline passed first. */
 export type PageArrival = "arrived" | "timed_out";
@@ -338,7 +339,7 @@ function documentStillness(): { settled(): boolean; stop(): void } {
 /** How many elements the item selector names, treating a selector the browser cannot parse as naming none. */
 function matchCount(item: string): number {
   try {
-    return document.querySelectorAll(item).length;
+    return querySelectorAllDeep(item).length;
   } catch {
     return 0;
   }
@@ -349,11 +350,11 @@ function paginationControlsShown(paginate: WebAutomationExtractListPagination): 
   switch (paginate.mode) {
     case undefined:
     case "next":
-      return document.querySelector(paginate.next) !== null;
+      return querySelectorDeep(paginate.next) !== null;
     case "loadMore":
-      return document.querySelector(paginate.control) !== null;
+      return querySelectorDeep(paginate.control) !== null;
     case "numbered":
-      return document.querySelector(paginate.pages) !== null;
+      return querySelectorDeep(paginate.pages) !== null;
     default:
       return false;
   }

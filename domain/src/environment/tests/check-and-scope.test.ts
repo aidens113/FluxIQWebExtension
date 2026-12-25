@@ -104,6 +104,7 @@ test("check refuses next_page on disabled pagination control or settled list off
   };
 
   assert.equal(typeof check(makeCall("next_page", { list: "n1" }, { list: { kind: "list" } }), view), "string");
+  assert.equal(typeof check(makeCall("next_page", { list: "n4" }, { list: { kind: "button" } }), view), "string");
   assert.equal(typeof check(makeCall("next_page", { list: "n2", control: "n3" }, { list: { kind: "list" }, control: { disabled: true } }), view), "string");
   assert.equal(check(makeCall("next_page", { list: "n2" }, { list: { kind: "list" } }), view), true);
   assert.equal(check(makeCall("next_page", { list: "n2", control: "n4" }, { list: { kind: "list" }, control: { kind: "button" } }), view), true);

@@ -317,3 +317,45 @@ test("captureEnvironmentView completes on a 5,000-node DOM without quadratic xpa
   // Pure-JS dom-harness runs loadingEvidence + recordIdentity in ~155ms; native Chromium is much faster.
   assert.ok(elapsedMs < 600, `expected 5,000-node capture < 600ms in JS dom-harness, took ${elapsedMs.toFixed(1)}ms`);
 });
+
+test("analyzeLists detects repeating <dl> definition lists and skips un-queryable Shadow-DOM lists", () => {
+  const doc = createTestDocument("https://docs.example/reference", "API Reference");
+  const dl = doc.el("dl", { id: "methods" }, [
+    doc.el("dt", {}, [doc.el("a", { href: "/ref/at" }, [doc.el("code", {}, "at()")])]),
+    doc.el("dd", {}, [doc.el("p", {}, "Returns the item at the requested index.")]),
+    doc.el("dt", {}, [doc.el("a", { href: "/ref/concat" }, [doc.el("code", {}, "concat()")])]),
+    doc.el("dd", {}, [doc.el("p", {}, "Combines two or more sequences into a new sequence.")]),
+    doc.el("dd", {}, [doc.el("p", {}, "Leaves existing sequences unchanged.")]),
+    doc.el("dt", {}, [doc.el("a", { href: "/ref/slice" }, [doc.el("code", {}, "slice()")])]),
+    doc.el("dd", {}, [doc.el("p", {}, "Returns a shallow slice between start and end offsets.")])
+  ]);
+
+  const shadowHost = doc.el("compat-widget", {}, []);
+  const shadowRoot = shadowHost.attachShadow({ mode: "open" });
+  const shadowTbody = doc.el("tbody", {}, [
+    doc.el("tr", {}, [doc.el("td", {}, ["Browser A"]), doc.el("td", {}, ["Yes 100"])]),
+    doc.el("tr", {}, [doc.el("td", {}, ["Browser B"]), doc.el("td", {}, ["Yes 110"])]),
+    doc.el("tr", {}, [doc.el("td", {}, ["Browser C"]), doc.el("td", {}, ["Partial 12"])])
+  ]);
+  const shadowTable = doc.el("table", {}, [shadowTbody]);
+  shadowRoot.appendChild(shadowTable);
+  shadowRoot.appendChild(doc.el("button", {}, ["Show all"]));
+
+  doc.body.appendChild(doc.el("main", {}, [dl, shadowHost]));
+
+  const view = withTestDom(doc, () => captureEnvironmentView());
+  const allNodes: EnvironmentNode[] = [];
+  const collect = (nodes: readonly EnvironmentNode[]) => {
+    for (const n of nodes) {
+      allNodes.push(n);
+      if (n.children) collect(n.children);
+    }
+  };
+  collect(view.nodes);
+
+  const listNodes = allNodes.filter((n) => n.actions?.includes("read_list"));
+  assert.equal(listNodes.length, 1, `expected only light-DOM <dl> to offer read_list, got ${JSON.stringify(listNodes.map((n) => n.attributes.selector))}`);
+  assert.equal(listNodes[0]!.attributes.selector, "#methods");
+  assert.equal(listNodes[0]!.children?.length, 3);
+  assert.ok(allNodes.some((n) => n.attributes.kind === "button" && n.attributes.text === "Show all"));
+});

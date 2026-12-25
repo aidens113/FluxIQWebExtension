@@ -22,6 +22,7 @@
 // element with no list around it searches outward: the regions enclosing the
 // target, nearest first (`detect-structure.ts`).
 
+import { detectDefinitionList } from "./definition-list";
 import { compatibleTemplateRuns, itemTemplateSignature, sameBaseClassTemplate } from "./infer-list";
 import { isRecordPair } from "./record-pair";
 import { detectTableRowStride } from "./table-stride";
@@ -70,6 +71,12 @@ export function largestRunsFirst(root: Element | null = document.body): Element[
     if ("tagName" in current) {
       if (current.shadowRoot != null) pending.push(current.shadowRoot);
       if (current.childElementCount >= MIN_CHILDREN) {
+        const defList = current.tagName.toUpperCase() === "DL" ? detectDefinitionList(current) : undefined;
+        const defFirst = defList?.terms[0];
+        if (defList && defFirst && defFirst.getClientRects().length > 0) {
+          offered.add(defFirst);
+          runs.push({ first: defFirst, size: defList.terms.length });
+        }
         const stride = detectTableRowStride(current, undefined, itemTemplateSignature, sameBaseClassTemplate);
         const strideFirst = stride?.primary[0];
         if (stride && strideFirst && (stride.primary.length >= MIN_ITEMS_PER_RUN || isRecordPair(stride.primary)) && strideFirst.getClientRects().length > 0) {

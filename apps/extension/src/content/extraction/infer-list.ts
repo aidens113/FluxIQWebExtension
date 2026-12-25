@@ -69,6 +69,7 @@ import { withNestedItems } from "./nested-run";
 import { groupRecordsStart } from "./record-group";
 import { isRecordPair } from "./record-pair";
 import { keyValueRecord } from "./single-record";
+import { definitionListProposal, detectDefinitionList } from "./definition-list";
 import { detectTableRowStride, type TableRowStride } from "./table-stride";
 
 /** What the page's own repeating evidence calls a template rather than a coincidence (`evidence/repeating.ts`). */
@@ -111,7 +112,7 @@ export function inferListFromElement(
     let searchedInward = false;
     for (let level: Element | null = picked; level && level !== document.documentElement; level = level.parentElement) {
       if (keyValue && isPairOf(level, keyValue.list)) continue;
-      const proposal = groupRecordsAt(level, runs) ?? strideAt(level, runs) ?? proposalForLevel(level, runs);
+      const proposal = groupRecordsAt(level, runs) ?? strideAt(level, runs) ?? definitionListAt(level, runs) ?? proposalForLevel(level, runs);
       if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN) return proposal;
       // A pair, or the label/value list's own record: the nearest is kept, and
       // the walk goes on for a run it sits inside. At the list's own level a pair
@@ -133,8 +134,9 @@ export function inferListFromElement(
 /** The label/value list `picked` is, or sits inside, read as its one record, or `undefined` when it is in none (`single-record/`). */
 function enclosingKeyValueRecord(picked: Element): { list: Element; record: WebAutomationExtractionProposal } | undefined {
   const list = picked.closest("dl");
-  const record = list ? keyValueRecord(list, namedExactly) : undefined;
-  return list && record ? { list, record } : undefined;
+  if (!list || detectDefinitionList(list, isVisibleCandidate) !== undefined) return undefined;
+  const record = keyValueRecord(list, namedExactly);
+  return record ? { list, record } : undefined;
 }
 
 /** Whether `level` is one of the list's pairs or one of a pair's terms and values, which are a record's fields and never records. */
@@ -179,6 +181,23 @@ function strideProposal(stride: TableRowStride, runs?: Map<Element, WebAutomatio
   if (!first) return undefined;
   if (runs?.has(first)) return runs.get(first);
   const proposal = runProposal(stride.primary, stride.container, stride.companionOffsets);
+  runs?.set(first, proposal);
+  return proposal;
+}
+
+function definitionListAt(level: Element, runs?: Map<Element, WebAutomationExtractionProposal | undefined>): WebAutomationExtractionProposal | undefined {
+  const tag = level.tagName.toUpperCase();
+  const container = tag === "DL"
+    ? level
+    : (tag === "DT" || tag === "DD") && level.parentElement?.tagName.toUpperCase() === "DL"
+      ? level.parentElement
+      : undefined;
+  if (!container || container === document.documentElement) return undefined;
+  const dl = detectDefinitionList(container, isVisibleCandidate);
+  const first = dl?.terms[0];
+  if (!dl || !first) return undefined;
+  if (runs?.has(first)) return runs.get(first);
+  const proposal = definitionListProposal(container, isVisibleCandidate);
   runs?.set(first, proposal);
   return proposal;
 }
@@ -268,6 +287,11 @@ export function directListProposal(
       : [root];
     for (const container of directContainers) {
       if (!isVisibleCandidate(container)) continue;
+      const defList = definitionListAt(container, runs);
+      if (defList !== undefined) {
+        consider(defList);
+        continue;
+      }
       const stride = detectTableRowStride(container, undefined, itemTemplateSignature, sameBaseClassTemplate);
       if (stride !== undefined) consider(strideProposal(stride, runs));
       for (const group of compatibleTemplateRuns(container)) {
@@ -296,18 +320,24 @@ export function inwardListProposal(
         if (current.shadowRoot != null) queue.push(current.shadowRoot);
         if (!seenContainers.has(current)) {
           seenContainers.add(current);
-          const stride = detectTableRowStride(current, undefined, itemTemplateSignature, sameBaseClassTemplate);
-          if (stride !== undefined) {
-            const proposal = strideProposal(stride, runs);
-            if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
-          }
-          for (const group of compatibleTemplateRuns(current)) {
-            const lead = group[0];
-            if (!lead) continue;
-            const proposal = groupRecordsAt(lead, runs) ?? runProposalCached(group, current, runs);
-            if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
-            if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN && !isThinProposal(proposal) && contentFieldCount(proposal.fields, HALF_COVERAGE_THRESHOLD) >= MIN_RECORD_VALUES) {
-              for (const member of group) matchedCardItems.add(member);
+          const defList = definitionListAt(current, runs);
+          if (defList !== undefined) {
+            if (best === undefined || outranksProposal(defList, best)) best = defList;
+            for (const child of Array.from(current.children)) matchedCardItems.add(child);
+          } else {
+            const stride = detectTableRowStride(current, undefined, itemTemplateSignature, sameBaseClassTemplate);
+            if (stride !== undefined) {
+              const proposal = strideProposal(stride, runs);
+              if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+            }
+            for (const group of compatibleTemplateRuns(current)) {
+              const lead = group[0];
+              if (!lead) continue;
+              const proposal = groupRecordsAt(lead, runs) ?? runProposalCached(group, current, runs);
+              if (proposal && (best === undefined || outranksProposal(proposal, best))) best = proposal;
+              if (proposal && proposal.itemCount >= MIN_ITEMS_PER_RUN && !isThinProposal(proposal) && contentFieldCount(proposal.fields, HALF_COVERAGE_THRESHOLD) >= MIN_RECORD_VALUES) {
+                for (const member of group) matchedCardItems.add(member);
+              }
             }
           }
         }

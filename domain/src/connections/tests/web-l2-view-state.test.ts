@@ -663,3 +663,90 @@ test("Disagreeing sort select prevents premature sorted_results URL latch, and s
     assert.deepEqual(events, ["click:sort-trigger", "click:mi-dl", "read_list:pkg-list"]);
   }
 });
+
+test("next_page never targets a pagination link node after read_list on a list", async () => {
+  const core = await loadCoreConnectionsRuntime();
+  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+
+  // Case 1: Both the list container and the pagination link advertise next_page —
+  // next_page must target ONLY the list that was just read, never the link node.
+  {
+    let page = 1;
+    const events: string[] = [];
+    const currentView = () => view([
+      node("0:390", { kind: "list", text: `Stories page ${String(page)}` }, page === 1 ? ["read_list", "next_page"] : ["read_list"], [
+        node(`story-1-${String(page)}`, { kind: "li", text: `Story ${String(page)}A` }),
+        node(`story-2-${String(page)}`, { kind: "li", text: `Story ${String(page)}B` }),
+        node(`story-3-${String(page)}`, { kind: "li", text: `Story ${String(page)}C` })
+      ]),
+      ...(page === 1
+        ? [node("0:393", { kind: "link", text: "Page 2", link: "/newest/page/2" }, ["click", "next_page"])]
+        : [])
+    ]);
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: { id: "goal.next-page-targets-list-not-link", kind: "extract_data", fields: ["title"], extraction: { batchLimit: 2 } },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.action === "next_page") {
+          assert.notEqual(req.targetRef, "0:393", "next_page must never target a pagination link node");
+          if (req.targetRef === "0:390") {
+            page = 2;
+            return { ok: true, view: currentView() };
+          }
+        }
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: `Story ${String(page)}A` }], coverage: { more: page === 1 } } };
+        }
+        return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.deepEqual(events, ["read_list:0:390", "next_page:0:390", "read_list:0:390"]);
+  }
+
+  // Case 2: Only the pagination link advertises next_page alongside click while the list does not —
+  // must click the pagination link instead of dispatching next_page against the link node.
+  {
+    let page = 1;
+    const events: string[] = [];
+    const currentView = () => view([
+      node("0:390", { kind: "list", text: `Stories page ${String(page)}` }, ["read_list"], [
+        node(`s-1-${String(page)}`, { kind: "li", text: `Entry ${String(page)}A` }),
+        node(`s-2-${String(page)}`, { kind: "li", text: `Entry ${String(page)}B` }),
+        node(`s-3-${String(page)}`, { kind: "li", text: `Entry ${String(page)}C` })
+      ]),
+      ...(page === 1
+        ? [node("0:393", { kind: "link", text: "Next", link: "/newest/page/2" }, ["click", "next_page"])]
+        : [])
+    ]);
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: { id: "goal.click-link-not-next-page-on-link", kind: "extract_data", fields: ["title"], extraction: { batchLimit: 2 } },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.action === "next_page") {
+          assert.fail(`next_page must never target non-list node ${req.targetRef ?? ""}`);
+        }
+        if (req.action === "click" && req.targetRef === "0:393") {
+          page = 2;
+          return { ok: true, view: currentView() };
+        }
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: `Entry ${String(page)}A` }], coverage: { more: page === 1 } } };
+        }
+        return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.deepEqual(events, ["read_list:0:390", "click:0:393", "read_list:0:390"]);
+  }
+});

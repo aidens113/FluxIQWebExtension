@@ -88,6 +88,7 @@
 
 import { askPageQuiet } from "../action-runtime/page-work";
 import { newRetryBudget, offeredListRetry, RETRY_GROWTH_WINDOW_MS, spendRetry, type RetryBudget } from "./load-retry";
+import { querySelectorAllDeep } from "./shadow-query";
 
 /** What a wait saw: its condition, nothing within its window, or the command's deadline. */
 export type WaitOutcome = "changed" | "unchanged" | "timed_out";
@@ -265,7 +266,7 @@ function revealListEnd(item: string): boolean {
  * rather than a request it could not run.
  */
 function matches(item: string): Element[] {
-  return Array.from(document.querySelectorAll(item));
+  return querySelectorAllDeep(item);
 }
 
 function matchCount(item: string): number {

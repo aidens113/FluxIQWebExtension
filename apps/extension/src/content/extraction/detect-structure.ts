@@ -112,6 +112,7 @@ import { largestRunsFirst } from "./largest-runs";
 import { waitUntil } from "./list-wait";
 import { largestPlaceholderRunApartFrom } from "./placeholder-run";
 import { sectionContinuation } from "./section-link";
+import { querySelectorAllDeep, querySelectorDeep } from "./shadow-query";
 import { loneRecordAround } from "./single-record";
 
 type Refusal = Extract<WebAutomationStructureDetection, { ok: false }>;
@@ -417,7 +418,7 @@ function refused(reason: Refusal["refused"]): Refusal {
 /** The element a selector names here, or `null` when there is none or the browser cannot parse it. */
 function queryOne(selector: string): Element | null {
   try {
-    return document.querySelector(selector);
+    return querySelectorDeep(selector);
   } catch {
     return null;
   }
@@ -425,7 +426,7 @@ function queryOne(selector: string): Element | null {
 
 function queryAll(selector: string): Element[] {
   try {
-    return Array.from(document.querySelectorAll(selector));
+    return querySelectorAllDeep(selector);
   } catch {
     return [];
   }

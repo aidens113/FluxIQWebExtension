@@ -1,4 +1,4 @@
-import { analyzeListPaginationWithDepth, buildTableGrid, companionRowAt, createPaginationScanCache, detectTableRowStride } from "../extraction";
+import { analyzeListPaginationWithDepth, buildTableGrid, companionRowAt, createPaginationScanCache, detectDefinitionList, detectTableRowStride, isInsideShadowRoot } from "../extraction";
 import { writtenRole } from "./roles";
 import { detectSmallList, type SmallListDeps, type SmallPagerScanCache } from "./small-list";
 
@@ -101,7 +101,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     hasContentLink: (el) => subtreeRecordStats(el, cache).hasContentLink
   };
   const listSubtrees = new Set<Element>();
-  const visit = (parent: Element, inNav: boolean): boolean => {
+  const visit = (parent: Element, inNav: boolean, inShadow: boolean): boolean => {
     const tag = parent.tagName.toLowerCase();
     const role = writtenRole(parent);
     const blocked = inNav || NAV_TAGS.has(tag) || (role !== undefined && NAV_ROLES.has(role));
@@ -111,7 +111,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     if (tag === "table") collectTableColumns(parent, childrenOf, tableColumns);
 
     let foundHere = false;
-    if (!blocked && !isControlHost && (tag === "tbody" || tag === "table")) {
+    if (!blocked && !isControlHost && !inShadow && (tag === "tbody" || tag === "table")) {
       const stride = detectTableRowStride(parent, undefined, (row) => shapeSignature(row, cache, 0));
       if (stride) {
         lists.add(parent);
@@ -131,16 +131,33 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
         foundHere = true;
       }
     }
-    if (!blocked && !isControlHost && !foundHere && children.length >= 3) {
+    if (!blocked && !isControlHost && !inShadow && !foundHere && tag === "dl") {
+      const dl = detectDefinitionList(parent);
+      if (dl) {
+        lists.add(parent);
+        for (const entry of dl.entries) {
+          records.add(entry.term);
+          if (entry.descriptions.length > 0) {
+            rowGroups.set(entry.term, entry.descriptions);
+            for (const dd of entry.descriptions) groupedCompanions.add(dd);
+          }
+        }
+        listRuns.set(parent, dl.terms);
+        foundHere = true;
+      }
+    }
+    if (!blocked && !isControlHost && !inShadow && !foundHere && children.length >= 3) {
       foundHere = detectSiblingRuns(parent, children, cache, lists, records, listRuns);
     }
 
+    const ownShadow = parent.shadowRoot;
     let childHasList = false;
     for (const child of children) {
-      if (visit(child, blocked)) childHasList = true;
+      const childInShadow = inShadow || (ownShadow != null && child.parentNode === ownShadow);
+      if (visit(child, blocked, childInShadow)) childHasList = true;
     }
 
-    if (!blocked && !isControlHost && !foundHere && !childHasList && children.length >= 1) {
+    if (!blocked && !isControlHost && !inShadow && !foundHere && !childHasList && children.length >= 1) {
       foundHere = detectSmallList(parent, children, smallListDeps, paginationCache, smallPagerCache, listSubtrees, lists, records, listRuns);
     }
 
@@ -149,7 +166,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     return subtreeHasList;
   };
 
-  visit(root, false);
+  visit(root, false, isInsideShadowRoot(root));
   suppressWrapperLists(lists, records, listRuns);
   suppressNestedCardLists(lists, records, listRuns);
   assignPaginationOwners(listRuns, paginationCache, paginatedLists, nextPageControls);

@@ -22,6 +22,7 @@ import { activeFilterPlaceValue, readPlace, type ExtractionPlace } from "./list-
 import { hasOverlayCoveringItems, listContinuesPast, type ListContinues } from "./read-coverage";
 import { readDisclosing } from "./text-disclosure";
 import { awaitListPresent, awaitPageRendered, type ListPresence, type ListWait } from "./page-render";
+import { querySelectorAllDeep } from "./shadow-query";
 import {
   advancePage,
   BROWSER_PAGE_HOST,
@@ -229,7 +230,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
   const earlierPages = pageByPage || resume ? new Set(records.map((record) => contentKey(record, fields))) : undefined;
   const keyOf = (itemRead: ItemRead): string => (contentAware ? contentKey(itemRead.record, fields) : "");
   // An item the page does not show has not arrived for a reader (`item-record/rendered-item.ts`, t903).
-  const hasUnreadItem = (): boolean => Array.from(document.querySelectorAll(item)).some((element) => {
+  const hasUnreadItem = (): boolean => querySelectorAllDeep(item).some((element) => {
     if (!isRenderedItem(element)) return false;
     const seen = read.get(element);
     return seen === undefined || (contentAware && seen !== keyOf(readRecord(element, fields, "visible")));
@@ -429,7 +430,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       // without scrolling the page a person is looking at.
       // Nor can a read that dedupes or sorts: a duplicate takes no place under
       // the bound, and a sort has to see every row.
-      itemsAtStart = Array.from(document.querySelectorAll(item));
+      itemsAtStart = querySelectorAllDeep(item);
       const completion = await awaitListComplete(item, maxItems, progress.deadline, progress.listRetries);
       revealCutShort = completion === "timed_out";
       stillGrowing = completion === "growing";
@@ -451,7 +452,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
       const want = { everything: maxItems === undefined || rejects !== undefined || order !== undefined, records: maxItems === undefined ? 0 : maxItems - records.length, taken: (element: Element) => read.has(element) };
       revealCutShort = await awaitPageComplete(item, want, progress.deadline, progress.listRetries) === "timed_out";
     }
-    const shown = Array.from(document.querySelectorAll(item));
+    const shown = querySelectorAllDeep(item);
     if (options.readCapture !== undefined) {
       const roots = listCaptureSourceRoots(shown, request);
       const masks = listCapturePrivacyMasks(shown, request);
@@ -606,7 +607,7 @@ export async function extractList(request: WebAutomationExtractListRequest, opti
   }
 
   // A read of one page says whether its list visibly goes on past what it read (`read-coverage/`).
-  const currentRun = Array.from(document.querySelectorAll(item));
+  const currentRun = querySelectorAllDeep(item);
   activeTab = activeFilterPlaceValue(currentRun);
   coveredByOverlay = hasOverlayCoveringItems(currentRun);
   if (paginate === undefined) {

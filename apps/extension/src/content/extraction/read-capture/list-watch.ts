@@ -2,6 +2,7 @@ import type { WebAutomationExtractListRequest } from "../../types";
 import type { WebHierarchySourceWatch } from "../hierarchy";
 import { listCaptureSourceRoots } from "./source-roots";
 import type { CaptureSourceCheck } from "../capture-stream";
+import { querySelectorAllDeep } from "../shadow-query";
 
 /** Cache DOM-defined membership; retain full privacy/control checks at every read and write boundary. */
 export function watchWebListCapture(items: readonly Element[], roots: readonly Element[], request: WebAutomationExtractListRequest, watched: WebHierarchySourceWatch): WebHierarchySourceWatch {
@@ -17,7 +18,7 @@ export function watchWebListCapture(items: readonly Element[], roots: readonly E
       watched.check(boundary);
       if (observer!.takeRecords().length) dirty = true;
       if (boundary === "phase" || dirty || dynamic && (boundary === "write" || !checkedThisTurn)) {
-        const current = Array.from(document.querySelectorAll(request.item));
+        const current = querySelectorAllDeep(request.item);
         if (current.length !== items.length || current.some((element, index) => element !== items[index])) throw new Error("source.changed");
         const sources = listCaptureSourceRoots(current, request);
         if (sources.length !== roots.length || sources.some((source, index) => source !== roots[index])) throw new Error("source.changed");
