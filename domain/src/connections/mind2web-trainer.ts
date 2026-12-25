@@ -1,16 +1,18 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type {
-  ConceptLexiconEntry,
-  ConnectionRule,
-  FactRule,
-  KnowledgeFact,
-  TransitionRule
-} from "@fluxiq/contracts/connections";
+import type { ConnectionRule, TransitionRule } from "@fluxiq/contracts/connections";
 import { webEnvironment } from "../environment";
+import {
+  induceMind2WebContrastiveRules,
+  mineMind2WebStructuralDataset,
+  type CoreInduceRelationalRuleFn
+} from "./mind2web-miner";
 import { filterRulesByObservabilityGate } from "./observability-gate";
 import type {
+  Mind2WebContrastCandidate,
+  Mind2WebContrastDataset,
+  Mind2WebContrastStep,
   Mind2WebExtractionResult,
   Mind2WebStructuralAction,
   Mind2WebStructuralDataset
@@ -45,54 +47,6 @@ const MIND2WEB_ATTR_TO_WEB_ENV: Readonly<Record<string, string>> = {
   data_pw_testid_buckeye_candidate: "data_pw_testid_buckeye_candidate"
 };
 
-const MIND2WEB_OP_TO_WEB_ACTION: Readonly<Record<string, string>> = {
-  CLICK: "click",
-  TYPE: "type",
-  SELECT: "select",
-  HOVER: "hover",
-  ENTER: "keypress"
-};
-
-const TAG_TO_WEB_KIND: Readonly<Record<string, string>> = {
-  button: "button",
-  a: "link",
-  input: "field",
-  searchbox: "field[search]",
-  combobox: "select",
-  select: "select",
-  textarea: "field",
-  checkbox: "checkbox",
-  radio: "radio",
-  span: "clickable",
-  div: "clickable",
-  li: "li",
-  svg: "clickable"
-};
-
-const PHRASE_CONCEPT_MAP: readonly { readonly pattern: RegExp; readonly concept: string; readonly polarity: "positive" | "negative" | "neutral" }[] = [
-  { pattern: /\b(add to (?:cart|bag|basket|trolley)|buy now)\b/u, concept: "add_to_cart", polarity: "positive" },
-  { pattern: /\b(proceed to checkout|go to checkout|checkout|review order)\b/u, concept: "proceed_checkout", polarity: "positive" },
-  { pattern: /\b(place order|confirm order|complete purchase|pay now|submit order)\b/u, concept: "confirm_order", polarity: "positive" },
-  { pattern: /\b(delete account|delete permanently|close account|terminate account|cancel subscription)\b/u, concept: "delete_permanent", polarity: "negative" },
-  { pattern: /\b(update search|search results|run search|search|find)\b/u, concept: "search_submit", polarity: "neutral" },
-  { pattern: /\b(apply filter|apply filters|filter results|filter|refine)\b/u, concept: "apply_filter", polarity: "positive" },
-  { pattern: /\b(clear all|clear filters|reset filters|remove filters)\b/u, concept: "clear_filters", polarity: "neutral" },
-  { pattern: /\b(sort by|sort order|order by|sort)\b/u, concept: "sort_control", polarity: "neutral" },
-  { pattern: /\b(next page|next|load more|show more|see more)\b/u, concept: "next_page_control", polarity: "neutral" },
-  { pattern: /\b(previous page|previous|prev)\b/u, concept: "prev_page_control", polarity: "neutral" },
-  { pattern: /\b(select size|choose size|size|color|colour|variant|quantity|edition)\b/u, concept: "variant_selector", polarity: "neutral" },
-  { pattern: /\b(sign in|log in|login)\b/u, concept: "login_submit", polarity: "neutral" },
-  { pattern: /\b(sign up|register|create account)\b/u, concept: "signup_link", polarity: "positive" },
-  { pattern: /\b(reject all|decline all|necessary only|essential only)\b/u, concept: "cookie_reject", polarity: "negative" },
-  { pattern: /\b(accept all|accept cookies|allow all)\b/u, concept: "cookie_accept", polarity: "positive" },
-  { pattern: /\b(close|dismiss|no thanks|not now|maybe later|skip)\b/u, concept: "dismiss_overlay", polarity: "neutral" },
-  { pattern: /\b(loading|please wait|fetching)\b/u, concept: "loading_indicator", polarity: "neutral" },
-  { pattern: /\b(view details|see details|learn more|read more)\b/u, concept: "view_details", polarity: "neutral" },
-  { pattern: /\b(export|download csv|download report|download)\b/u, concept: "export_data", polarity: "neutral" },
-  { pattern: /\b(submit|save|save changes|continue|confirm|done|apply)\b/u, concept: "submit_form", polarity: "positive" },
-  { pattern: /\b(cancel|discard|remove)\b/u, concept: "cancel_action", polarity: "neutral" }
-];
-
 export interface FetchMind2WebOptions {
   readonly cachePath: string;
   readonly targetTasks?: number;
@@ -100,6 +54,21 @@ export interface FetchMind2WebOptions {
   readonly concurrency?: number;
   readonly forceRefresh?: boolean;
   readonly log?: (line: string) => void;
+}
+
+export interface FetchMind2WebContrastsOptions {
+  readonly cachePath: string;
+  readonly targetTasks?: number;
+  readonly batchSize?: number;
+  readonly concurrency?: number;
+  readonly negsPerStep?: number;
+  readonly forceRefresh?: boolean;
+  readonly log?: (line: string) => void;
+}
+
+export interface ExtractMind2WebOptions {
+  readonly contrastDataset?: Mind2WebContrastDataset;
+  readonly induceRelationalRule?: CoreInduceRelationalRuleFn;
 }
 
 function assertPermissiveLicense(datasetId: string, license: string): void {
@@ -117,7 +86,7 @@ async function fetchJsonWithRetry(url: string, attempts = 8): Promise<unknown> {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       const response = await fetch(url, {
-        headers: { "user-agent": "fluxiq-web-l2-trainer/0.2" },
+        headers: { "user-agent": "fluxiq-web-l2-trainer/0.3" },
         signal: AbortSignal.timeout(60_000)
       });
       if (response.status === 429 || response.status >= 500) {
@@ -185,6 +154,30 @@ function parseAttributesObject(rawAttrs: unknown): {
   }
 }
 
+function buildSpreadBatchRequests(totalRows: number, targetTasks: number, batchSize: number): readonly { readonly offset: number; readonly length: number }[] {
+  const effectiveTarget = Math.min(targetTasks, totalRows);
+  const requests: { readonly offset: number; readonly length: number }[] = [];
+  if (effectiveTarget >= totalRows) {
+    for (let offset = 0; offset < totalRows; offset += batchSize) {
+      requests.push({ offset, length: Math.min(batchSize, totalRows - offset) });
+    }
+    return requests;
+  }
+  const numBatches = Math.max(1, Math.ceil(effectiveTarget / batchSize));
+  const startSpan = Math.max(0, totalRows - batchSize);
+  const seen = new Set<number>();
+  let scheduled = 0;
+  for (let i = 0; i < numBatches && scheduled < effectiveTarget; i += 1) {
+    const offset = numBatches === 1 ? 0 : Math.floor((i * startSpan) / (numBatches - 1));
+    if (seen.has(offset)) continue;
+    seen.add(offset);
+    const length = Math.min(batchSize, effectiveTarget - scheduled);
+    requests.push({ offset, length });
+    scheduled += length;
+  }
+  return requests;
+}
+
 /**
  * Fetches (or loads cached) compact structural metadata from `osunlp/Mind2Web` (`CC BY 4.0`).
  * Strips `raw_html`, `cleaned_html`, and `neg_candidates` immediately after parsing.
@@ -205,37 +198,14 @@ export async function fetchOrLoadMind2WebSample(
   options.log?.(`Verifying license metadata at ${MIND2WEB_META_URL}`);
   const meta = (await fetchJsonWithRetry(MIND2WEB_META_URL)) as {
     readonly cardData?: { readonly license?: string };
-    readonly tags?: readonly string[];
   };
-  const declaredLicense = meta.cardData?.license ?? "";
-  assertPermissiveLicense("osunlp/Mind2Web", declaredLicense);
-  options.log?.(`Verified dataset license: ${declaredLicense}`);
+  assertPermissiveLicense("osunlp/Mind2Web", meta.cardData?.license ?? "");
 
   const probe = (await fetchJsonWithRetry(`${MIND2WEB_ROWS_BASE}&offset=0&length=1`)) as {
     readonly num_rows_total?: number;
   };
   const totalRows = probe.num_rows_total ?? 1009;
-  const effectiveTarget = Math.min(targetTasks, totalRows);
-  const requests: { readonly offset: number; readonly length: number }[] = [];
-
-  if (effectiveTarget >= totalRows) {
-    for (let offset = 0; offset < totalRows; offset += batchSize) {
-      requests.push({ offset, length: Math.min(batchSize, totalRows - offset) });
-    }
-  } else {
-    const numBatches = Math.max(1, Math.ceil(effectiveTarget / batchSize));
-    const maxStart = Math.max(0, totalRows - batchSize);
-    const seen = new Set<number>();
-    let scheduled = 0;
-    for (let i = 0; i < numBatches && scheduled < effectiveTarget; i += 1) {
-      const offset = numBatches === 1 ? 0 : Math.floor((i * maxStart) / (numBatches - 1));
-      if (seen.has(offset)) continue;
-      seen.add(offset);
-      const length = Math.min(batchSize, effectiveTarget - scheduled);
-      requests.push({ offset, length });
-      scheduled += length;
-    }
-  }
+  const requests = buildSpreadBatchRequests(totalRows, targetTasks, batchSize);
 
   const completedOffsetActions = new Map<number, Mind2WebStructuralAction[]>();
   const websites = new Set<string>();
@@ -258,7 +228,6 @@ export async function fetchOrLoadMind2WebSample(
         }
       }
       sampledTasks = partial.sampledTasks ?? 0;
-      options.log?.(`Resumed ${String(completedOffsetActions.size)}/${String(requests.length)} batches from partial cache`);
     } catch (error) {
       if (error instanceof SyntaxError || (error as NodeJS.ErrnoException)?.code === "ENOENT") {
         options.log?.(`Ignoring unreadable partial cache (${error instanceof Error ? error.message : String(error)}); starting fresh`);
@@ -375,22 +344,160 @@ export async function fetchOrLoadMind2WebSample(
 
   await mkdir(path.dirname(options.cachePath), { recursive: true });
   await writeFile(options.cachePath, JSON.stringify(dataset, null, 2), "utf8");
-  await rm(partialPath, { force: true }).catch(
-    /* best-effort: temporary partial cache cleanup after full dataset write */
-    (error) => {
-      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return;
-      options.log?.(`Failed to remove partial cache: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  );
+  await rm(partialPath, { force: true }).catch((error) => {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return;
+    options.log?.(`Failed to remove partial cache: ${error instanceof Error ? error.message : String(error)}`);
+  });
   return dataset;
 }
 
-function normalizePhrase(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/[^a-z\s'-]+/gu, " ")
-    .replace(/\s+/gu, " ")
-    .trim();
+function buildCompactContrastCandidate(
+  tag: string,
+  text: string,
+  rawAttrs: unknown
+): Mind2WebContrastCandidate {
+  let roleAttr: string | undefined;
+  let inputTypeAttr: string | undefined;
+  let nameAttr: string | undefined;
+  let placeholderAttr: string | undefined;
+  let titleAttr: string | undefined;
+  if (typeof rawAttrs === "string" && rawAttrs.length > 0) {
+    try {
+      const parsed = JSON.parse(rawAttrs) as Record<string, unknown>;
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        if (typeof parsed.role === "string" && parsed.role.trim().length > 0) roleAttr = parsed.role.trim().toLowerCase();
+        if (typeof parsed.type === "string" && parsed.type.trim().length > 0) inputTypeAttr = parsed.type.trim().toLowerCase();
+        if (typeof parsed.name === "string" && parsed.name.trim().length > 0) nameAttr = parsed.name.trim();
+        if (typeof parsed.placeholder === "string" && parsed.placeholder.trim().length > 0) placeholderAttr = parsed.placeholder.trim();
+        if (typeof parsed.title === "string" && parsed.title.trim().length > 0) titleAttr = parsed.title.trim();
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+  }
+  const resolvedText = text.trim().length > 0 ? text.trim() : (placeholderAttr ?? titleAttr ?? nameAttr ?? "");
+  return {
+    tag: tag.trim().toLowerCase(),
+    text: resolvedText,
+    ...(roleAttr !== undefined ? { roleAttr } : {}),
+    ...(inputTypeAttr !== undefined ? { inputTypeAttr } : {}),
+    ...(nameAttr !== undefined ? { nameAttr } : {}),
+    ...(placeholderAttr !== undefined ? { placeholderAttr } : {}),
+    ...(titleAttr !== undefined ? { titleAttr } : {})
+  };
+}
+
+/**
+ * Fetches (or loads cached) compact positive-vs-negative DOM candidate contrasts from
+ * `osunlp/Mind2Web` (`CC BY 4.0`). Strips `raw_html` and `cleaned_html` immediately.
+ */
+export async function fetchOrLoadMind2WebContrasts(
+  options: FetchMind2WebContrastsOptions
+): Promise<Mind2WebContrastDataset> {
+  if (!options.forceRefresh && existsSync(options.cachePath)) {
+    const cached = JSON.parse(await readFile(options.cachePath, "utf8")) as Mind2WebContrastDataset;
+    assertPermissiveLicense(cached.datasetId, cached.license);
+    return cached;
+  }
+
+  const targetTasks = options.targetTasks ?? 60;
+  const batchSize = Math.max(1, options.batchSize ?? 5);
+  const concurrency = Math.max(1, options.concurrency ?? 2);
+  const negsPerStep = options.negsPerStep;
+
+  const meta = (await fetchJsonWithRetry(MIND2WEB_META_URL)) as {
+    readonly cardData?: { readonly license?: string };
+  };
+  assertPermissiveLicense("osunlp/Mind2Web", meta.cardData?.license ?? "");
+
+  const probe = (await fetchJsonWithRetry(`${MIND2WEB_ROWS_BASE}&offset=0&length=1`)) as {
+    readonly num_rows_total?: number;
+  };
+  const totalRows = probe.num_rows_total ?? 1009;
+  const requests = buildSpreadBatchRequests(totalRows, targetTasks, batchSize);
+
+  const steps: Mind2WebContrastStep[] = [];
+  const websites = new Set<string>();
+  let sampledTasks = 0;
+  let totalNegCandidatesSeen = 0;
+  let nextIdx = 0;
+
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const ptr = nextIdx;
+      if (ptr >= requests.length) return;
+      nextIdx += 1;
+      const req = requests[ptr]!;
+      const url = `${MIND2WEB_ROWS_BASE}&offset=${String(req.offset)}&length=${String(req.length)}`;
+      const payload = (await fetchJsonWithRetry(url)) as {
+        readonly rows?: readonly { readonly row: Record<string, unknown> }[];
+      };
+      let rowOffset = 0;
+      for (const item of payload.rows ?? []) {
+        const row = item.row;
+        const website = typeof row.website === "string" ? row.website : "unknown";
+        const domain = typeof row.domain === "string" ? row.domain : "unknown";
+        const task = typeof row.confirmed_task === "string" ? row.confirmed_task : "";
+        const reprs = Array.isArray(row.action_reprs) ? row.action_reprs : [];
+        const rowActions = Array.isArray(row.actions) ? row.actions : [];
+        const taskIndex = req.offset + rowOffset;
+        rowOffset += 1;
+        sampledTasks += 1;
+        websites.add(website);
+
+        for (let i = 0; i < rowActions.length; i += 1) {
+          const rawAct = rowActions[i] as Record<string, unknown> | undefined;
+          const rawRepr = typeof reprs[i] === "string" ? (reprs[i] as string) : "";
+          const parsedRepr = parseActionRepr(rawRepr);
+          const rawOpObj = rawAct?.operation as Record<string, unknown> | undefined;
+          const op = (typeof rawOpObj?.op === "string" ? rawOpObj.op : parsedRepr.op).toUpperCase();
+          const pos = Array.isArray(rawAct?.pos_candidates)
+            ? (rawAct.pos_candidates[0] as Record<string, unknown> | undefined)
+            : undefined;
+          if (pos === undefined) continue;
+          const posTag = typeof pos.tag === "string" ? pos.tag : parsedRepr.tag;
+          const positive = buildCompactContrastCandidate(posTag, parsedRepr.text, pos.attributes);
+
+          const rawNegs = Array.isArray(rawAct?.neg_candidates) ? rawAct.neg_candidates : [];
+          totalNegCandidatesSeen += rawNegs.length;
+          const negatives: Mind2WebContrastCandidate[] = [];
+          const seenNegKeys = new Set<string>();
+          for (const rawNeg of rawNegs) {
+            if (negsPerStep !== undefined && negatives.length >= negsPerStep) break;
+            const negRec = rawNeg as Record<string, unknown> | undefined;
+            if (negRec === undefined || typeof negRec.tag !== "string") continue;
+            const candidate = buildCompactContrastCandidate(negRec.tag, "", negRec.attributes);
+            const key = `${candidate.tag}|${candidate.roleAttr ?? ""}|${candidate.inputTypeAttr ?? ""}|${candidate.text}`;
+            if (seenNegKeys.has(key)) continue;
+            seenNegKeys.add(key);
+            negatives.push(candidate);
+          }
+
+          if (negatives.length > 0) {
+            steps.push({ website, domain, task, taskIndex, stepIndex: i, op, positive, negatives });
+          }
+        }
+      }
+      options.log?.(`Contrasts batch ${String(ptr + 1)}/${String(requests.length)} (${String(steps.length)} steps, ${String(totalNegCandidatesSeen)} raw negs)`);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, requests.length)) }, () => worker()));
+
+  const result: Mind2WebContrastDataset = {
+    datasetId: "osunlp/Mind2Web",
+    license: "CC-BY-4.0",
+    sourceUrl: MIND2WEB_META_URL,
+    fetchedAtIso: new Date().toISOString(),
+    sampledTasks,
+    distinctWebsites: websites.size,
+    totalNegCandidatesSeen,
+    steps
+  };
+  await mkdir(path.dirname(options.cachePath), { recursive: true });
+  await writeFile(options.cachePath, JSON.stringify(result), "utf8");
+  return result;
 }
 
 function sortedRecord(map: ReadonlyMap<string, number>): Readonly<Record<string, number>> {
@@ -435,237 +542,20 @@ function buildSyntheticAttrCandidateRule(
   };
 }
 
-function buildSyntheticAffordanceFactRule(
-  kind: string,
-  actionName: string,
-  supportCount: number,
-  distinctSites: number
-): FactRule {
-  const safeKind = kind.replace(/[^a-z0-9]+/gu, "_");
-  return {
-    kind: "fact",
-    id: `web.m2w.rule.afford.${safeKind}.${actionName}`,
-    name: `Mind2Web observed ${kind} -> ${actionName} affordance`,
-    stratum: 0,
-    layer: "l2_environment",
-    evidenceGrade: "observed_fact",
-    provenance: {
-      supportCount,
-      distinctContextCount: distinctSites,
-      logicalCounterexampleCount: 0,
-      environmentFaultCount: 0,
-      specificity: 2,
-      recencyMs: 1_000,
-      linguisticMatchStrength: 1,
-      supportIds: [L2_SOURCE],
-      logicalCounterexampleIds: [],
-      source: L2_SOURCE
-    },
-    when: [
-      { atom: { predicate: "node_attr", args: [{ kind: "variable", name: "n", valueType: "nodeId" }, { kind: "literal", value: "kind" }, { kind: "literal", value: kind }] } },
-      { atom: { predicate: "offers_action", args: [{ kind: "variable", name: "n", valueType: "nodeId" }, { kind: "literal", value: actionName }] } }
-    ],
-    assert: {
-      predicate: "web_observed_affordance",
-      args: [
-        { kind: "variable", name: "n", valueType: "nodeId" },
-        { kind: "literal", value: actionName }
-      ]
-    },
-    enabled: true
-  };
-}
-
 /**
- * Extracts generalized, site-agnostic L2 facts, lexicon entries, action-transition bigrams,
- * and observability-gated structural rules from a Mind2Web (CC BY 4.0) structural dataset.
+ * Extracts generalized, site-agnostic L2 facts, lexicon entries, uncapped bigrams/trigrams,
+ * task-verb priors, value-slot alignments, cross-site UI phrases, and observability-gated
+ * contrastive rules from a Mind2Web (`CC BY 4.0`) structural dataset.
  */
 export function extractWebL2KnowledgeFromMind2Web(
-  dataset: Mind2WebStructuralDataset
+  dataset: Mind2WebStructuralDataset,
+  options?: ExtractMind2WebOptions
 ): Mind2WebExtractionResult {
-  const rawAttrCounts = new Map<string, number>();
-  const opCounts = new Map<string, number>();
-  const inputTypeCounts = new Map<string, number>();
-  const inputTypeSites = new Map<string, Set<string>>();
-  const tagActionCounts = new Map<string, { readonly sites: Set<string>; count: number }>();
-  const bigramCounts = new Map<string, { readonly sites: Set<string>; count: number }>();
-  const phraseSites = new Map<string, { readonly sites: Set<string>; count: number }>();
+  const mined = mineMind2WebStructuralDataset(dataset);
 
-  let prevAction: { readonly taskKey: string; readonly stepIndex: number; readonly kind: string; readonly action: string } | undefined;
-
-  for (const act of dataset.actions) {
-    const mappedAction = MIND2WEB_OP_TO_WEB_ACTION[act.op] ?? "click";
-    opCounts.set(mappedAction, (opCounts.get(mappedAction) ?? 0) + 1);
-
-    const mappedKind = TAG_TO_WEB_KIND[act.tag] ?? (act.roleAttr ? TAG_TO_WEB_KIND[act.roleAttr] : undefined);
-    if (mappedKind !== undefined) {
-      const pairKey = `${mappedKind}::${mappedAction}`;
-      const existing = tagActionCounts.get(pairKey);
-      if (existing !== undefined) {
-        existing.sites.add(act.website);
-        existing.count += 1;
-      } else {
-        tagActionCounts.set(pairKey, { sites: new Set([act.website]), count: 1 });
-      }
-
-      const taskKey = act.taskIndex !== undefined ? String(act.taskIndex) : `${act.website}::${act.task}`;
-      const stepIdx = act.stepIndex ?? -1;
-      if (
-        prevAction !== undefined &&
-        prevAction.taskKey === taskKey &&
-        (stepIdx < 0 || stepIdx === prevAction.stepIndex + 1)
-      ) {
-        const bgKey = `${prevAction.kind}::${prevAction.action}>>${mappedKind}::${mappedAction}`;
-        const existingBg = bigramCounts.get(bgKey);
-        if (existingBg !== undefined) {
-          existingBg.sites.add(act.website);
-          existingBg.count += 1;
-        } else {
-          bigramCounts.set(bgKey, { sites: new Set([act.website]), count: 1 });
-        }
-      }
-      prevAction = { taskKey, stepIndex: stepIdx, kind: mappedKind, action: mappedAction };
-    } else {
-      prevAction = undefined;
-    }
-
-    if (act.inputTypeAttr !== undefined && act.inputTypeAttr.length > 0 && act.inputTypeAttr.length <= 24) {
-      inputTypeCounts.set(act.inputTypeAttr, (inputTypeCounts.get(act.inputTypeAttr) ?? 0) + 1);
-      const sites = inputTypeSites.get(act.inputTypeAttr);
-      if (sites !== undefined) sites.add(act.website);
-      else inputTypeSites.set(act.inputTypeAttr, new Set([act.website]));
-    }
-
-    for (const attr of act.attributeNames) {
-      rawAttrCounts.set(attr, (rawAttrCounts.get(attr) ?? 0) + 1);
-    }
-
-    const phrase = normalizePhrase(act.text);
-    const words = phrase.length > 0 ? phrase.split(" ") : [];
-    if (phrase.length >= 2 && phrase.length <= 32 && words.length >= 1 && words.length <= 4) {
-      const existing = phraseSites.get(phrase);
-      if (existing !== undefined) {
-        existing.sites.add(act.website);
-        existing.count += 1;
-      } else {
-        phraseSites.set(phrase, { sites: new Set([act.website]), count: 1 });
-      }
-    }
-  }
-
-  // Emit site-agnostic statistical facts (zero website names or brand literals).
-  const facts: KnowledgeFact[] = [];
-  for (const [actionName, count] of [...opCounts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    facts.push({
-      id: `web.m2w.fact.op.${actionName}`,
-      predicate: "web_action_frequency",
-      args: [
-        { kind: "literal", value: actionName },
-        { kind: "literal", value: count }
-      ],
-      layer: "l2_environment",
-      evidenceGrade: "observed_fact",
-      source: L2_SOURCE
-    });
-  }
-
-  for (const [pairKey, stat] of [...tagActionCounts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    if (stat.sites.size < 2 || stat.count < 3) continue;
-    const [kind, actionName] = pairKey.split("::");
-    if (!kind || !actionName) continue;
-    facts.push({
-      id: `web.m2w.fact.affordance.${kind.replace(/[^a-z0-9]+/gu, "_")}.${actionName}`,
-      predicate: "web_kind_action_affordance",
-      args: [
-        { kind: "literal", value: kind },
-        { kind: "literal", value: actionName },
-        { kind: "literal", value: stat.count },
-        { kind: "literal", value: stat.sites.size }
-      ],
-      layer: "l2_environment",
-      evidenceGrade: "observed_fact",
-      source: L2_SOURCE
-    });
-  }
-
-  for (const [inputType, count] of [...inputTypeCounts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const siteCount = inputTypeSites.get(inputType)?.size ?? 0;
-    if (siteCount < 2 || count < 3) continue;
-    facts.push({
-      id: `web.m2w.fact.input_type.${inputType.replace(/[^a-z0-9]+/gu, "_")}`,
-      predicate: "web_input_type_frequency",
-      args: [
-        { kind: "literal", value: inputType },
-        { kind: "literal", value: count },
-        { kind: "literal", value: siteCount }
-      ],
-      layer: "l2_environment",
-      evidenceGrade: "observed_fact",
-      source: L2_SOURCE
-    });
-  }
-
-  let bigramCount = 0;
-  for (const [bgKey, stat] of [...bigramCounts.entries()].sort(([, a], [, b]) => b.count - a.count)) {
-    if (stat.sites.size < 3 || stat.count < 4 || bigramCount >= 40) continue;
-    const [fromPart, toPart] = bgKey.split(">>");
-    const [fromKind, fromAction] = (fromPart ?? "").split("::");
-    const [toKind, toAction] = (toPart ?? "").split("::");
-    if (!fromKind || !fromAction || !toKind || !toAction) continue;
-    bigramCount += 1;
-    facts.push({
-      id: `web.m2w.fact.bigram.${fromKind.replace(/[^a-z0-9]+/gu, "_")}_${fromAction}.${toKind.replace(/[^a-z0-9]+/gu, "_")}_${toAction}`,
-      predicate: "web_action_transition_bigram",
-      args: [
-        { kind: "literal", value: fromKind },
-        { kind: "literal", value: fromAction },
-        { kind: "literal", value: toKind },
-        { kind: "literal", value: toAction },
-        { kind: "literal", value: stat.count },
-        { kind: "literal", value: stat.sites.size }
-      ],
-      layer: "l2_environment",
-      evidenceGrade: "observed_fact",
-      source: L2_SOURCE
-    });
-  }
-
-  // Cross-website lexicon reinforcement: only keep phrases seen on >= 2 distinct websites matching a general UI concept.
-  const conceptForms = new Map<string, { readonly polarity: "positive" | "negative" | "neutral"; readonly forms: Set<string> }>();
-  for (const [phrase, stat] of [...phraseSites.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    if (stat.sites.size < 2) continue;
-    for (const mapping of PHRASE_CONCEPT_MAP) {
-      if (!mapping.pattern.test(phrase)) continue;
-      const bucket = conceptForms.get(mapping.concept);
-      if (bucket !== undefined) {
-        bucket.forms.add(phrase);
-      } else {
-        conceptForms.set(mapping.concept, { polarity: mapping.polarity, forms: new Set([phrase]) });
-      }
-      break;
-    }
-  }
-
-  const lexicon: ConceptLexiconEntry[] = [];
-  for (const [concept, bucket] of [...conceptForms.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const forms = [...bucket.forms].sort();
-    if (forms.length === 0) continue;
-    lexicon.push({
-      id: `web.m2w.lex.${concept}`,
-      concept,
-      surfaceForms: forms,
-      polarity: bucket.polarity,
-      partOfSpeech: "phrase",
-      layer: "l2_environment",
-      evidenceGrade: "observed_fact",
-      matchWeight: 0.9,
-      source: L2_SOURCE
-    });
-  }
-
-  // Measure the Hard Observability Projection Gate against EVERY raw Mind2Web DOM attribute observed!
+  // Measure the Hard Observability Projection Gate against EVERY raw Mind2Web DOM attribute observed.
   const rawCandidateRules: ConnectionRule[] = [];
-  for (const [rawAttr, count] of [...rawAttrCounts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [rawAttr, count] of [...mined.rawAttrCounts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     if (count < 2) continue;
     const envAttr = MIND2WEB_ATTR_TO_WEB_ENV[rawAttr] ?? rawAttr;
     rawCandidateRules.push(
@@ -674,15 +564,15 @@ export function extractWebL2KnowledgeFromMind2Web(
   }
   const rawGated = filterRulesByObservabilityGate(rawCandidateRules, webEnvironment);
 
-  // Induce strictly-exposed, non-shadowing cross-website affordance FactRules.
-  const inducedCandidates: ConnectionRule[] = [];
-  for (const [pairKey, stat] of [...tagActionCounts.entries()].sort(([, a], [, b]) => b.count - a.count)) {
-    if (stat.sites.size < 5 || stat.count < 15) continue;
-    const [kind, actionName] = pairKey.split("::");
-    if (!kind || !actionName) continue;
-    inducedCandidates.push(buildSyntheticAffordanceFactRule(kind, actionName, stat.count, stat.sites.size));
-  }
-  const finalAccepted = filterRulesByObservabilityGate(inducedCandidates, webEnvironment);
+  // Run real Core `induceRelationalRule` when provided (CLI / full tests), or fallback affordances synchronously.
+  const induced = induceMind2WebContrastiveRules({
+    dataset,
+    mined,
+    ...(options?.contrastDataset !== undefined ? { contrastDataset: options.contrastDataset } : {}),
+    ...(options?.induceRelationalRule !== undefined ? { induceRelationalRule: options.induceRelationalRule } : {}),
+    environment: webEnvironment
+  });
+  const finalAccepted = filterRulesByObservabilityGate(induced.candidateRules, webEnvironment);
 
   return {
     dataset: {
@@ -693,15 +583,22 @@ export function extractWebL2KnowledgeFromMind2Web(
       sampledActions: dataset.actions.length,
       distinctWebsites: dataset.distinctWebsites,
       distinctDomains: dataset.distinctDomains,
-      opCounts: sortedRecord(opCounts),
-      inputTypeCounts: sortedRecord(inputTypeCounts),
-      bigramCount,
-      rawAttributeCounts: sortedRecord(rawAttrCounts)
+      rescuedActionCount: mined.rescuedActionCount,
+      unmappedActionCount: mined.unmappedActionCount,
+      opCounts: sortedRecord(mined.opCounts),
+      inputTypeCounts: sortedRecord(mined.inputTypeCounts),
+      bigramCount: mined.bigramCount,
+      trigramCount: mined.trigramCount,
+      taskVerbPriorCount: mined.taskVerbPriorCount,
+      taskSlotAlignmentCount: mined.taskSlotAlignmentCount,
+      crossSitePhraseCount: mined.crossSitePhraseCount,
+      rawAttributeCounts: sortedRecord(mined.rawAttrCounts)
     },
-    facts,
-    lexicon,
+    facts: mined.facts,
+    lexicon: mined.lexicon,
     acceptedRules: finalAccepted.acceptedRules,
     observabilityGap: finalAccepted.report,
-    rawCandidateGap: rawGated.report
+    rawCandidateGap: rawGated.report,
+    ilpStats: induced.stats
   };
 }

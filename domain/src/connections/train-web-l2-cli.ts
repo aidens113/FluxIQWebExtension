@@ -6,9 +6,14 @@ import { performance } from "node:perf_hooks";
 import { openFxkmLayeredStore } from "@fluxiq/fxkm";
 import { webEnvironment } from "../environment";
 import { loadCoreConnectionsRuntime, loadCoreModelDbModule, resolveCoreRoot } from "./core-bridge";
-import { extractWebL2KnowledgeFromMind2Web, fetchOrLoadMind2WebSample } from "./mind2web-trainer";
+import {
+  extractWebL2KnowledgeFromMind2Web,
+  fetchOrLoadMind2WebContrasts,
+  fetchOrLoadMind2WebSample
+} from "./mind2web-trainer";
+import type { CoreInduceRelationalRuleFn } from "./mind2web-miner";
 import { buildWebL2Pack } from "./web";
-import type { FxkmLookupBenchmark } from "./web";
+import type { FxkmLookupBenchmark, Mind2WebContrastDataset } from "./web";
 
 function findRepoRoot(startDir: string): string {
   let cursor = path.resolve(startDir);
@@ -109,7 +114,7 @@ function benchmarkLayeredStore(l1Path: string, l2Path: string): {
       benchmarks.push(summarizeLatencies("layered.lookupRulesByTriggers(web actions)", times, hits));
     }
 
-    // 4. Layered action_risk + affordance + bigram exact lookups
+    // 4. Layered action_risk + affordance + bigram + trigram + verb prior exact lookups
     {
       const times: number[] = [];
       let hits = 0;
@@ -119,10 +124,12 @@ function benchmarkLayeredStore(l1Path: string, l2Path: string): {
         const r2 = store.lookupFacts("action_risk", "delete_permanent", 8);
         const r3 = store.lookupFacts("web_kind_action_affordance", "button", 16);
         const r4 = store.lookupFacts("web_action_transition_bigram", "field", 16);
+        const r5 = store.lookupFacts("web_action_transition_trigram", "link", 16);
+        const r6 = store.lookupFacts("web_task_verb_action_prior", "find", 16);
         times.push(performance.now() - t0);
-        hits = r1.length + r2.length + r3.length + r4.length;
+        hits = r1.length + r2.length + r3.length + r4.length + r5.length + r6.length;
       }
-      benchmarks.push(summarizeLatencies("layered.lookupFacts(risk+affordance+bigram)", times, hits));
+      benchmarks.push(summarizeLatencies("layered.lookupFacts(risk+afford+ngrams+verb)", times, hits));
     }
 
     return { stats, benchmarks };
@@ -138,14 +145,22 @@ async function main(): Promise<void> {
   const batchSize = parseIntArg(args, "--batch", 10);
   const concurrency = parseIntArg(args, "--concurrency", 4);
   const skipDownload = args.includes("--offline-only");
+  const fetchContrasts = args.includes("--fetch-contrasts");
+  const contrastTasks = parseIntArg(args, "--contrast-tasks", 60);
   const forceRefresh = args.includes("--refresh");
 
   const cachePath = path.join(REPO_ROOT, ".fluxiq", "datasets", "mind2web-cc-by-4", "structural-sample.json");
+  const contrastCachePath = path.join(REPO_ROOT, ".fluxiq", "datasets", "mind2web-cc-by-4", "contrast-sample.json");
   const outModelPath = path.join(REPO_ROOT, ".fluxiq", "models", "env-web.fxkm");
   const outReportPath = path.join(REPO_ROOT, ".fluxiq", "models", "env-web.report.json");
   const l1ModelPath = path.join(coreRoot, ".fluxiq", "models", "global-model.fxkm");
 
   const coreRuntime = await loadCoreConnectionsRuntime(coreRoot);
+  const runtimeBag = coreRuntime as unknown as Readonly<Record<string, unknown>>;
+  const induceRelationalRule =
+    typeof runtimeBag.induceRelationalRule === "function"
+      ? (runtimeBag.induceRelationalRule as CoreInduceRelationalRuleFn)
+      : undefined;
   const coreModelDb = await loadCoreModelDbModule(coreRoot);
 
   let extraFacts: readonly import("@fluxiq/contracts/connections").KnowledgeFact[] = [];
@@ -162,7 +177,21 @@ async function main(): Promise<void> {
       forceRefresh,
       log: (line) => console.error(`[mind2web] ${line}`)
     });
-    const extracted = extractWebL2KnowledgeFromMind2Web(dataset);
+    let contrastDataset: Mind2WebContrastDataset | undefined;
+    if ((fetchContrasts && !skipDownload) || existsSync(contrastCachePath)) {
+      contrastDataset = await fetchOrLoadMind2WebContrasts({
+        cachePath: contrastCachePath,
+        targetTasks: contrastTasks,
+        batchSize: 5,
+        concurrency,
+        forceRefresh: fetchContrasts && forceRefresh,
+        log: (line) => console.error(`[mind2web-contrasts] ${line}`)
+      });
+    }
+    const extracted = extractWebL2KnowledgeFromMind2Web(dataset, {
+      ...(contrastDataset !== undefined ? { contrastDataset } : {}),
+      ...(induceRelationalRule !== undefined ? { induceRelationalRule } : {})
+    });
     extraFacts = extracted.facts;
     extraLexicon = extracted.lexicon;
     extraRules = extracted.acceptedRules;
@@ -171,6 +200,16 @@ async function main(): Promise<void> {
       extractedFacts: extracted.facts.length,
       extractedLexicon: extracted.lexicon.length,
       acceptedInducedRules: extracted.acceptedRules.length,
+      ilpStats: extracted.ilpStats,
+      contrastCache: contrastDataset !== undefined
+        ? {
+            path: contrastCachePath,
+            sampledTasks: contrastDataset.sampledTasks,
+            distinctWebsites: contrastDataset.distinctWebsites,
+            steps: contrastDataset.steps.length,
+            totalNegCandidatesSeen: contrastDataset.totalNegCandidatesSeen
+          }
+        : { skipped: true },
       observabilityGap: extracted.observabilityGap,
       rawCandidateGap: extracted.rawCandidateGap
     };

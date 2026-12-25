@@ -1,5 +1,9 @@
 export type {
   FxkmLookupBenchmark,
+  Mind2WebContrastCandidate,
+  Mind2WebContrastDataset,
+  Mind2WebContrastiveRuleStats,
+  Mind2WebContrastStep,
   Mind2WebExtractionResult,
   Mind2WebStructuralAction,
   Mind2WebStructuralDataset,

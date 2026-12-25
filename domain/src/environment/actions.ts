@@ -18,7 +18,7 @@ export const webEnvironmentActions = {
     params: z.object(onControl),
     consequences: "declared"
   },
-  hover: { description: "Point at a control without pressing it, showing what opens on hover.", params: z.object(onControl) },
+  hover: { description: "Point at a control without pressing it, showing what opens on hover.", params: z.object(onControl), explorable: true },
   type: {
     description: "Enter text into a field, replacing whatever it holds. With submit true it submits the field's form, as pressing Enter does; submitting a search or filter field is read-only and takes consequences: [], not send_or_publish.",
     params: z.object({ ...onControl, text: z.string(), submit: z.boolean().optional() }),
@@ -41,7 +41,8 @@ export const webEnvironmentActions = {
   },
   scroll: {
     description: "Scroll the page or a part of it one screen, or bring a control into view.",
-    params: z.object({ direction: z.enum(["up", "down", "into_view"]), target: environmentNodeId().optional() })
+    params: z.object({ direction: z.enum(["up", "down", "into_view"]), target: environmentNodeId().optional() }),
+    explorable: true
   },
   read: {
     description:
@@ -58,11 +59,12 @@ export const webEnvironmentActions = {
     }),
     returns: "data",
     offeredOn: "shown",
-    reads: ["text", "value", "link"]
+    reads: ["text", "value", "link"],
+    explorable: true
   },
   // Only detected list nodes offer read_list (via node.actions), not every visible node;
   // it reads each item's columns rather than reading the list node's own identity attributes.
-  read_list: { description: "Read every item of a list on this page, each with its whole content.", params: z.object({ list: environmentNodeId() }), returns: "data" },
+  read_list: { description: "Read every item of a list on this page, each with its whole content.", params: z.object({ list: environmentNodeId() }), returns: "data", explorable: true },
   next_page: {
     description: "Show a list's next page, by its own Next control when that is named.",
     params: z.object({ list: environmentNodeId(), control: environmentNodeId().optional() })
@@ -79,7 +81,7 @@ export const webEnvironmentActions = {
     consequences: "declared"
   },
   download: { description: "Press a control that saves a file, and wait for the file.", params: z.object(onControl) },
-  wait_for_text: { description: "Wait until the page shows a text.", params: z.object({ text: z.string() }) }
+  wait_for_text: { description: "Wait until the page shows a text.", params: z.object({ text: z.string() }), explorable: true }
 } as const;
 
 type AssertExactActionNames = keyof typeof webEnvironmentActions extends WebEnvironmentActionName

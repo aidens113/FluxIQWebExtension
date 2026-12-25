@@ -14,10 +14,12 @@ import {
   FLUXIQ_WEB_L2_PACK,
   loadCoreConnectionsRuntime,
   loadCoreModelDbModule,
+  mapMind2WebKind,
   resolveCoreRoot,
-  WEB_L2_PACK_ID
+  WEB_L2_PACK_ID,
+  type CoreInduceRelationalRuleFn
 } from "../index";
-import type { Mind2WebStructuralDataset } from "../index";
+import type { Mind2WebContrastDataset, Mind2WebStructuralDataset } from "../index";
 
 function node(
   ref: string,
@@ -133,25 +135,43 @@ test("Mind2Web extractor filters site-agnostic phrases and reports raw DOM obser
     sourceUrl: "https://huggingface.co/api/datasets/osunlp/Mind2Web",
     fetchedAtIso: "2026-12-25T00:00:00.000Z",
     totalRowsAvailable: 1009,
-    sampledTasks: 4,
-    distinctWebsites: 4,
+    sampledTasks: 5,
+    distinctWebsites: 5,
     distinctDomains: 2,
     actions: [
-      { website: "site-a", domain: "Shopping", subdomain: "Retail", task: "Add item", taskIndex: 0, stepIndex: 0, op: "TYPE", value: "mug", tag: "input", text: "Search", attributeNames: ["placeholder", "name"], inputTypeAttr: "search" },
-      { website: "site-a", domain: "Shopping", subdomain: "Retail", task: "Add item", taskIndex: 0, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "Add to cart", attributeNames: ["id", "class", "role", "name"] },
-      { website: "site-b", domain: "Shopping", subdomain: "Books", task: "Add book", taskIndex: 1, stepIndex: 0, op: "TYPE", value: "book", tag: "input", text: "Search", attributeNames: ["placeholder", "name"], inputTypeAttr: "search" },
-      { website: "site-b", domain: "Shopping", subdomain: "Books", task: "Add book", taskIndex: 1, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "Add to cart", attributeNames: ["id", "class", "role", "aria-label", "placeholder"] },
-      { website: "site-c", domain: "Travel", subdomain: "Hotels", task: "Search", taskIndex: 2, stepIndex: 0, op: "TYPE", value: "nyc", tag: "input", text: "Search", attributeNames: ["href", "data-testid"], inputTypeAttr: "search" },
-      { website: "site-c", domain: "Travel", subdomain: "Hotels", task: "Search", taskIndex: 2, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "UniqueBrandNameOnlyOnce", attributeNames: ["href", "data-testid"] },
-      { website: "site-d", domain: "Travel", subdomain: "Flights", task: "Search", taskIndex: 3, stepIndex: 0, op: "TYPE", value: "lax", tag: "input", text: "Search", attributeNames: ["name", "title"], inputTypeAttr: "text" },
-      { website: "site-d", domain: "Travel", subdomain: "Flights", task: "Search", taskIndex: 3, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "Update search", attributeNames: ["name", "title"] },
-      { website: "site-a", domain: "Travel", subdomain: "Cars", task: "Search", taskIndex: 4, stepIndex: 0, op: "CLICK", value: "", tag: "button", text: "Update search", attributeNames: ["name", "id"] }
+      { website: "site-a", domain: "Shopping", subdomain: "Retail", task: "Find ceramic mug in Boston", taskIndex: 0, stepIndex: 0, op: "TYPE", value: "Boston", tag: "input", text: "Search", attributeNames: ["placeholder", "name"], inputTypeAttr: "search" },
+      { website: "site-a", domain: "Shopping", subdomain: "Retail", task: "Find ceramic mug in Boston", taskIndex: 0, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "Add to cart", attributeNames: ["id", "class", "role", "name"] },
+      { website: "site-a", domain: "Shopping", subdomain: "Retail", task: "Find ceramic mug in Boston", taskIndex: 0, stepIndex: 2, op: "CLICK", value: "", tag: "label", text: "View details", attributeNames: ["title"] },
+      { website: "site-b", domain: "Shopping", subdomain: "Books", task: "Find hard cover book in Seattle", taskIndex: 1, stepIndex: 0, op: "TYPE", value: "Seattle", tag: "input", text: "Search", attributeNames: ["placeholder", "name"], inputTypeAttr: "search" },
+      { website: "site-b", domain: "Shopping", subdomain: "Books", task: "Find hard cover book in Seattle", taskIndex: 1, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "Add to cart", attributeNames: ["id", "class", "role", "aria-label", "placeholder"] },
+      { website: "site-b", domain: "Shopping", subdomain: "Books", task: "Find hard cover book in Seattle", taskIndex: 1, stepIndex: 2, op: "CLICK", value: "", tag: "label", text: "View details", attributeNames: ["title"] },
+      { website: "site-c", domain: "Travel", subdomain: "Hotels", task: "Find hotel in Austin", taskIndex: 2, stepIndex: 0, op: "TYPE", value: "Austin", tag: "input", text: "Search", attributeNames: ["href", "data-testid"], inputTypeAttr: "search" },
+      { website: "site-c", domain: "Travel", subdomain: "Hotels", task: "Find hotel in Austin", taskIndex: 2, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "UniqueBrandNameOnlyOnce", attributeNames: ["href", "data-testid"] },
+      { website: "site-c", domain: "Travel", subdomain: "Hotels", task: "Find hotel in Austin", taskIndex: 2, stepIndex: 2, op: "CLICK", value: "", tag: "label", text: "View details", attributeNames: ["title"] },
+      { website: "site-d", domain: "Travel", subdomain: "Flights", task: "Find flight in Denver", taskIndex: 3, stepIndex: 0, op: "TYPE", value: "Denver", tag: "input", text: "Search", attributeNames: ["name", "title"], inputTypeAttr: "search" },
+      { website: "site-d", domain: "Travel", subdomain: "Flights", task: "Find flight in Denver", taskIndex: 3, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "Update search", attributeNames: ["name", "title"] },
+      { website: "site-d", domain: "Travel", subdomain: "Flights", task: "Find flight in Denver", taskIndex: 3, stepIndex: 2, op: "CLICK", value: "", tag: "label", text: "Apply", attributeNames: ["title"] },
+      { website: "site-e", domain: "Travel", subdomain: "Cars", task: "Search deals", taskIndex: 4, stepIndex: 0, op: "CLICK", value: "", tag: "button", text: "Update search", attributeNames: ["name", "id"] },
+      { website: "site-e", domain: "Travel", subdomain: "Cars", task: "Search deals", taskIndex: 4, stepIndex: 1, op: "CLICK", value: "", tag: "img", text: "Product photo", attributeNames: ["alt"] },
+      { website: "site-e", domain: "Travel", subdomain: "Cars", task: "Search deals", taskIndex: 4, stepIndex: 2, op: "TYPE", value: "a@b.org", tag: "input", text: "Email", attributeNames: ["name"], inputTypeAttr: "email" }
     ]
   };
+  assert.equal(mapMind2WebKind("label"), "label");
+  assert.equal(mapMind2WebKind("img"), "img");
+  assert.equal(mapMind2WebKind("td"), "td");
+  assert.equal(mapMind2WebKind("input", undefined, "search"), "field[search]");
+  assert.equal(mapMind2WebKind("input", undefined, "email"), "field:email");
+
   const extracted = extractWebL2KnowledgeFromMind2Web(sample);
+  assert.equal(extracted.dataset.rescuedActionCount, 15);
+  assert.equal(extracted.dataset.unmappedActionCount, 0);
   assert.ok(extracted.facts.some((f) => f.predicate === "web_kind_action_affordance"));
   assert.ok(extracted.facts.some((f) => f.predicate === "web_action_transition_bigram"));
+  assert.ok(extracted.facts.some((f) => f.predicate === "web_action_transition_trigram"));
   assert.ok(extracted.facts.some((f) => f.predicate === "web_input_type_frequency"));
+  assert.ok(extracted.facts.some((f) => f.predicate === "web_task_verb_action_prior"));
+  assert.ok(extracted.facts.some((f) => f.predicate === "web_task_slot_alignment"));
+  assert.ok(extracted.facts.some((f) => f.predicate === "web_cross_site_phrase" && f.args[0]?.kind === "literal" && f.args[0].value === "view details"));
   assert.ok(extracted.lexicon.some((l) => l.concept === "add_to_cart" && l.surfaceForms.includes("add to cart")));
   assert.ok(extracted.lexicon.some((l) => l.concept === "search_submit" && l.surfaceForms.includes("update search")));
   assert.ok(!extracted.lexicon.some((l) => l.surfaceForms.includes("uniquebrandnameonlyonce")));
@@ -159,6 +179,84 @@ test("Mind2Web extractor filters site-agnostic phrases and reports raw DOM obser
   assert.ok((extracted.rawCandidateGap.hiddenAttributeCounts.classNames ?? 0) >= 1);
   assert.ok((extracted.rawCandidateGap.hiddenAttributeCounts.elementId ?? 0) >= 1);
   assert.equal(extracted.observabilityGap.rejectedRuleCount, 0);
+});
+
+test("Core induceRelationalRule over Mind2Web contrasts produces verified zero-leak L2 rules", async () => {
+  const core = await loadCoreConnectionsRuntime();
+  const bag = core as unknown as Readonly<Record<string, unknown>>;
+  const induceRelationalRule = bag.induceRelationalRule as CoreInduceRelationalRuleFn;
+  assert.equal(typeof induceRelationalRule, "function");
+
+  const sites = ["s1", "s2", "s3", "s4"] as const;
+  const actions: Mind2WebStructuralDataset["actions"][number][] = [];
+  for (let i = 0; i < sites.length; i += 1) {
+    const site = sites[i]!;
+    actions.push(
+      { website: site, domain: "Shopping", subdomain: "Retail", task: "Find kettle", taskIndex: i, stepIndex: 0, op: "TYPE", value: "kettle", tag: "input", text: "Search", attributeNames: ["placeholder"], inputTypeAttr: "search" },
+      { website: site, domain: "Shopping", subdomain: "Retail", task: "Find kettle", taskIndex: i, stepIndex: 1, op: "CLICK", value: "", tag: "button", text: "Apply filters", attributeNames: ["name"] },
+      { website: site, domain: "Shopping", subdomain: "Retail", task: "Find kettle", taskIndex: i, stepIndex: 2, op: "CLICK", value: "", tag: "button", text: "Add to cart", attributeNames: ["name"] },
+      { website: site, domain: "Shopping", subdomain: "Retail", task: "Find kettle", taskIndex: i, stepIndex: 3, op: "SELECT", value: "Low", tag: "select", text: "Sort by", attributeNames: ["name"] },
+      { website: site, domain: "Shopping", subdomain: "Retail", task: "Find kettle", taskIndex: i, stepIndex: 4, op: "CLICK", value: "", tag: "a", text: "View details", attributeNames: ["href"] }
+    );
+  }
+  const dataset: Mind2WebStructuralDataset = {
+    datasetId: "osunlp/Mind2Web",
+    license: "CC-BY-4.0",
+    sourceUrl: "https://huggingface.co/api/datasets/osunlp/Mind2Web",
+    fetchedAtIso: "2026-12-25T00:00:00.000Z",
+    totalRowsAvailable: 1009,
+    sampledTasks: 4,
+    distinctWebsites: 4,
+    distinctDomains: 1,
+    actions
+  };
+  const contrastDataset: Mind2WebContrastDataset = {
+    datasetId: "osunlp/Mind2Web",
+    license: "CC-BY-4.0",
+    sourceUrl: "https://huggingface.co/api/datasets/osunlp/Mind2Web",
+    fetchedAtIso: "2026-12-25T00:00:00.000Z",
+    sampledTasks: 2,
+    distinctWebsites: 2,
+    totalNegCandidatesSeen: 6,
+    steps: [
+      {
+        website: "s1",
+        domain: "Shopping",
+        task: "Find kettle",
+        taskIndex: 0,
+        stepIndex: 1,
+        op: "CLICK",
+        positive: { tag: "button", text: "Apply filters" },
+        negatives: [
+          { tag: "div", text: "" },
+          { tag: "button", text: "Cancel" },
+          { tag: "a", text: "Home" }
+        ]
+      }
+    ]
+  };
+  const extracted = extractWebL2KnowledgeFromMind2Web(dataset, { contrastDataset, induceRelationalRule });
+  assert.equal(extracted.ilpStats?.usedCoreRelationalIlp, true);
+  assert.ok((extracted.ilpStats?.realNegCandidateStepsUsed ?? 0) >= 1);
+  assert.ok(extracted.acceptedRules.length >= 4);
+  assert.equal(extracted.observabilityGap.rejectedRuleCount, 0);
+
+  const pack = buildWebL2Pack({ extraFacts: extracted.facts, extraLexicon: extracted.lexicon, extraRules: extracted.acceptedRules });
+  const verification = core.verifyKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, pack], webEnvironment, { rejectShadowedRules: true });
+  assert.equal(verification.ok, true);
+  assert.equal(verification.issues.length, 0);
+});
+
+test("webEnvironment marks strictly safe read-only/preview actions explorable and keeps mutating actions conservative", () => {
+  const safeExplorable = ["read", "read_list", "wait_for_text", "hover", "scroll"] as const;
+  const conservative = ["click", "type", "clear", "select", "check", "upload", "keypress", "next_page", "navigate", "back", "tab", "dialog", "download"] as const;
+  for (const name of safeExplorable) {
+    assert.equal(webEnvironment.actions[name].explorable, true, `${name} should be explorable`);
+  }
+  for (const name of conservative) {
+    const action = webEnvironment.actions[name] as { readonly explorable?: boolean };
+    assert.notEqual(action.explorable, true, `${name} must remain fail-closed`);
+  }
 });
 
 test("Layered L1 + Web L2 .fxkm compiles cleanly and answers sub-ms queries", async () => {
