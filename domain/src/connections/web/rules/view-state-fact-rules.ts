@@ -128,6 +128,62 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
   return rules;
 }
 
+function buildTargetQueryActiveRules(): readonly FactRule[] {
+  const rules: FactRule[] = [];
+  for (const kind of ["link", "tab", "button"] as const) {
+    for (const stateAttr of ["current", "selected", "pressed"] as const) {
+      rules.push(
+        factRule(
+          `web.fact.target-query-active-${kind}-${stateAttr}`,
+          `Detect active targetQuery from ${stateAttr} ${kind}`,
+          0,
+          [
+            when(atom("input_binding", lit("targetQuery"), v("q", "string"))),
+            when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
+            when(atom("node_attr", v("c", "nodeId"), lit(stateAttr), lit(true))),
+            when(atom("matches_query", v("c", "nodeId"), v("q", "string")))
+          ],
+          atom("web_target_query_active", lit(true))
+        )
+      );
+    }
+  }
+  rules.push(
+    factRule(
+      "web.fact.target-query-active-h1",
+      "Detect active targetQuery from primary heading",
+      0,
+      [
+        when(atom("input_binding", lit("targetQuery"), v("q", "string"))),
+        when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("h1"))),
+        when(atom("matches_query", v("h", "nodeId"), v("q", "string")))
+      ],
+      atom("web_target_query_active", lit(true))
+    ),
+    factRule(
+      "web.fact.target-query-active-title",
+      "Detect active targetQuery from page title context",
+      0,
+      [
+        when(atom("input_binding", lit("targetQuery"), v("q", "string"))),
+        when(atom("context_matches", lit("title"), v("q", "string")))
+      ],
+      atom("web_target_query_active", lit(true))
+    ),
+    factRule(
+      "web.fact.target-query-active-url",
+      "Detect active targetQuery from page URL context",
+      0,
+      [
+        when(atom("input_binding", lit("targetQuery"), v("q", "string"))),
+        when(atom("context_matches", lit("url"), v("q", "string")))
+      ],
+      atom("web_target_query_active", lit(true))
+    )
+  );
+  return rules;
+}
+
 /**
  * Stratum-0 view-state completion FactRules detecting `search_results`, active nav sections,
  * and `sorted_results` across real-world URL/title/heading/state patterns without site specifics.
@@ -188,5 +244,6 @@ export const WEB_L2_VIEW_STATE_FACT_RULES: readonly FactRule[] = [
     atom("view_state", lit("search_results"))
   ),
   ...buildNavActiveViewStateRules(),
-  ...buildSortedResultsViewStateRules()
+  ...buildSortedResultsViewStateRules(),
+  ...buildTargetQueryActiveRules()
 ];

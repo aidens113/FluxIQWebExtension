@@ -289,6 +289,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Click control whose exact text matches targetQuery binding (prefers short exact labels over long titles)",
     [
       when(atom("input_binding", lit("targetQuery"), v("query", "string"))),
+      when(atom("web_target_query_active", lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("text"), v("query", "string"))),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
@@ -311,6 +312,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("web_nav_category_control", v("ctrl", "nodeId"))),
       when(atom("input_binding", lit("targetQuery"), v("query", "string"))),
+      when(atom("web_target_query_active", lit(true)), "unknown"),
       when(atom("matches_query", v("ctrl", "nodeId"), v("query", "string"))),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
@@ -332,6 +334,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Click link or control matching targetQuery binding across achieve_facts, extract_data, and sequence goals",
     [
       when(atom("input_binding", lit("targetQuery"), v("query", "string"))),
+      when(atom("web_target_query_active", lit(true)), "unknown"),
       when(atom("matches_query", v("ctrl", "nodeId"), v("query", "string"))),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),

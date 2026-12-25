@@ -138,6 +138,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.select-sort-option-matched-options",
     "Choose sort order option in a sort select dropdown whose options contain sortOption (beats unrelated Display dropdowns)",
     [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
       when(atom("phrase_concept", v("sel", "nodeId"), lit("sort_control"), lit("neutral"))),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
@@ -157,6 +158,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.select-sort-option",
     "Choose sort order option in a sort select dropdown (state-guarded)",
     [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
       when(atom("phrase_concept", v("sel", "nodeId"), lit("sort_control"), lit("neutral"))),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
@@ -175,6 +177,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.select-sort-option-by-options",
     "Choose sort order option in an unlabeled select dropdown whose options contain sortOption",
     [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
       when(atom("matches_query", v("sel", "nodeId"), lit("options"), v("opt", "string"))),
@@ -193,6 +196,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.open-sort-combobox",
     "Open ARIA combobox sort trigger matching sort_control when sortOption differs",
     [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("web_combobox_control", v("cb", "nodeId"))),
       when(atom("phrase_concept", v("cb", "nodeId"), lit("sort_control"), lit("neutral"))),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
@@ -210,6 +214,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.click-sort-option",
     "Click sort tab, link, or button matching sortOption input binding",
     [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("web_sort_control", v("ctrl", "nodeId"))),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
       when(atom("matches_query", v("ctrl", "nodeId"), v("opt", "string"))),
@@ -229,6 +234,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.click-sort-column-header",
     "Click sortable table columnheader matching sortOption input binding",
     [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("web_sortable_header", v("hdr", "nodeId"))),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
       when(atom("matches_query", v("hdr", "nodeId"), v("opt", "string"))),

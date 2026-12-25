@@ -96,6 +96,7 @@ export const WEB_L2_FACTS: readonly KnowledgeFact[] = [
   l2Fact("web.fact.alias.hover", "action_alias", ["hover", "view"]),
   l2Fact("web.fact.alias.scroll", "action_alias", ["scroll", "view"]),
   l2Fact("web.fact.alias.next_page", "action_alias", ["next_page", "view"]),
+  isAFact("next_page", "next_batch"),
   l2Fact("web.fact.alias.wait_for_text", "action_alias", ["wait_for_text", "view"]),
   l2Fact("web.fact.alias.back", "action_alias", ["back", "view"]),
   l2Fact("web.fact.alias.clear", "action_alias", ["clear", "edit_value"]),
