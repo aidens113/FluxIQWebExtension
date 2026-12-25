@@ -49,8 +49,10 @@ export async function launchRealExtensionContext(repoRoot = REPO_ROOT) {
       id: chrome.runtime.id
     }));
   } catch (error) {
-    await context.close().catch(() => {});
-    await rm(profilePath, { recursive: true, force: true }).catch(() => {});
+    await context.close().catch(/* best-effort: close browser context after failed startup */ () => undefined);
+    await rm(profilePath, { recursive: true, force: true }).catch(
+      /* best-effort: remove temporary profile after failed startup */ () => undefined
+    );
     throw error;
   }
 
