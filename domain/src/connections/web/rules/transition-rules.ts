@@ -132,12 +132,38 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
 
   // ---- TransitionRules: Search, Multi-Facet Filter, Sort & Pagination ----
+  ...(["link", "tab", "button"] as const).map((kind) =>
+    transitionRule(
+      `web.trans.click-nav-category-exact-${kind}`,
+      `Click ${kind} whose exact text matches navCategory binding (prefers short nav controls over long titles)`,
+      [
+        when(atom("input_binding", lit("navCategory"), v("cat", "string"))),
+        when(atom("view_state", v("cat", "string")), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit(kind))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("text"), v("cat", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+        when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+        when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+        NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+      ],
+      "click",
+      v("ctrl", "nodeId"),
+      "read_only",
+      { supportCount: 24, specificity: 10 }
+    )
+  ),
   transitionRule(
     "web.trans.click-nav-category",
-    "Click navigation category link or tab matching navCategory input binding",
+    "Click navigation category link, tab, or button matching navCategory input binding",
     [
       when(atom("web_nav_category_control", v("ctrl", "nodeId"))),
       when(atom("input_binding", lit("navCategory"), v("cat", "string"))),
+      when(atom("view_state", v("cat", "string")), "unknown"),
       when(atom("matches_query", v("ctrl", "nodeId"), v("cat", "string"))),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
@@ -153,6 +179,31 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     v("ctrl", "nodeId"),
     "read_only",
     { supportCount: 23, specificity: 9 }
+  ),
+  ...(["link", "tab", "button"] as const).map((kind) =>
+    transitionRule(
+      `web.trans.click-nav-category-${kind}`,
+      `Click any visible ${kind} matching navCategory binding (works outside nav landmarks and for unlisted categories)`,
+      [
+        when(atom("input_binding", lit("navCategory"), v("cat", "string"))),
+        when(atom("view_state", v("cat", "string")), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit(kind))),
+        when(atom("matches_query", v("ctrl", "nodeId"), v("cat", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+        when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+        when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+        NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+      ],
+      "click",
+      v("ctrl", "nodeId"),
+      "read_only",
+      { supportCount: 21, specificity: 8 }
+    )
   ),
 
   // ---- TransitionRules: Variants, Catalog, Cart, Checkout (Lasting Safety Preserved!) ----
@@ -232,6 +283,49 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     v("btn", "nodeId"),
     "reversible",
     { supportCount: 10, specificity: 5 }
+  ),
+  transitionRule(
+    "web.trans.open-matching-target-exact",
+    "Click control whose exact text matches targetQuery binding (prefers short exact labels over long titles)",
+    [
+      when(atom("input_binding", lit("targetQuery"), v("query", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("text"), v("query", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "read_only",
+    { supportCount: 21, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.open-matching-nav-category",
+    "Click nav category link, tab, or button matching targetQuery binding (prefers short nav labels via matchStrength)",
+    [
+      when(atom("web_nav_category_control", v("ctrl", "nodeId"))),
+      when(atom("input_binding", lit("targetQuery"), v("query", "string"))),
+      when(atom("matches_query", v("ctrl", "nodeId"), v("query", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "read_only",
+    { supportCount: 20, specificity: 9 }
   ),
   transitionRule(
     "web.trans.open-matching-target",

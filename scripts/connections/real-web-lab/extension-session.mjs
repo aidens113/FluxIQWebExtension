@@ -33,17 +33,26 @@ export async function launchRealExtensionContext(repoRoot = REPO_ROOT) {
     ]
   });
 
-  const [existingWorker] = context.serviceWorkers();
-  const worker = existingWorker ?? (await context.waitForEvent("serviceworker", { timeout: 15_000 }));
-  const extensionPage = await context.newPage();
-  await extensionPage.goto(`chrome-extension://${new URL(worker.url()).host}/sidepanel/index.html`, {
-    waitUntil: "domcontentloaded"
-  });
-  const extManifest = await extensionPage.evaluate(() => ({
-    name: chrome.runtime.getManifest().name,
-    version: chrome.runtime.getManifest().version,
-    id: chrome.runtime.id
-  }));
+  let extensionPage;
+  let extManifest;
+  try {
+    const [existingWorker] = context.serviceWorkers();
+    const worker = existingWorker ?? (await context.waitForEvent("serviceworker", { timeout: 15_000 }));
+    extensionPage = await context.newPage();
+    await extensionPage.goto(`chrome-extension://${new URL(worker.url()).host}/sidepanel/index.html`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000
+    });
+    extManifest = await extensionPage.evaluate(() => ({
+      name: chrome.runtime.getManifest().name,
+      version: chrome.runtime.getManifest().version,
+      id: chrome.runtime.id
+    }));
+  } catch (error) {
+    await context.close().catch(() => {});
+    await rm(profilePath, { recursive: true, force: true }).catch(() => {});
+    throw error;
+  }
 
   const listTabs = () => extensionPage.evaluate(() => chrome.tabs.query({}));
   const sendToTab = (tabId, message) =>

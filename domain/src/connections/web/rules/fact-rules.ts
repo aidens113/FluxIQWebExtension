@@ -1,5 +1,6 @@
 import type { FactRule } from "@fluxiq/contracts/connections";
 import { atom, factRule, lit, v, when } from "./rule-builders";
+import { WEB_L2_VIEW_STATE_FACT_RULES } from "./view-state-fact-rules";
 
 /**
  * Stratified L2 web FactRules (strata 0-2, aligned with L1 `GLOBAL_L1_RULES`):
@@ -302,6 +303,13 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("web_nav_category_control", v("c", "nodeId"))
   ),
   factRule(
+    "web.fact.nav-category-button",
+    "Classify button matching nav_category concept",
+    0,
+    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("button"))), when(atom("phrase_concept", v("c", "nodeId"), lit("nav_category"), lit("neutral")))],
+    atom("web_nav_category_control", v("c", "nodeId"))
+  ),
+  factRule(
     "web.fact.data-region-table",
     "Classify table landmark as structured data region",
     0,
@@ -328,6 +336,7 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     0,
     [
       when(atom("phrase_concept", v("c", "nodeId"), lit("next_page_control"), lit("neutral"))),
+      when(atom("phrase_concept", v("c", "nodeId"), lit("next_page_control"), lit("negative")), "unknown"),
       when(atom("phrase_concept", v("c", "nodeId"), lit("view_details"), lit("neutral")), "unknown"),
       when(atom("offers_action", v("c", "nodeId"), lit("click")))
     ],
@@ -636,5 +645,6 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     4,
     [when(atom("web_in_overlay_depth3", v("n", "nodeId")))],
     atom("web_in_overlay_node", v("n", "nodeId"))
-  )
+  ),
+  ...WEB_L2_VIEW_STATE_FACT_RULES
 ];

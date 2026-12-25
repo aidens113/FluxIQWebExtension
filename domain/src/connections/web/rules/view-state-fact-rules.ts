@@ -1,0 +1,192 @@
+import type { ConditionClause, FactRule } from "@fluxiq/contracts/connections";
+import { atom, factRule, lit, v, when } from "./rule-builders";
+
+function navViewStatePair(
+  suffix: string,
+  description: string,
+  clauses: readonly ConditionClause[]
+): readonly FactRule[] {
+  return [
+    factRule(
+      `web.fact.view-state-nav-cat-${suffix}`,
+      `${description} (derives navCategory view_state)`,
+      0,
+      [when(atom("input_binding", lit("navCategory"), v("cat", "string"))), ...clauses],
+      atom("view_state", v("cat", "string"))
+    ),
+    factRule(
+      `web.fact.view-state-nav-slug-${suffix}`,
+      `${description} (derives targetSection view_state)`,
+      0,
+      [
+        when(atom("input_binding", lit("navCategory"), v("cat", "string"))),
+        when(atom("input_binding", lit("targetSection"), v("slug", "string"))),
+        ...clauses
+      ],
+      atom("view_state", v("slug", "string"))
+    )
+  ];
+}
+
+function buildNavActiveViewStateRules(): readonly FactRule[] {
+  const rules: FactRule[] = [];
+  for (const kind of ["link", "tab", "button"] as const) {
+    for (const stateAttr of ["current", "selected", "pressed"] as const) {
+      rules.push(
+        ...navViewStatePair(
+          `${kind}-${stateAttr}`,
+          `Detect active nav section from ${stateAttr} ${kind} matching navCategory`,
+          [
+            when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
+            when(atom("node_attr", v("c", "nodeId"), lit(stateAttr), lit(true))),
+            when(atom("matches_query", v("c", "nodeId"), v("cat", "string")))
+          ]
+        )
+      );
+    }
+  }
+  rules.push(
+    ...navViewStatePair(
+      "h1",
+      "Detect active nav section from primary heading matching navCategory",
+      [
+        when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("h1"))),
+        when(atom("matches_query", v("h", "nodeId"), v("cat", "string")))
+      ]
+    ),
+    ...navViewStatePair(
+      "title",
+      "Detect active nav section from page title context matching navCategory",
+      [when(atom("context_matches", lit("title"), v("cat", "string")))]
+    ),
+    ...navViewStatePair(
+      "url",
+      "Detect active nav section from page URL context matching navCategory",
+      [when(atom("context_matches", lit("url"), v("cat", "string")))]
+    )
+  );
+  return rules;
+}
+
+function buildSortedResultsViewStateRules(): readonly FactRule[] {
+  const rules: FactRule[] = [];
+  for (const kind of ["select", "combobox"] as const) {
+    rules.push(
+      factRule(
+        `web.fact.view-state-sorted-${kind}-value`,
+        `Detect sorted_results when ${kind} value matches sortOption`,
+        0,
+        [
+          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+          when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit(kind))),
+          when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")))
+        ],
+        atom("view_state", lit("sorted_results"))
+      )
+    );
+  }
+  for (const kind of ["option", "menuitem", "tab", "link", "button"] as const) {
+    for (const stateAttr of ["selected", "current", "pressed"] as const) {
+      rules.push(
+        factRule(
+          `web.fact.view-state-sorted-${kind}-${stateAttr}`,
+          `Detect sorted_results when ${stateAttr} ${kind} matches sortOption`,
+          0,
+          [
+            when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+            when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
+            when(atom("node_attr", v("c", "nodeId"), lit(stateAttr), lit(true))),
+            when(atom("matches_query", v("c", "nodeId"), v("opt", "string")))
+          ],
+          atom("view_state", lit("sorted_results"))
+        )
+      );
+    }
+  }
+  rules.push(
+    factRule(
+      "web.fact.view-state-sorted-url-sort-param",
+      "Detect sorted_results when sortOption is bound and URL context contains sort=",
+      0,
+      [
+        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+        when(atom("context_matches", lit("url"), lit("sort=")))
+      ],
+      atom("view_state", lit("sorted_results"))
+    ),
+    factRule(
+      "web.fact.view-state-sorted-url-order-param",
+      "Detect sorted_results when sortOption is bound and URL context contains order=",
+      0,
+      [
+        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+        when(atom("context_matches", lit("url"), lit("order=")))
+      ],
+      atom("view_state", lit("sorted_results"))
+    )
+  );
+  return rules;
+}
+
+/**
+ * Stratum-0 view-state completion FactRules detecting `search_results`, active nav sections,
+ * and `sorted_results` across real-world URL/title/heading/state patterns without site specifics.
+ */
+export const WEB_L2_VIEW_STATE_FACT_RULES: readonly FactRule[] = [
+  factRule(
+    "web.fact.view-state-search-results-url-search",
+    "Detect search_results when URL context indicates search and matches searchQuery",
+    0,
+    [
+      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+      when(atom("context_matches", lit("url"), lit("search"))),
+      when(atom("context_matches", lit("url"), v("q", "string")))
+    ],
+    atom("view_state", lit("search_results"))
+  ),
+  factRule(
+    "web.fact.view-state-search-results-url-query-param",
+    "Detect search_results when URL context carries query= and matches searchQuery",
+    0,
+    [
+      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+      when(atom("context_matches", lit("url"), lit("query="))),
+      when(atom("context_matches", lit("url"), v("q", "string")))
+    ],
+    atom("view_state", lit("search_results"))
+  ),
+  factRule(
+    "web.fact.view-state-search-results-url-q-param",
+    "Detect search_results when URL context carries q= and matches searchQuery",
+    0,
+    [
+      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+      when(atom("context_matches", lit("url"), lit("q="))),
+      when(atom("context_matches", lit("url"), v("q", "string")))
+    ],
+    atom("view_state", lit("search_results"))
+  ),
+  factRule(
+    "web.fact.view-state-search-results-title",
+    "Detect search_results when page title context matches searchQuery (including direct article redirects)",
+    0,
+    [
+      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+      when(atom("context_matches", lit("title"), v("q", "string")))
+    ],
+    atom("view_state", lit("search_results"))
+  ),
+  factRule(
+    "web.fact.view-state-search-results-h1",
+    "Detect search_results when primary heading matches searchQuery",
+    0,
+    [
+      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+      when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("h1"))),
+      when(atom("matches_query", v("h", "nodeId"), v("q", "string")))
+    ],
+    atom("view_state", lit("search_results"))
+  ),
+  ...buildNavActiveViewStateRules(),
+  ...buildSortedResultsViewStateRules()
+];

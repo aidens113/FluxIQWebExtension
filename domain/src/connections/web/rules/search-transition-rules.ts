@@ -18,6 +18,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "Open search modal/overlay trigger button when searchQuery is bound and no search field is currently visible",
     [
       when(atom("input_binding", lit("searchQuery"), v("query", "string"))),
+      when(atom("view_state", lit("search_results")), "unknown"),
       when(atom("web_search_field", v("f", "nodeId")), "unknown"),
       when(atom("phrase_concept", v("btn", "nodeId"), lit("search_submit"), lit("neutral"))),
       when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("button"))),
@@ -36,6 +37,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "Open search overlay link when searchQuery is bound and no search field or button trigger is visible",
     [
       when(atom("input_binding", lit("searchQuery"), v("query", "string"))),
+      when(atom("view_state", lit("search_results")), "unknown"),
       when(atom("web_search_field", v("f", "nodeId")), "unknown"),
       when(atom("phrase_concept", v("btn", "nodeId"), lit("search_submit"), lit("neutral"))),
       when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("link"))),
@@ -47,7 +49,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "click",
     v("btn", "nodeId"),
     "read_only",
-    { supportCount: 16, specificity: 6 }
+    { supportCount: 19, specificity: 8 }
   ),
   transitionRule(
     "web.trans.type-search-query",
@@ -133,6 +135,25 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     { supportCount: 21, specificity: 9 }
   ),
   transitionRule(
+    "web.trans.select-sort-option-matched-options",
+    "Choose sort order option in a sort select dropdown whose options contain sortOption (beats unrelated Display dropdowns)",
+    [
+      when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
+      when(atom("phrase_concept", v("sel", "nodeId"), lit("sort_control"), lit("neutral"))),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("sel", "nodeId"), lit("options"), v("opt", "string"))),
+      when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")), "unknown"),
+      when(atom("offers_action", v("sel", "nodeId"), lit("select"))),
+      NOT_UNAVAILABLE(v("sel", "nodeId")),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_LOADING
+    ],
+    "select",
+    v("sel", "nodeId"),
+    "read_only",
+    { params: { option: v("opt", "string") }, supportCount: 21, specificity: 9 }
+  ),
+  transitionRule(
     "web.trans.select-sort-option",
     "Choose sort order option in a sort select dropdown (state-guarded)",
     [
@@ -149,6 +170,24 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     v("sel", "nodeId"),
     "read_only",
     { params: { option: v("opt", "string") }, supportCount: 20, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.select-sort-option-by-options",
+    "Choose sort order option in an unlabeled select dropdown whose options contain sortOption",
+    [
+      when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("sel", "nodeId"), lit("options"), v("opt", "string"))),
+      when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")), "unknown"),
+      when(atom("offers_action", v("sel", "nodeId"), lit("select"))),
+      NOT_UNAVAILABLE(v("sel", "nodeId")),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_LOADING
+    ],
+    "select",
+    v("sel", "nodeId"),
+    "read_only",
+    { params: { option: v("opt", "string") }, supportCount: 19, specificity: 8 }
   ),
   transitionRule(
     "web.trans.open-sort-combobox",
@@ -288,6 +327,40 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     v("list", "nodeId"),
     "read_only",
     { supportCount: 20, specificity: 7 }
+  ),
+  transitionRule(
+    "web.trans.next-page-action-after-read",
+    "Advance paginated list immediately after batch_read using webEnvironment next_page action",
+    [
+      when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("batch_read", v("prevList"), v("stateSig", "string"))),
+      when(atom("offers_action", v("list", "nodeId"), lit("next_page"))),
+      NOT_UNAVAILABLE(v("list", "nodeId")),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_AUTH_BLOCKED,
+      NOT_LOADING
+    ],
+    "next_page",
+    v("list", "nodeId"),
+    "read_only",
+    { supportCount: 20, specificity: 8 }
+  ),
+  transitionRule(
+    "web.trans.click-next-page-link-after-read",
+    "Click explicit Next Page control immediately after batch_read (avoids wasting batchLimit on secondary lists)",
+    [
+      when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("batch_read", v("prevList"), v("stateSig", "string"))),
+      when(atom("web_pagination_control", v("ctrl", "nodeId"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_AUTH_BLOCKED,
+      NOT_LOADING
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "read_only",
+    { supportCount: 19, specificity: 8 }
   ),
   transitionRule(
     "web.trans.next-page-action",
