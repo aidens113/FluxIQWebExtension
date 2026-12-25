@@ -359,3 +359,53 @@ test("analyzeLists detects repeating <dl> definition lists and skips un-queryabl
   assert.equal(listNodes[0]!.children?.length, 3);
   assert.ok(allNodes.some((n) => n.attributes.kind === "button" && n.attributes.text === "Show all"));
 });
+
+test("analyzeLists preserves <dl> definition lists inside multi-<section> documentation pages and inherits section heading label", () => {
+  const doc = createTestDocument("https://docs.example/reference/collection", "Collection Reference");
+  const dl = doc.el("dl", { id: "instance-methods-dl" }, [
+    doc.el("dt", {}, [doc.el("a", { href: "/ref/at" }, [doc.el("code", {}, "Collection.prototype.at()")])]),
+    doc.el("dd", {}, [doc.el("p", {}, "Returns the item at the given integer index.")]),
+    doc.el("dt", {}, [doc.el("a", { href: "/ref/concat" }, [doc.el("code", {}, "Collection.prototype.concat()")])]),
+    doc.el("dd", {}, [doc.el("p", {}, "Merges two or more collections and returns a new collection.")]),
+    doc.el("dt", {}, [doc.el("a", { href: "/ref/filter" }, [doc.el("code", {}, "Collection.prototype.filter()")])]),
+    doc.el("dd", {}, [doc.el("p", {}, "Creates a shallow copy filtered down to matching elements.")]),
+    doc.el("dt", {}, [doc.el("a", { href: "/ref/slice" }, [doc.el("code", {}, "Collection.prototype.slice()")])]),
+    doc.el("dd", {}, [doc.el("p", {}, "Returns a shallow slice between start and end indices.")])
+  ]);
+
+  const sections: TestElement[] = [];
+  for (let i = 0; i < 10; i += 1) {
+    if (i === 4) {
+      sections.push(
+        doc.el("section", { "aria-labelledby": "instance_methods" }, [
+          doc.el("h2", { id: "instance_methods" }, ["Instance methods"]),
+          doc.el("div", { class: "section-content" }, [dl])
+        ])
+      );
+    } else {
+      sections.push(
+        doc.el("section", { "aria-labelledby": `sec_${i}` }, [
+          doc.el("h2", { id: `sec_${i}` }, [`Topic section ${i}`]),
+          doc.el("div", { class: "section-content" }, [
+            doc.el("p", {}, [`Overview paragraph for section ${i} with explanatory details.`]),
+            doc.el("a", { href: `/ref/topic-${i}` }, [`See topic ${i}`])
+          ])
+        ])
+      );
+    }
+  }
+  const sectionsHost = doc.el("div", { id: "doc-sections" }, sections);
+  doc.body.appendChild(doc.el("article", { id: "content" }, [doc.el("h1", {}, ["Collection"]), sectionsHost]));
+
+  const analysis = withTestDom(doc, () => analyzeLists(doc.body as unknown as Element, (el) => Array.from(el.children)));
+  assert.equal(analysis.lists.has(sectionsHost as unknown as Element), true, "outer multi-section container detected as list");
+  assert.equal(analysis.lists.has(dl as unknown as Element), true, "<dl> inside <section> must survive suppressNestedCardLists");
+
+  const view = withTestDom(doc, () => captureEnvironmentView());
+  const allNodes = flatten(view.nodes);
+  const dlNode = allNodes.find((n) => n.attributes.elementId === "instance-methods-dl");
+  assert.ok(dlNode, "expected <dl> node to be emitted in EnvironmentView");
+  assert.ok(dlNode.actions?.includes("read_list"), "expected <dl> node to offer read_list");
+  assert.equal(dlNode.children?.length, 4);
+  assert.equal(dlNode.attributes.label, "Instance methods");
+});

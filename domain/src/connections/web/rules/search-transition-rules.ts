@@ -90,6 +90,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("web_search_field", v("field", "nodeId"))),
       when(atom("input_binding", lit("searchQuery"), v("query", "string"))),
+      when(atom("view_state", lit("search_results")), "unknown"),
       when(atom("phrase_concept", v("btn", "nodeId"), lit("search_submit"), lit("neutral"))),
       when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("button"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click"))),

@@ -406,7 +406,7 @@ function suppressWrapperLists(
     for (const [outer, outerMembers] of listRuns) {
       if (suppressed.has(outer)) continue;
       const outerTag = outer.tagName.toLowerCase();
-      if (outerTag === "table" || outerTag === "tbody") continue;
+      if (outerTag === "table" || outerTag === "tbody" || outerTag === "dl") continue;
       const descendants = [...listRuns.entries()].filter(
         ([inner]) => inner !== outer && !suppressed.has(inner) && outer.contains(inner)
       );
@@ -456,7 +456,7 @@ function suppressNestedCardLists(
   for (const [inner, innerMembers] of listRuns) {
     if (suppressed.has(inner)) continue;
     const innerTag = inner.tagName.toLowerCase();
-    if (innerTag === "table" || innerTag === "tbody") continue;
+    if (innerTag === "table" || innerTag === "tbody" || innerTag === "dl") continue;
     for (const [outer, outerMembers] of listRuns) {
       if (outer === inner || suppressed.has(outer)) continue;
       if (innerMembers.length > outerMembers.length) continue;

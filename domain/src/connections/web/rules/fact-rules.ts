@@ -10,47 +10,21 @@ import { WEB_L2_VIEW_STATE_FACT_RULES } from "./view-state-fact-rules";
  */
 export const WEB_L2_FACT_RULES: readonly FactRule[] = [
   // ---- Stratum 0 FactRules ----
-  factRule(
-    "web.fact.text-field-plain",
-    "Classify plain text input field",
-    0,
-    [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit("field")))],
-    atom("web_text_field", v("f", "nodeId"))
-  ),
-  factRule(
-    "web.fact.text-field-email",
-    "Classify email input field",
-    0,
-    [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit("field:email")))],
-    atom("web_text_field", v("f", "nodeId"))
-  ),
-  factRule(
-    "web.fact.text-field-tel",
-    "Classify telephone input field",
-    0,
-    [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit("field:tel")))],
-    atom("web_text_field", v("f", "nodeId"))
-  ),
-  factRule(
-    "web.fact.text-field-number",
-    "Classify numeric input field",
-    0,
-    [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit("field:number")))],
-    atom("web_text_field", v("f", "nodeId"))
-  ),
-  factRule(
-    "web.fact.text-field-url",
-    "Classify URL input field",
-    0,
-    [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit("field:url")))],
-    atom("web_text_field", v("f", "nodeId"))
-  ),
-  factRule(
-    "web.fact.text-field-date",
-    "Classify date input field",
-    0,
-    [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit("field:date")))],
-    atom("web_text_field", v("f", "nodeId"))
+  ...([
+    ["plain", "plain text", "field"],
+    ["email", "email", "field:email"],
+    ["tel", "telephone", "field:tel"],
+    ["number", "numeric", "field:number"],
+    ["url", "URL", "field:url"],
+    ["date", "date", "field:date"]
+  ] as const).map(([suffix, label, kind]) =>
+    factRule(
+      `web.fact.text-field-${suffix}`,
+      `Classify ${label} input field`,
+      0,
+      [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit(kind)))],
+      atom("web_text_field", v("f", "nodeId"))
+    )
   ),
   factRule(
     "web.fact.search-field",
@@ -99,50 +73,6 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
       when(atom("phrase_concept", v("n", "nodeId"), lit("cart_view"), lit("neutral")))
     ],
     atom("view_state", lit("cart_view"))
-  ),
-  factRule(
-    "web.fact.auth-gate-password-field",
-    "Detect active authentication gate from visible password input field",
-    0,
-    [when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("field:password")))],
-    atom("web_auth_gate_active", lit(true))
-  ),
-  factRule(
-    "web.fact.auth-gate-heading-h1",
-    "Detect active authentication gate from primary heading (avoids false positives on nav links)",
-    0,
-    [
-      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("h1"))),
-      when(atom("phrase_concept", v("n", "nodeId"), lit("auth_gate"), lit("neutral")))
-    ],
-    atom("web_auth_gate_active", lit(true))
-  ),
-  factRule(
-    "web.fact.auth-gate-heading-h2",
-    "Detect active authentication gate from secondary heading (avoids false positives on nav links)",
-    0,
-    [
-      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("h2"))),
-      when(atom("phrase_concept", v("n", "nodeId"), lit("auth_gate"), lit("neutral")))
-    ],
-    atom("web_auth_gate_active", lit(true))
-  ),
-  factRule(
-    "web.fact.auth-gate-dialog",
-    "Detect active authentication gate from dialog prompt",
-    0,
-    [
-      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("dialog"))),
-      when(atom("phrase_concept", v("n", "nodeId"), lit("auth_gate"), lit("neutral")))
-    ],
-    atom("web_auth_gate_active", lit(true))
-  ),
-  factRule(
-    "web.fact.auth-gate-prompt",
-    "Detect active authentication gate from explicit gate prompt phrasing",
-    0,
-    [when(atom("phrase_concept", v("n", "nodeId"), lit("auth_gate_prompt"), lit("neutral")))],
-    atom("web_auth_gate_active", lit(true))
   ),
   factRule(
     "web.fact.view-state-signup-h1",
@@ -467,11 +397,92 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("view_overlay_active", lit("dialog"))
   ),
   factRule(
-    "web.fact.overlay-active-cookie",
-    "Mark cookie banner overlay active",
+    "web.fact.overlay-active-cookie-layer",
+    "Mark cookie banner overlay active from explicit consent layer",
     1,
-    [when(atom("view_state", lit("cookie_banner")))],
+    [when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent")))],
     atom("view_overlay_active", lit("cookie_banner"))
+  ),
+  factRule(
+    "web.fact.overlay-active-cookie-banner",
+    "Mark cookie banner overlay active when non-record banner text sits on an overlay root",
+    1,
+    [
+      when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
+      when(atom("web_in_overlay_root", v("n", "nodeId")))
+    ],
+    atom("view_overlay_active", lit("cookie_banner"))
+  ),
+  ...([
+    ["reject", "cookie_reject", "negative"],
+    ["accept", "cookie_accept", "positive"],
+    ["dismiss", "dismiss_control", "neutral"]
+  ] as const).map(([suffix, concept, polarity]) =>
+    factRule(
+      `web.fact.overlay-active-cookie-banner-${suffix}`,
+      `Mark cookie banner overlay active when non-record banner text pairs with ${concept} control`,
+      1,
+      [
+        when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
+        when(atom("offers_action", v("n", "nodeId"), lit("click")), "unknown"),
+        when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit(concept), lit(polarity))),
+        when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+        when(atom("web_in_extractable_record", v("ctrl", "nodeId")), "unknown")
+      ],
+      atom("view_overlay_active", lit("cookie_banner"))
+    )
+  ),
+  factRule(
+    "web.fact.auth-gate-password-field",
+    "Detect active authentication gate from visible password input field",
+    1,
+    [when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("field:password")))],
+    atom("web_auth_gate_active", lit(true))
+  ),
+  factRule(
+    "web.fact.auth-gate-heading-h1",
+    "Detect active authentication gate from primary heading",
+    1,
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("h1"))),
+      when(atom("phrase_concept", v("n", "nodeId"), lit("auth_gate"), lit("neutral")))
+    ],
+    atom("web_auth_gate_active", lit(true))
+  ),
+  factRule(
+    "web.fact.auth-gate-dialog",
+    "Detect active authentication gate from dialog prompt",
+    1,
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("dialog"))),
+      when(atom("phrase_concept", v("n", "nodeId"), lit("auth_gate"), lit("neutral")))
+    ],
+    atom("web_auth_gate_active", lit(true))
+  ),
+  factRule(
+    "web.fact.auth-gate-heading-h2",
+    "Detect active authentication gate from secondary heading only when no extractable list is visible",
+    1,
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("h2"))),
+      when(atom("phrase_concept", v("n", "nodeId"), lit("auth_gate"), lit("neutral"))),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
+      when(atom("web_extractable_list", v("l", "nodeId")), "unknown")
+    ],
+    atom("web_auth_gate_active", lit(true))
+  ),
+  factRule(
+    "web.fact.auth-gate-prompt",
+    "Detect active authentication gate from gate prompt phrasing only outside records when no extractable list is visible",
+    1,
+    [
+      when(atom("phrase_concept", v("n", "nodeId"), lit("auth_gate_prompt"), lit("neutral"))),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
+      when(atom("web_extractable_list", v("l", "nodeId")), "unknown")
+    ],
+    atom("web_auth_gate_active", lit(true))
   ),
   factRule(
     "web.fact.sort-control-tab",
@@ -563,10 +574,60 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("web_checkbox_needs_check", v("c", "nodeId"))
   ),
   factRule(
-    "web.fact.view-loading-active",
-    "Expose active SPA/async loading gate for transition guards",
+    "web.fact.view-loading-progressbar",
+    "Expose active loading gate from explicit progressbar outside extractable records",
     1,
-    [when(atom("view_state", lit("loading")))],
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("progressbar"))),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown")
+    ],
+    atom("web_view_loading", lit(true))
+  ),
+  factRule(
+    "web.fact.view-loading-status-role",
+    "Expose active loading gate from explicit status node matching loading_indicator outside extractable records",
+    1,
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("status"))),
+      when(atom("phrase_concept", v("n", "nodeId"), lit("loading_indicator"), lit("neutral"))),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown")
+    ],
+    atom("web_view_loading", lit(true))
+  ),
+  factRule(
+    "web.fact.view-loading-no-list-status",
+    "Expose active loading gate from non-clickable loading indicator when no extractable list is visible",
+    1,
+    [
+      when(atom("phrase_concept", v("n", "nodeId"), lit("loading_indicator"), lit("neutral"))),
+      when(atom("offers_action", v("n", "nodeId"), lit("click")), "unknown"),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
+      when(atom("web_extractable_list", v("l", "nodeId")), "unknown")
+    ],
+    atom("web_view_loading", lit(true))
+  ),
+  factRule(
+    "web.fact.view-loading-no-list-disabled",
+    "Expose active loading gate from disabled loading control when no extractable list is visible",
+    1,
+    [
+      when(atom("phrase_concept", v("n", "nodeId"), lit("loading_indicator"), lit("neutral"))),
+      when(atom("node_attr", v("n", "nodeId"), lit("disabled"), lit(true))),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
+      when(atom("web_extractable_list", v("l", "nodeId")), "unknown")
+    ],
+    atom("web_view_loading", lit(true))
+  ),
+  factRule(
+    "web.fact.view-loading-ready-wait",
+    "Expose active loading gate when readyText is requested and a non-clickable loading indicator sits outside extractable records",
+    1,
+    [
+      when(atom("input_binding", lit("readyText"), v("ready", "string"))),
+      when(atom("phrase_concept", v("n", "nodeId"), lit("loading_indicator"), lit("neutral"))),
+      when(atom("offers_action", v("n", "nodeId"), lit("click")), "unknown"),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown")
+    ],
     atom("web_view_loading", lit(true))
   ),
   factRule(

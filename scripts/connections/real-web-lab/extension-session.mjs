@@ -215,13 +215,39 @@ export async function detectCaptchaOrAntiBot(extSession, tabId, page, httpStatus
       return {
         bodyLen: bodyText.length,
         shortBody,
+        bodySample: bodyText.slice(0, 1500),
         matchedWidgets,
-        hasCfForm: Boolean(document.querySelector('form[action*="__cf_chl"], script[src*="cdn-cgi/challenge-platform"]'))
+        hasCfForm: Boolean(document.querySelector('form[action*="__cf_chl"], script[src*="cdn-cgi/challenge-platform"]')),
+        hasAnubisMarker: Boolean(document.querySelector('#anubis_challenge, #anubis_base_prefix, script[id^="anubis_"]'))
       };
     });
   } catch (err) {
     domProbeError = err instanceof Error ? err.message : String(err);
-    domProbe = { bodyLen: 0, shortBody: "", matchedWidgets: [], hasCfForm: false };
+    domProbe = { bodyLen: 0, shortBody: "", bodySample: "", matchedWidgets: [], hasCfForm: false, hasAnubisMarker: false };
+  }
+
+  const anubisPhraseRe = /making sure you['’]re not a bot/iu;
+  const anubisBrandRe = /\b(?:techaro|anubis)\b/iu;
+  const anubisCueRe = /(?:oh noes!|proof[- ]of[- ]work|protected by anubis|not a bot|calculating)/iu;
+  const isAnubisPow =
+    domProbe.hasAnubisMarker ||
+    anubisPhraseRe.test(pageTitle.trim()) ||
+    (domProbe.bodyLen < 4_000 &&
+      (anubisPhraseRe.test(domProbe.bodySample) ||
+        (anubisBrandRe.test(domProbe.bodySample) && anubisCueRe.test(domProbe.bodySample))));
+
+  if (isAnubisPow) {
+    return {
+      blocked: true,
+      source: "lab.antiBotProbe",
+      reason: "anubis_pow_challenge",
+      finalUrl,
+      pageTitle,
+      ...(pageTitleError ? { pageTitleError } : {}),
+      ...(domProbeError ? { domProbeError } : {}),
+      httpStatus,
+      extensionChallenge
+    };
   }
 
   const titleBotRe = /^(?:just a moment\.{0,3}|attention required!?\s*\|\s*cloudflare|human verification|access denied|robot or human\?|pardon our interruption|checking your browser|security check|one more step|please wait\.{0,3}|verify you are human)/iu;

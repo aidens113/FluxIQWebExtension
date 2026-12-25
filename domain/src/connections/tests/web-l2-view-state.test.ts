@@ -10,30 +10,30 @@ import {
   WEB_L2_RULES
 } from "../index";
 
-function node(
-  ref: string,
-  attributes: EnvironmentNode["attributes"],
-  actions: readonly string[] = [],
-  children: readonly EnvironmentNode[] = []
-): EnvironmentNode {
-  return {
-    ref,
-    attributes,
-    ...(actions.length > 0 ? { actions: [...actions] } : {}),
-    ...(children.length > 0 ? { children: [...children] } : {})
-  };
+function node(ref: string, attributes: EnvironmentNode["attributes"], actions: readonly string[] = [], children: readonly EnvironmentNode[] = []): EnvironmentNode {
+  return { ref, attributes, ...(actions.length > 0 ? { actions: [...actions] } : {}), ...(children.length > 0 ? { children: [...children] } : {}) };
 }
 
 function view(nodes: readonly EnvironmentNode[]): EnvironmentView {
   return { nodes: [...nodes], settled: true };
 }
 
+const SYMBOLIC_OPTS = { reasoner: "symbolic", offlineEngine: true, recordings: true } as const;
+
 function verifyOffline(recordings: readonly unknown[]) {
-  return Promise.resolve({
-    ok: recordings.length > 0,
-    checkedSteps: recordings.length,
-    summary: `Offline verified ${String(recordings.length)} step(s).`
-  });
+  return Promise.resolve({ ok: recordings.length > 0, checkedSteps: recordings.length, summary: `Offline verified ${String(recordings.length)} step(s).` });
+}
+
+function viewStateExtractGoal(id: string, state: string, inputBindings: Readonly<Record<string, string | number | boolean>>): GoalSpec {
+  return {
+    id,
+    kind: "sequence",
+    inputBindings: { ...inputBindings },
+    steps: [
+      { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: state }] } }] },
+      { id: "s2", kind: "extract_data", fields: ["title"] }
+    ]
+  };
 }
 
 test("Iter 4 lexicon and view-state FactRules cover triggers, sort controls, pagination exclusions, and context_matches", () => {
@@ -73,35 +73,22 @@ test("Iter 4 lexicon and view-state FactRules cover triggers, sort controls, pag
 
   const factRules = WEB_L2_RULES.filter((r) => r.kind === "fact");
   for (const ruleId of [
-    "web.fact.nav-category-button",
-    "web.fact.view-state-search-results-url-search",
-    "web.fact.view-state-search-results-url-query-param",
-    "web.fact.view-state-search-results-url-q-param",
-    "web.fact.view-state-search-results-title",
-    "web.fact.view-state-search-results-h1",
-    "web.fact.view-state-nav-slug-link-current",
-    "web.fact.view-state-nav-slug-tab-selected",
-    "web.fact.view-state-nav-slug-button-pressed",
-    "web.fact.view-state-nav-slug-h1",
-    "web.fact.view-state-nav-slug-title",
-    "web.fact.view-state-nav-slug-url",
-    "web.fact.view-state-sorted-select-value",
-    "web.fact.view-state-sorted-combobox-value",
-    "web.fact.view-state-sorted-option-selected",
-    "web.fact.view-state-sorted-menuitem-selected",
-    "web.fact.view-state-sorted-url-sort-param",
-    "web.fact.view-state-sorted-url-order-param",
-    "web.fact.sort-control-mismatch-select-options",
-    "web.fact.sort-control-mismatch-combobox"
+    "web.fact.nav-category-button", "web.fact.view-state-search-results-url-search",
+    "web.fact.view-state-search-results-url-query-param", "web.fact.view-state-search-results-url-q-param",
+    "web.fact.view-state-search-results-title", "web.fact.view-state-search-results-h1",
+    "web.fact.view-state-nav-slug-link-current", "web.fact.view-state-nav-slug-tab-selected",
+    "web.fact.view-state-nav-slug-button-pressed", "web.fact.view-state-nav-slug-h1",
+    "web.fact.view-state-nav-slug-title", "web.fact.view-state-nav-slug-url",
+    "web.fact.view-state-sorted-select-value", "web.fact.view-state-sorted-combobox-value",
+    "web.fact.view-state-sorted-option-selected", "web.fact.view-state-sorted-menuitem-selected",
+    "web.fact.view-state-sorted-url-sort-param", "web.fact.view-state-sorted-url-order-param",
+    "web.fact.sort-control-mismatch-select-options", "web.fact.sort-control-mismatch-combobox"
   ]) {
     const rule = factRules.find((r) => r.id === ruleId);
     assert.ok(rule !== undefined, `Missing FactRule '${ruleId}'`);
     assert.equal(rule.stratum, 0, `${ruleId} must stay at stratum 0`);
   }
-  for (const ruleId of [
-    "web.fact.visible-sort-option-match-option",
-    "web.fact.visible-sort-option-match-menuitem"
-  ]) {
+  for (const ruleId of ["web.fact.visible-sort-option-match-option", "web.fact.visible-sort-option-match-menuitem"]) {
     const rule = factRules.find((r) => r.id === ruleId);
     assert.ok(rule !== undefined, `Missing FactRule '${ruleId}'`);
     assert.equal(rule.stratum, 1, `${ruleId} must stay at stratum 1`);
@@ -179,15 +166,7 @@ test("Table-hosted nav links, lowercase navCategory, unlisted button category, a
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: "goal.unlisted-btn-nav",
-        kind: "sequence",
-        inputBindings: { navCategory: "packages", targetSection: "packages_view" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "packages_view" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal("goal.unlisted-btn-nav", "packages_view", { navCategory: "packages", targetSection: "packages_view" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -224,15 +203,7 @@ test("Collapsed search trigger button/link opens search, latches search_results 
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: `goal.search-trigger-${triggerKind}`,
-        kind: "sequence",
-        inputBindings: { searchQuery: "quantum optics" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "search_results" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal(`goal.search-trigger-${triggerKind}`, "search_results", { searchQuery: "quantum optics" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -270,15 +241,7 @@ test("Sort select prefers Order over unrelated Display dropdown, handles unlabel
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: "goal.order-vs-display",
-        kind: "sequence",
-        inputBindings: { sortOption: "Submission date" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal("goal.order-vs-display", "sorted_results", { sortOption: "Submission date" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -305,15 +268,7 @@ test("Sort select prefers Order over unrelated Display dropdown, handles unlabel
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: "goal.unlabeled-sort-select",
-        kind: "sequence",
-        inputBindings: { sortOption: "Downloads" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal("goal.unlabeled-sort-select", "sorted_results", { sortOption: "Downloads" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -439,15 +394,7 @@ test("Sort controls exclude repeating data-card links mentioning downloads and g
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: "goal.sort-excludes-cards",
-        kind: "sequence",
-        inputBindings: { sortOption: "Downloads" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal("goal.sort-excludes-cards", "sorted_results", { sortOption: "Downloads" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -478,15 +425,7 @@ test("Sort controls exclude repeating data-card links mentioning downloads and g
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: "goal.sort-select-beats-card-links",
-        kind: "sequence",
-        inputBindings: { sortOption: "Downloads" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal("goal.sort-select-beats-card-links", "sorted_results", { sortOption: "Downloads" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -519,15 +458,7 @@ test("Sort controls exclude repeating data-card links mentioning downloads and g
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: "goal.menuitem-sort-guard",
-        kind: "sequence",
-        inputBindings: { sortOption: "Downloads" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal("goal.menuitem-sort-guard", "sorted_results", { sortOption: "Downloads" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -571,15 +502,7 @@ test("Disagreeing sort select prevents premature sorted_results URL latch, and s
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: "goal.disagreeing-order-url",
-        kind: "sequence",
-        inputBindings: { sortOption: "Submission date (newest first)" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal("goal.disagreeing-order-url", "sorted_results", { sortOption: "Submission date (newest first)" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -633,15 +556,7 @@ test("Disagreeing sort select prevents premature sorted_results URL latch, and s
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
       kb,
-      goal: {
-        id: "goal.sort-option-label-button-trigger",
-        kind: "sequence",
-        inputBindings: { sortOption: "Downloads" },
-        steps: [
-          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
-          { id: "s2", kind: "extract_data", fields: ["title"] }
-        ]
-      },
+      goal: viewStateExtractGoal("goal.sort-option-label-button-trigger", "sorted_results", { sortOption: "Downloads" }),
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView: currentView,
       dispatch: async (req) => {
@@ -668,8 +583,7 @@ test("next_page never targets a pagination link node after read_list on a list",
   const core = await loadCoreConnectionsRuntime();
   const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
 
-  // Case 1: Both the list container and the pagination link advertise next_page —
-  // next_page must target ONLY the list that was just read, never the link node.
+  // Case 1: Both list and pagination link advertise next_page — target ONLY the list just read
   {
     let page = 1;
     const events: string[] = [];
@@ -679,16 +593,11 @@ test("next_page never targets a pagination link node after read_list on a list",
         node(`story-2-${String(page)}`, { kind: "li", text: `Story ${String(page)}B` }),
         node(`story-3-${String(page)}`, { kind: "li", text: `Story ${String(page)}C` })
       ]),
-      ...(page === 1
-        ? [node("0:393", { kind: "link", text: "Page 2", link: "/newest/page/2" }, ["click", "next_page"])]
-        : [])
+      ...(page === 1 ? [node("0:393", { kind: "link", text: "Page 2", link: "/newest/page/2" }, ["click", "next_page"])] : [])
     ]);
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       goal: { id: "goal.next-page-targets-list-not-link", kind: "extract_data", fields: ["title"], extraction: { batchLimit: 2 } },
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
       dispatch: async (req) => {
         events.push(`${req.action}:${req.targetRef ?? ""}`);
         if (req.action === "next_page") {
@@ -698,19 +607,15 @@ test("next_page never targets a pagination link node after read_list on a list",
             return { ok: true, view: currentView() };
           }
         }
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: `Story ${String(page)}A` }], coverage: { more: page === 1 } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: `Story ${String(page)}A` }], coverage: { more: page === 1 } } };
         return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(events, ["read_list:0:390", "next_page:0:390", "read_list:0:390"]);
   }
 
-  // Case 2: Only the pagination link advertises next_page alongside click while the list does not —
-  // must click the pagination link instead of dispatching next_page against the link node.
+  // Case 2: Only pagination link advertises next_page alongside click — click link, never next_page on link
   {
     let page = 1;
     const events: string[] = [];
@@ -720,33 +625,161 @@ test("next_page never targets a pagination link node after read_list on a list",
         node(`s-2-${String(page)}`, { kind: "li", text: `Entry ${String(page)}B` }),
         node(`s-3-${String(page)}`, { kind: "li", text: `Entry ${String(page)}C` })
       ]),
-      ...(page === 1
-        ? [node("0:393", { kind: "link", text: "Next", link: "/newest/page/2" }, ["click", "next_page"])]
-        : [])
+      ...(page === 1 ? [node("0:393", { kind: "link", text: "Next", link: "/newest/page/2" }, ["click", "next_page"])] : [])
     ]);
     const outcome = await core.runSymbolicFluxNode({
-      environment: webEnvironment,
-      kb,
+      environment: webEnvironment, kb, options: SYMBOLIC_OPTS, getView: currentView, verifyOffline,
       goal: { id: "goal.click-link-not-next-page-on-link", kind: "extract_data", fields: ["title"], extraction: { batchLimit: 2 } },
-      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: currentView,
       dispatch: async (req) => {
         events.push(`${req.action}:${req.targetRef ?? ""}`);
-        if (req.action === "next_page") {
-          assert.fail(`next_page must never target non-list node ${req.targetRef ?? ""}`);
-        }
+        if (req.action === "next_page") assert.fail(`next_page must never target non-list node ${req.targetRef ?? ""}`);
         if (req.action === "click" && req.targetRef === "0:393") {
           page = 2;
           return { ok: true, view: currentView() };
         }
-        if (req.action === "read_list") {
-          return { ok: true, view: currentView(), data: { rows: [{ title: `Entry ${String(page)}A` }], coverage: { more: page === 1 } } };
-        }
+        if (req.action === "read_list") return { ok: true, view: currentView(), data: { rows: [{ title: `Entry ${String(page)}A` }], coverage: { more: page === 1 } } };
         return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
-      },
-      verifyOffline
+      }
     });
     assert.equal(outcome.status, "achieved");
     assert.deepEqual(events, ["read_list:0:390", "click:0:393", "read_list:0:390"]);
+  }
+});
+
+test("Record/prose cookie, loading, and auth cues never false-block read_list, real blockers still fire, and search submit respects search_results", async () => {
+  const core = await loadCoreConnectionsRuntime();
+  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+  const runExtract = (getView: () => EnvironmentView, goal: GoalSpec, onDispatch?: (action: string, ref: string) => void) =>
+    core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal,
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView,
+      dispatch: async (req) => {
+        onDispatch?.(req.action, req.targetRef ?? "");
+        if (req.action === "read_list") {
+          return { ok: true, view: getView(), data: { rows: [{ title: "Entry 1" }], coverage: { more: false } } };
+        }
+        return { ok: true, view: getView() };
+      },
+      verifyOffline
+    });
+
+  // 1a. Cookie mentions inside extractable paper abstracts do NOT trigger view_overlay_active("cookie_banner")
+  {
+    const events: string[] = [];
+    const v1 = view([
+      node("outside-close", { kind: "button", text: "Close" }, ["click"]),
+      node("papers", { kind: "list", text: "Papers" }, ["read_list"], [
+        node("p1", { kind: "li" }, [], [node("abs1", { kind: "p", text: "We study cookie policy compliance and we use cookies notices." })]),
+        node("p2", { kind: "li" }, [], [node("abs2", { kind: "p", text: "Privacy choices in web browsers." })])
+      ])
+    ]);
+    const out = await runExtract(() => v1, { id: "goal.cookie-in-record", kind: "extract_data", fields: ["title"] }, (a, r) => events.push(`${a}:${r}`));
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["read_list:papers"]);
+  }
+
+  // 1b. Non-record cookie banner + reject button DOES activate cookie overlay and dismisses before read_list
+  {
+    let open = true;
+    const events: string[] = [];
+    const v1b = () => view([
+      ...(open ? [node("cb-txt", { kind: "p", text: "We use cookies to improve your visit." }), node("cb-rej", { kind: "button", text: "Reject all" }, ["click"])] : []),
+      node("items", { kind: "list", text: "Items" }, ["read_list"], [node("i1", { kind: "li", text: "One" }), node("i2", { kind: "li", text: "Two" })])
+    ]);
+    const out = await runExtract(v1b, { id: "goal.real-cookie-bar", kind: "extract_data", fields: ["title"] }, (a, r) => {
+      events.push(`${a}:${r}`);
+      if (r === "cb-rej") open = false;
+    });
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["click:cb-rej", "read_list:items"]);
+  }
+
+  // 2a. Card-level "Loading" text/disabled button/progressbar & prose mention do NOT block read_list when list is visible
+  {
+    const events: string[] = [];
+    const v2 = view([
+      node("note", { kind: "p", text: "Loading takes under a second" }),
+      node("books", { kind: "list", text: "Books" }, ["read_list"], [
+        node("b1", { kind: "li" }, [], [
+          node("b1-t", { kind: "p", text: "Loading" }),
+          node("b1-btn", { kind: "button", text: "Loading...", disabled: true }, ["click"]),
+          node("b1-pb", { kind: "progressbar", text: "Loading" })
+        ]),
+        node("b2", { kind: "li" }, [], [node("b2-t", { kind: "p", text: "Available title" })])
+      ])
+    ]);
+    const out = await runExtract(() => v2, { id: "goal.loading-in-cards", kind: "extract_data", fields: ["title"] }, (a, r) => events.push(`${a}:${r}`));
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["read_list:books"]);
+  }
+
+  // 2b. Explicit progressbar / status loading node OUTSIDE records STILL triggers wait_for_text before read_list
+  for (const spinner of [
+    node("global-pb", { kind: "progressbar", text: "Loading" }),
+    node("global-st", { kind: "status", text: "Loading results..." })
+  ]) {
+    let loaded = false;
+    const events: string[] = [];
+    const v2b = () => view([
+      ...(!loaded ? [spinner] : [node("ready", { kind: "p", text: "Catalog ready" })]),
+      node("books", { kind: "list", text: "Books" }, ["read_list"], [node("b1", { kind: "li", text: "A" }), node("b2", { kind: "li", text: "B" })])
+    ]);
+    const out = await runExtract(v2b, { id: `goal.${spinner.ref}`, kind: "extract_data", fields: ["title"], inputBindings: { readyText: "Catalog ready" } }, (a, r) => {
+      events.push(`${a}:${r}`);
+      if (a === "wait_for_text") loaded = true;
+    });
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["wait_for_text:", "read_list:books"]);
+  }
+
+  // 3a. Catalog cards with auth prompt text + secondary h2 do NOT block read_list when list is visible
+  {
+    const events: string[] = [];
+    const v3a = view([
+      node("side-h2", { kind: "h2", text: "Sign in" }),
+      node("books", { kind: "list", text: "Catalog" }, ["read_list"], [
+        node("c1", { kind: "li" }, [], [node("c1-p", { kind: "p", text: "Please log in to borrow" }), node("c1-a", { kind: "link", text: "Book A" }, ["click"])]),
+        node("c2", { kind: "li" }, [], [node("c2-p", { kind: "p", text: "Sign in required to borrow" }), node("c2-a", { kind: "link", text: "Book B" }, ["click"])])
+      ])
+    ]);
+    const out = await runExtract(() => v3a, { id: "goal.auth-in-cards", kind: "extract_data", fields: ["title"] }, (a, r) => events.push(`${a}:${r}`));
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["read_list:books"]);
+  }
+
+  // 3b. Real password field / auth dialog STILL blocks read_list even alongside an extractable list
+  for (const gateNode of [
+    node("pw", { kind: "field:password", name: "Password", value: "" }, ["type"]),
+    node("dlg", { kind: "dialog", text: "Sign in" })
+  ]) {
+    const events: string[] = [];
+    const gated = view([
+      gateNode,
+      node("books", { kind: "list", text: "Catalog" }, ["read_list"], [node("c1", { kind: "li", text: "A" }), node("c2", { kind: "li", text: "B" })])
+    ]);
+    const out = await runExtract(() => gated, { id: `goal.real-auth-${gateNode.ref}`, kind: "extract_data", fields: ["title"] }, (a, r) => events.push(`${a}:${r}`));
+    assert.notEqual(out.status, "achieved");
+    assert.equal(events.some((e) => e.startsWith("read_list:")), false, `read_list must be blocked by ${gateNode.ref}, got ${JSON.stringify(events)}`);
+  }
+
+  // 4. click-search-submit never re-clicks header Search button once view_state("search_results") is true
+  {
+    const events: string[] = [];
+    const articleView: EnvironmentView = {
+      context: { title: "Orbital mechanics - Encyclopedia" },
+      settled: true,
+      nodes: [
+        node("hdr-search", { kind: "field[search]", name: "Search", value: "Orbital mechanics" }, ["click", "type"]),
+        node("hdr-go", { kind: "button", text: "Search" }, ["click"]),
+        node("art-h1", { kind: "h1", text: "Orbital mechanics" }),
+        node("tbl", { kind: "table", text: "Missions" }, ["read_list"])
+      ]
+    };
+    const out = await runExtract(() => articleView, viewStateExtractGoal("goal.no-repeat-search-submit", "search_results", { searchQuery: "Orbital mechanics" }), (a, r) => events.push(`${a}:${r}`));
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["read_list:tbl"]);
   }
 });
