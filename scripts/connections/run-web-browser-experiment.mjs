@@ -264,10 +264,77 @@ async function dispatchLiveBrowserAction(page, bundleSource, req) {
   }
 }
 
+function findNodeByRef(view, ref) {
+  if (!view || !Array.isArray(view.nodes) || !ref) return undefined;
+  const stack = [...view.nodes];
+  while (stack.length > 0) {
+    const n = stack.pop();
+    if (n.ref === ref) return n;
+    if (Array.isArray(n.children)) {
+      for (const child of n.children) stack.push(child);
+    }
+  }
+  return undefined;
+}
+
+function buildCompiledFlowFromRecordings(core, environment, flowId, flowName, recordings, targetNodesByStep) {
+  const steps = recordings.map((rec, index) => {
+    const action = rec.action.action;
+    const isListAction = action === "read_list" || action === "next_page";
+    const targetNode = targetNodesByStep.get(index);
+    const targetParamName = targetNode ? (isListAction ? "list" : "target") : undefined;
+    const targetIdentityRecord = targetNode
+      ? core.createSymbolicStepIdentityRecord(environment, targetNode)
+      : undefined;
+    return {
+      stepIndex: index,
+      action,
+      ...(targetIdentityRecord ? { targetIdentityRecord, targetParamName } : {}),
+      paramsWithoutSecrets: rec.action.params ?? {},
+      safety: rec.action.safety,
+      ...(rec.diff ? { expectedDiff: rec.diff } : {}),
+      beforeViewSignature: rec.beforeStateSignature,
+      afterViewSignature: rec.afterStateSignature
+    };
+  });
+  return core.compileSymbolicTraceToFlow({
+    flowId,
+    name: flowName,
+    environment,
+    steps
+  });
+}
+
+function buildOfflineRecordingInput(recordings) {
+  const views = recordings.map((rec) => rec.beforeView);
+  const last = recordings[recordings.length - 1];
+  if (last) views.push(last.afterView);
+  const dataReturnedByStep = {};
+  for (let i = 0; i < recordings.length; i += 1) {
+    if (recordings[i].dispatchResult?.data !== undefined) {
+      dataReturnedByStep[i] = recordings[i].dispatchResult.data;
+    }
+  }
+  return [{
+    recordingId: "live_browser_recording_0",
+    views,
+    ...(Object.keys(dataReturnedByStep).length > 0 ? { dataReturnedByStep } : {})
+  }];
+}
+
+function sumExtractedRows(payloads) {
+  return payloads.reduce((sum, payload) => {
+    if (payload && typeof payload === "object" && Array.isArray(payload.rows)) return sum + payload.rows.length;
+    return sum;
+  }, 0);
+}
+
 async function runSingleBrowserFlow({
   scenario,
   browser,
   url,
+  labOrigin,
+  startFreshLab,
   goal,
   bundleSource,
   core,
@@ -285,7 +352,12 @@ async function runSingleBrowserFlow({
   let initialNodes = 0;
   let initialSample = [];
   const actionsDispatched = [];
+  const targetNodesByStep = new Map();
+  let lastCapturedView;
+  let stepCounter = 0;
   let permissionAsked = false;
+  let compiledFlow;
+  let offlineVerification;
 
   try {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 15_000 });
@@ -293,6 +365,7 @@ async function runSingleBrowserFlow({
     const getView = async () => {
       const cap = await captureLiveView(page, bundleSource);
       captureTimes.push(cap.ms);
+      lastCapturedView = cap.view;
       if (captureTimes.length === 1) {
         initialNodes = cap.nodeCount;
         initialSample = summarizeViewSample(cap.view);
@@ -300,11 +373,38 @@ async function runSingleBrowserFlow({
       return cap.view;
     };
 
-    const verifyOffline = async (recordings) => ({
-      ok: recordings.length > 0,
-      checkedSteps: recordings.length,
-      summary: `Offline verified ${String(recordings.length)} real-browser recording(s).`
-    });
+    const verifyOffline = async (recordings) => {
+      if (recordings.length === 0) {
+        return { ok: false, checkedSteps: 0, reason: "No recordings captured to verify offline." };
+      }
+      compiledFlow = buildCompiledFlowFromRecordings(
+        core,
+        webEnvironment,
+        goal.id,
+        scenario,
+        recordings,
+        targetNodesByStep
+      );
+      offlineVerification = core.verifyCompiledFlowOffline({
+        flow: compiledFlow,
+        recordings: buildOfflineRecordingInput(recordings),
+        environment: webEnvironment
+      });
+      if (!offlineVerification.ok) {
+        const firstStepIndex = offlineVerification.issues[0]?.stepIndex;
+        return {
+          ok: false,
+          checkedSteps: offlineVerification.stepsVerified,
+          ...(firstStepIndex !== undefined ? { failedStepIndex: firstStepIndex } : {}),
+          reason: offlineVerification.issues.map((i) => `${i.code}@${String(i.stepIndex ?? "?")}: ${i.message}`).join(" | ")
+        };
+      }
+      return {
+        ok: true,
+        checkedSteps: offlineVerification.stepsVerified,
+        summary: `verifyCompiledFlowOffline passed (${String(offlineVerification.recordingsChecked)} recording(s), ${String(offlineVerification.stepsVerified)} step(s), digest ${compiledFlow.digest.slice(0, 12)}).`
+      };
+    };
 
     const outcome = await core.runSymbolicFluxNode({
       environment: webEnvironment,
@@ -313,6 +413,12 @@ async function runSingleBrowserFlow({
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
       getView,
       dispatch: async (req) => {
+        const stepIdx = stepCounter;
+        stepCounter += 1;
+        if (req.targetRef && lastCapturedView) {
+          const targetNode = findNodeByRef(lastCapturedView, req.targetRef);
+          if (targetNode) targetNodesByStep.set(stepIdx, targetNode);
+        }
         const res = await dispatchLiveBrowserAction(page, bundleSource, req);
         const entry = {
           action: req.action,
@@ -326,6 +432,7 @@ async function runSingleBrowserFlow({
         if (!res.ok) return res;
         const cap = await captureLiveView(page, bundleSource);
         captureTimes.push(cap.ms);
+        lastCapturedView = cap.view;
         return res.data !== undefined ? { ok: true, view: cap.view, data: res.data } : { ok: true, view: cap.view };
       },
       ...(onLastingPermission ? {
@@ -338,29 +445,96 @@ async function runSingleBrowserFlow({
     });
 
     let replay;
-    if (testReplay && outcome.status === "achieved") {
-      const replayOutcome = await core.runSymbolicFluxNode({
-        environment: webEnvironment,
-        kb,
-        goal,
-        options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-        getView,
-        dispatch: async () => ({ ok: true }),
-        savedReplay: { replay: async () => ({ ok: true }) },
-        verifyOffline
-      });
-      replay = {
-        status: replayOutcome.status,
-        path: replayOutcome.path,
-        reasoningDecisions: replayOutcome.reasoningDecisions,
-        offlineStatus: replayOutcome.offline.status
-      };
+    const replayActionsDispatched = [];
+    let replayPageText = "";
+    let replayResult;
+    if (testReplay && outcome.status === "achieved" && compiledFlow) {
+      let replayLab;
+      const replayCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const replayPage = await replayCtx.newPage();
+      try {
+        let replayUrl = url;
+        if (labOrigin && startFreshLab && url.startsWith(labOrigin)) {
+          replayLab = await startFreshLab();
+          replayUrl = `${replayLab.origin}${url.slice(labOrigin.length)}`;
+        }
+        await replayPage.goto(replayUrl, { waitUntil: "domcontentloaded", timeout: 15_000 });
+        await replayPage.waitForTimeout(200);
+        const replayOutcome = await core.runSymbolicFluxNode({
+          environment: webEnvironment,
+          kb,
+          goal,
+          options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+          getView: async () => (await captureLiveView(replayPage, bundleSource)).view,
+          dispatch: async () => {
+            throw new Error("Unexpected symbolic fallback dispatch during clean compiled-flow replay");
+          },
+          savedReplay: {
+            replay: async () => {
+              replayResult = await core.replayCompiledSymbolicFlow({
+                flow: compiledFlow,
+                environment: webEnvironment,
+                allowLasting: false,
+                captureView: async () => (await captureLiveView(replayPage, bundleSource)).view,
+                dispatch: async (call) => {
+                  const targetRef = typeof call.params.target === "string"
+                    ? call.params.target
+                    : typeof call.params.list === "string"
+                      ? call.params.list
+                      : undefined;
+                  const res = await dispatchLiveBrowserAction(replayPage, bundleSource, {
+                    action: call.action,
+                    params: call.params,
+                    ...(targetRef ? { targetRef } : {}),
+                    safety: call.safety
+                  });
+                  replayActionsDispatched.push({
+                    action: call.action,
+                    safety: call.safety,
+                    ...(targetRef ? { targetRef } : {}),
+                    ...(res.targetLabel ? { targetLabel: res.targetLabel } : {}),
+                    params: call.params,
+                    ...(Array.isArray(res.data?.rows) ? { rowsCount: res.data.rows.length, more: res.data.coverage?.more } : {})
+                  });
+                  if (!res.ok) return res;
+                  const cap = await captureLiveView(replayPage, bundleSource);
+                  return res.data !== undefined ? { ok: true, view: cap.view, data: res.data } : { ok: true, view: cap.view };
+                }
+              });
+              replayPageText = await replayPage.evaluate(() => document.body?.innerText ?? "");
+              if (!replayResult.ok) {
+                return { ok: false, reason: replayResult.error ?? `Replay failed (${replayResult.status})` };
+              }
+              return {
+                ok: true,
+                dataReturned: replayResult.dataReturned,
+                ...(replayResult.finalView ? { finalView: replayResult.finalView } : {})
+              };
+            }
+          },
+          verifyOffline
+        });
+        replay = {
+          status: replayOutcome.status,
+          path: replayOutcome.path,
+          reasoningDecisions: replayOutcome.reasoningDecisions,
+          llmCalls: replayOutcome.llmCalls,
+          offlineStatus: replayOutcome.offline.status,
+          stepsExecuted: replayResult?.stepsExecuted ?? 0,
+          stepsExpected: compiledFlow.steps.length,
+          replayOk: replayResult?.ok === true,
+          replayStatus: replayResult?.status ?? "missing",
+          flowDigest: compiledFlow.digest.slice(0, 12),
+          ...(replayResult?.dataReturned ? { totalExtractedRows: sumExtractedRows(replayResult.dataReturned) } : {}),
+          ...(replayResult?.error ? { error: replayResult.error } : {})
+        };
+      } finally {
+        await replayCtx.close();
+        await replayLab?.close();
+      }
     }
 
-    const totalExtractedRows = outcome.dataReturned.reduce((sum, payload) => {
-      if (payload && typeof payload === "object" && Array.isArray(payload.rows)) return sum + payload.rows.length;
-      return sum;
-    }, 0);
+    const totalExtractedRows = sumExtractedRows(outcome.dataReturned);
 
     const report = {
       scenario,
@@ -372,6 +546,11 @@ async function runSingleBrowserFlow({
       reasoningDecisions: outcome.reasoningDecisions,
       llmCalls: outcome.llmCalls,
       offlineStatus: outcome.offline.status,
+      ...(offlineVerification ? {
+        offlineStepsVerified: offlineVerification.stepsVerified,
+        offlineRecordingsChecked: offlineVerification.recordingsChecked
+      } : {}),
+      ...(compiledFlow ? { flowDigest: compiledFlow.digest.slice(0, 12) } : {}),
       capturedNodesInitial: initialNodes,
       captureMsAvg: Number((captureTimes.reduce((a, b) => a + b, 0) / Math.max(1, captureTimes.length)).toFixed(2)),
       totalWallMs: Number((performance.now() - wallStart).toFixed(2)),
@@ -388,15 +567,38 @@ async function runSingleBrowserFlow({
     }
     if (outcome.llmCalls !== 0) failures.push(`Expected 0 llmCalls, got ${String(outcome.llmCalls)}`);
     if (expectedStatus === "achieved" && outcome.recordings.length > 0 && outcome.offline.status !== "verified") {
-      failures.push(`Expected offlineStatus "verified", got "${outcome.offline.status}"`);
+      failures.push(`Expected offlineStatus "verified", got "${outcome.offline.status}" (${outcome.offline.reason ?? ""})`);
     }
-    if (replay && (replay.status !== "achieved" || replay.reasoningDecisions !== 0)) {
+    if (testReplay && outcome.status === "achieved" && !replay) {
+      failures.push("Expected live Attempt-2 replay result, got none");
+    }
+    if (replay && (
+      replay.status !== "achieved"
+      || replay.path !== "replayed"
+      || replay.reasoningDecisions !== 0
+      || replay.llmCalls !== 0
+      || !replay.replayOk
+      || replay.stepsExecuted !== replay.stepsExpected
+    )) {
       failures.push(`Replay check failed: ${JSON.stringify(replay)}`);
     }
     if (assertOutcome) {
       const pageText = await page.evaluate(() => document.body?.innerText ?? "");
       const extraFailure = assertOutcome({ report, outcome, pageText });
       if (extraFailure) failures.push(extraFailure);
+      if (replay && replay.replayOk) {
+        const replayReport = {
+          ...report,
+          actionsDispatched: replayActionsDispatched,
+          totalExtractedRows: replay.totalExtractedRows ?? 0
+        };
+        const replayExtraFailure = assertOutcome({
+          report: replayReport,
+          outcome: replayResult,
+          pageText: replayPageText
+        });
+        if (replayExtraFailure) failures.push(`Replay post-DOM assertion failed: ${replayExtraFailure}`);
+      }
     }
 
     report.passed = failures.length === 0;
@@ -463,6 +665,8 @@ async function main() {
       reports.push(await runSingleBrowserFlow({
         ...def,
         browser,
+        labOrigin: lab.origin,
+        startFreshLab: () => labServerMod.startScenarioLab({ runToken: "fluxiq-symbolic-browser-replay", seed: 101 }),
         bundleSource,
         core,
         kb,

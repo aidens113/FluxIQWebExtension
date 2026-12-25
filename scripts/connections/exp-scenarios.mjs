@@ -106,7 +106,7 @@ export function buildBrowserExperimentScenarios({ labOrigin, standInOrigin }) {
       goal: {
         id: "browser.basic-form",
         kind: "achieve_facts",
-        inputBindings: { name: "Ada", notes: "symbolic", plan: "team" },
+        inputBindings: { name: "Ada", notes: "symbolic", plan: "Team" },
         facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "form_submitted" }] } }]
       },
       assertOutcome: ({ report }) => {

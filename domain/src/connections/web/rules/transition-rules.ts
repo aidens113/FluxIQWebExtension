@@ -126,7 +126,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "click",
     v("ctrl", "nodeId"),
     "reversible",
-    { supportCount: 12, specificity: 7 }
+    { supportCount: 18, specificity: 8 }
   ),
 
   // ---- TransitionRules: Search, Multi-Facet Filter, Sort & Pagination ----

@@ -119,3 +119,82 @@ test("analyzeLists excludes Polymer style-scope wrappers, avoids querySelectorAl
   assert.equal(analysis.lists.has(bareScopeHost as unknown as Element), false, "unrelated style-scope widgets must not cluster into a list");
   assert.equal(analysis.lists.has(contents as unknown as Element), true, "repeating video slots with ads must still be detected as a list");
 });
+
+test("analyzeLists detects 1-2 item trailing pagination pages and explicit lists without flagging 2-child layout divs", () => {
+  const doc = createTestDocument("https://shop.test/catalog?page=3", "Catalog Page 3");
+
+  // 1. Paginated <div> grid with 2 trailing product cards (18 = 8 + 8 + 2) + Previous / disabled Next
+  const card = (title: string, price: string) =>
+    doc.el("article", { class: "card" }, [
+      doc.el("h3", {}, [title]),
+      doc.el("p", {}, [price]),
+      doc.el("p", {}, ["In stock"])
+    ]);
+  const trailingGrid = doc.el("div", { class: "results-grid" }, [
+    card("Cedar Lamp", "$58.00"),
+    card("Slate Pitcher", "$44.00")
+  ]);
+  const pager = doc.el("nav", { "aria-label": "Pagination" }, [
+    doc.el("button", { type: "button" }, ["Previous"]),
+    doc.el("button", { type: "button", disabled: "" }, ["Next"])
+  ]);
+  const main = doc.el("main", {}, [trailingGrid, pager]);
+
+  // 2. Paginated <ul> with 1 trailing product item + numbered pager (aria-current="page" on 3)
+  const singleUl = doc.el("ul", { class: "catalog" }, [
+    doc.el("li", {}, [doc.el("a", { href: "/p/17" }, ["Final Item"]), doc.el("span", {}, ["$19.00 · In stock"])])
+  ]);
+  const numberedSection = doc.el("section", {}, [
+    singleUl,
+    doc.el("nav", { "aria-label": "Pages" }, [
+      doc.el("a", { href: "?p=1" }, ["1"]),
+      doc.el("a", { href: "?p=2" }, ["2"]),
+      doc.el("a", { href: "?p=3", "aria-current": "page" }, ["3"])
+    ])
+  ]);
+
+  // 3. Explicit <tbody> with 1 row (no pager needed)
+  const tbody = doc.el("tbody", {}, [
+    doc.el("tr", {}, [doc.el("td", {}, ["SKU-99"]), doc.el("td", {}, ["$12.00"])])
+  ]);
+  const table = doc.el("table", {}, [
+    doc.el("thead", {}, [doc.el("tr", {}, [doc.el("th", {}, ["SKU"]), doc.el("th", {}, ["Price"])])]),
+    tbody
+  ]);
+
+  // 4. Negative: ordinary 2-child layout <div> (even inside a section without pager) must NOT emit a list
+  const layoutDiv = doc.el("div", { class: "two-col" }, [
+    doc.el("div", {}, [doc.el("h2", {}, ["About Us"]), doc.el("p", {}, ["Handcrafted goods since 2010."])]),
+    doc.el("div", {}, [doc.el("h2", {}, ["Our Promise"]), doc.el("p", {}, ["Built to last for decades."])])
+  ]);
+
+  // 5. Negative: 2-child plain link list <ul> must NOT emit a list
+  const navUl = doc.el("ul", {}, [
+    doc.el("li", {}, [doc.el("a", { href: "/about" }, ["About"])]),
+    doc.el("li", {}, [doc.el("a", { href: "/contact" }, ["Contact"])])
+  ]);
+
+  // 6. Negative: non-paginated <div> with 2 card-like divs must NOT emit a list
+  const unpaginatedDiv = doc.el("div", { class: "featured" }, [
+    doc.el("div", {}, [doc.el("h3", {}, ["Feature One"]), doc.el("p", {}, ["Read the full overview here."])]),
+    doc.el("div", {}, [doc.el("h3", {}, ["Feature Two"]), doc.el("p", {}, ["Explore all options today."])])
+  ]);
+
+  doc.body.appendChild(main);
+  doc.body.appendChild(numberedSection);
+  doc.body.appendChild(table);
+  doc.body.appendChild(layoutDiv);
+  doc.body.appendChild(navUl);
+  doc.body.appendChild(unpaginatedDiv);
+
+  const analysis = withTestDom(doc, () => analyzeLists(doc.body as unknown as Element, (el) => Array.from(el.children)));
+
+  assert.equal(analysis.lists.has(trailingGrid as unknown as Element), true, "2-item paginated trailing grid must be detected");
+  assert.equal(analysis.lists.has(main as unknown as Element), false, "wrapper <main> around trailing grid must not be detected");
+  assert.equal(analysis.lists.has(singleUl as unknown as Element), true, "1-item trailing paginated <ul> must be detected");
+  assert.equal(analysis.lists.has(tbody as unknown as Element), true, "1-row explicit <tbody> must be detected");
+  assert.equal(analysis.lists.has(table as unknown as Element), false, "<table> wrapping <tbody> must not duplicate list");
+  assert.equal(analysis.lists.has(layoutDiv as unknown as Element), false, "ordinary 2-child layout <div> must not be detected");
+  assert.equal(analysis.lists.has(navUl as unknown as Element), false, "plain 2-link <ul> must not be detected");
+  assert.equal(analysis.lists.has(unpaginatedDiv as unknown as Element), false, "unpaginated 2-card <div> must not be detected");
+});
