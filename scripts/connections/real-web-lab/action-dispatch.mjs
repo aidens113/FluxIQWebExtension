@@ -8,6 +8,8 @@ import {
 } from "./extension-session.mjs";
 import { findNodeLabel } from "./metrics.mjs";
 
+const VIEW_CHANGING_ACTIONS = new Set(["click", "type", "keypress", "next_page", "select"]);
+
 export async function dispatchActionViaExtension(extSession, tabId, page, req, seq) {
   if (req.action === "navigate") {
     const url = typeof req.params?.url === "string" ? req.params.url : undefined;
@@ -62,68 +64,114 @@ export async function dispatchActionViaExtension(extSession, tabId, page, req, s
     timeoutMs: ACTION_DISPATCH_TIMEOUT_MS
   };
 
-  let reply;
-  try {
-    reply = await extSession.sendToTab(tabId, {
-      type: "executeAction",
-      frameId: 0,
-      action: actionPayload
-    });
-  } catch (err) {
-    // Handle cross-document navigation tearing down the frame while a click/submit triggered navigation.
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes("message channel closed") || msg.includes("Receiving end does not exist") || msg.includes("frame was detached")) {
-      await waitForRealPageSettle(page);
-      const ping = await waitForContentScriptPing(extSession, tabId, 6_000);
-      if (ping.ok) {
-        const antiBot = await detectCaptchaOrAntiBot(extSession, tabId, page, null);
-        if (antiBot.blocked) return { ok: false, error: `captcha_blocked: ${antiBot.reason}`, captchaBlocked: antiBot };
-        const view = await captureViewFromExtension(extSession, tabId);
-        return { ok: true, view, recoveredFromNavigation: true };
-      }
-    }
-    return { ok: false, error: msg };
-  }
-
-  if (!reply || typeof reply !== "object") {
-    return { ok: false, error: `Malformed executeAction reply: ${JSON.stringify(reply)}` };
-  }
-  const rawOk = reply.status === "succeeded";
-  const benignHoverNoReveal = !rawOk && req.action === "hover" && reply.failure?.code === "web.validation.output_not_observed";
-  const ok = rawOk || benignHoverNoReveal;
-  let view = reply.view;
-  let postActionViewCaptureError;
-  if (!view && ok) {
-    await page.waitForTimeout(150);
-    const ping = await waitForContentScriptPing(extSession, tabId, 4_000);
-    if (ping.ok) {
-      try {
-        view = await captureViewFromExtension(extSession, tabId);
-      } catch (err) {
-        postActionViewCaptureError = err instanceof Error ? err.message : String(err);
-        console.warn(`[real-web-lab] Post-action view capture failed for ${req.action}: ${postActionViewCaptureError}`);
-      }
-    } else {
-      postActionViewCaptureError = `Content script ping failed after ${req.action}: ${ping.error}`;
-    }
-  }
-  const errorText = ok && !benignHoverNoReveal
-    ? undefined
-    : (reply.failure?.message ??
-        reply.failure?.actual ??
-        reply.validation?.actual ??
-        reply.message ??
-        `Action status: ${String(reply.status)}`);
-  return {
-    ok,
-    ...(view ? { view } : {}),
-    ...(postActionViewCaptureError ? { postActionViewCaptureError } : {}),
-    ...(reply.data !== undefined ? { data: reply.data } : {}),
-    ...(benignHoverNoReveal ? { note: errorText, noRevealObserved: true } : errorText ? { error: errorText } : {}),
-    rawStatus: reply.status,
-    ...(reply.failure?.code ? { failureCode: reply.failure.code } : {}),
-    ...(reply.extraction ? { extractionSummary: reply.extraction } : {})
+  const urlBefore = page.url();
+  let navigated = false;
+  const onFrameNavigated = (frame) => {
+    if (frame === page.mainFrame()) navigated = true;
   };
+  page.on("framenavigated", onFrameNavigated);
+
+  try {
+    let reply;
+    try {
+      reply = await extSession.sendToTab(tabId, {
+        type: "executeAction",
+        frameId: 0,
+        action: actionPayload
+      });
+    } catch (err) {
+      // Handle cross-document navigation tearing down the frame while a click/submit triggered navigation.
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("message channel closed") || msg.includes("Receiving end does not exist") || msg.includes("frame was detached")) {
+        await waitForRealPageSettle(page);
+        const ping = await waitForContentScriptPing(extSession, tabId, 6_000);
+        if (ping.ok) {
+          const antiBot = await detectCaptchaOrAntiBot(extSession, tabId, page, null);
+          if (antiBot.blocked) return { ok: false, error: `captcha_blocked: ${antiBot.reason}`, captchaBlocked: antiBot };
+          const view = await captureViewFromExtension(extSession, tabId);
+          return { ok: true, view, recoveredFromNavigation: true };
+        }
+      }
+      return { ok: false, error: msg };
+    }
+
+    if (!reply || typeof reply !== "object") {
+      return { ok: false, error: `Malformed executeAction reply: ${JSON.stringify(reply)}` };
+    }
+    const rawOk = reply.status === "succeeded";
+    const benignHoverNoReveal = !rawOk && req.action === "hover" && reply.failure?.code === "web.validation.output_not_observed";
+    const ok = rawOk || benignHoverNoReveal;
+    let view = reply.view;
+    let postActionViewCaptureError;
+
+    if (ok && VIEW_CHANGING_ACTIONS.has(req.action)) {
+      if (!navigated) {
+        await page.waitForTimeout(350);
+      }
+      const readyState = await page.evaluate(() => document.readyState).catch(() => "loading");
+      const currentUrl = page.url();
+      const urlChanged = currentUrl !== urlBefore;
+      const viewUrlMismatch = Boolean(view?.context?.url && view.context.url !== currentUrl);
+      const alwaysRefresh =
+        req.action === "click" ||
+        req.action === "next_page" ||
+        (req.action === "type" && parameters.submit === true);
+
+      if (navigated || urlChanged || !view || viewUrlMismatch || readyState !== "complete" || alwaysRefresh) {
+        // Never return a stale pre-navigation reply.view once a refresh is required.
+        view = undefined;
+        await waitForRealPageSettle(page);
+        const ping = await waitForContentScriptPing(extSession, tabId, 6_000);
+        if (ping.ok) {
+          const antiBot = await detectCaptchaOrAntiBot(extSession, tabId, page, null);
+          if (antiBot.blocked) {
+            return { ok: false, error: `captcha_blocked: ${antiBot.reason}`, captchaBlocked: antiBot };
+          }
+          try {
+            view = await captureViewFromExtension(extSession, tabId);
+          } catch (err) {
+            postActionViewCaptureError = err instanceof Error ? err.message : String(err);
+            console.warn(`[real-web-lab] Post-action view capture failed for ${req.action}: ${postActionViewCaptureError}`);
+          }
+        } else {
+          postActionViewCaptureError = `Content script ping failed after ${req.action}: ${ping.error}`;
+        }
+      }
+    } else if (!view && ok) {
+      await page.waitForTimeout(150);
+      const ping = await waitForContentScriptPing(extSession, tabId, 4_000);
+      if (ping.ok) {
+        try {
+          view = await captureViewFromExtension(extSession, tabId);
+        } catch (err) {
+          postActionViewCaptureError = err instanceof Error ? err.message : String(err);
+          console.warn(`[real-web-lab] Post-action view capture failed for ${req.action}: ${postActionViewCaptureError}`);
+        }
+      } else {
+        postActionViewCaptureError = `Content script ping failed after ${req.action}: ${ping.error}`;
+      }
+    }
+
+    const errorText = ok && !benignHoverNoReveal
+      ? undefined
+      : (reply.failure?.message ??
+          reply.failure?.actual ??
+          reply.validation?.actual ??
+          reply.message ??
+          `Action status: ${String(reply.status)}`);
+    return {
+      ok,
+      ...(view ? { view } : {}),
+      ...(postActionViewCaptureError ? { postActionViewCaptureError } : {}),
+      ...(reply.data !== undefined ? { data: reply.data } : {}),
+      ...(benignHoverNoReveal ? { note: errorText, noRevealObserved: true } : errorText ? { error: errorText } : {}),
+      rawStatus: reply.status,
+      ...(reply.failure?.code ? { failureCode: reply.failure.code } : {}),
+      ...(reply.extraction ? { extractionSummary: reply.extraction } : {})
+    };
+  } finally {
+    page.off("framenavigated", onFrameNavigated);
+  }
 }
 
 export function buildActiveSessionController({ task, extSession, page, tabId, tracker }) {

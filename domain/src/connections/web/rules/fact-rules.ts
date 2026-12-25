@@ -268,25 +268,38 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("web_combobox_control", v("c", "nodeId"))
   ),
   factRule(
-    "web.fact.sort-control-tab",
-    "Classify tab matching sort_option concept",
+    "web.fact.in-extractable-record-direct",
+    "Mark node inside a repeating record directly under an extractable list or table",
     0,
-    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("tab"))), when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral")))],
-    atom("web_sort_control", v("c", "nodeId"))
+    [
+      when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
+      when(atom("repeating_group", v("list", "nodeId"), v("grp", "nodeId"), v("w", "string"))),
+      when(atom("record_owner", v("n", "nodeId"), v("grp", "nodeId")))
+    ],
+    atom("web_in_extractable_record", v("n", "nodeId"))
   ),
   factRule(
-    "web.fact.sort-control-link",
-    "Classify link matching sort_option concept",
+    "web.fact.in-extractable-record-nested",
+    "Mark node inside a repeating record under a direct child container of an extractable list or table",
     0,
-    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("link"))), when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral")))],
-    atom("web_sort_control", v("c", "nodeId"))
+    [
+      when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
+      when(atom("child_of", v("inner", "nodeId"), v("list", "nodeId"))),
+      when(atom("repeating_group", v("inner", "nodeId"), v("grp", "nodeId"), v("w", "string"))),
+      when(atom("record_owner", v("n", "nodeId"), v("grp", "nodeId")))
+    ],
+    atom("web_in_extractable_record", v("n", "nodeId"))
   ),
   factRule(
-    "web.fact.sort-control-button",
-    "Classify button matching sort_option concept",
+    "web.fact.in-extractable-record-article",
+    "Mark node inside a repeating article card",
     0,
-    [when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("button"))), when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral")))],
-    atom("web_sort_control", v("c", "nodeId"))
+    [
+      when(atom("node_attr", v("card", "nodeId"), lit("kind"), lit("article"))),
+      when(atom("record_owner", v("card", "nodeId"), v("grp", "nodeId"))),
+      when(atom("record_owner", v("n", "nodeId"), v("grp", "nodeId")))
+    ],
+    atom("web_in_extractable_record", v("n", "nodeId"))
   ),
   factRule(
     "web.fact.nav-category-link",
@@ -461,11 +474,37 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("view_overlay_active", lit("cookie_banner"))
   ),
   factRule(
-    "web.fact.overlay-active-covered",
-    "Mark viewport overlay active when controls are covered",
+    "web.fact.sort-control-tab",
+    "Classify tab matching sort_option concept outside extractable data records",
     1,
-    [when(atom("node_attr", v("n", "nodeId"), lit("covered"), lit(true)))],
-    atom("view_overlay_active", lit("covering_layer"))
+    [
+      when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("tab"))),
+      when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral"))),
+      when(atom("web_in_extractable_record", v("c", "nodeId")), "unknown")
+    ],
+    atom("web_sort_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.sort-control-link",
+    "Classify link matching sort_option concept outside extractable data records",
+    1,
+    [
+      when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("link"))),
+      when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral"))),
+      when(atom("web_in_extractable_record", v("c", "nodeId")), "unknown")
+    ],
+    atom("web_sort_control", v("c", "nodeId"))
+  ),
+  factRule(
+    "web.fact.sort-control-button",
+    "Classify button matching sort_option concept outside extractable data records",
+    1,
+    [
+      when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("button"))),
+      when(atom("phrase_concept", v("c", "nodeId"), lit("sort_option"), lit("neutral"))),
+      when(atom("web_in_extractable_record", v("c", "nodeId")), "unknown")
+    ],
+    atom("web_sort_control", v("c", "nodeId"))
   ),
   factRule(
     "web.fact.field-needs-required",

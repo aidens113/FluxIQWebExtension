@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { detectStructure } from "../detect-structure";
-import { readField } from "../field";
-import { compatibleTemplateRuns, inferListFromElement, inwardListProposal, isRecordItemTag, outranksProposal } from "../infer-list";
+import { normalizeExtractField, readField } from "../field";
+import { compatibleTemplateRuns, directListProposal, inferListFromElement, inwardListProposal, isRecordItemTag, outranksProposal } from "../infer-list";
 import { largestRunsFirst } from "../largest-runs";
 import { el, page } from "./selector-page";
 
@@ -231,6 +231,44 @@ test("youtube-style heterogeneous #contents with modifier classes and a hidden v
     assert.equal(proposal.itemCount, 20);
     assert.match(proposal.item, /ytd-video-renderer/u);
     assert.doesNotMatch(proposal.item, /ytd-ad-slot-renderer/u);
+  } finally {
+    stood.restore();
+  }
+});
+
+test("auto-inferred list proposals keep fields optional so sparse rows yield null instead of failing read_list", () => {
+  const cards = [
+    el("li", { class: "entry" }, [
+      el("a", { class: "title", href: "/item/1" }, "Item 1"),
+      el("span", { class: "metric" }, "120")
+    ]),
+    el("li", { class: "entry" }, [
+      el("a", { class: "title", href: "/item/2" }, "Item 2"),
+      el("span", { class: "metric" }, "85")
+    ]),
+    el("li", { class: "entry" }, [
+      el("a", { class: "title", href: "/item/3" }, "Item 3"),
+      el("span", { class: "metric" }, "40")
+    ])
+  ];
+  const sparseCard = el("li", { class: "entry" }, [
+    el("a", { class: "title", href: "/item/4" }, "Item 4")
+  ]);
+  const list = el("ul", { id: "entries" }, [...cards, sparseCard]);
+  const stood = page(el("body", {}, [list]));
+  try {
+    const proposal = directListProposal(list as unknown as Element) ?? inferListFromElement(cards[0] as unknown as Element);
+    assert.ok(proposal);
+    assert.ok(proposal.fields.length > 0);
+    for (const field of proposal.fields) {
+      assert.equal(field.spec.required, false, `auto-inferred field ${field.key} must not be required`);
+    }
+    const metricField = proposal.fields.find((f) => f.spec.selector?.includes("metric"));
+    assert.ok(metricField, JSON.stringify(proposal.fields));
+    const reader = normalizeExtractField(metricField.key, metricField.spec);
+    assert.ok(reader);
+    assert.equal(reader.required, false);
+    assert.equal(readField(sparseCard as unknown as Element, metricField.key, reader), null);
   } finally {
     stood.restore();
   }

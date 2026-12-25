@@ -217,15 +217,20 @@ function runProposal(
   const fields = inferFields(first, visibleRun, companionOffsets);
   if (fields.length === 0) return undefined;
   if (pair && !isRecordPair(visibleRun, fields)) return undefined;
+  // Auto-inferred list proposals never mark fields required: sparse or heterogeneous rows
+  // matched by the generalized item selector yield `null` instead of failing the whole read.
+  const optionalFields = fields.map((field) =>
+    field.spec.required ? { ...field, spec: { ...field.spec, required: false } } : field
+  );
 
   const pagination = detectPagination(visibleRun, container);
   return {
     container: containerSelector,
     item: item.selector,
     itemCount: visibleRun.length,
-    fields,
+    fields: optionalFields,
     ...(pagination === undefined ? {} : { pagination }),
-    confidence: Math.round(item.confidence * meanCoverage(withoutLineGroups(fields)) * 100) / 100
+    confidence: Math.round(item.confidence * meanCoverage(withoutLineGroups(optionalFields)) * 100) / 100
   };
 }
 

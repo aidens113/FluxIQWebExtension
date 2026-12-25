@@ -26,6 +26,11 @@ function fieldAliasFact(canonical: string, alias: string): KnowledgeFact {
   return l2Fact(`web.fact.field_alias.${canonical}.${slug}`, "field_alias", [canonical, alias]);
 }
 
+function equivalentToFact(left: string, right: string): KnowledgeFact {
+  const slug = `${left}.${right}`.toLowerCase().replace(/[^a-z0-9.]+/gu, "_");
+  return l2Fact(`web.fact.equivalent_to.${slug}`, "equivalent_to", [left, right]);
+}
+
 /**
  * Generalized HTML / WAI-ARIA / `webEnvironment` taxonomy, action aliases,
  * and safety classifications (preserving lasting-action protections).
@@ -179,6 +184,11 @@ export const WEB_L2_FACTS: readonly KnowledgeFact[] = [
   fieldAliasFact("description", "summary"),
   fieldAliasFact("level", "rank"),
   fieldAliasFact("level", "lvl"),
+
+  // General navigation & ordering synonyms
+  equivalentToFact("newest", "recent"),
+  equivalentToFact("newest", "latest"),
+  equivalentToFact("popular", "top"),
 
   // General numeric suffix multipliers for abbreviated web metrics
   l2Fact("web.fact.metric_unit.k", "metric_unit_multiplier", ["k", 1_000]),

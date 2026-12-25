@@ -106,10 +106,12 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.choose-combobox-sort-option",
     "Choose matching option inside an opened ARIA combobox listbox for sortOption",
     [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("option"))),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
       when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
       when(atom("node_attr", v("optNode", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("web_in_extractable_record", v("optNode", "nodeId")), "unknown"),
       when(atom("offers_action", v("optNode", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("optNode", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
     ],
@@ -122,10 +124,14 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.choose-menuitem-sort-option",
     "Choose matching menuitem inside an opened ARIA sort menu for sortOption",
     [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("menuitem"))),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
       when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
       when(atom("node_attr", v("optNode", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_in_extractable_record", v("optNode", "nodeId")), "unknown"),
       when(atom("offers_action", v("optNode", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("optNode", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
     ],
@@ -216,6 +222,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("web_sort_control", v("ctrl", "nodeId"))),
+      when(atom("web_in_extractable_record", v("ctrl", "nodeId")), "unknown"),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
       when(atom("matches_query", v("ctrl", "nodeId"), v("opt", "string"))),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),

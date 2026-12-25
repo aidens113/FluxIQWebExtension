@@ -582,7 +582,8 @@ function drawsShadowText(item: Element, element: Element, selector: string, labe
 function coverageOf(source: FieldSource, run: readonly Element[], tableGrids: WeakMap<Element, TableGrid>): number {
   if (run.length === 0) return 0;
   const found = run.filter((item) => resolvesIn(source, item, tableGrids)).length;
-  return Math.round((found / run.length) * 100) / 100;
+  if (found === run.length) return 1;
+  return Math.min(0.99, Math.round((found / run.length) * 100) / 100);
 }
 
 /**

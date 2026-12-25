@@ -399,3 +399,134 @@ test("2-page pagination fires immediately after batch_read past secondary lists 
     assert.deepEqual(events, ["read_list:items", "next_page:items", "read_list:items"]);
   }
 });
+
+test("Sort controls exclude repeating data-card links mentioning downloads and guard menuitems by sorted_results", async () => {
+  const core = await loadCoreConnectionsRuntime();
+  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+
+  // Case 1: repeating package cards inside a read_list container mention "downloads" — click sort bar link, never card link
+  {
+    let sorted = false;
+    const events: string[] = [];
+    const currentView = () => view([
+      node("sort-bar", { kind: "region" }, [], [
+        node("sort-rel", { kind: "link", text: "Relevance", ...(!sorted ? { current: true } : {}) }, ["click"]),
+        node("sort-dl", { kind: "link", text: "Downloads", ...(sorted ? { current: true } : {}) }, ["click"])
+      ]),
+      node("pkg-list", { kind: "list", text: "Packages" }, ["read_list"], [
+        node("card-1", { kind: "li" }, [], [
+          node("card-1-link", { kind: "link", text: "alpha-pkg 1.0 - 500k downloads" }, ["click"])
+        ]),
+        node("card-2", { kind: "li" }, [], [
+          node("card-2-link", { kind: "link", text: "beta-pkg 2.0 - 200k downloads" }, ["click"])
+        ])
+      ])
+    ]);
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: {
+        id: "goal.sort-excludes-cards",
+        kind: "sequence",
+        inputBindings: { sortOption: "Downloads" },
+        steps: [
+          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
+          { id: "s2", kind: "extract_data", fields: ["title"] }
+        ]
+      },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "sort-dl") sorted = true;
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "alpha-pkg" }], coverage: { more: false } } };
+        }
+        return { ok: true, view: currentView() };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.deepEqual(events, ["click:sort-dl", "read_list:pkg-list"]);
+  }
+
+  // Case 2: card links mentioning "downloads" are ignored even when the only valid sort control is a select dropdown
+  {
+    let sortVal = "Relevance";
+    const events: string[] = [];
+    const currentView = () => view([
+      node("sort-sel", { kind: "select", name: "Sort by", value: sortVal, options: ["Relevance", "Downloads"] }, ["select"]),
+      node("pkg-list", { kind: "list", text: "Packages" }, ["read_list"], [
+        node("c1", { kind: "li" }, [], [node("c1-link", { kind: "link", text: "pkg-a 120k downloads" }, ["click"])]),
+        node("c2", { kind: "li" }, [], [node("c2-link", { kind: "link", text: "pkg-b 90k downloads" }, ["click"])])
+      ])
+    ]);
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: {
+        id: "goal.sort-select-beats-card-links",
+        kind: "sequence",
+        inputBindings: { sortOption: "Downloads" },
+        steps: [
+          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
+          { id: "s2", kind: "extract_data", fields: ["title"] }
+        ]
+      },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "sort-sel" && req.action === "select") sortVal = String(req.params.option ?? "");
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "pkg-a" }], coverage: { more: false } } };
+        }
+        return { ok: true, view: currentView() };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.deepEqual(events, ["select:sort-sel", "read_list:pkg-list"]);
+  }
+
+  // Case 3: menuitem sort chooses only matching menuitem and stops once sorted_results is true
+  {
+    let sorted = false;
+    const events: string[] = [];
+    const currentView = () => ({
+      context: { url: sorted ? "https://catalog.example/items?sort=downloads" : "https://catalog.example/items" },
+      settled: true,
+      nodes: [
+        node("mi-other", { kind: "menuitem", text: "Account settings" }, ["click"]),
+        node("mi-dl", { kind: "menuitem", text: "Downloads" }, ["click"]),
+        node("pkg-list", { kind: "table", text: "Items" }, ["read_list"])
+      ]
+    });
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: {
+        id: "goal.menuitem-sort-guard",
+        kind: "sequence",
+        inputBindings: { sortOption: "Downloads" },
+        steps: [
+          { id: "s1", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "sorted_results" }] } }] },
+          { id: "s2", kind: "extract_data", fields: ["title"] }
+        ]
+      },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "mi-dl") sorted = true;
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "Item 1" }], coverage: { more: false } } };
+        }
+        return { ok: true, view: currentView() };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.deepEqual(events, ["click:mi-dl", "read_list:pkg-list"]);
+  }
+});

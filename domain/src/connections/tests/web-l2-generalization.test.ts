@@ -65,6 +65,17 @@ function hasFieldAlias(canonical: string, alias: string): boolean {
   );
 }
 
+function hasEquivalentTo(left: string, right: string): boolean {
+  return WEB_L2_FACTS.some(
+    (fact) =>
+      fact.predicate === "equivalent_to" &&
+      fact.args[0]?.kind === "literal" &&
+      fact.args[0].value === left &&
+      fact.args[1]?.kind === "literal" &&
+      fact.args[1].value === right
+  );
+}
+
 function hasIsA(child: string): boolean {
   return WEB_L2_FACTS.some(
     (fact) =>
@@ -108,7 +119,14 @@ test("Web L2 lexicon and facts cover dismiss_control, pagination, field_alias, t
   }
 
   assert.ok(WEB_L2_LEXICON.some((e) => e.concept === "sort_option"));
-  assert.ok(WEB_L2_LEXICON.some((e) => e.concept === "nav_category"));
+  const navCategory = WEB_L2_LEXICON.find((e) => e.concept === "nav_category");
+  assert.ok(navCategory !== undefined);
+  for (const form of ["recent", "latest", "active", "newest"]) {
+    assert.ok(navCategory.surfaceForms.includes(form), `nav_category missing '${form}'`);
+  }
+  for (const [left, right] of [["newest", "recent"], ["newest", "latest"], ["popular", "top"]] as const) {
+    assert.ok(hasEquivalentTo(left, right), `Missing equivalent_to(${left}, ${right})`);
+  }
 
   const expectedAliases: readonly (readonly [string, string])[] = [
     ["resource_ref", "url"], ["resource_ref", "href"], ["resource_ref", "link"],
@@ -148,10 +166,10 @@ test("dismiss-modal-close never clicks 'Skip to main content' or outside Close b
     facts: [{ atom: { predicate: "web_view_clear", args: [{ kind: "literal", value: true }] } }]
   };
 
-  // Case 1: skip-link outside overlay + false-positive covered node -> MUST NOT click skip-link
+  // Case 1a: bare covered node without modal/dialog/cookie_banner does NOT block whole page as view_overlay_active
   {
     const clicked: string[] = [];
-    const skipView = view([
+    const bareCoveredView = view([
       node("skip", { kind: "link", text: "Skip to main content" }, ["click"]),
       node("outside-close", { kind: "button", text: "Close" }, ["click"]),
       node("covered-btn", { kind: "button", text: "Action", covered: true }, ["click"])
@@ -161,10 +179,34 @@ test("dismiss-modal-close never clicks 'Skip to main content' or outside Close b
       kb,
       goal: clearGoal,
       options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
-      getView: () => skipView,
+      getView: () => bareCoveredView,
       dispatch: async (req) => {
         if (req.action === "click") clicked.push(req.targetRef ?? "");
-        return { ok: true, view: skipView };
+        return { ok: true, view: bareCoveredView };
+      },
+      verifyOffline
+    });
+    assert.deepEqual(clicked, [], `Bare covered control must not trigger dismiss clicks: ${JSON.stringify(clicked)}`);
+    assert.equal(outcome.status, "achieved", "Bare covered control without overlay must leave web_view_clear true");
+  }
+
+  // Case 1b: active dialog overlay with skip-link and Close button OUTSIDE overlay -> MUST NOT click either
+  {
+    const clicked: string[] = [];
+    const outsideView = view([
+      node("skip", { kind: "link", text: "Skip to main content" }, ["click"]),
+      node("outside-close", { kind: "button", text: "Close" }, ["click"]),
+      node("overlay", { kind: "dialog", layer: "dialog", text: "Blocking notice" }, [])
+    ]);
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: clearGoal,
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: () => outsideView,
+      dispatch: async (req) => {
+        if (req.action === "click") clicked.push(req.targetRef ?? "");
+        return { ok: true, view: outsideView };
       },
       verifyOffline
     });
@@ -178,7 +220,7 @@ test("dismiss-modal-close never clicks 'Skip to main content' or outside Close b
     const clicked: string[] = [];
     const currentView = () => open
       ? view([
-          node("overlay", { kind: "dialog", layer: "layer", covers: "main-btn" }, [], [
+          node("overlay", { kind: "dialog", layer: "dialog", covers: "main-btn" }, [], [
             node("wrap1", { kind: "region" }, [], [
               node("wrap2", { kind: "region" }, [], [
                 node("skip-in-dlg", { kind: "link", text: "Skip to main content" }, ["click"]),
