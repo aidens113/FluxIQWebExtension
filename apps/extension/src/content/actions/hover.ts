@@ -17,9 +17,9 @@
 //
 // A hover is judged by what appeared: the elements rendered after it that were
 // not before, watched for a short window so a menu a script opens after a delay
-// counts (`../action-runtime/hover-state/appeared.ts`). Nothing new is a failed
-// validation, which the result reports as `output_not_observed`: the hover did
-// not show anything, and a model reading that knows to look elsewhere.
+// counts (`../action-runtime/hover-state/appeared.ts`). Nothing new is a normal
+// non-fatal observation (passed with a clear detail message), so hovering a
+// control that merely changes style without revealing a popup never aborts a run.
 
 import { WEB_AUTOMATION_CHECK_WAIT_MS, webAutomationBaseTimeoutMs } from "@fluxiq-web-extension/domain/client";
 import type { ActionabilityReport, ActionResultEvidence } from "../action-runtime";
@@ -65,10 +65,10 @@ export async function hoverAction(action: BrowserActionCommand, deps: ContentAct
     ...(clearedCheckWait ? { checkWait: clearedCheckWait } : {})
   });
   const appeared = await newlyRendered(doc, before, within(action, APPEAR_WINDOW_MS));
-  const expected = "the hover shows something that was not shown before it";
+  const expected = "the hover completes and reports whether new elements were shown";
   const rules = copied === 0 ? "" : `; ${copied} hover ${copied === 1 ? "rule" : "rules"} of the page's stylesheets applied to the hovered element`;
   if (appeared.length === 0) {
-    return deps.success(action, startedAt, "Element hovered; nothing new was shown.", { status: "failed", expected, actual: `${report.detail}; nothing that was not shown before the hover was shown within ${within(action, APPEAR_WINDOW_MS)} ms${rules}` }, finalEvidence());
+    return deps.success(action, startedAt, "Element hovered; nothing new was shown.", { status: "passed", expected, actual: `${report.detail}; nothing that was not shown before the hover was shown within ${within(action, APPEAR_WINDOW_MS)} ms${rules}` }, finalEvidence());
   }
   return deps.success(action, startedAt, "Element hovered.", { status: "passed", expected, actual: `${report.detail}; the hover showed ${appeared.length} ${appeared.length === 1 ? "element" : "elements"} not shown before${rules}` }, finalEvidence());
 }

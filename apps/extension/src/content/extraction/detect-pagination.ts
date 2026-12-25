@@ -204,6 +204,11 @@ export type ListPaginationSummary = {
   readonly controls: readonly Element[];
 };
 
+export type ListPaginationMatch = ListPaginationSummary & {
+  /** Ancestor walk distance from `container` to the level where the pagination controls were matched. */
+  readonly depth: number;
+};
+
 export function createPaginationScanCache(): PaginationScanCache {
   return {
     semantic: new WeakMap(),
@@ -229,8 +234,22 @@ export function analyzeListPagination(
   container: Element,
   cache: PaginationScanCache = createPaginationScanCache()
 ): ListPaginationSummary {
+  const match = analyzeListPaginationWithDepth(run, container, cache);
+  return { paginated: match.paginated, controls: match.controls };
+}
+
+/**
+ * Same memoized ancestor scan as `analyzeListPagination`, additionally returning
+ * the ancestor walk `depth` where the pagination controls were matched so
+ * callers can assign shared pagination controls to the nearest list container.
+ */
+export function analyzeListPaginationWithDepth(
+  run: readonly Element[],
+  container: Element,
+  cache: PaginationScanCache = createPaginationScanCache()
+): ListPaginationMatch {
   if (run.length === 0 || typeof (container as { querySelectorAll?: unknown }).querySelectorAll !== "function") {
-    return { paginated: false, controls: [] };
+    return { paginated: false, controls: [], depth: Number.POSITIVE_INFINITY };
   }
   const boundary = ancestorPaginationBoundary(container);
   const outsideRun = outsideRunPredicate(run);
@@ -238,8 +257,10 @@ export function analyzeListPagination(
   for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1) {
     const controls = cachedLevelQuery(cache.semantic, level, CONTROL_SELECTOR)
       .filter((control) => outsideRun(control) && !isHiddenControl(control));
-    const direct = controls.filter((control) => isActionableCached(control, cache) || (!isDisabledControl(control) && isBarePageForward(control, controls, cache)));
-    if (direct.length > 0) return { paginated: true, controls: direct };
+    const explicitDirect = controls.filter((control) => isActionableCached(control, cache));
+    if (explicitDirect.length > 0) return { paginated: true, controls: explicitDirect, depth };
+    const bareForward = controls.filter((control) => !isDisabledControl(control) && isBarePageForward(control, controls, cache));
+    if (bareForward.length > 0) return { paginated: true, controls: bareForward, depth };
 
     const numbered = numberedControlsCached(controls, cache);
     if (numbered && numbered.controls.length > 1) {
@@ -247,14 +268,14 @@ export function analyzeListPagination(
       if (pages) {
         const following = numberedAfterCurrent(level, controls, outsideRun, cache);
         return following && !isDisabledControl(following)
-          ? { paginated: true, controls: [following] }
-          : { paginated: false, controls: [] };
+          ? { paginated: true, controls: [following], depth }
+          : { paginated: false, controls: [], depth };
       }
     }
 
     const drawn = cachedDrawnControls(level, cache)
       .filter((element) => outsideRun(element) && !isHiddenControl(element) && !isDisabledControl(element) && (drawnKind(element) !== undefined || isPagerNextCached(element, cache)));
-    if (drawn.length > 0) return { paginated: true, controls: drawn };
+    if (drawn.length > 0) return { paginated: true, controls: drawn, depth };
 
     const ended = cachedLevelQuery(cache.disabled, level, '[aria-disabled="true"]')
       .find((control) => !isHiddenControl(control) && outsideRun(control) && isPagerNextCached(control, cache));
@@ -263,12 +284,12 @@ export function analyzeListPagination(
       controls.some((control) =>
         kindCached(control, cache) !== undefined || isPagerNextCached(control, cache) || isArrowNextCached(control, cache))
     ) {
-      return { paginated: false, controls: [] };
+      return { paginated: false, controls: [], depth };
     }
     if (level === boundary || isStopAfterLevel(level)) break;
     level = level.parentElement;
   }
-  return { paginated: false, controls: [] };
+  return { paginated: false, controls: [], depth: Number.POSITIVE_INFINITY };
 }
 
 /** How the run's list continues, or `undefined` when nothing around it says. */
@@ -303,9 +324,10 @@ export function paginationControls(run: readonly Element[], container: Element):
   for (let depth = 0; level && depth < MAX_ANCESTOR_LEVELS; depth += 1) {
     const controls = Array.from(level.querySelectorAll(CONTROL_SELECTOR))
       .filter((control) => outsideRun(control) && !isHiddenControl(control));
-    const direct = controls.filter((control) => isActionablePaginationControl(control) || (!isDisabledControl(control) && isBarePageForward(control, controls)));
+    const explicitDirect = controls.filter((control) => isActionablePaginationControl(control));
+    const bareForward = explicitDirect.length > 0 ? [] : controls.filter((control) => !isDisabledControl(control) && isBarePageForward(control, controls));
     const drawn = pageDrawnControls(level, (element) => outsideRun(element) && !isHiddenControl(element) && !isDisabledControl(element) && (drawnKind(element) !== undefined || isPagerNext(element)));
-    const found = [...new Set([...direct, ...drawn])];
+    const found = [...new Set([...explicitDirect, ...bareForward, ...drawn])];
     if (found.length > 0) return found;
     const numbered = proposalAmong(controls, undefined);
     if (numbered?.mode === "numbered") {

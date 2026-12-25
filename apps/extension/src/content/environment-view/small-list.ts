@@ -6,6 +6,8 @@ const NAV_ROLES = new Set(["navigation", "toolbar", "menu", "menubar", "tablist"
 const NAV_TAGS = new Set(["nav", "header", "footer"]);
 const CONTROL_TAGS = new Set(["button", "input", "select", "option", "textarea", "label"]);
 const CONTROL_ROLES = new Set(["button", "combobox", "checkbox", "radio", "switch", "textbox", "slider", "spinbutton"]);
+const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+const PAGER_SKIP_LANDMARK_TAGS = new Set(["main", "header", "footer", "aside"]);
 const PAGER_COMBINED_SELECTOR = 'a,button,[role="button"],[role="link"],[aria-disabled="true"],[disabled],[aria-current]';
 const PAGER_BOUNDARY_TAGS = new Set(["aside", "li", "tr", "article"]);
 const PAGER_STOP_AFTER_TAGS = new Set(["main", "section", "body"]);
@@ -46,6 +48,7 @@ export function detectSmallList(
   listRuns: Map<Element, readonly Element[]>
 ): boolean {
   const parentTag = parent.tagName.toLowerCase();
+  if (HEADING_TAGS.has(parentTag)) return false;
   if (parentTag === "table" && children.some((child) => child.tagName.toLowerCase() === "tbody")) return false;
   const explicitContainer = deps.isExplicitListContainer(parent);
   if (parentTag !== "tbody" && deps.hasExplicitRecordAncestor(parent)) return false;
@@ -118,6 +121,9 @@ function hasSurroundingPager(
   let level: Element | null = container;
   let prevChild: Element | null = null;
   while (level) {
+    const levelTag = level.tagName.toLowerCase();
+    const levelRole = writtenRole(level);
+    if (levelTag === "body") break;
     const found = collectOutsideListSubtrees(level, prevChild, runSet, listSubtrees, smallPagerCache.branch).filter((el) => !isHiddenInPager(el, smallPagerCache));
     if (found.some((el) => isPagerDirectionalControl(el, paginationCache))) return true;
     const digitCount = found.filter((el) => /^\d+$/u.test(pagerControlLabel(el, paginationCache))).length;
@@ -125,8 +131,6 @@ function hasSurroundingPager(
       const text = pagerControlLabel(el, paginationCache);
       return (el.getAttribute("aria-current") ?? "false") !== "false" && /^\d+$/u.test(text) && Number(text) > 1;
     })) return true;
-    const levelTag = level.tagName.toLowerCase();
-    const levelRole = writtenRole(level);
     if (PAGER_BOUNDARY_TAGS.has(levelTag) || PAGER_STOP_AFTER_TAGS.has(levelTag) || (levelRole !== undefined && PAGER_BOUNDARY_ROLES.has(levelRole))) break;
     prevChild = level;
     level = level.parentElement;
@@ -144,6 +148,7 @@ function collectOutsideListSubtrees(
   const out: Element[] = [];
   for (const child of level.children) {
     if (child === skipChild || runSet.has(child) || listSubtrees.has(child)) continue;
+    if (PAGER_SKIP_LANDMARK_TAGS.has(child.tagName.toLowerCase())) continue;
     let found = cache.get(child);
     if (found === undefined) {
       const matches = typeof (child as { querySelectorAll?: unknown }).querySelectorAll === "function" ? Array.from(child.querySelectorAll(PAGER_COMBINED_SELECTOR)) : [];

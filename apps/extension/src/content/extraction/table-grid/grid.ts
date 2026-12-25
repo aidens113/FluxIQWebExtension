@@ -118,7 +118,7 @@ export function buildTableGrid(
         const placement = grid[hr]?.get(c);
         if (!placement) continue;
         headerCell = placement.cell;
-        const text = normalizedCellText(placement.cell);
+        const text = headerCellText(placement.cell);
         if (text && text !== parts[parts.length - 1]) parts.push(text);
       }
       const header = parts.join(" / ");
@@ -262,6 +262,22 @@ function parseRowspan(cell: Element, remainingInSection: number): number {
   if (!Number.isFinite(parsed) || parsed < 0) return 1;
   if (parsed === 0) return Math.max(1, remainingInSection);
   return Math.max(1, Math.min(parsed, remainingInSection));
+}
+
+function headerCellText(cell: Element): string {
+  const visible = normalizedCellText(cell);
+  if (visible) return visible;
+  const ariaLabel = cell.getAttribute("aria-label")?.replace(/\s+/gu, " ").trim();
+  if (ariaLabel) return ariaLabel;
+  if (typeof cell.querySelector === "function") {
+    const imgAlt = cell.querySelector("img[alt]")?.getAttribute("alt")?.replace(/\s+/gu, " ").trim();
+    if (imgAlt) return imgAlt;
+    const svgTitle = cell.querySelector("svg title")?.textContent?.replace(/\s+/gu, " ").trim();
+    if (svgTitle) return svgTitle;
+    const linkTitle = cell.querySelector("a[title]")?.getAttribute("title")?.replace(/\s+/gu, " ").trim();
+    if (linkTitle) return linkTitle;
+  }
+  return "";
 }
 
 function normalizedCellText(cell: Element): string {

@@ -6,6 +6,7 @@ import { withSelectorMemo } from "../selector";
 import { composedParent } from "../shadow-dom";
 import { addressAttributes } from "./address";
 import { buildViewContext, collectTextLines } from "./context";
+import { hasExplicitHoverHandler, hoverRevealTargets } from "./hover-targets";
 import { identityAttributes, withIdentityCaptureCache } from "./identity-readers";
 import { createFrontLayerPredicate, isModalDialog, isOpenDialogElement, layerAttributeFor, layerFlagsFor, scanDocumentLayers, summarizeCovering, summarizeDialogs } from "./layers";
 import { analyzeLists, isRecordNode } from "./lists";
@@ -71,6 +72,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
       return withIdentityCaptureCache(doc, walk.elements, () => {
         const listInfo = analyzeLists(pageRoot, childGetterRendered);
         const carriers = computeWordCarriers(renderedOnly, childGetterRendered, doc);
+        const hoverTargets = hoverRevealTargets(doc, renderedOnly);
 
         const rawLayers = scanDocumentLayers(renderedOnly, (el) => isControl(el), doc);
         const frontLayer = createFrontLayerPredicate();
@@ -117,7 +119,14 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           const isList = !isHidden && listInfo.lists.has(element);
           const hasNextPage = isList && listInfo.paginatedLists.has(element);
           const nextPageControl = !isHidden && listInfo.nextPageControls.has(element);
-          const actions = elementActions(element, { control: effectiveControl, list: isList, pressesField, hasNextPage, nextPageControl });
+          const actions = elementActions(element, {
+            control: effectiveControl,
+            list: isList,
+            pressesField,
+            hasNextPage,
+            nextPageControl,
+            hoverReveal: !isHidden && hoverTargets.has(element)
+          });
 
           const carriedLabelWords = !isHidden && (tag === "input" || tag === "select" || tag === "textarea")
             ? carriers.text.get(element)
@@ -270,7 +279,12 @@ export function describeElementAsEnvironmentNode(
       };
       sanitizeNodeSecrets(attributes, secret);
 
-      const actions = elementActions(element, { control, list: false, pressesField: false });
+      const actions = elementActions(element, {
+        control,
+        list: false,
+        pressesField: false,
+        hoverReveal: hasExplicitHoverHandler(element)
+      });
       const node: EnvironmentNode = { ref: mintElementRef(element, frameId), attributes };
       if (secret && secret.length > 0) node.secret = secret;
       if (actions.length > 0) node.actions = actions;

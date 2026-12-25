@@ -199,6 +199,25 @@ export type FieldSource = {
   mark?: WebAutomationExtractionProposalFieldSpec["mark"];
 };
 
+/** Inline text containers whose direct text nodes hold data beside child inline labels (`<span><span>Label:</span> 123</span>`). */
+const INLINE_DATA_HOST_TAGS = new Set(["span", "small", "strong", "em", "b", "i", "mark", "code", "time", "abbr", "cite", "data"]);
+const BLOCK_CHILD_TAGS = new Set([
+  "div", "p", "ul", "ol", "dl", "table", "thead", "tbody", "tfoot", "tr", "td", "th",
+  "section", "article", "aside", "nav", "header", "footer", "main", "form", "fieldset",
+  "h1", "h2", "h3", "h4", "h5", "h6", "li", "dd", "dt", "blockquote", "pre", "figure"
+]);
+const ALPHANUMERIC = /[\p{L}\p{N}]/u;
+
+function hasOwnDataText(element: Element): boolean {
+  if (!INLINE_DATA_HOST_TAGS.has(element.tagName.toLowerCase())) return false;
+  if (element.children.length === 0 || element.children.length > 4) return false;
+  for (const child of Array.from(element.children)) {
+    if (BLOCK_CHILD_TAGS.has(child.tagName.toLowerCase())) return false;
+  }
+  const ownWords = textOutsideSensitiveControls(element, "own").replace(/\s+/gu, " ").trim();
+  return ALPHANUMERIC.test(ownWords);
+}
+
 /** The form controls whose live value a record can read. */
 const VALUE_TAGS = new Set(["input", "textarea", "select"]);
 
@@ -476,7 +495,7 @@ function elementSources(item: Element, peers: readonly Element[], marks: WordMar
       // leaf is never a badge: the two branches cannot both apply.
       const badge = badgeSource(item, element, named, sensitive, peers);
       if (badge !== undefined) sources.push(badge);
-      else if ((isTextLeaf(element) || composesValue(element) || hasPairedValue(element) || drawsShadowText(item, element, selector, label, sensitive)) && !statedMoreTightly(item, element)) {
+      else if ((isTextLeaf(element) || hasOwnDataText(element) || composesValue(element) || hasPairedValue(element) || drawsShadowText(item, element, selector, label, sensitive)) && !statedMoreTightly(item, element)) {
         const line = positionalLine(item, element, selector, (container) => selectorWithinItem(item, container, peers), containers);
         if (line?.group !== undefined) sources.push({ kind: "text", ...line.group, sensitive: false, lines: true });
         sources.push({ kind: "text", label, selector, sensitive, pathLabel, ...(line === undefined ? {} : { lineOf: line.lineOf }), ...pressableMark(element) });

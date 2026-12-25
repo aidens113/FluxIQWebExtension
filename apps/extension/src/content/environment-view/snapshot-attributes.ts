@@ -264,8 +264,9 @@ export function actionsForDescriptor(desc: DomElementDescriptor): string[] {
     } else {
       actions.push("click");
     }
-    const popup = desc.attributes?.["aria-haspopup"];
-    if (popup !== undefined && popup.toLowerCase() !== "false" && actions.length > 0) actions.push("hover");
+    if (/^on(?:mouse|pointer)(?:enter|over)$/iu.test(Object.keys(desc.attributes ?? {}).find((k) => /^on(?:mouse|pointer)(?:enter|over)$/iu.test(k)) ?? "") && actions.length > 0) {
+      actions.push("hover");
+    }
   }
   if (desc.listWayOn !== undefined) actions.push("read_list");
   if (desc.listWayOn === "next_page" || desc.listWayOn === "load_more") actions.push("next_page");

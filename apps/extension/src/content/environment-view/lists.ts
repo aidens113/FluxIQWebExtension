@@ -1,4 +1,4 @@
-import { analyzeListPagination, buildTableGrid, companionRowAt, createPaginationScanCache, detectTableRowStride } from "../extraction";
+import { analyzeListPaginationWithDepth, buildTableGrid, companionRowAt, createPaginationScanCache, detectTableRowStride } from "../extraction";
 import { writtenRole } from "./roles";
 import { detectSmallList, type SmallListDeps, type SmallPagerScanCache } from "./small-list";
 
@@ -151,11 +151,8 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
 
   visit(root, false);
   suppressWrapperLists(lists, records, listRuns);
-  for (const [container, members] of listRuns) {
-    const { paginated, controls } = analyzeListPagination(members, container, paginationCache);
-    if (paginated) paginatedLists.add(container);
-    for (const control of controls) nextPageControls.add(control);
-  }
+  suppressNestedCardLists(lists, records, listRuns);
+  assignPaginationOwners(listRuns, paginationCache, paginatedLists, nextPageControls);
   return { lists, records, tableColumns, paginatedLists, nextPageControls, rowGroups, groupedCompanions };
 }
 
@@ -430,6 +427,68 @@ function suppressWrapperLists(
   }
   for (const rec of [...records]) {
     if (!survivingMembers.has(rec)) records.delete(rec);
+  }
+}
+
+function suppressNestedCardLists(
+  lists: Set<Element>,
+  records: Set<Element>,
+  listRuns: Map<Element, readonly Element[]>
+): void {
+  const suppressed = new Set<Element>();
+  for (const [inner, innerMembers] of listRuns) {
+    if (suppressed.has(inner)) continue;
+    const innerTag = inner.tagName.toLowerCase();
+    if (innerTag === "table" || innerTag === "tbody") continue;
+    for (const [outer, outerMembers] of listRuns) {
+      if (outer === inner || suppressed.has(outer)) continue;
+      if (innerMembers.length > outerMembers.length) continue;
+      if (outerMembers.some((member) => member !== inner && member.contains(inner))) {
+        suppressed.add(inner);
+        break;
+      }
+    }
+  }
+  if (suppressed.size === 0) return;
+  for (const inner of suppressed) {
+    lists.delete(inner);
+    listRuns.delete(inner);
+  }
+  const survivingMembers = new Set<Element>();
+  for (const members of listRuns.values()) {
+    for (const member of members) survivingMembers.add(member);
+  }
+  for (const rec of [...records]) {
+    if (!survivingMembers.has(rec)) records.delete(rec);
+  }
+}
+
+function assignPaginationOwners(
+  listRuns: ReadonlyMap<Element, readonly Element[]>,
+  paginationCache: ReturnType<typeof createPaginationScanCache>,
+  paginatedLists: Set<Element>,
+  nextPageControls: Set<Element>
+): void {
+  type Claim = { readonly container: Element; readonly depth: number; readonly size: number };
+  const ownerByControl = new Map<Element, Claim>();
+  for (const [container, members] of listRuns) {
+    const match = analyzeListPaginationWithDepth(members, container, paginationCache);
+    if (!match.paginated || match.controls.length === 0) continue;
+    for (const control of match.controls) {
+      const candidate: Claim = { container, depth: match.depth, size: members.length };
+      const existing = ownerByControl.get(control);
+      if (
+        existing === undefined
+        || candidate.depth < existing.depth
+        || (candidate.depth === existing.depth && candidate.size > existing.size)
+      ) {
+        ownerByControl.set(control, candidate);
+      }
+    }
+  }
+  for (const [control, owner] of ownerByControl) {
+    nextPageControls.add(control);
+    paginatedLists.add(owner.container);
   }
 }
 

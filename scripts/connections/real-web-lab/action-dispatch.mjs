@@ -88,7 +88,9 @@ export async function dispatchActionViaExtension(extSession, tabId, page, req, s
   if (!reply || typeof reply !== "object") {
     return { ok: false, error: `Malformed executeAction reply: ${JSON.stringify(reply)}` };
   }
-  const ok = reply.status === "succeeded";
+  const rawOk = reply.status === "succeeded";
+  const benignHoverNoReveal = !rawOk && req.action === "hover" && reply.failure?.code === "web.validation.output_not_observed";
+  const ok = rawOk || benignHoverNoReveal;
   let view = reply.view;
   let postActionViewCaptureError;
   if (!view && ok) {
@@ -105,7 +107,7 @@ export async function dispatchActionViaExtension(extSession, tabId, page, req, s
       postActionViewCaptureError = `Content script ping failed after ${req.action}: ${ping.error}`;
     }
   }
-  const errorText = ok
+  const errorText = ok && !benignHoverNoReveal
     ? undefined
     : (reply.failure?.message ??
         reply.failure?.actual ??
@@ -117,7 +119,7 @@ export async function dispatchActionViaExtension(extSession, tabId, page, req, s
     ...(view ? { view } : {}),
     ...(postActionViewCaptureError ? { postActionViewCaptureError } : {}),
     ...(reply.data !== undefined ? { data: reply.data } : {}),
-    ...(errorText ? { error: errorText } : {}),
+    ...(benignHoverNoReveal ? { note: errorText, noRevealObserved: true } : errorText ? { error: errorText } : {}),
     rawStatus: reply.status,
     ...(reply.failure?.code ? { failureCode: reply.failure.code } : {}),
     ...(reply.extraction ? { extractionSummary: reply.extraction } : {})

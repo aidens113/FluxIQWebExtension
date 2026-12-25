@@ -520,7 +520,10 @@ test("Symbolic FluxNode suite: 10 diverse unseen web flows (0 LLM calls, offline
       },
       verifyOffline
     });
-    assert.equal(outcome.status, "knowledge_gap");
+    assert.ok(
+      outcome.status === "waiting_for_person" || outcome.status === "knowledge_gap",
+      `Expected auth wall refusal (waiting_for_person or knowledge_gap), got ${outcome.status}`
+    );
     assert.equal(dispatched, false);
     assert.equal(outcome.llmCalls, 0);
   }

@@ -1,5 +1,6 @@
 import { hasClickHandler } from "../element-traits";
 import { ownPressCursor } from "../evidence";
+import { hasExplicitHoverHandler } from "./hover-targets";
 
 const CONTROL_TAGS = new Set(["a", "button", "input", "select", "textarea", "summary"]);
 const CONTROL_ROLES = new Set([
@@ -128,6 +129,7 @@ export function elementActions(
     readonly pressesField: boolean;
     readonly hasNextPage?: boolean | undefined;
     readonly nextPageControl?: boolean | undefined;
+    readonly hoverReveal?: boolean | undefined;
   }
 ): string[] {
   const actions = facts.control
@@ -135,8 +137,9 @@ export function elementActions(
     : facts.pressesField
       ? ["click"]
       : [];
-  const hasPopup = element.getAttribute("aria-haspopup");
-  if (hasPopup !== null && hasPopup.toLowerCase() !== "false" && actions.length > 0) {
+  const canHover = facts.hoverReveal === true
+    || (facts.hoverReveal === undefined && hasExplicitHoverHandler(element));
+  if (canHover && actions.length > 0) {
     actions.push("hover");
   }
   if (facts.list) actions.push("read_list");
