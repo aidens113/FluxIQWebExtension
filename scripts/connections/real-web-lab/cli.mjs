@@ -13,6 +13,7 @@ export function parseArgs(argv) {
   const args = {
     suite: "12",
     batch: undefined,
+    industry: undefined,
     offset: 0,
     limit: undefined,
     only: undefined,
@@ -32,11 +33,16 @@ export function parseArgs(argv) {
       args.suite = token.slice("--suite=".length).trim();
     } else if (token === "--batch" && argv[i + 1]) {
       const b = Number(argv[i + 1]);
-      if (Number.isInteger(b) && b >= 1 && b <= 6) args.batch = b;
+      if (Number.isInteger(b) && b >= 1 && b <= 20) args.batch = b;
       i += 1;
     } else if (token.startsWith("--batch=")) {
       const b = Number(token.slice("--batch=".length));
-      if (Number.isInteger(b) && b >= 1 && b <= 6) args.batch = b;
+      if (Number.isInteger(b) && b >= 1 && b <= 20) args.batch = b;
+    } else if (token === "--industry" && argv[i + 1]) {
+      args.industry = argv[i + 1].trim();
+      i += 1;
+    } else if (token.startsWith("--industry=")) {
+      args.industry = token.slice("--industry=".length).trim();
     } else if (token === "--offset" && argv[i + 1]) {
       const n = Number(argv[i + 1]);
       if (Number.isInteger(n) && n >= 0) args.offset = n;
