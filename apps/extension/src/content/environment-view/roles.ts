@@ -9,8 +9,13 @@ const CONTROL_ROLES = new Set([
   "searchbox", "slider", "spinbutton", "listbox", "treeitem"
 ]);
 const BUTTON_TYPES = new Set(["submit", "button", "reset", "image"]);
-const SEARCH_FIELD_NAMES = new Set(["q", "search", "search_query", "query", "keyword", "keywords", "term", "s"]);
-const SEARCH_TEXT_CUE = /^\s*(?:search|find)\b/iu;
+const SEARCH_FIELD_NAMES = new Set([
+  "q", "search", "search_query", "query", "keyword", "keywords", "term", "s",
+  "k", "text", "searchterm", "search_term", "searchtext", "search_text",
+  "searchword", "query_text", "st", "str"
+]);
+const SEARCH_TEXT_CUE = /\b(?:search|find|lookup|look\s+up)\b|\bwhat\s+are\s+you\s+looking\s+for\b/iu;
+const NON_SEARCH_TEXT_CUE = /\b(?:e-?mail|password|passcode|newsletter|subscrib(?:e|ing|er)|comment(?:s)?|coupon|promo(?:\s*code)?|voucher|zip(?:\s*code)?|postal(?:\s*code)?|postcode|address|phone|telephone|mobile|(?:first|last|full|your|user|contact|billing|shipping)\s+name|username)\b|^\s*name\s*$/iu;
 const FIELD_ROLES = new Set(["textbox", "searchbox", "spinbutton"]);
 const NON_TEXT_INPUT_TYPES = new Set(["checkbox", "radio", "range", "file", ...BUTTON_TYPES]);
 const CHECK_KINDS = new Set(["checkbox", "radio", "switch"]);
@@ -149,6 +154,15 @@ export function elementActions(
   return actions;
 }
 
+function hasNonSearchCue(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return NON_SEARCH_TEXT_CUE.test(text.replace(/[_-]+/gu, " "));
+}
+
+function hasSearchTextCue(text: string | null | undefined): boolean {
+  return text !== null && text !== undefined && SEARCH_TEXT_CUE.test(text) && !hasNonSearchCue(text);
+}
+
 function inputKind(element: Element): string {
   const type = inputType(element);
   const role = writtenRole(element);
@@ -157,12 +171,19 @@ function inputKind(element: Element): string {
   const name = element.getAttribute("name")?.trim().toLowerCase();
   const placeholder = element.getAttribute("placeholder");
   const ariaLabel = element.getAttribute("aria-label");
+  const nonSearchHint = hasNonSearchCue(placeholder) || hasNonSearchCue(ariaLabel) || hasNonSearchCue(name);
   if (
     type === "search"
     || role === "searchbox"
-    || (name !== undefined && SEARCH_FIELD_NAMES.has(name))
-    || (placeholder !== null && SEARCH_TEXT_CUE.test(placeholder))
-    || (ariaLabel !== null && SEARCH_TEXT_CUE.test(ariaLabel))
+    || (
+      type === "text"
+      && !nonSearchHint
+      && (
+        (name !== undefined && SEARCH_FIELD_NAMES.has(name))
+        || hasSearchTextCue(placeholder)
+        || hasSearchTextCue(ariaLabel)
+      )
+    )
   ) {
     return "field[search]";
   }

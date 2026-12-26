@@ -80,20 +80,30 @@ export function identityAttributes(
   if (role) out.role = role;
 
   const accessibleName = isList ? authoredListName(element) : fastAccessibleNameFor(element, tag);
-  if (accessibleName) out.accessibleName = accessibleName;
+  const iconFallback = (!isList && !facts.sensitive && !accessibleName && !facts.shownText)
+    ? iconOnlyControlFallbackLabel(element, tag, role)
+    : undefined;
+  const resolvedAccessibleName = accessibleName ?? iconFallback;
+  if (resolvedAccessibleName) out.accessibleName = resolvedAccessibleName;
+  if (iconFallback) {
+    out.text = iconFallback;
+  } else if (!isList && !facts.sensitive && !facts.shownText && accessibleName && isIconFallbackControl(tag, role)) {
+    out.text = accessibleName;
+  }
 
   const label = facts.sensitive
     ? undefined
     : (fastLabelText(element, tag)
       ?? facts.labelOverride
+      ?? iconFallback
       ?? (isList
         ? (enclosingListHeading(element) ?? (!authoredNameAttribute(element) ? listStructuralSignature(element) : undefined))
-        : proseStructuralLabel(element, tag, role, accessibleName, facts.shownText)));
+        : proseStructuralLabel(element, tag, role, resolvedAccessibleName, facts.shownText)));
   if (label) out.label = label;
 
   const stableName = facts.sensitive || (isList && !authoredNameAttribute(element))
     ? undefined
-    : stableNameFor(element, facts.shownText ?? accessibleName);
+    : stableNameFor(element, facts.shownText ?? resolvedAccessibleName);
   if (stableName) out.stableName = stableName;
 
   const testId = readTestId(element);
@@ -721,6 +731,62 @@ function xpathString(value: string): string {
   if (!value.includes("'")) return `'${value}'`;
   const segments = value.split('"').map((part) => `"${part}"`);
   return `concat(${segments.join(', \'"\', ')})`;
+}
+
+const ICON_FALLBACK_TAGS = new Set(["button", "a", "summary"]);
+const ICON_FALLBACK_ROLES = new Set(["button", "link"]);
+const ICON_CONTROL_ATTRS = ["aria-controls", "data-testid", "data-test-id", "data-action", "id", "name", "class"] as const;
+const ICON_SVG_ATTRS = ["href", "xlink:href", "id", "class", "data-icon", "data-name", "data-testid"] as const;
+
+function isIconFallbackControl(tag: string, role: string | undefined): boolean {
+  return ICON_FALLBACK_TAGS.has(tag) || (role !== undefined && ICON_FALLBACK_ROLES.has(role));
+}
+
+function tokenizeIconSignal(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  return raw.replace(/([a-z])([A-Z])/gu, "$1 $2").toLowerCase().split(/[^a-z0-9]+/u).filter(Boolean);
+}
+
+function matchGenericIconLabel(tokens: readonly string[]): string | undefined {
+  if (tokens.length === 0) return undefined;
+  const set = new Set(tokens);
+  if (set.has("close") || set.has("dismiss")) return "Close";
+  if ((set.has("search") || set.has("searchbar") || set.has("searchbox")) && !set.has("clear") && !set.has("reset")) {
+    return "Search";
+  }
+  if (set.has("menu") || set.has("hamburger") || (set.has("nav") && set.has("toggle"))) return "Menu";
+  if (set.has("filter") || set.has("facet")) return "Filter";
+  if (set.has("sort")) return "Sort";
+  return undefined;
+}
+
+/** Last-resort semantic label fallback for icon-only buttons/links with no accessible name or visible text. */
+function iconOnlyControlFallbackLabel(element: Element, tag: string, role: string | undefined): string | undefined {
+  if (!isIconFallbackControl(tag, role) || isWithinSensitiveControl(element)) return undefined;
+  for (const attr of ["aria-label", "aria-labelledby", "title", "alt", "placeholder"] as const) {
+    if (element.getAttribute(attr)?.trim()) return undefined;
+  }
+  const tokens: string[] = [];
+  let visited = 0;
+  const collectNested = (node: Element, depth: number, inSvg: boolean): void => {
+    if (depth > 4 || visited >= 24) return;
+    for (const child of node.children) {
+      if (++visited > 24) return;
+      const cTag = child.tagName.toLowerCase();
+      if (inSvg && cTag === "title") {
+        tokens.push(...tokenizeIconSignal(normalizedText(child.textContent)));
+      } else if (cTag === "svg" || cTag === "use" || inSvg) {
+        for (const attr of ICON_SVG_ATTRS) tokens.push(...tokenizeIconSignal(child.getAttribute(attr)));
+        collectNested(child, depth + 1, true);
+      } else {
+        if (cTag === "i" || cTag === "span") tokens.push(...tokenizeIconSignal(child.getAttribute("class")));
+        collectNested(child, depth + 1, false);
+      }
+    }
+  };
+  collectNested(element, 0, false);
+  for (const attr of ICON_CONTROL_ATTRS) tokens.push(...tokenizeIconSignal(element.getAttribute(attr)));
+  return matchGenericIconLabel(tokens);
 }
 
 export { accessibleNameFor, normalizedText };

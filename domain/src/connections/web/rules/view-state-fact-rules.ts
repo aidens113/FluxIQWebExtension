@@ -103,35 +103,58 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
       );
     }
   }
+  for (const kind of ["button", "clickable", "link"] as const) {
+    rules.push(
+      factRule(
+        `web.fact.view-state-sorted-${kind}-closed`,
+        `Detect sorted_results when a closed dropdown trigger ${kind} outside repeating records displays sortOption`,
+        0,
+        [
+          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+          when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit(kind))),
+          when(atom("node_attr", v("b", "nodeId"), lit("closed"), lit(true))),
+          when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
+          when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
+        ],
+        atom("view_state", lit("sorted_results"))
+      ),
+      factRule(
+        `web.fact.view-state-sorted-${kind}-sort-control`,
+        `Detect sorted_results when a non-open sort_control ${kind} outside repeating records displays sortOption`,
+        0,
+        [
+          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+          when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit(kind))),
+          when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("neutral"))),
+          when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
+          when(atom("node_attr", v("b", "nodeId"), lit("open"), lit(true)), "unknown"),
+          when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
+          when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
+        ],
+        atom("view_state", lit("sorted_results"))
+      ),
+      factRule(
+        `web.fact.view-state-sorted-${kind}-in-sort-control`,
+        `Detect sorted_results when a non-open ${kind} whose text matches sortOption sits inside a non-open sort_control parent outside repeating records`,
+        0,
+        [
+          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+          when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
+          when(atom("child_of", v("c", "nodeId"), v("p", "nodeId"))),
+          when(atom("phrase_concept", v("p", "nodeId"), lit("sort_control"), lit("neutral"))),
+          when(atom("phrase_concept", v("p", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
+          when(atom("node_attr", v("p", "nodeId"), lit("open"), lit(true)), "unknown"),
+          when(atom("node_attr", v("c", "nodeId"), lit("open"), lit(true)), "unknown"),
+          when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("listbox")), "unknown"),
+          when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("menu")), "unknown"),
+          when(atom("matches_query", v("c", "nodeId"), lit("text"), v("opt", "string"))),
+          when(atom("record_owner", v("c", "nodeId"), v("grp", "nodeId")), "unknown")
+        ],
+        atom("view_state", lit("sorted_results"))
+      )
+    );
+  }
   rules.push(
-    factRule(
-      "web.fact.view-state-sorted-button-closed",
-      "Detect sorted_results when a closed dropdown trigger button outside repeating records displays sortOption",
-      0,
-      [
-        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit("button"))),
-        when(atom("node_attr", v("b", "nodeId"), lit("closed"), lit(true))),
-        when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
-        when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
-      ],
-      atom("view_state", lit("sorted_results"))
-    ),
-    factRule(
-      "web.fact.view-state-sorted-button-sort-control",
-      "Detect sorted_results when a non-open sort_control trigger button outside repeating records displays sortOption",
-      0,
-      [
-        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit("button"))),
-        when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("neutral"))),
-        when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
-        when(atom("node_attr", v("b", "nodeId"), lit("open"), lit(true)), "unknown"),
-        when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
-        when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
-      ],
-      atom("view_state", lit("sorted_results"))
-    ),
     factRule(
       "web.fact.sort-control-mismatch-select-options",
       "Detect sort control mismatch when a select whose options match sortOption still shows a different value",
@@ -321,6 +344,103 @@ function buildFilteredResultsViewStateRules(): readonly FactRule[] {
   return rules;
 }
 
+function buildSearchResultsViewStateRules(): readonly FactRule[] {
+  const rules: FactRule[] = [];
+  for (const [slug, param] of [
+    ["s", "s="],
+    ["k", "k="],
+    ["keyword", "keyword="],
+    ["keywords", "keywords="],
+    ["term", "term="],
+    ["terms", "terms="],
+    ["find", "find="],
+    ["text", "text="]
+  ] as const) {
+    rules.push(
+      factRule(
+        `web.fact.view-state-search-results-url-${slug}-param`,
+        `Detect search_results when URL context carries ${param} and matches searchQuery`,
+        0,
+        [
+          when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+          when(atom("context_matches", lit("url"), lit(param))),
+          when(atom("context_matches", lit("url"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      )
+    );
+  }
+  for (const [suffix, fieldKind] of [
+    ["search-field", "field[search]"],
+    ["text-field", "field"]
+  ] as const) {
+    const fieldClauses: readonly ConditionClause[] = [
+      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+      when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit(fieldKind))),
+      when(atom("matches_query", v("f", "nodeId"), lit("value"), v("q", "string"))),
+      when(atom("offers_action", v("list", "nodeId"), lit("read_list")))
+    ];
+    rules.push(
+      factRule(
+        `web.fact.view-state-search-results-instant-${suffix}-list`,
+        `Detect instant-search SPA search_results when ${fieldKind} holds searchQuery and extractable read_list matches it`,
+        0,
+        [...fieldClauses, when(atom("matches_query", v("list", "nodeId"), v("q", "string")))],
+        atom("view_state", lit("search_results"))
+      ),
+      factRule(
+        `web.fact.view-state-search-results-instant-${suffix}-list-child`,
+        `Detect instant-search SPA search_results when ${fieldKind} holds searchQuery and a direct child of read_list matches it`,
+        0,
+        [
+          ...fieldClauses,
+          when(atom("child_of", v("item", "nodeId"), v("list", "nodeId"))),
+          when(atom("matches_query", v("item", "nodeId"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      ),
+      factRule(
+        `web.fact.view-state-search-results-instant-${suffix}-list-grandchild`,
+        `Detect instant-search SPA search_results when ${fieldKind} holds searchQuery and a depth-2 item inside read_list matches it`,
+        0,
+        [
+          ...fieldClauses,
+          when(atom("child_of", v("row", "nodeId"), v("list", "nodeId"))),
+          when(atom("child_of", v("item", "nodeId"), v("row", "nodeId"))),
+          when(atom("matches_query", v("item", "nodeId"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      ),
+      factRule(
+        `web.fact.view-state-search-results-instant-${suffix}-list-record`,
+        `Detect instant-search SPA search_results when ${fieldKind} holds searchQuery and a repeating record under read_list matches it`,
+        0,
+        [
+          ...fieldClauses,
+          when(atom("repeating_group", v("list", "nodeId"), v("grp", "nodeId"), v("w", "string"))),
+          when(atom("record_owner", v("item", "nodeId"), v("grp", "nodeId"))),
+          when(atom("matches_query", v("item", "nodeId"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      ),
+      factRule(
+        `web.fact.view-state-search-results-instant-${suffix}-list-nested-record`,
+        `Detect instant-search SPA search_results when ${fieldKind} holds searchQuery and a nested repeating record under read_list matches it`,
+        0,
+        [
+          ...fieldClauses,
+          when(atom("child_of", v("inner", "nodeId"), v("list", "nodeId"))),
+          when(atom("repeating_group", v("inner", "nodeId"), v("grp", "nodeId"), v("w", "string"))),
+          when(atom("record_owner", v("item", "nodeId"), v("grp", "nodeId"))),
+          when(atom("matches_query", v("item", "nodeId"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      )
+    );
+  }
+  return rules;
+}
+
 /**
  * Stratum-0 view-state completion FactRules detecting `search_results`, active nav sections,
  * `sorted_results`, and `filtered_results` across real-world URL/title/heading/state patterns without site specifics.
@@ -359,6 +479,7 @@ export const WEB_L2_VIEW_STATE_FACT_RULES: readonly FactRule[] = [
     ],
     atom("view_state", lit("search_results"))
   ),
+  ...buildSearchResultsViewStateRules(),
   factRule(
     "web.fact.view-state-search-results-title",
     "Detect search_results when page title context matches searchQuery (including direct article redirects)",
