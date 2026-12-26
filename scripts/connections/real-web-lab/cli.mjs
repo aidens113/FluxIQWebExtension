@@ -32,11 +32,11 @@ export function parseArgs(argv) {
       args.suite = token.slice("--suite=".length).trim();
     } else if (token === "--batch" && argv[i + 1]) {
       const b = Number(argv[i + 1]);
-      if (Number.isInteger(b) && b >= 1 && b <= 4) args.batch = b;
+      if (Number.isInteger(b) && b >= 1 && b <= 5) args.batch = b;
       i += 1;
     } else if (token.startsWith("--batch=")) {
       const b = Number(token.slice("--batch=".length));
-      if (Number.isInteger(b) && b >= 1 && b <= 4) args.batch = b;
+      if (Number.isInteger(b) && b >= 1 && b <= 5) args.batch = b;
     } else if (token === "--offset" && argv[i + 1]) {
       const n = Number(argv[i + 1]);
       if (Number.isInteger(n) && n >= 0) args.offset = n;
@@ -78,7 +78,7 @@ export function parseArgs(argv) {
       if (Number.isInteger(n) && n >= 0) args.headedCount = n;
     } else if (token === "--help" || token === "-h") {
       console.log(
-        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100] [--batch 1..4] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
+        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100] [--batch 1..5] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
       );
       process.exit(0);
     }
