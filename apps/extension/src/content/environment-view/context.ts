@@ -2,6 +2,7 @@ import type { EnvironmentNode } from "@fluxiq/contracts/environment-nodes";
 import { screenContextUrl } from "./address";
 import { normalizedText } from "./identity-readers";
 import { isElementSensitive } from "./secrets";
+import { extractVerifiedSideChannel } from "./side-channel";
 
 const RESULT_COUNT_PATTERN = /(?:^|[^\p{L}\p{N}.,])(\d{1,3}(?:,\d{3})+|\d+)\s+(?:results?|items?|matches|products|listings)\b/giu;
 const SENSITIVE_SELECTOR = "input, textarea, select, [autocomplete], [data-sensitive]";
@@ -40,6 +41,23 @@ export function buildViewContext(
 
   const resultCount = detectResultCount(facts.resultCountTextNodes);
   if (resultCount !== undefined) out.resultCount = String(resultCount);
+
+  const sideChannel = extractVerifiedSideChannel(doc);
+  if (sideChannel.pageEntityType) out.entityType = sideChannel.pageEntityType;
+  if (sideChannel.nextUrl) out.nextUrl = sideChannel.nextUrl;
+  if (sideChannel.pageProduct) {
+    const product = sideChannel.pageProduct;
+    if (product.price) {
+      out.productPrice = product.currency && !product.price.toUpperCase().includes(product.currency)
+        ? `${product.price} ${product.currency}`
+        : product.price;
+    }
+    if (product.brand) out.productBrand = product.brand;
+    if (product.availability) out.productAvailability = product.availability;
+    if (product.rating) {
+      out.productRating = product.reviewCount ? `${product.rating} (${product.reviewCount})` : product.rating;
+    }
+  }
 
   return Object.keys(out).length > 0 ? out : undefined;
 }

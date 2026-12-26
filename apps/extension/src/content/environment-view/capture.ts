@@ -17,6 +17,7 @@ import { secretAttributeNames } from "./secrets";
 import { computeWordCarriers, isMissingForLabel, shownAttributesFor } from "./shown";
 import { deepestActiveElement, isUnavailableFrame, readPageHref, sanitizeNodeSecrets } from "./state";
 import { withEnvironmentViewStyleMemo } from "./style-memo";
+import { applyVisualGrammar } from "./visual-grammar";
 
 /** Maximum item/row subtrees captured into `EnvironmentView.nodes` inside any single extractable (`read_list`) container. */
 export const MAX_CAPTURED_LIST_ITEM_CHILDREN = 40;
@@ -40,7 +41,8 @@ const SHOWN_ATTRIBUTE_NAMES = new Set([
   "checked", "unchecked", "open", "closed", "selected", "pressed", "current", "marked",
   "disabled", "required", "readonly", "invalid", "focused",
   "column", "datetime", "link", "group", "layer", "modal", "covered", "coveredBy", "covers", "unavailable", "frame",
-  "zone", "listRole", "aboveList", "regionRole", "controlShape", "origin"
+  "zone", "listRole", "aboveList", "regionRole", "controlShape", "origin",
+  "struck", "prominence", "visualRole", "iconMeaning", "entityType"
 ]);
 
 const RECORD_TAG_KINDS = new Set(["li", "tr", "article"]);
@@ -296,6 +298,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
         const nodes = topRoots.flatMap((root) => buildNode(root));
         disambiguateListNodes(nodes);
         applyLayoutPriors({ nodes, elementsByNode, doc, rects });
+        applyVisualGrammar({ nodes, elementsByNode, doc, rects });
         const framesUnavailable = countUnavailableFrames(nodes);
         const context = buildViewContext(doc, {
           loadingSummary: loading.summary,
@@ -379,6 +382,7 @@ export function describeElementAsEnvironmentNode(
       if (secret && secret.length > 0) node.secret = secret;
       if (actions.length > 0) node.actions = actions;
       if (hidden) node.hidden = true;
+      else applyVisualGrammar({ nodes: [node], elementsByNode: new WeakMap([[node, element]]), doc, rects: new WeakMap() });
       return node;
     }));
   });

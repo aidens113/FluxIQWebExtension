@@ -152,8 +152,8 @@ test("iter23 layout-prior rules prefer dominant list, header nav, left_rail filt
     let val = "Default";
     const events: string[] = [];
     const sortView = () => view([
-      node("other-sel", { kind: "select", value: "Default" }, ["select"]),
-      node("above-sel", { kind: "select", value: val, aboveList: "grid" }, ["select"]),
+      node("other-sel", { kind: "select", value: "Default", options: ["15", "30", "60"], text: "Items per page:", aboveList: "grid" }, ["select"]),
+      node("above-sel", { kind: "select", value: val, options: ["Default", "Newest"], aboveList: "grid" }, ["select"]),
       node("grid", { kind: "list", listRole: "dominant" }, ["read_list"])
     ]);
     const goal: GoalSpec = {

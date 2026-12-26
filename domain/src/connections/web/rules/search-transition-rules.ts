@@ -357,6 +357,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("dominant"))),
       when(atom("phrase_concept", v("sel", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("sel", "nodeId"), lit("options"), v("opt", "string"))),
       when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")), "unknown"),
       when(atom("offers_action", v("sel", "nodeId"), lit("select"))),
       NOT_UNAVAILABLE(v("sel", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_LOADING

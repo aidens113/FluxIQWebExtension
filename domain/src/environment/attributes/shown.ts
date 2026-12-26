@@ -63,5 +63,10 @@ export const WEB_SHOWN_ATTRIBUTES: EnvironmentNodeAttributes = {
   aboveList: { showToModel: true, modelFormat: "node", state: true },
   regionRole: { ...NAMED, state: true },
   controlShape: { ...NAMED, state: true },
-  origin: { ...NAMED, state: true }
+  origin: { ...NAMED, state: true },
+  entityType: { ...NAMED, state: true },
+  struck: { ...FLAG, state: true },
+  prominence: { ...NAMED, state: true },
+  visualRole: { ...NAMED, state: true },
+  iconMeaning: { ...NAMED, state: true }
 };

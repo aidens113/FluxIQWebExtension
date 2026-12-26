@@ -13,3 +13,5 @@ export type { ParsedEnvironmentRef } from "./refs";
 export { buildEnvironmentViewFromSnapshot } from "./snapshot-view";
 export type { BuildEnvironmentViewFromSnapshotOptions } from "./snapshot-view";
 export { isAgentOpenedLayer, layerOriginFor, markAgentOpenedLayer, scanDocumentLayers } from "./layers";
+export { extractVerifiedSideChannel, normalizeTitleKey } from "./side-channel";
+export type { VerifiedProductSummary, VerifiedSideChannelSummary } from "./side-channel";

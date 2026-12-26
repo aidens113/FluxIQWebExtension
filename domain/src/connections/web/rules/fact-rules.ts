@@ -70,6 +70,39 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     ],
     atom("web_header_icon_control", v("btn", "nodeId"))
   ),
+  factRule(
+    "web.fact.search-icon-candidate",
+    "Classify icon-only clickable control with decoded search iconMeaning as a search trigger candidate",
+    0,
+    [
+      when(atom("node_attr", v("btn", "nodeId"), lit("iconMeaning"), lit("search"))),
+      when(atom("node_attr", v("btn", "nodeId"), lit("open"), lit(true)), "unknown"),
+      when(atom("node_attr", v("btn", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("search_submit"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("dismiss_control"), lit("neutral")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click")))
+    ],
+    atom("web_search_icon_control", v("btn", "nodeId"))
+  ),
+  factRule(
+    "web.fact.close-icon-candidate",
+    "Classify clickable control with decoded close iconMeaning as a dismiss candidate",
+    0,
+    [
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("iconMeaning"), lit("close"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click")))
+    ],
+    atom("web_close_icon_control", v("ctrl", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-carousel-list",
+    "Mark direct child inside a carousel list so chevron icons inside carousels never trigger pagination",
+    0,
+    [when(atom("node_attr", v("car", "nodeId"), lit("listRole"), lit("carousel"))), when(atom("child_of", v("n", "nodeId"), v("car", "nodeId")))],
+    atom("web_in_carousel", v("n", "nodeId"))
+  ),
   ...([
     ["plain", "plain text", "field"],
     ["email", "email", "field:email"],
@@ -402,6 +435,23 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
 
   // ---- Stratum 1 FactRules (matches L1 control_unavailable stratum 1 with base predicates only) ----
   factRule(
+    "web.fact.pagination-next-icon-candidate",
+    "Classify clickable chevron_next icon outside carousels, overlays, and records as a pagination next candidate",
+    1,
+    [
+      when(atom("node_attr", v("c", "nodeId"), lit("iconMeaning"), lit("chevron_next"))),
+      when(atom("phrase_concept", v("c", "nodeId"), lit("carousel_slide_control"), lit("neutral")), "unknown"),
+      when(atom("phrase_concept", v("c", "nodeId"), lit("next_page_control"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("c", "nodeId"), lit("view_details"), lit("neutral")), "unknown"),
+      when(atom("node_attr", v("c", "nodeId"), lit("disabled"), lit(true)), "unknown"),
+      when(atom("node_attr", v("c", "nodeId"), lit("zone"), lit("overlay")), "unknown"),
+      when(atom("web_in_carousel", v("c", "nodeId")), "unknown"),
+      when(atom("web_in_extractable_record", v("c", "nodeId")), "unknown"),
+      when(atom("offers_action", v("c", "nodeId"), lit("click")))
+    ],
+    atom("web_pagination_next_icon_control", v("c", "nodeId"))
+  ),
+  factRule(
     "web.fact.control-unavailable-covered",
     "Flag covered control as unavailable",
     1,
@@ -517,7 +567,9 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
         when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
         when(atom("node_attr", v("c", "nodeId"), lit("aboveList"), v("list", "nodeId"))),
         when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("dominant"))),
-        when(atom("phrase_concept", v("c", "nodeId"), lit("sort_control"), lit("negative")), "unknown")
+        when(atom("phrase_concept", v("c", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
+        when(atom("matches_query", v("c", "nodeId"), lit("page")), "unknown"),
+        when(atom("matches_query", v("c", "nodeId"), lit("show")), "unknown")
       ],
       atom("web_sort_control", v("c", "nodeId"))
     )

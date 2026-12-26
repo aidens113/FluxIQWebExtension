@@ -570,6 +570,58 @@
         "reason": "Caps non-interactive read-only leaf text nodes materialized in EnvironmentView.nodes while preserving all interactive controls, headings, extractable list containers, dialogs, and pagination controls."
       }
     },
+    "apps/extension/src/content/environment-view/side-channel/json-ld.ts": {
+      "MAX_JSON_LD_SCRIPTS": {
+        "class": "safety",
+        "reason": "Caps parsed <script type=application/ld+json> blocks per document to prevent synchronous capture stalls on pathological pages."
+      },
+      "MAX_JSON_LD_BYTES": {
+        "class": "safety",
+        "reason": "Skips oversized (>256 KiB) inline JSON-LD script blobs during synchronous JSON.parse so capture stays <5ms."
+      },
+      "MAX_JSON_LD_DEPTH": {
+        "class": "safety",
+        "reason": "Caps recursive JSON-LD graph traversal depth against deeply nested payloads."
+      },
+      "MAX_JSON_LD_NODES": {
+        "class": "safety",
+        "reason": "Caps total visited JSON-LD nodes during @id indexing and entity extraction."
+      },
+      "MAX_JSON_LD_ENTITIES": {
+        "class": "safety",
+        "reason": "Caps extracted ItemList product entities per document to bound memory and capture time."
+      },
+      "MAX_SCALAR_LENGTH": {
+        "class": "model-view",
+        "reason": "Caps extracted product text scalar lengths kept in view.context and summaries."
+      },
+      "MAX_PRICE_LENGTH": {
+        "class": "model-view",
+        "reason": "Caps extracted price string length in side-channel product summaries."
+      },
+      "MIN_SKU_MATCH_LENGTH": {
+        "class": "threshold",
+        "reason": "Minimum SKU token length to avoid false-positive SPA staleness matches on 1-2 character tokens."
+      }
+    },
+    "apps/extension/src/content/environment-view/visual-grammar.ts": {
+      "applyVisualGrammar:length:160": {
+        "class": "threshold",
+        "reason": "Maximum heading text length considered for visualRole=heading so long body paragraphs are never misclassified as headings."
+      },
+      "resolveBaseFontSize:length:25": {
+        "class": "threshold",
+        "reason": "Maximum sampled text nodes used to compute median body font size in O(1) time without affecting kept nodes."
+      },
+      "parseColor:slice:2": {
+        "class": "numeric",
+        "reason": "Parses 2-character hex channel pairs from #RRGGBB color strings."
+      },
+      "byte:min:255": {
+        "class": "numeric",
+        "reason": "Clamps parsed RGB color channel values to the standard 8-bit sRGB [0, 255] byte range."
+      }
+    },
     "apps/extension/src/content/event-elements.ts": {
       "MAX_OBSERVED_EVENT_ELEMENTS": {
         "class": "owned",
@@ -1184,6 +1236,32 @@
       "MIN_STABLE_LETTERS": {
         "class": "owned",
         "reason": "owned by environment phase 2 (t1134); apparent class threshold: MIN_STABLE_LETTERS in stable-name.ts:75 (`const MIN_STABLE_LETTERS = 3;`): a decision threshold on a measured value; cuts nothing"
+      }
+    },
+    "apps/extension/src/content/identity/svg-icon-decoder.ts": {
+      "pushAttrs:length:2": {
+        "class": "threshold",
+        "reason": "Ignores 1-character SVG icon attribute tokens when checking semantic glyph names."
+      },
+      "pushPrefixed:length:2": {
+        "class": "threshold",
+        "reason": "Ignores 1-character prefixed SVG icon class suffixes when checking semantic glyph names."
+      },
+      "match:slice:from:6": {
+        "class": "numeric",
+        "reason": "Strips the 6-character 'glyph-' / 'fa-...' prefix when normalizing icon font class names."
+      },
+      "isStar:slice:10": {
+        "class": "numeric",
+        "reason": "Evaluates the 10 alternating outer/inner vertices of a 5-point star SVG polygon."
+      },
+      "minX": {
+        "class": "numeric",
+        "reason": "Running minimum X coordinate accumulator while computing an SVG path bounding box."
+      },
+      "minY": {
+        "class": "numeric",
+        "reason": "Running minimum Y coordinate accumulator while computing an SVG path bounding box."
       }
     },
     "apps/extension/src/content/picker/preview.ts": {

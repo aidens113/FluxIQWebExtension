@@ -52,6 +52,22 @@ function patchTarget(
 }
 
 /**
+ * Returns the computed style of `element`, hitting the active capture `WeakMap` memo when present.
+ */
+export function getCachedComputedStyle(element: Element): CSSStyleDeclaration | undefined {
+  if (activeMemo) {
+    const cached = activeMemo.get(element);
+    if (cached !== undefined) return cached;
+  }
+  const view = element.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : undefined);
+  const fn = view?.getComputedStyle ?? (typeof getComputedStyle === "function" ? getComputedStyle : undefined);
+  if (typeof fn !== "function") return undefined;
+  const computed = fn.call(view ?? globalThis, element);
+  activeMemo?.set(element, computed);
+  return computed;
+}
+
+/**
  * Runs one `environment-view` capture pass with a shared `WeakMap` cache for
  * `getComputedStyle(element)` across `renderedElements`, `layers`, `state`, and `evidence`.
  */

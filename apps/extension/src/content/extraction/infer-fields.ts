@@ -132,6 +132,7 @@ import {
 import { testIdFor } from "../describe-element";
 import { isWithinSensitiveControl, textOutsideSensitiveControls } from "../sensitive-text";
 import { styleMemo } from "../style-memo";
+import { normalizeTitleKey, type VerifiedProductSummary, type VerifiedSideChannelSummary } from "../environment-view/side-channel";
 import { badgeNaming, constantBadgeName } from "./badge-name";
 import { wordMarkBadgeLabel } from "./field-label";
 import { pathWithinItem as rawPathWithinItem, selectorWithinItem as rawSelectorWithinItem, type ElementName } from "./field-naming";
@@ -625,4 +626,72 @@ function resolvesIn(source: FieldSource, item: Element, tableGrids: WeakMap<Elem
   if (source.kind === "attribute") return source.attribute !== undefined && element.hasAttribute(source.attribute);
   if (source.kind === "link") return element.getAttribute("href") !== null;
   return true;
+}
+
+/**
+ * Fills missing canonical product fields (`price`, `brand`, `availability`, `rating`, `sku`)
+ * on an extracted row from a verified structured-metadata side channel, matching by `url`/`href`
+ * first and then normalized `title`, without overwriting non-empty rendered values.
+ */
+export function enrichRecordWithSideChannel(
+  record: Record<string, string | null>,
+  sideChannel: VerifiedSideChannelSummary,
+  baseUrl?: string
+): Record<string, string | null> {
+  const entity = matchVerifiedEntity(record, sideChannel, baseUrl);
+  if (!entity) return record;
+  const out: Record<string, string | null> = { ...record };
+  const formattedPrice = entity.price
+    ? (entity.currency && !entity.price.toUpperCase().includes(entity.currency) ? `${entity.price} ${entity.currency}` : entity.price)
+    : undefined;
+  const entries: ReadonlyArray<readonly [string, string | undefined]> = [
+    ["price", formattedPrice],
+    ["brand", entity.brand],
+    ["availability", entity.availability],
+    ["rating", entity.rating],
+    ["sku", entity.sku]
+  ];
+  for (const [key, value] of entries) {
+    if (!value) continue;
+    const existing = out[key];
+    if (existing === undefined || existing === null || existing.trim() === "") {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function matchVerifiedEntity(
+  record: Record<string, string | null>,
+  sideChannel: VerifiedSideChannelSummary,
+  baseUrl?: string
+): VerifiedProductSummary | undefined {
+  const resolvedBase = baseUrl ?? (typeof location !== "undefined" ? location.href : undefined);
+  const base = resolvedBase && URL.canParse(resolvedBase) ? new URL(resolvedBase) : undefined;
+  for (const hrefField of ["url", "href"] as const) {
+    const raw = record[hrefField];
+    if (typeof raw !== "string" || !raw.trim()) continue;
+    const trimmed = raw.trim();
+    const direct = sideChannel.byHref.get(trimmed);
+    if (direct) return direct;
+    if (URL.canParse(trimmed, base)) {
+      const parsed = new URL(trimmed, base);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        const normPath = parsed.pathname.length > 1 && parsed.pathname.endsWith("/")
+          ? parsed.pathname.slice(0, -1).toLowerCase()
+          : parsed.pathname.toLowerCase();
+        const byExact = sideChannel.byHref.get(`${parsed.origin}${normPath}${parsed.search}`);
+        if (byExact) return byExact;
+        if (normPath.length > 1 && (!base || parsed.origin === base.origin)) {
+          const byPath = sideChannel.byHref.get(normPath);
+          if (byPath) return byPath;
+        }
+      }
+    }
+  }
+  const title = record.title;
+  if (typeof title === "string" && title.trim()) {
+    return sideChannel.byNormalizedTitle.get(normalizeTitleKey(title));
+  }
+  return undefined;
 }

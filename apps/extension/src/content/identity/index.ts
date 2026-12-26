@@ -7,7 +7,7 @@
 
 export { accessibleNameFor, authoredNameAttribute } from "./accessible-name";
 export { boundedText } from "./bounded-text";
-export { elementDrawing } from "./drawing";
+export { elementDrawing, elementIconMeaning } from "./drawing";
 export { normalizedText } from "./normalized-text";
 export { elementContext, landmarkRole } from "./context";
 export { implicitRole } from "./implicit-role";

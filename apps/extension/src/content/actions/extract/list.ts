@@ -28,7 +28,8 @@ import {
 } from "@fluxiq-web-extension/domain/client";
 import type { ContentActionDependencies } from "../types";
 import type { AutomationStudioDatasetCaptureReceipt } from "fluxiq/automation";
-import { activeFilterPlaceValue, paginationBound } from "../../extraction";
+import { activeFilterPlaceValue, enrichRecordWithSideChannel, paginationBound } from "../../extraction";
+import { extractVerifiedSideChannel } from "../../environment-view";
 import { parameterRef, resolveActionRef } from "../action-parameters";
 import { environmentAttributeForRead, inferredListPlan, scopedListKey, type InferredListColumn } from "./inferred-list";
 
@@ -100,9 +101,15 @@ export async function extractListAction(action: BrowserActionCommand, deps: Cont
     };
 
     if (!capture) {
+      const projectedRows = projectDeclaredRows(outcome.records, columns);
+      const { rows: enrichedRows, columns: finalColumns } =
+        isEnvironmentReadList && typeof document !== "undefined"
+          ? enrichSymbolicReadRows(projectedRows, columns, document)
+          : { rows: projectedRows, columns };
       const data: EnvironmentDataResult = {
         ...baseDataFields,
-        rows: projectDeclaredRows(outcome.records, columns)
+        columns: finalColumns,
+        rows: enrichedRows
       };
       if (outcome.timedOut) {
         return deps.timedOut(action, startedAt, `Timed out extracting the list after ${count(outcome.pagesRead, "page")}.`, {
@@ -572,6 +579,30 @@ function projectDeclaredRows(
     }
     return projected;
   });
+}
+
+function enrichSymbolicReadRows(
+  rows: Record<string, string | null>[],
+  columns: readonly EnvironmentDataColumn[],
+  doc: Document
+): { rows: Record<string, string | null>[]; columns: readonly EnvironmentDataColumn[] } {
+  const sideChannel = extractVerifiedSideChannel(doc);
+  if (sideChannel.byHref.size === 0 && sideChannel.byNormalizedTitle.size === 0) {
+    return { rows, columns };
+  }
+  const baseUrl = doc.URL && doc.URL !== "about:blank" ? doc.URL : undefined;
+  const knownKeys = new Set(columns.map((col) => col.key));
+  const extraKeys = new Set<string>();
+  const enriched = rows.map((row) => {
+    const next = enrichRecordWithSideChannel(row, sideChannel, baseUrl);
+    for (const key of Object.keys(next)) {
+      if (!knownKeys.has(key) && next[key] !== null && next[key] !== "") extraKeys.add(key);
+    }
+    return next;
+  });
+  if (extraKeys.size === 0) return { rows: enriched, columns };
+  const extraCols: EnvironmentDataColumn[] = [...extraKeys].map((key) => ({ key, label: key }));
+  return { rows: enriched, columns: [...columns, ...extraCols] };
 }
 
 function buildCoverage(outcome: Outcome): EnvironmentDataCoverage {

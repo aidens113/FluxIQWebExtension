@@ -120,6 +120,9 @@ export function shownAttributesFor(
 
   if (resolvedKind) out.kind = resolvedKind;
   if (words !== undefined) out.text = words;
+  if (!facts.isHidden && words !== undefined && (tag === "del" || tag === "s" || tag === "strike")) {
+    out.struck = true;
+  }
 
   if (tag === "time" && !facts.sensitive) {
     const datetime = readAttr(element, "datetime");

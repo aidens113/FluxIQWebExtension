@@ -45,6 +45,16 @@
 // can change the reading without two versions comparing equal. It is not a
 // secret and holds none: it is computed from the page's own markup.
 
+import {
+  decodeSvgIcon,
+  ICON_CONFIDENCE_THRESHOLD,
+  isUnlabeledIconElement,
+  type DecodedIcon,
+  type IconMeaning
+} from "./svg-icon-decoder";
+
+export { decodeSvgIcon, ICON_CONFIDENCE_THRESHOLD, isUnlabeledIconElement, type DecodedIcon, type IconMeaning };
+
 /** Shape tags and the attributes that are their geometry. */
 const SHAPE_GEOMETRY: Readonly<Record<string, readonly string[]>> = {
   path: ["d"],
@@ -77,6 +87,18 @@ export function elementDrawing(element: Element): string | undefined {
   const background = backgroundSource(element);
   if (background !== undefined) parts.unshift(`bg:${background}`);
   return parts.length === 0 ? undefined : `${DRAWING_VERSION}${hash(parts.join("\n"))}`;
+}
+
+/**
+ * Decodes a high-confidence (>= 0.85) semantic `iconMeaning` for an unlabeled/icon-only
+ * element (or wordless star-rating row). Returns `undefined` when text or an accessible label
+ * is already present or when confidence falls below `ICON_CONFIDENCE_THRESHOLD`.
+ */
+export function elementIconMeaning(element: Element): DecodedIcon | undefined {
+  if (!isUnlabeledIconElement(element)) return undefined;
+  const decoded = decodeSvgIcon(element);
+  if (!decoded || decoded.confidence < ICON_CONFIDENCE_THRESHOLD) return undefined;
+  return decoded;
 }
 
 /**

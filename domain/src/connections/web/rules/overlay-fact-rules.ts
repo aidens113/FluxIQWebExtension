@@ -197,11 +197,36 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.overlay-active-cookie-layer",
-    "Mark cookie banner overlay active from explicit consent layer (excluding agent-opened layers)",
-    1,
+    "Mark cookie banner overlay active from explicit consent layer when a dismiss or consent button is present (prevents non-modal footer consent bars from deadlocking uncovered controls)",
+    2,
     [
       when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
-      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("web_cookie_banner_button", v("btn", "nodeId")))
+    ],
+    atom("view_overlay_active", lit("cookie_banner"))
+  ),
+  factRule(
+    "web.fact.overlay-active-cookie-layer-dismiss",
+    "Mark cookie banner overlay active from explicit consent layer when a dismiss control is visible",
+    2,
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("dismiss_control"), lit("neutral"))),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click")))
+    ],
+    atom("view_overlay_active", lit("cookie_banner"))
+  ),
+  factRule(
+    "web.fact.overlay-active-cookie-layer-icon-close",
+    "Mark cookie banner overlay active from explicit consent layer when an icon-only close control is visible",
+    2,
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("node_attr", v("btn", "nodeId"), lit("iconMeaning"), lit("close"))),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click")))
     ],
     atom("view_overlay_active", lit("cookie_banner"))
   ),

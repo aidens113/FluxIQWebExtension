@@ -27,6 +27,15 @@ const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "article"]);
 const INTERNAL_ATTR_PREFIX = "data-fluxiq-";
 const HELD_SECRET_ATTRS = new Set(["value", "checked", "selected", "label", "aria-valuenow", "aria-valuetext"]);
 
+export const SHOWN_ATTRIBUTE_NAMES = new Set([
+  "kind", "text", "name", "title", "description", "placeholder", "value", "options",
+  "checked", "unchecked", "open", "closed", "selected", "pressed", "current", "marked",
+  "disabled", "required", "readonly", "invalid", "focused",
+  "column", "datetime", "link", "group", "layer", "modal", "covered", "coveredBy", "covers", "unavailable", "frame",
+  "zone", "listRole", "aboveList", "regionRole", "controlShape", "origin",
+  "struck", "prominence", "visualRole", "iconMeaning", "entityType"
+]);
+
 const ROLE_KINDS: Readonly<Record<string, string>> = {
   link: "link",
   button: "button",
@@ -165,6 +174,18 @@ export function shownFromDescriptor(
   if (extra.coversCount !== undefined && extra.coversCount > 0) {
     out.covers = extra.coversCount;
   }
+  const optionalShown = desc as DomElementDescriptor & {
+    readonly struck?: boolean;
+    readonly prominence?: string;
+    readonly visualRole?: string;
+    readonly iconMeaning?: string;
+    readonly entityType?: string;
+  };
+  if (optionalShown.struck === true) out.struck = true;
+  if (optionalShown.prominence !== undefined) out.prominence = optionalShown.prominence;
+  if (optionalShown.visualRole !== undefined) out.visualRole = optionalShown.visualRole;
+  if (optionalShown.iconMeaning !== undefined) out.iconMeaning = optionalShown.iconMeaning;
+  if (optionalShown.entityType !== undefined) out.entityType = optionalShown.entityType;
   if (extra.frameId > 0) out.frame = extra.frameId;
 
   return out;

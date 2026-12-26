@@ -130,6 +130,18 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     { supportCount: 16, specificity: 7 }
   ),
   transitionRule(
+    "web.trans.dismiss-modal-close-icon",
+    "Close/dismiss icon-only control (decoded close iconMeaning) inside an active overlay below labeled Close buttons",
+    [
+      when(atom("view_overlay_active", v("overlayKind", "string"))),
+      when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
+      when(atom("web_close_icon_control", v("ctrl", "nodeId"))),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId"))
+    ],
+    "click", v("ctrl", "nodeId"), "reversible", { supportCount: 14, specificity: 6 }
+  ),
+  transitionRule(
     "web.trans.dismiss-overlay-escape",
     "Dismiss active non-cookie modal, dialog, or overlay with Escape when no higher-ranked dismiss button matched",
     [
@@ -189,6 +201,43 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
 
   // ---- TransitionRules: Search, Multi-Facet Filter, Sort & Pagination ----
+  transitionRule(
+    "web.trans.open-search-icon-meaning-trigger",
+    "Open search trigger identified by decoded search iconMeaning (above generic header icon, below labeled search_submit)",
+    [
+      when(atom("input_binding", lit("searchQuery"), v("query", "string"))),
+      when(atom("view_state", lit("search_results")), "unknown"),
+      when(atom("web_search_field", v("f", "nodeId")), "unknown"),
+      when(atom("web_search_icon_control", v("btn", "nodeId"))),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("btn", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click", v("btn", "nodeId"), "read_only", { supportCount: 16, specificity: 7 }
+  ),
+  transitionRule(
+    "web.trans.click-next-page-pager-chevron-after-read",
+    "Click chevron_next icon inside a pager region after batch_read (below labeled next-page controls)",
+    [
+      when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("batch_read", v("prevList"), v("stateSig", "string"))),
+      when(atom("node_attr", v("pager", "nodeId"), lit("regionRole"), lit("pager"))),
+      when(atom("child_of", v("ctrl", "nodeId"), v("pager", "nodeId"))),
+      when(atom("web_pagination_next_icon_control", v("ctrl", "nodeId"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click", v("ctrl", "nodeId"), "read_only", { supportCount: 17, specificity: 8 }
+  ),
+  transitionRule(
+    "web.trans.click-next-page-chevron-after-read",
+    "Click chevron_next icon outside carousels/overlays after batch_read when no labeled next-page control matched",
+    [
+      when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("batch_read", v("prevList"), v("stateSig", "string"))),
+      when(atom("web_pagination_next_icon_control", v("ctrl", "nodeId"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click", v("ctrl", "nodeId"), "read_only", { supportCount: 14, specificity: 7 }
+  ),
   transitionRule(
     "web.trans.click-nav-category-header-exact",
     "Prefer header control whose exact text matches navCategory binding over footer or body duplicates",
