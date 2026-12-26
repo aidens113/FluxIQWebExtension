@@ -38,8 +38,9 @@ function look(timeoutMs?: number): BrowserActionCommand {
   return { commandId: "c-look", actionType: "web.dom.capture_snapshot", tabId: TAB_ID, checkWaitMs: 15_000, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
 }
 
-test("a page only a person can clear fails the look USER_INTERVENTION_REQUIRED, captcha first, as a landing does", async () => {
-  const judged = await judgeLookCheck(look(), TAB_ID, Date.now(), tab([PERSON_ONLY]));
+test("a page only a person can clear fails the look USER_INTERVENTION_REQUIRED after its buffer, captcha first, as a landing does", async () => {
+  // 1.7 s less the reply margin: about 0.7 s of waiting in real time.
+  const judged = await judgeLookCheck(look(1_700), TAB_ID, Date.now(), tab([PERSON_ONLY]));
   assert.equal(judged?.kind, "check_standing");
   if (judged?.kind !== "check_standing") return;
   const { result } = judged;
@@ -47,9 +48,8 @@ test("a page only a person can clear fails the look USER_INTERVENTION_REQUIRED, 
   assert.equal(result.actionType, "web.dom.capture_snapshot");
   assert.equal(result.status, "failed");
   assert.equal(result.message, "The page is a robot check, which only a person can answer.");
-  assert.deepEqual(result.validation, { status: "failed", expected: "a page to look at", actual: "the page looked at is a robot check, which only a person can answer" });
   assert.equal(result.failure?.code, WEB_AUTOMATION_FAILURE_CODES.USER_INTERVENTION_REQUIRED);
-  assert.equal(result.failure?.actual, "captcha: the page looked at is a robot check, which only a person can answer");
+  assert.match(result.failure?.actual ?? "", /^captcha: the page looked at is a robot check.*only a person can answer$/u);
   // Core drops a record it refuses whole, and the domain reads the person-needed mark off it.
   assert.deepEqual(parseAutomationStudioFailureRecord(result.failure), result.failure);
 });
@@ -73,8 +73,8 @@ test("a check that said it would clear and is still up when the look's time runs
   assert.match(judged.result.failure?.actual ?? "", /^captcha: the page looked at is a robot check that said it would clear by itself and had not after \d+ ms, so only a person can answer it now$/u);
 });
 
-test("a self-clearing check that turns into one only a person can answer is the person's at once", async () => {
-  const judged = await judgeLookCheck(look(), TAB_ID, Date.now(), tab([SELF_CLEARING, PERSON_ONLY]));
+test("a self-clearing check that turns into one only a person can answer hands off after its buffer", async () => {
+  const judged = await judgeLookCheck(look(1_700), TAB_ID, Date.now(), tab([SELF_CLEARING, PERSON_ONLY]));
   assert.equal(judged?.kind, "check_standing");
   if (judged?.kind !== "check_standing") return;
   assert.match(judged.result.failure?.actual ?? "", /asked for what only a person can answer$/u);

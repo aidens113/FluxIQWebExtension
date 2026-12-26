@@ -63,37 +63,80 @@ export type LandedCheckProbe = {
 /** The longest a self-clearing check is waited out before it is handed to the person. */
 export const SELF_CLEARING_WAIT_MS = WEB_AUTOMATION_CHECK_WAIT_MS;
 
+/**
+ * False-flag / resolution buffer for a person-only check: waits up to 10 s for
+ * the page to stop reading as flagged (e.g. false positive clearing on settle,
+ * or a human / user-side solution resolving it) before stopping and waiting
+ * for a human.
+ */
+export const PERSON_CHECK_BUFFER_MS = 10_000;
+
 /** How often the page is asked again while a check stands. */
 const POLL_INTERVAL_MS = 500;
 
 /** Kept back from the command's own timeout so the result still reaches Core in time. */
 const REPLY_MARGIN_MS = 1_000;
 
-/** Waits, without touching the page, for a self-clearing check to lift, for at most `budgetMs`. */
-export async function waitOutLandedCheck(probe: LandedCheckProbe, budgetMs: number): Promise<LandedCheckWait> {
+/**
+ * Waits, without touching the page, for a robot check to lift: up to `budgetMs`
+ * for a self-clearing check, and up to `Math.min(PERSON_CHECK_BUFFER_MS, budgetMs)`
+ * once a check reads as `person_only`, before handing off to a human.
+ */
+export async function waitOutLandedCheck(
+  probe: LandedCheckProbe,
+  budgetMs: number,
+  initialCheck: "self_clearing" | "person_only" = "self_clearing"
+): Promise<LandedCheckWait> {
   const now = probe.now ?? Date.now;
   const sleep = probe.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const start = now();
   const waited = (): number => now() - start;
   const ended = (outcome: LandedCheckWait["outcome"]): LandedCheckWait => ({ outcome, waitedMs: waited() });
-  while (waited() < budgetMs) {
-    await sleep(Math.min(POLL_INTERVAL_MS, Math.max(0, budgetMs - waited())));
+  const effectiveBudget = initialCheck === "person_only" ? Math.min(PERSON_CHECK_BUFFER_MS, budgetMs) : budgetMs;
+  let personOnlySince: number | undefined = initialCheck === "person_only" ? start : undefined;
+  const recordPersonOnly = (): LandedCheckWait | undefined => {
+    const current = now();
+    if (personOnlySince === undefined) personOnlySince = current;
+    if (current - personOnlySince >= PERSON_CHECK_BUFFER_MS || waited() >= effectiveBudget) {
+      return ended("person_only");
+    }
+    return undefined;
+  };
+  while (waited() < effectiveBudget) {
+    const personRemaining = personOnlySince === undefined
+      ? effectiveBudget - waited()
+      : Math.min(effectiveBudget - waited(), PERSON_CHECK_BUFFER_MS - (now() - personOnlySince));
+    if (personRemaining <= 0) return ended("person_only");
+    await sleep(Math.min(POLL_INTERVAL_MS, Math.max(0, personRemaining)));
     const reading = await probe.read();
-    if (isPersonOnly(reading)) return ended("person_only");
+    if (isPersonOnly(reading)) {
+      const done = recordPersonOnly();
+      if (done) return done;
+      continue;
+    }
+    if (reading.kind === "robot_check") {
+      personOnlySince = undefined;
+      continue;
+    }
     if (reading.kind !== "no_robot_check") continue;
     await probe.settle();
     const confirmed = await probe.read();
     if (confirmed.kind === "no_robot_check") return ended("cleared");
-    if (isPersonOnly(confirmed)) return ended("person_only");
+    if (isPersonOnly(confirmed)) {
+      const done = recordPersonOnly();
+      if (done) return done;
+    } else if (confirmed.kind === "robot_check") {
+      personOnlySince = undefined;
+    }
   }
-  return ended("not_cleared");
+  return ended(personOnlySince !== undefined ? "person_only" : "not_cleared");
 }
 
 /**
- * The landed page as it stands once a self-clearing check on it, if that is
- * what `first` read, has been waited out: a check that lifted reads as no
- * check, and one that did not keeps its reading beside the wait that says why.
- * Any other reading is returned as it was, without waiting.
+ * The landed page as it stands once any robot check on it has been given its
+ * wait/buffer: a check that lifted reads as no check, and one that did not
+ * keeps its reading beside the wait that says why. Any other reading is
+ * returned as it was, without waiting.
  */
 export async function settleLandedReading(
   first: LandedPageReading | undefined,
@@ -101,11 +144,11 @@ export async function settleLandedReading(
   access: LandedTabAccess,
   budgetMs: number
 ): Promise<SettledLanding> {
-  if (first?.kind !== "robot_check" || first.check !== "self_clearing") return { reading: first };
+  if (first?.kind !== "robot_check") return { reading: first };
   const checkWait = await waitOutLandedCheck({
     read: () => readLandedPage(tabId, access.send),
     settle: () => access.settle(tabId)
-  }, budgetMs);
+  }, budgetMs, first.check);
   return { reading: checkWait.outcome === "cleared" ? { kind: "no_robot_check" } : first, checkWait };
 }
 

@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import type { RobotCheckKind } from "../../challenge-evidence";
-import { watchRobotCheck, type RobotCheckProbe } from "../robot-check-watch";
+import { PERSON_CHECK_BUFFER_MS, watchRobotCheck, type RobotCheckProbe } from "../robot-check-watch";
 
 /** A pressed element that stays in the document unless told otherwise, with no window to listen on. */
 function pressedElement(connected = true): Element & { isConnected: boolean } {
@@ -70,24 +70,44 @@ test("a press whose control leaves the document is released at once, as the rate
   assert.equal(Date.now(), startedAt);
 });
 
-test("a check only a person can answer, put up by the press, ends the watch at once", async (t) => {
-  clock(t);
-  const found = await watchRobotCheck(pressedElement(), page(undefined, () => "person_only")).settle(500, 15_000);
+test("a check only a person can answer waits the 10 s false-flag buffer before handing off", async (t) => {
+  const advance = clock(t);
+  let settled = false;
+  const pending = watchRobotCheck(pressedElement(), page(undefined, () => "person_only")).settle(500, 15_000).then((result) => {
+    settled = true;
+    return result;
+  });
+  await advance(PERSON_CHECK_BUFFER_MS - 150);
+  assert.equal(settled, false, "must hold for the full 10 s false-flag buffer");
+  await advance(150);
+  const found = await pending;
   assert.ok(found);
   assert.equal(found.outcome, "person_only");
   assert.equal(found.afterMs, 0);
+  assert.equal(found.waitedMs, PERSON_CHECK_BUFFER_MS);
 });
 
-test("a check that says it is checking and then asks the person is the person's: company-website's quote form", async (t) => {
+test("a person-only check that clears within the 10 s buffer resolves as cleared", async (t) => {
+  const advance = clock(t);
+  const pending = watchRobotCheck(pressedElement(), page(undefined, (ms) => (ms < 1_000 ? "person_only" : undefined))).settle(500, 15_000);
+  await advance(1_050);
+  const found = await pending;
+  assert.ok(found);
+  assert.equal(found.outcome, "cleared");
+  assert.equal(found.waitedMs, 1_050);
+});
+
+test("a check that says it is checking and then asks the person waits the 10 s buffer before handing off", async (t) => {
   const advance = clock(t);
   // "Checking you are human..." at once, then "Confirm you are human" 300 ms on.
   const pending = watchRobotCheck(pressedElement(), page(undefined, (ms) => (ms < 300 ? "self_clearing" : "person_only"))).settle(100, 15_000);
   await advance(150);
   await advance(150);
+  await advance(PERSON_CHECK_BUFFER_MS);
   const found = await pending;
   assert.ok(found);
   assert.equal(found.outcome, "person_only");
-  assert.equal(found.waitedMs, 300);
+  assert.equal(found.waitedMs, 300 + PERSON_CHECK_BUFFER_MS);
 });
 
 test("a check that says it is checking and then goes away cleared by itself, and the watch followed it past the window", async (t) => {
@@ -125,9 +145,11 @@ test("a check already on the page before the press is not the press's answer", a
   assert.equal(await found, undefined);
 });
 
-test("a self-clearing check already up that turns into one only a person can answer is the press's answer", async (t) => {
-  clock(t);
-  const found = await watchRobotCheck(pressedElement(), page("self_clearing", () => "person_only")).settle(100, 15_000);
+test("a self-clearing check already up that turns into one only a person can answer waits the 10 s buffer", async (t) => {
+  const advance = clock(t);
+  const pending = watchRobotCheck(pressedElement(), page("self_clearing", () => "person_only")).settle(100, 15_000);
+  await advance(PERSON_CHECK_BUFFER_MS);
+  const found = await pending;
   assert.equal(found?.outcome, "person_only");
 });
 
@@ -155,8 +177,8 @@ test("a press whose requests have all answered with no check is released then, n
   assert.equal(listeners.size, 0, "the watch stops listening");
 });
 
-test("a check already up when the requests answer is followed as before", async () => {
+test("a check already up when the requests answer is followed through its buffer", async () => {
   const served = { answered: () => true, onAnswer: () => () => undefined };
-  const sighting = await watchRobotCheck(pressedElement(), page(undefined, () => "person_only")).settle(500, 5_000, served);
+  const sighting = await watchRobotCheck(pressedElement(), page(undefined, () => "person_only")).settle(500, 200, served);
   assert.equal(sighting?.outcome, "person_only");
 });

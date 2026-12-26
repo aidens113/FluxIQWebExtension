@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { webAutomationActionFromGatewayCommand, webAutomationCheckWaitParameters } from "@fluxiq-web-extension/domain/client";
 import type { BrowserActionCommand } from "../../shared/protocol";
 import type { LandedPageReading } from "../landed-challenge";
-import { SELF_CLEARING_WAIT_MS, checkWaitBudgetMs, clearedCheckWait, settleLandedReading, standingCheckWords, waitOutLandedCheck, type LandedCheckProbe } from "../landed-check-wait";
+import { PERSON_CHECK_BUFFER_MS, SELF_CLEARING_WAIT_MS, checkWaitBudgetMs, clearedCheckWait, settleLandedReading, standingCheckWords, waitOutLandedCheck, type LandedCheckProbe } from "../landed-check-wait";
 
 const SELF_CLEARING: LandedPageReading = { kind: "robot_check", check: "self_clearing" };
 const PERSON_ONLY: LandedPageReading = { kind: "robot_check", check: "person_only" };
@@ -52,9 +52,22 @@ test("a page between documents is no answer either way, and the wait goes on thr
   assert.equal((await waitOutLandedCheck(probe, 15_000)).outcome, "cleared");
 });
 
-test("a check that turns into one only a person can answer ends the wait at once", async () => {
+test("a check that turns into one only a person can answer waits the 10 s buffer before handing off", async () => {
   const probe = tab([SELF_CLEARING, PERSON_ONLY]);
-  assert.deepEqual(await waitOutLandedCheck(probe, 15_000), { outcome: "person_only", waitedMs: 1_000 });
+  assert.deepEqual(await waitOutLandedCheck(probe, 15_000), { outcome: "person_only", waitedMs: 1_000 + PERSON_CHECK_BUFFER_MS });
+});
+
+test("a person-only check that clears within the 10 s false-flag buffer is cleared", async () => {
+  const probe = tab([PERSON_ONLY, PERSON_ONLY, NO_CHECK, NO_CHECK]);
+  const wait = await waitOutLandedCheck(probe, 15_000, "person_only");
+  assert.deepEqual(wait, { outcome: "cleared", waitedMs: 1_500 });
+  assert.equal(probe.settled, 1);
+});
+
+test("a person-only check that never clears waits the 10 s buffer then stops for a human", async () => {
+  const probe = tab([PERSON_ONLY]);
+  const wait = await waitOutLandedCheck(probe, 15_000, "person_only");
+  assert.deepEqual(wait, { outcome: "person_only", waitedMs: PERSON_CHECK_BUFFER_MS });
 });
 
 test("a no-check reading the settled page contradicts is not a clearing", async () => {
@@ -77,11 +90,26 @@ test("no budget is no wait", async () => {
   assert.equal(probe.asked, 0);
 });
 
-test("only a self-clearing reading is waited on; every other one is returned as it was, without asking again", async () => {
+test("non-robot-check readings are returned as they were without asking again", async () => {
   const access = { send: () => Promise.reject(new Error("not asked")), settle: () => Promise.reject(new Error("not settled")) };
-  for (const reading of [PERSON_ONLY, NO_CHECK, BETWEEN_DOCUMENTS, undefined]) {
+  for (const reading of [NO_CHECK, BETWEEN_DOCUMENTS, undefined]) {
     assert.deepEqual(await settleLandedReading(reading, 41, access, 15_000), { reading });
   }
+});
+
+test("a person-only reading that clears within the buffer reads as no check afterwards", async () => {
+  let answers = [{ challenge: "captcha", robotCheck: "person_only" }, { challenge: null }];
+  const access = {
+    send: <T>() => {
+      const answer = answers[0];
+      answers = answers.slice(1).length > 0 ? answers.slice(1) : answers;
+      return Promise.resolve(answer as T);
+    },
+    settle: () => Promise.resolve()
+  };
+  const settled = await settleLandedReading(PERSON_ONLY, 41, access, 5_000);
+  assert.deepEqual(settled.reading, NO_CHECK);
+  assert.equal(settled.checkWait?.outcome, "cleared");
 });
 
 test("a self-clearing reading that clears reads as no check afterwards, beside the wait", async () => {

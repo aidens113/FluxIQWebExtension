@@ -230,7 +230,10 @@ export async function waitForRealPageSettle(page) {
   }
 }
 
-export async function detectCaptchaOrAntiBot(extSession, tabId, page, httpStatus) {
+export const CAPTCHA_FALSE_FLAG_BUFFER_MS = 10_000;
+export const CAPTCHA_POLL_INTERVAL_MS = 500;
+
+export async function probeCaptchaOrAntiBotOnce(extSession, tabId, page, httpStatus) {
   let extensionChallenge = null;
   try {
     extensionChallenge = await extSession.sendToTab(tabId, { type: "fluxiq.pageChallenge", topFrameOnly: true });
@@ -353,6 +356,46 @@ export async function detectCaptchaOrAntiBot(extSession, tabId, page, httpStatus
     ...(domProbeError ? { domProbeError } : {}),
     httpStatus,
     extensionChallenge
+  };
+}
+
+export async function detectCaptchaOrAntiBot(extSession, tabId, page, httpStatus, options = {}) {
+  const bufferMs = options.bufferMs ?? CAPTCHA_FALSE_FLAG_BUFFER_MS;
+  const pollIntervalMs = options.pollIntervalMs ?? CAPTCHA_POLL_INTERVAL_MS;
+  const now = options.now ?? Date.now;
+  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const probe = options.probe ?? ((effectiveStatus) => probeCaptchaOrAntiBotOnce(extSession, tabId, page, effectiveStatus));
+
+  const first = await probe(httpStatus);
+  if (!first.blocked || bufferMs <= 0) {
+    return first;
+  }
+
+  const startedAt = now();
+  let last = first;
+  while (now() - startedAt < bufferMs) {
+    const remaining = bufferMs - (now() - startedAt);
+    if (remaining <= 0) break;
+    await sleep(Math.min(pollIntervalMs, remaining));
+    const currentUrl = typeof page?.url === "function" ? page.url() : first.finalUrl;
+    const effectiveStatus = currentUrl === first.finalUrl ? httpStatus : null;
+    const latest = await probe(effectiveStatus);
+    if (!latest.blocked) {
+      return {
+        ...latest,
+        blocked: false,
+        clearedAfterMs: now() - startedAt,
+        initialBlock: { source: first.source, reason: first.reason }
+      };
+    }
+    last = latest;
+  }
+
+  return {
+    ...last,
+    blocked: true,
+    waitedMs: now() - startedAt,
+    waitingForHuman: true
   };
 }
 

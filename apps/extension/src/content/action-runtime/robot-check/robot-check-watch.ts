@@ -69,6 +69,12 @@ export type RobotCheckProbe = {
 const CHECK_INTERVAL_MS = 150;
 
 /**
+ * False-flag / resolution buffer for a person-only check: waits up to 10 s for
+ * the page to stop reading as flagged before stopping and waiting for a human.
+ */
+export const PERSON_CHECK_BUFFER_MS = 10_000;
+
+/**
  * Starts watching, from just before the press on `pressed`, for a robot check
  * the press puts up. Made between the hover and the press, like the rate-limit
  * watch, so a check already on the page is not taken for the press's answer.
@@ -92,8 +98,10 @@ export function watchRobotCheck(pressed: Element, probe: RobotCheckProbe = pageP
     settle(windowMs, waitMs, answered) {
       /** Set once the press's requests have all answered: the window is over, as at its end. */
       let closedEarly = false;
-      /** When a self-clearing check was first seen, once one has been. */
+      /** When a check was first seen, once one has been. */
       let seenAt: number | undefined;
+      /** When the check was first seen as `person_only`, for the 10 s false-flag buffer. */
+      let personOnlySeenAt: number | undefined;
       const sighting = (outcome: RobotCheckSighting["outcome"], now: number): RobotCheckSighting => ({
         outcome,
         afterMs: (seenAt ?? now) - startedAt,
@@ -104,17 +112,29 @@ export function watchRobotCheck(pressed: Element, probe: RobotCheckProbe = pageP
         const reading = probe.read();
         const appeared = reading !== undefined && reading !== before;
         if (seenAt === undefined) {
-          if (appeared && reading === "person_only") return sighting("person_only", now);
           if (appeared) {
             seenAt = now;
+            if (reading === "person_only") {
+              personOnlySeenAt = now;
+              if (waitMs <= 0) return sighting("person_only", now);
+            } else if (waitMs <= 0) {
+              return sighting("not_cleared", now);
+            }
             return "open";
           }
           if (leaving || !pressed.isConnected || closedEarly || now - startedAt >= windowMs) return "none";
           return "open";
         }
         if (leaving) return "none";
-        if (reading === "person_only" && before !== "person_only") return sighting("person_only", now);
         if (reading === undefined || reading === before) return sighting("cleared", now);
+        if (reading === "person_only" && before !== "person_only") {
+          if (personOnlySeenAt === undefined) personOnlySeenAt = now;
+          if (now - personOnlySeenAt >= PERSON_CHECK_BUFFER_MS || now - seenAt >= waitMs) {
+            return sighting("person_only", now);
+          }
+          return "open";
+        }
+        personOnlySeenAt = undefined;
         if (now - seenAt >= waitMs) return sighting("not_cleared", now);
         return "open";
       };
@@ -127,13 +147,29 @@ export function watchRobotCheck(pressed: Element, probe: RobotCheckProbe = pageP
         return Promise.resolve(answer(immediate));
       }
       return new Promise((resolve) => {
+        let bufferEnd: ReturnType<typeof setTimeout> | undefined;
+        const armBufferEnd = (): void => {
+          if (personOnlySeenAt === undefined) {
+            if (bufferEnd !== undefined) {
+              clearTimeout(bufferEnd);
+              bufferEnd = undefined;
+            }
+            return;
+          }
+          if (bufferEnd !== undefined) return;
+          bufferEnd = setTimeout(tick, Math.max(0, personOnlySeenAt + PERSON_CHECK_BUFFER_MS - Date.now()));
+        };
         const tick = (): void => {
           answeredNow();
           const found = look(Date.now());
-          if (found === "open") return;
+          if (found === "open") {
+            armBufferEnd();
+            return;
+          }
           clearInterval(poll);
           clearTimeout(windowEnd);
           clearTimeout(early);
+          if (bufferEnd !== undefined) clearTimeout(bufferEnd);
           stopAnswer();
           stop();
           resolve(answer(found));
@@ -152,6 +188,7 @@ export function watchRobotCheck(pressed: Element, probe: RobotCheckProbe = pageP
         // One look exactly as the window closes, so a press that put no check
         // up is released then, not up to an interval later.
         const windowEnd = setTimeout(tick, Math.max(0, startedAt + windowMs - Date.now()));
+        armBufferEnd();
         answeredNow();
       });
     }
