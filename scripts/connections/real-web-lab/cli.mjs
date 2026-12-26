@@ -14,6 +14,7 @@ export function parseArgs(argv) {
     suite: "12",
     batch: undefined,
     industry: undefined,
+    tier: undefined,
     offset: 0,
     limit: undefined,
     only: undefined,
@@ -47,6 +48,11 @@ export function parseArgs(argv) {
       i += 1;
     } else if (token.startsWith("--industry=")) {
       args.industry = token.slice("--industry=".length).trim();
+    } else if (token === "--tier" && argv[i + 1]) {
+      args.tier = argv[i + 1].trim();
+      i += 1;
+    } else if (token.startsWith("--tier=")) {
+      args.tier = token.slice("--tier=".length).trim();
     } else if (token === "--offset" && argv[i + 1]) {
       const n = Number(argv[i + 1]);
       if (Number.isInteger(n) && n >= 0) args.offset = n;
@@ -110,7 +116,7 @@ export function parseArgs(argv) {
       args.chromeProfile = path.resolve(token.slice("--chrome-profile=".length).trim());
     } else if (token === "--help" || token === "-h") {
       console.log(
-        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100|commerce200|all] [--batch 1..20] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--chrome-mode playwright|stock-chat] [--chrome-exe path] [--chrome-profile dir] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
+        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100|commerce200|listings100|all] [--batch 1..20] [--tier major|mid|small] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--chrome-mode playwright|stock-chat] [--chrome-exe path] [--chrome-profile dir] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
       );
       process.exit(0);
     }

@@ -12,6 +12,11 @@ import {
   COMMERCE_200_BY_INDUSTRY,
   COMMERCE_200_TASKS
 } from "../real-web-tasks-commerce-200/index.mjs";
+import {
+  LISTINGS_100_BATCHES,
+  LISTINGS_100_BY_TIER,
+  LISTINGS_100_TASKS
+} from "../real-web-tasks-listings-100/index.mjs";
 import { launchStockChrome } from "./chrome-launcher.mjs";
 import { parseArgs, REPO_ROOT } from "./cli.mjs";
 import { createLabGatewayServer } from "./lab-gateway-server.mjs";
@@ -26,8 +31,15 @@ function selectTasks(args) {
     if (args.industry !== undefined) tasks = COMMERCE_200_BY_INDUSTRY[args.industry] ?? [];
     else if (args.batch !== undefined) tasks = COMMERCE_200_BATCHES[args.batch] ?? [];
     else tasks = COMMERCE_200_TASKS;
+  } else if (args.suite === "listings100") {
+    if (args.batch !== undefined) tasks = LISTINGS_100_BATCHES[args.batch] ?? [];
+    else if (args.tier !== undefined) tasks = LISTINGS_100_BY_TIER[args.tier] ?? [];
+    else tasks = LISTINGS_100_TASKS;
+    if (args.batch !== undefined && args.tier !== undefined) {
+      tasks = tasks.filter((t) => t.tier === args.tier);
+    }
   } else if (args.suite === "all") {
-    tasks = [...REAL_WEB_TASKS_100, ...COMMERCE_200_TASKS];
+    tasks = [...REAL_WEB_TASKS_100, ...COMMERCE_200_TASKS, ...LISTINGS_100_TASKS];
   } else {
     tasks = REAL_WEB_TASKS;
   }
