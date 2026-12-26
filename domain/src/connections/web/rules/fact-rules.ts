@@ -204,9 +204,18 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.view-state-search-results",
-    "Detect search results view",
+    "Detect search results view on non-interactive result headings, status nodes, or containers (excludes inputs, buttons, links, forms, and dropdown helper copy)",
     0,
-    [when(atom("phrase_concept", v("n", "nodeId"), lit("search_results"), lit("neutral")))],
+    [
+      when(atom("phrase_concept", v("n", "nodeId"), lit("search_results"), lit("neutral"))),
+      when(atom("phrase_concept", v("n", "nodeId"), lit("search_results"), lit("negative")), "unknown"),
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("field[search]")), "unknown"),
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("field")), "unknown"),
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("combobox")), "unknown"),
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("button")), "unknown"),
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("link")), "unknown"),
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("form")), "unknown")
+    ],
     atom("view_state", lit("search_results"))
   ),
   factRule(

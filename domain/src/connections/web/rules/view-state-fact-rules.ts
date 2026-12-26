@@ -379,6 +379,113 @@ function buildSearchResultsViewStateRules(): readonly FactRule[] {
   return rules;
 }
 
+const SEARCH_RESULTS_URL_CUES = [
+  ["query-mark", "?"],
+  ["search", "search"],
+  ["find", "find"],
+  ["results", "results"],
+  ["jobs", "jobs"],
+  ["shop", "shop"],
+  ["collections", "collections"],
+  ["products", "products"],
+  ["catalog", "catalog"],
+  ["browse", "browse"],
+  ["category", "category"],
+  ["listings", "listings"],
+  ["s-param", "s="],
+  ["q-param", "q="]
+] as const;
+
+const SEARCH_RESULTS_EXPLICIT_CUES = [
+  ["search", "search"],
+  ["results-for", "results for"],
+  ["showing", "showing"]
+] as const;
+
+function buildSearchTitleAndH1ViewStateRules(): readonly FactRule[] {
+  const rules: FactRule[] = [];
+  for (const [slug, urlCue] of SEARCH_RESULTS_URL_CUES) {
+    rules.push(
+      factRule(
+        `web.fact.view-state-search-results-title-url-${slug}`,
+        `Detect search_results when page title matches searchQuery on a URL carrying '${urlCue}'`,
+        0,
+        [
+          when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+          when(atom("context_matches", lit("url"), lit(urlCue))),
+          when(atom("context_matches", lit("title"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      ),
+      factRule(
+        `web.fact.view-state-search-results-h1-url-${slug}`,
+        `Detect search_results when primary heading matches searchQuery on a URL carrying '${urlCue}'`,
+        0,
+        [
+          when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+          when(atom("context_matches", lit("url"), lit(urlCue))),
+          when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("h1"))),
+          when(atom("matches_query", v("h", "nodeId"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      )
+    );
+  }
+  for (const [slug, cue] of SEARCH_RESULTS_EXPLICIT_CUES) {
+    rules.push(
+      factRule(
+        `web.fact.view-state-search-results-title-cue-${slug}`,
+        `Detect search_results when page title carries '${cue}' and matches searchQuery`,
+        0,
+        [
+          when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+          when(atom("context_matches", lit("title"), lit(cue))),
+          when(atom("context_matches", lit("title"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      ),
+      factRule(
+        `web.fact.view-state-search-results-h1-cue-${slug}`,
+        `Detect search_results when primary heading carries '${cue}' and matches searchQuery`,
+        0,
+        [
+          when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+          when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("h1"))),
+          when(atom("matches_query", v("h", "nodeId"), lit(cue))),
+          when(atom("matches_query", v("h", "nodeId"), v("q", "string")))
+        ],
+        atom("view_state", lit("search_results"))
+      )
+    );
+  }
+  rules.push(
+    factRule(
+      "web.fact.view-state-search-results-title-query-entered",
+      "Detect search_results when a search field holds searchQuery and page title matches it (stratum 2)",
+      2,
+      [
+        when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+        when(atom("web_search_query_entered", lit(true))),
+        when(atom("context_matches", lit("title"), v("q", "string")))
+      ],
+      atom("view_state", lit("search_results"))
+    ),
+    factRule(
+      "web.fact.view-state-search-results-h1-query-entered",
+      "Detect search_results when a search field holds searchQuery and primary heading matches it (stratum 2)",
+      2,
+      [
+        when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+        when(atom("web_search_query_entered", lit(true))),
+        when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("h1"))),
+        when(atom("matches_query", v("h", "nodeId"), v("q", "string")))
+      ],
+      atom("view_state", lit("search_results"))
+    )
+  );
+  return rules;
+}
+
 /**
  * Stratum-0 view-state completion FactRules detecting `search_results`, active nav sections,
  * `sorted_results`, and `filtered_results` across real-world URL/title/heading/state patterns without site specifics.
@@ -438,27 +545,7 @@ export const WEB_L2_VIEW_STATE_FACT_RULES: readonly FactRule[] = [
     atom("view_state", lit("search_results"))
   ),
   ...buildSearchResultsViewStateRules(),
-  factRule(
-    "web.fact.view-state-search-results-title",
-    "Detect search_results when page title context matches searchQuery (including direct article redirects)",
-    0,
-    [
-      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
-      when(atom("context_matches", lit("title"), v("q", "string")))
-    ],
-    atom("view_state", lit("search_results"))
-  ),
-  factRule(
-    "web.fact.view-state-search-results-h1",
-    "Detect search_results when primary heading matches searchQuery",
-    0,
-    [
-      when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
-      when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("h1"))),
-      when(atom("matches_query", v("h", "nodeId"), v("q", "string")))
-    ],
-    atom("view_state", lit("search_results"))
-  ),
+  ...buildSearchTitleAndH1ViewStateRules(),
   factRule(
     "web.fact.empty-search-results",
     "Detect empty search results from non-clickable zero-results text",

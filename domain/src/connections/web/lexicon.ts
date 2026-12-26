@@ -37,6 +37,7 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "cookie_banner",
     [
       "cookie policy", "cookie preferences", "cookie settings", "cookie banner", "cookie notice",
+      "cookie bar", "cookie consent", "technologies including cookies",
       "we use cookies", "use cookies", "uses cookies", "uses cookies to",
       "this site uses cookies", "this website uses cookies",
       "cookies, pixels", "cookies and similar", "cookies and similar technologies",
@@ -56,7 +57,8 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "deny all", "use necessary cookies only",
       "necessary only", "necessary cookies only", "essential only",
       "essential cookies only", "only necessary", "only essential", "only essential cookies",
-      "continue without accepting", "do not accept", "refuse all"
+      "continue without accepting", "do not accept", "refuse all",
+      "don't enable", "do not enable", "disable all"
     ],
     "negative",
     "phrase",
@@ -67,8 +69,10 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "cookie_accept",
     [
       "accept all", "accept all cookies", "accept cookies", "accept and continue",
+      "accept & close", "accept and close", "enable all",
       "allow all", "allow all cookies", "agree and continue", "i accept", "i agree",
-      "got it", "confirm my choices", "save preferences", "save cookie preferences"
+      "got it", "confirm my choices", "save preferences", "save cookie preferences",
+      "save & close", "save and close"
     ],
     "positive"
   ),
@@ -153,6 +157,24 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
   ),
 
   ...WEB_L2_SEARCH_FIELD_LEXICON,
+
+  // Suppress search_results phrase matching on autocomplete/dropdown helper copy
+  webLex(
+    "web.lex.not-search-results",
+    "not_search_results",
+    [
+      "search results dropdown",
+      "search results dropdown menu",
+      "search results menu",
+      "search results popup",
+      "search results popover",
+      "search results autocomplete",
+      "search results suggestions"
+    ],
+    "negative",
+    "phrase",
+    ["search_results"]
+  ),
 
   // Pagination & incremental loading
   webLex(
