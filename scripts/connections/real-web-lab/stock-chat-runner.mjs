@@ -75,6 +75,7 @@ export async function runStockChatTask({ task, gateway, timeoutMs = 45_000 }) {
     cost: { calls: 0, tokens: 0, usd: 0 },
     offline: null,
     goalCompile: { status: "not_started" },
+    traceExport: null,
     renderedChatUi: null,
     wallMs: 0
   };
@@ -145,6 +146,7 @@ export async function runStockChatTask({ task, gateway, timeoutMs = 45_000 }) {
     baseReport.waitingFor = runSummary.waitingFor;
     baseReport.eventsCount = runSummary.eventsCount;
     baseReport.engineLogs = runSummary.engineLogs;
+    baseReport.traceExport = runSummary.traceExport ?? null;
 
     baseReport.renderedChatUi = await gateway.sendDevTestCommand("read_chat_ui", {}, 8_000).catch((err) => ({ ok: false, error: err.message }));
     baseReport.wallMs = Number((performance.now() - taskStart).toFixed(2));
@@ -164,10 +166,30 @@ export async function runStockChatTask({ task, gateway, timeoutMs = 45_000 }) {
   }
 }
 
+export function resolveStockChatReplayCorpusDir({ args, repoRoot = REPO_ROOT, argv = process.argv.slice(2) } = {}) {
+  const disableReplayExport =
+    args?.noReplayExport === true ||
+    args?.replayExport === false ||
+    (args?.noReplayExport === undefined && Array.isArray(argv) && argv.includes("--no-replay-export"));
+  if (disableReplayExport) return undefined;
+  if (typeof args?.replayCorpusDir === "string" && args.replayCorpusDir.trim().length > 0) {
+    return path.resolve(args.replayCorpusDir.trim());
+  }
+  return path.join(repoRoot, ".fluxiq", "real-web-lab", "replay-corpus");
+}
+
+export function resolveStockChatTraceMetadata(task, args) {
+  return {
+    industry: task?.industry ?? task?.niche ?? args?.suite ?? "general",
+    suite: args?.suite ?? "stock-chat"
+  };
+}
+
 export async function runStockChatLab({ args, tasks, repoRoot = REPO_ROOT }) {
   if (!tasks || tasks.length === 0) {
     throw new Error("No tasks matched the selected suite/filter for stock-chat mode.");
   }
+  const replayCorpusDir = resolveStockChatReplayCorpusDir({ args, repoRoot });
   const reports = [];
   const extPath = path.join(repoRoot, "apps", "extension", "dist", "chrome");
 
@@ -175,13 +197,17 @@ export async function runStockChatLab({ args, tasks, repoRoot = REPO_ROOT }) {
     let gateway;
     let chrome;
     try {
+      const { industry: taskIndustry, suite: taskSuite } = resolveStockChatTraceMetadata(task, args);
       gateway = await createLabGatewayServer({
         repoRoot,
         flowStorePath: args.flowStorePath,
         freshFlows: args.freshFlows,
         taskTimeoutMs: args.timeoutMs,
         defaultStartUrl: task.startUrl,
-        defaultTaskId: task.id
+        defaultTaskId: task.id,
+        industry: taskIndustry,
+        suite: taskSuite,
+        ...(replayCorpusDir ? { replayCorpusDir } : {})
       });
       chrome = await launchStockChrome({
         chromeExe: args.chromeExe,
@@ -225,7 +251,8 @@ export async function runStockChatLab({ args, tasks, repoRoot = REPO_ROOT }) {
       recordings: true,
       teacherOnGap: "off",
       scopeActs: ["read"],
-      taskTimeoutMs: args.timeoutMs
+      taskTimeoutMs: args.timeoutMs,
+      replayCorpusDir: replayCorpusDir ?? null
     },
     summary: {
       totalTasks: reports.length,
@@ -247,7 +274,9 @@ export async function runStockChatLab({ args, tasks, repoRoot = REPO_ROOT }) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const args = parseArgs(argv);
+  if (argv.includes("--no-replay-export")) args.noReplayExport = true;
   const tasks = selectTasks(args);
   await runStockChatLab({ args, tasks });
 }

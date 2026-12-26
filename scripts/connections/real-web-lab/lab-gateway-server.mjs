@@ -9,10 +9,14 @@ import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { ACTION_DISPATCH_TIMEOUT_MS, DEFAULT_FLOW_STORE_PATH, DEFAULT_TASK_TIMEOUT_MS, OWNER_CALLER, REPO_ROOT } from "./cli.mjs";
+import { DEFAULT_FLOW_STORE_PATH, DEFAULT_TASK_TIMEOUT_MS, OWNER_CALLER, REPO_ROOT } from "./cli.mjs";
 import { createInstrumentedSymbolicHost, createPersistentJsonFlowStore, loadCoreModules, loadDomainEnvironmentBundle } from "./core-loader.mjs";
 import { countViewNodes, extractRowsAndColumns, percentile, sampleViewNodes, summarizeRunResult } from "./metrics.mjs";
 import { createFreshTracker, makeSpecForTask } from "./task-runner.mjs";
+import { buildOfflineTraceBundle, writeOfflineTraceBundle } from "./trace-exporter.mjs";
+
+export const STOCK_CHAT_ACTION_TIMEOUT_MS = 25_000;
+export const STOCK_CHAT_GATEWAY_WAIT_MS = 35_000;
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_WS_FRAME_BYTES = 16 * 1024 * 1024;
@@ -86,7 +90,7 @@ function createConversationStore(projectId) {
   return { open, appendTurn, getThread, list: (limit = 50) => [...threads.values()].map((e) => e.conversation).slice(-limit) };
 }
 
-function buildActionRequest(req, seq, sessionId) {
+export function buildActionRequest(req, seq, sessionId) {
   const parameters = { ...(req.params ?? {}) };
   const ref = req.targetRef ?? (typeof parameters.target === "string" ? parameters.target : undefined) ?? (typeof parameters.list === "string" ? parameters.list : undefined) ?? (typeof parameters.control === "string" ? parameters.control : undefined);
   if (ref) {
@@ -94,7 +98,125 @@ function buildActionRequest(req, seq, sessionId) {
     else if (typeof parameters.target !== "string") parameters.target = ref;
   }
   const commandId = `stock-chat-${seq}-${req.action}-${randomUUID().slice(0, 6)}`;
-  return { commandId, wire: makeEnv("server.execute_action", { commandId, actionType: `web-automation.${req.action}`, lasting: false, timeoutMs: ACTION_DISPATCH_TIMEOUT_MS, ...(ref ? { target: { ref } } : {}), parameters }, sessionId) };
+  return { commandId, wire: makeEnv("server.execute_action", { commandId, actionType: `web-automation.${req.action}`, lasting: false, timeoutMs: STOCK_CHAT_ACTION_TIMEOUT_MS, ...(ref ? { target: { ref } } : {}), parameters }, sessionId) };
+}
+
+const isFullEnvironmentView = (view) =>
+  Boolean(view && typeof view === "object" && !Array.isArray(view) && Array.isArray(view.nodes));
+
+export function recordSymbolicTraceStep(tracker, { beforeView, req, reply, afterView }) {
+  if (!Array.isArray(tracker.recordedSteps)) tracker.recordedSteps = [];
+  const step = {
+    stepIndex: tracker.recordedSteps.length,
+    beforeView: isFullEnvironmentView(beforeView) ? beforeView : undefined,
+    req: {
+      action: req?.action,
+      ...(req?.targetRef ? { targetRef: req.targetRef } : {}),
+      ...(req?.params !== undefined ? { params: req.params } : {}),
+      ...(req?.safety ? { safety: req.safety } : {})
+    },
+    reply,
+    afterView: isFullEnvironmentView(afterView) ? afterView : undefined
+  };
+  tracker.recordedSteps.push(step);
+  return step;
+}
+
+export function applyActionReplyToTracker(req, rawReply, tracker, beforeView = tracker.lastView ?? undefined) {
+  let reply = rawReply;
+  if (reply?.view) {
+    tracker.lastView = reply.view;
+    tracker.viewsCaptured += 1;
+    if (!tracker.initialFullView) tracker.initialFullView = reply.view;
+  } else if (reply?.ok && req?.action === "read" && tracker.lastView) {
+    reply = { ...reply, view: tracker.lastView };
+  }
+  const afterView = reply?.view ?? undefined;
+  const step = recordSymbolicTraceStep(tracker, { beforeView, req, reply, afterView });
+  return { reply, step };
+}
+
+export function buildRecordedTraceSession({
+  taskId,
+  environmentId = "web-automation",
+  industry = "general",
+  suite = "stock-chat",
+  startUrl,
+  instruction,
+  goalCompile,
+  status,
+  initialView,
+  lastView,
+  recordedSteps = [],
+  recordedAtMs = Date.now()
+}) {
+  const steps = Array.isArray(recordedSteps) ? recordedSteps : [];
+  const recordings = steps.map((step, idx) => {
+    const req = step?.req;
+    const reply = step?.reply;
+    const actionName = typeof req === "string" ? req : (req?.action ?? step?.action);
+    const targetRef = (typeof req === "object" && req !== null ? req.targetRef : undefined) ?? step?.targetRef;
+    const params = typeof req === "object" && req !== null ? (req.params ?? step?.params) : step?.params;
+    const data = reply?.data !== undefined ? reply.data : step?.data;
+    const error = reply?.error !== undefined ? reply.error : step?.error;
+    const rec = {
+      stepIndex: Number.isInteger(step?.stepIndex) ? step.stepIndex : idx,
+      action: {
+        action: actionName,
+        ...(targetRef ? { targetRef } : {}),
+        ...(params !== undefined ? { params } : {})
+      },
+      dispatchResult: {
+        ok: Boolean(reply?.ok ?? step?.ok),
+        ...(data !== undefined ? { data } : {}),
+        ...(error !== undefined ? { error } : {})
+      }
+    };
+    if (isFullEnvironmentView(step?.beforeView)) rec.beforeView = step.beforeView;
+    if (isFullEnvironmentView(step?.afterView)) rec.afterView = step.afterView;
+    return rec;
+  });
+
+  const resolvedInitialView =
+    (isFullEnvironmentView(initialView) ? initialView : undefined) ??
+    recordings.find((r) => isFullEnvironmentView(r.beforeView))?.beforeView ??
+    recordings.find((r) => isFullEnvironmentView(r.afterView))?.afterView ??
+    (isFullEnvironmentView(lastView) ? lastView : undefined) ??
+    { settled: false, nodes: [], ...(typeof startUrl === "string" && startUrl ? { context: { url: startUrl } } : {}) };
+
+  return {
+    taskId: String(taskId ?? "chat-task"),
+    environmentId,
+    industry,
+    suite,
+    outcome: status ?? "unknown",
+    ...(typeof startUrl === "string" && startUrl ? { startUrl } : {}),
+    ...(goalCompile ? { goalCompile } : {}),
+    instruction: typeof instruction === "string" ? instruction : "",
+    initialView: resolvedInitialView,
+    recordings,
+    recordedAtMs
+  };
+}
+
+export async function exportGatewayRunTrace(sessionInput, replayCorpusDir) {
+  if (typeof replayCorpusDir !== "string" || replayCorpusDir.trim().length === 0) {
+    return null;
+  }
+  try {
+    const session = buildRecordedTraceSession(sessionInput);
+    const bundle = buildOfflineTraceBundle(session);
+    const written = await writeOfflineTraceBundle(bundle, replayCorpusDir);
+    return {
+      exported: true,
+      path: written.filePath,
+      redactionCount: written.redactionCount
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[lab-gateway] Offline trace export failed for task "${sessionInput?.taskId ?? "unknown"}": ${message}`);
+    return { exported: false, error: message };
+  }
 }
 
 function extractActionReply(msgPayload) {
@@ -114,8 +236,15 @@ export async function createLabGatewayServer({
   freshFlows = false,
   taskTimeoutMs = DEFAULT_TASK_TIMEOUT_MS,
   defaultStartUrl,
-  defaultTaskId = "chat-task"
+  defaultTaskId = "chat-task",
+  industry,
+  defaultIndustry = "general",
+  suite,
+  defaultSuite = "stock-chat",
+  replayCorpusDir
 } = {}) {
+  const resolvedIndustry = industry ?? defaultIndustry ?? "general";
+  const resolvedSuite = suite ?? defaultSuite ?? "stock-chat";
   const { webEnvironment, resolveCoreRoot } = await loadDomainEnvironmentBundle(repoRoot);
   const coreRoot = resolveCoreRoot();
   const globalPath = path.join(coreRoot, ".fluxiq", "models", "global-model.fxkm");
@@ -199,33 +328,39 @@ export async function createLabGatewayServer({
       timeoutMs
     );
   };
-  const sendExecuteAction = (cmd, timeoutMs = ACTION_DISPATCH_TIMEOUT_MS + 8_000) => callPending(pendingActions, cmd.commandId, cmd.wire, `execute_action ${cmd.commandId}`, timeoutMs);
+  const sendExecuteAction = (cmd, timeoutMs = STOCK_CHAT_GATEWAY_WAIT_MS) => callPending(pendingActions, cmd.commandId, cmd.wire, `execute_action ${cmd.commandId}`, timeoutMs);
 
   const captureInitialView = async (url, tracker) => {
-    if (tracker.lastView) return tracker.lastView;
+    if (tracker.lastView) {
+      if (!tracker.initialFullView) tracker.initialFullView = tracker.lastView;
+      return tracker.lastView;
+    }
     const switched = extractActionReply(await sendExecuteAction(buildActionRequest({ action: "tab", params: { operation: "switch", url } }, ++tracker.actionSeq, sessionId)));
     if (switched.ok && switched.view) {
       tracker.lastView = switched.view;
+      if (!tracker.initialFullView) tracker.initialFullView = switched.view;
       tracker.viewsCaptured += 1;
       return switched.view;
     }
     const navigated = extractActionReply(await sendExecuteAction(buildActionRequest({ action: "navigate", params: { url } }, ++tracker.actionSeq, sessionId)));
     if (!navigated.ok || !navigated.view) throw new Error(`Could not capture initial EnvironmentView over WS: ${navigated.error ?? "no view returned"}`);
     tracker.lastView = navigated.view;
+    if (!tracker.initialFullView) tracker.initialFullView = navigated.view;
     tracker.viewsCaptured += 1;
     return navigated.view;
   };
 
   const dispatchSymbolicAction = async (req, tracker) => {
     const seq = ++tracker.actionSeq;
+    const beforeView = tracker.lastView ?? undefined;
     const t0 = performance.now();
-    let reply;
-    try { reply = extractActionReply(await sendExecuteAction(buildActionRequest(req, seq, sessionId))); }
-    catch (err) { reply = { ok: false, error: err instanceof Error ? err.message : String(err) }; }
-    if (reply.view) {
-      tracker.lastView = reply.view;
-      tracker.viewsCaptured += 1;
+    let rawReply;
+    try {
+      rawReply = extractActionReply(await sendExecuteAction(buildActionRequest(req, seq, sessionId)));
+    } catch (err) {
+      rawReply = { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
+    const { reply } = applyActionReplyToTracker(req, rawReply, tracker, beforeView);
     if (reply.data !== undefined) tracker.dataPayloads.push(reply.data);
     tracker.actionsDispatched.push({
       seq, action: req.action, safety: req.safety, ...(req.targetRef ? { targetRef: req.targetRef } : {}), params: req.params,
@@ -264,6 +399,22 @@ export async function createLabGatewayServer({
     const attempt = summarizeRunResult(result, events, tracker, wallMs);
     const extracted = extractRowsAndColumns(tracker.dataPayloads);
     const counts = tracker.lastView ? countViewNodes(tracker.lastView) : null;
+    const traceExport = replayCorpusDir
+      ? await exportGatewayRunTrace({
+        taskId: defaultTaskId,
+        environmentId: webEnvironment.id,
+        industry: resolvedIndustry,
+        suite: resolvedSuite,
+        startUrl,
+        instruction: text,
+        goalCompile: tracker.goalCompile,
+        status: result?.status ?? "unknown",
+        initialView: tracker.initialFullView,
+        lastView: tracker.lastView,
+        recordedSteps: tracker.recordedSteps,
+        recordedAtMs: Date.now()
+      }, replayCorpusDir)
+      : null;
     const summary = {
       runId, name, conversationId, startUrl, instruction: text, status: result?.status ?? "unknown",
       rows: extracted.rowCount, columns: extracted.columns, sampleRows: extracted.sampleRows,
@@ -272,7 +423,8 @@ export async function createLabGatewayServer({
       initialView: counts ? { nodeCount: counts.total, listNodeCount: counts.listCount, sampleNodes: sampleViewNodes(tracker.lastView, 6) } : null,
       cost: attempt.cost, offline: attempt.offline, goalCompile: tracker.goalCompile,
       endingCode: attempt.endingCode, endingCause: attempt.endingCause, waitingFor: attempt.waitingFor,
-      engineLogs: tracker.engineLogs, eventsCount: events.length, wallMs
+      engineLogs: tracker.engineLogs, eventsCount: events.length, wallMs,
+      ...(traceExport ? { traceExport } : {})
     };
     activeRef.current = null;
     completedRuns.push(summary);
@@ -297,6 +449,8 @@ export async function createLabGatewayServer({
     const registered = await fluxNodes.register(OWNER_CALLER, { spec });
     if (!registered.ok) throw new Error(`FluxNode register failed: ${registered.refusal.code}: ${registered.refusal.message}`);
     const tracker = createFreshTracker();
+    tracker.initialFullView = null;
+    tracker.recordedSteps = [];
     activeRef.current = { task, ctrl: { getView: () => captureInitialView(startUrl, tracker), dispatch: (req) => dispatchSymbolicAction(req, tracker) }, tracker };
     const startedAt = performance.now();
     const started = await fluxNodes.start(OWNER_CALLER, { name: spec.name, inputs: {} });
