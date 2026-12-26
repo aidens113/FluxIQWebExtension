@@ -51,23 +51,29 @@ export async function runRealWebLab({ args, tasks, repoRoot = REPO_ROOT }) {
 
   let extSession;
   const reports = [];
+  const headedQuota = args.headed
+    ? selectedTasks.length
+    : Math.min(Math.max(0, args.headedCount ?? 0), selectedTasks.length);
+  let lastExtManifest;
   try {
-    extSession = await launchRealExtensionContext(repoRoot);
+    const startHeadless = headedQuota === 0;
+    extSession = await launchRealExtensionContext(repoRoot, { headless: startHeadless });
+    lastExtManifest = extSession.extManifest;
     console.error(
-      `[real-web-lab] Extension loaded: ${extSession.extManifest.name} v${extSession.extManifest.version} (${extSession.extManifest.id}) from ${extSession.extPath}`
+      `[real-web-lab] Extension loaded (${startHeadless ? "headless" : "NON-HEADLESS visible Chrome"}): ${extSession.extManifest.name} v${extSession.extManifest.version} (${extSession.extManifest.id}) from ${extSession.extPath}`
     );
     console.error(
       `[real-web-lab] FXKM mounted: digest=${String(fxkmStatsRaw.combinedDigest ?? "").slice(0, 12)} | flowStore=${flowStore.filePath} (existing=${flowStore.count()})`
     );
     console.error(
-      `[real-web-lab] Running ${selectedTasks.length} real public website task(s) (timeout=${args.timeoutMs}ms, reasoner=symbolic, offlineEngine=true, recordings=true, teacherOnGap=off)...`
+      `[real-web-lab] Running ${selectedTasks.length} real public website task(s) (headed=${headedQuota}, headless=${selectedTasks.length - headedQuota}, timeout=${args.timeoutMs}ms, reasoner=symbolic, offlineEngine=true, recordings=true, teacherOnGap=off)...`
     );
 
     const buildPayload = () => {
       const summary = summarizeSuite(
         reports,
         { globalPath, l2Path, ...fxkmStatsRaw },
-        extSession.extManifest,
+        lastExtManifest,
         { filePath: flowStore.filePath, persistedEntries: flowStore.count() }
       );
       const cleanedReports = reports.map(({ _rawStepDurationsMs: _ignored, ...rest }) => rest);
@@ -80,6 +86,7 @@ export async function runRealWebLab({ args, tasks, repoRoot = REPO_ROOT }) {
           teacherOnGap: "off",
           scopeActs: ["read"],
           taskTimeoutMs: args.timeoutMs,
+          headedCount: headedQuota,
           coreRoot
         },
         summary,
@@ -95,8 +102,18 @@ export async function runRealWebLab({ args, tasks, repoRoot = REPO_ROOT }) {
       return payload;
     };
 
-    for (const task of selectedTasks) {
-      console.error(`  > [${task.id}] loading ${task.startUrl} ...`);
+    for (let idx = 0; idx < selectedTasks.length; idx += 1) {
+      const task = selectedTasks[idx];
+      if (headedQuota > 0 && idx === headedQuota) {
+        await extSession.close();
+        extSession = await launchRealExtensionContext(repoRoot, { headless: true });
+        lastExtManifest = extSession.extManifest;
+        console.error(
+          `[real-web-lab] Switched to headless Chrome after ${headedQuota} non-headless visible site(s) for remaining ${selectedTasks.length - idx} site(s).`
+        );
+      }
+      const browserMode = idx < headedQuota ? "headed" : "headless";
+      console.error(`  > [${task.id}] (${browserMode}) loading ${task.startUrl} ...`);
       const report = await runSingleTask({
         task,
         extSession,
@@ -105,9 +122,9 @@ export async function runRealWebLab({ args, tasks, repoRoot = REPO_ROOT }) {
         timeoutMs: args.timeoutMs,
         activeRef
       });
-      reports.push(report);
+      reports.push({ ...report, browserMode });
       console.error(
-        `  - [${task.id}] status=${report.status} stage=${report.failureStage ?? "passed"} goalCompile=${report.goalCompile?.status} nodes=${report.initialView?.nodeCount ?? "-"} lists=${report.initialView?.listNodeCount ?? "-"} actions=${report.attempt1?.actionsDispatched?.length ?? 0} rows=${report.attempt1?.extracted?.rowCount ?? 0} p50=${report.attempt1?.symbolicStepP50Ms ?? "-"}ms p95=${report.attempt1?.symbolicStepP95Ms ?? "-"}ms wallMs=${report.totalWallMs}${report.error ? ` | ${String(report.error).slice(0, 140)}` : ""}`
+        `  - [${task.id}] (${browserMode}) status=${report.status} stage=${report.failureStage ?? "passed"} goalCompile=${report.goalCompile?.status} nodes=${report.initialView?.nodeCount ?? "-"} lists=${report.initialView?.listNodeCount ?? "-"} actions=${report.attempt1?.actionsDispatched?.length ?? 0} rows=${report.attempt1?.extracted?.rowCount ?? 0} p50=${report.attempt1?.symbolicStepP50Ms ?? "-"}ms p95=${report.attempt1?.symbolicStepP95Ms ?? "-"}ms wallMs=${report.totalWallMs}${report.error ? ` | ${String(report.error).slice(0, 140)}` : ""}`
       );
       await writeReportFile();
     }

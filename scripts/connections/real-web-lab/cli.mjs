@@ -19,7 +19,9 @@ export function parseArgs(argv) {
     jsonOut: undefined,
     timeoutMs: DEFAULT_TASK_TIMEOUT_MS,
     flowStorePath: DEFAULT_FLOW_STORE_PATH,
-    freshFlows: false
+    freshFlows: false,
+    headed: false,
+    headedCount: 3
   };
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
@@ -62,9 +64,21 @@ export function parseArgs(argv) {
       i += 1;
     } else if (token === "--fresh-flows") {
       args.freshFlows = true;
+    } else if (token === "--headed") {
+      args.headed = true;
+    } else if (token === "--headless-only") {
+      args.headed = false;
+      args.headedCount = 0;
+    } else if (token === "--headed-count" && argv[i + 1]) {
+      const n = Number(argv[i + 1]);
+      if (Number.isInteger(n) && n >= 0) args.headedCount = n;
+      i += 1;
+    } else if (token.startsWith("--headed-count=")) {
+      const n = Number(token.slice("--headed-count=".length));
+      if (Number.isInteger(n) && n >= 0) args.headedCount = n;
     } else if (token === "--help" || token === "-h") {
       console.log(
-        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100] [--batch 1..4] [--offset N] [--limit N] [--only id1,id2] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
+        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100] [--batch 1..4] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
       );
       process.exit(0);
     }

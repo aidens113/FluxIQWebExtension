@@ -8,7 +8,7 @@ import { REPO_ROOT } from "./cli.mjs";
 const extRequire = createRequire(path.join(REPO_ROOT, "apps", "extension", "package.json"));
 const { chromium } = extRequire("@playwright/test");
 
-export async function launchRealExtensionContext(repoRoot = REPO_ROOT) {
+export async function launchRealExtensionContext(repoRoot = REPO_ROOT, { headless = true } = {}) {
   const extPath = path.join(repoRoot, "apps", "extension", "dist", "chrome");
   if (!existsSync(path.join(extPath, "manifest.json"))) {
     throw new Error(`Missing built Chrome extension at ${extPath}. Run extension build first.`);
@@ -20,11 +20,11 @@ export async function launchRealExtensionContext(repoRoot = REPO_ROOT) {
   ].find((p) => existsSync(p));
 
   const context = await chromium.launchPersistentContext(profilePath, {
-    headless: true,
+    headless,
     ...(executablePath ? { executablePath } : {}),
     viewport: { width: 1280, height: 800 },
     args: [
-      "--headless=new",
+      ...(headless ? ["--headless=new"] : []),
       `--disable-extensions-except=${extPath}`,
       `--load-extension=${extPath}`,
       "--no-first-run",
