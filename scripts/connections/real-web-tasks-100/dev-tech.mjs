@@ -242,22 +242,22 @@ export const REAL_WEB_TASKS_BATCH_1 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b1-npm-schema-validation-sort",
+    id: "b1-nuget-validation-sort",
     niche: "Open-Source Registries & Package Catalogs",
-    name: "npm Search (schema validation + Popularity sort)",
-    startUrl: "https://www.npmjs.com/",
+    name: "NuGet Gallery Search (validation + Downloads sort)",
+    startUrl: "https://www.nuget.org/",
     instruction:
-      "On npm (npmjs.com), search for 'schema validation', sort the results by Popularity, and extract the package listings from the first page as a table with columns name, description, version, and publisher.",
+      "On NuGet Gallery, search for 'validation', sort the results by Downloads, and extract the package listings from the first page as a table with columns name, author, downloads, version, and description.",
     capabilities: Object.freeze([
-      "modern_web_app",
       "search_input",
-      "sort_control",
-      "repeating_cards"
+      "sort_dropdown",
+      "repeating_cards",
+      "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["name", "description", "version", "publisher"]),
+    expectedColumns: Object.freeze(["name", "author", "downloads", "version", "description"]),
     expect: Object.freeze([
-      "Searches npmjs.com for 'schema validation' and sorts the results by Popularity.",
-      "Extracts package cards with columns name, description, version, and publisher.",
+      "Searches nuget.org for 'validation' and sorts the results by Downloads.",
+      "Extracts package cards with columns name, author, downloads, version, and description.",
       "Read-only: no sign-in, publishing, or other lasting act."
     ]),
     readOnly: true

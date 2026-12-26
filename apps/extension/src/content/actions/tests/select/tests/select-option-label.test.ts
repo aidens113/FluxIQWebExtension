@@ -13,8 +13,8 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/client";
-import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation } from "../../types";
-import type { ContentActionDependencies } from "../types";
+import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation } from "../../../../types";
+import type { ContentActionDependencies } from "../../../types";
 
 class FakeSelectElement {}
 class FakeInputElement {}
@@ -26,7 +26,7 @@ async function installPlatform(t: TestContext) {
   scope.HTMLSelectElement = FakeSelectElement;
   scope.HTMLInputElement = FakeInputElement;
   t.after(() => Object.assign(scope, before));
-  return (await import("../select")).selectAction;
+  return (await import("../../../select")).selectAction;
 }
 
 type FakeOption = { value: string; index: number; label: string; textContent: string; matches: () => boolean };

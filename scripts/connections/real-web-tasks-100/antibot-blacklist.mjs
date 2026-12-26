@@ -1,21 +1,95 @@
 // Confirmed hard anti-bot walled domains observed during real-Chrome lab runs
-// (iter16: lab100-b1-iter16.json, lab100-b5-iter16.json, lab100-b6-iter16.json).
+// (iter16: lab100-b1-iter16.json, lab100-b2-iter16.json, lab100-b5-iter16.json, lab100-b6-iter16.json;
+//  iter17: lab100-b5-iter17.json).
 // Standing policy: never bypass CAPTCHAs or hard WAF/bot walls; blacklist confirmed
-// bot-walled domains here and replace them in active e-commerce/stress batches with
-// real, messy, popup/cookie/filter/sort-heavy public websites that allow normal browsing.
+// bot-walled domains here and replace them in active batches with real, unblocked public websites.
 
 export const ANTIBOT_BLACKLIST_ENTRIES = Object.freeze([
-  // Batch 1 (recorded for tracking; dev-tech.mjs untouched in this pass)
+  // Batch 1 (1 confirmed hard bot-walled domain replaced 1-for-1 in dev-tech.mjs)
   Object.freeze({
     host: "npmjs.com",
     sourceBatch: 1,
     previousTaskId: "b1-npm-schema-validation-sort",
     blockType: "Cloudflare / captcha challenge",
-    reason: "Extension detected captcha (person_only) on initial load in iter16 Batch 1.",
-    replaced: false
+    reason: "Served title='Just a moment...'; Extension detected captcha (person_only) on initial load in iter16 Batch 1.",
+    replaced: true,
+    replacementTaskId: "b1-nuget-validation-sort",
+    replacementHost: "nuget.org"
   }),
 
-  // Batch 5 (20 confirmed hard bot-walled domains replaced 1-for-1 in ecommerce-consumer.mjs)
+  // Batch 2 (7 confirmed hard bot-walled domains replaced 1-for-1 in science-gov.mjs)
+  Object.freeze({
+    host: "europepmc.org",
+    sourceBatch: 2,
+    previousTaskId: "b2-europepmc-mrna",
+    blockType: "Cloudflare challenge platform",
+    reason: "Blocked with cf_challenge_platform(status=200) on initial load in iter16 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-pmc-mrna-vaccine",
+    replacementHost: "pmc.ncbi.nlm.nih.gov"
+  }),
+  Object.freeze({
+    host: "doaj.org",
+    sourceBatch: 2,
+    previousTaskId: "b2-doaj-open-journals",
+    blockType: "Cloudflare / captcha challenge",
+    reason: "Served title='Just a moment...'; Extension detected captcha (person_only) on initial load in iter16 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-medlineplus-healthtopics-drilldown",
+    replacementHost: "medlineplus.gov"
+  }),
+  Object.freeze({
+    host: "cds.cern.ch",
+    sourceBatch: 2,
+    previousTaskId: "b2-cern-cds-higgs",
+    blockType: "Mid-run captcha challenge (person_only)",
+    reason: "Mid-run anti-bot wall: Extension detected captcha (person_only) in iter16 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-osti-fusion-energy",
+    replacementHost: "osti.gov"
+  }),
+  Object.freeze({
+    host: "britannica.com",
+    sourceBatch: 2,
+    previousTaskId: "b2-britannica-renaissance",
+    blockType: "Cloudflare / captcha challenge",
+    reason: "Served title='Just a moment...'; Extension detected captcha (person_only) on initial load in iter16 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-newworldencyclopedia-renaissance",
+    replacementHost: "newworldencyclopedia.org"
+  }),
+  Object.freeze({
+    host: "congress.gov",
+    sourceBatch: 2,
+    previousTaskId: "b2-congress-ai-legislation",
+    blockType: "Cloudflare / captcha challenge",
+    reason: "Served title='Just a moment...'; Extension detected captcha (person_only) on initial load in iter16 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-legislation-uk-climate",
+    replacementHost: "legislation.gov.uk"
+  }),
+  Object.freeze({
+    host: "federalregister.gov",
+    sourceBatch: 2,
+    previousTaskId: "b2-federalregister-energy",
+    blockType: "Request Access bot wall",
+    reason: "Redirected to unblock.federalregister.gov (title='Federal Register :: Request Access'); Extension detected captcha (person_only) in iter16 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-courtlistener-patent-opinions",
+    replacementHost: "courtlistener.com"
+  }),
+  Object.freeze({
+    host: "data.worldbank.org",
+    sourceBatch: 2,
+    previousTaskId: "b2-worldbank-climate-drilldown",
+    blockType: "Cloudflare / captcha challenge",
+    reason: "Served title='Just a moment...'; Extension detected captcha (person_only) on initial load in iter16 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-datagovuk-climate-datasets",
+    replacementHost: "data.gov.uk"
+  }),
+
+  // Batch 5 (21 confirmed hard bot-walled domains replaced 1-for-1 in ecommerce-consumer.mjs)
   Object.freeze({
     host: "ebay.com",
     sourceBatch: 5,
@@ -175,6 +249,16 @@ export const ANTIBOT_BLACKLIST_ENTRIES = Object.freeze([
     blockType: "Cloudflare / captcha challenge",
     reason: "Extension detected captcha (person_only) on initial load.",
     replaced: true
+  }),
+  Object.freeze({
+    host: "smittenkitchen.com",
+    sourceBatch: 5,
+    previousTaskId: "b5-smittenkitchen-pasta-search",
+    blockType: "Browser check / captcha challenge",
+    reason: "Served title='Checking your browser...'; Extension detected captcha (person_only) on initial load in iter17 Batch 5.",
+    replaced: true,
+    replacementTaskId: "b5-skinnytaste-pasta-search",
+    replacementHost: "skinnytaste.com"
   }),
 
   // Batch 6 (11 confirmed hard bot-walled domains replaced 1-for-1 in stress-gauntlet.mjs)

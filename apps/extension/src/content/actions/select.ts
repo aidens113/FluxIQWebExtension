@@ -223,10 +223,16 @@ function requestedOption(action: BrowserActionCommand): WebAutomationOptionSelec
  */
 function findOption(element: HTMLSelectElement, request: WebAutomationOptionSelector): HTMLOptionElement | undefined {
   const options = [...element.options];
-  if (request.by === "value") return options.find((option) => option.value === request.value) ?? onlyOptionReading(options, request.value);
+  if (request.by === "value") {
+    return options.find((option) => option.value === request.value)
+      ?? onlyOptionReading(options, request.value)
+      ?? uniqueSemanticOption(options, request.value, optionLabel);
+  }
   if (request.by === "label") {
     const wanted = normalizeLabel(request.label);
-    return options.find((option) => normalizeLabel(optionLabel(option)) === wanted);
+    return options.find((option) => normalizeLabel(optionLabel(option)) === wanted)
+      ?? onlyOptionReading(options, request.label)
+      ?? uniqueSemanticOption(options, request.label, optionLabel);
   }
   return Number.isInteger(request.index) ? options[request.index] : undefined;
 }
@@ -237,6 +243,168 @@ function onlyOptionReading(options: readonly HTMLOptionElement[], words: string)
   if (!wanted) return undefined;
   const reading = options.filter((option) => normalizeLabel(optionLabel(option)).toLowerCase() === wanted);
   return reading.length === 1 ? reading[0] : undefined;
+}
+
+type SortDirection = "asc" | "desc" | "newest" | "oldest";
+
+type SemanticProfile = {
+  tokens: ReadonlySet<string>;
+  directions: ReadonlySet<SortDirection>;
+};
+
+const WRAPPED_QUOTES = /^(["'`])[\s\S]*\1$/u;
+const HAS_LETTER = /\p{L}/u;
+const SEPARATOR_PUNCTUATION = /[:,\-\u2013\u2014/()[\]]+/gu;
+const FILLER_STOPWORDS = new Set(["by", "the", "of", "most", "sort", "order", "first"]);
+
+const OPPOSITE_DIRECTION: Record<SortDirection, SortDirection> = {
+  asc: "desc",
+  desc: "asc",
+  newest: "oldest",
+  oldest: "newest"
+};
+
+const DIRECTION_PHRASES: ReadonlyArray<readonly [RegExp, SortDirection]> = [
+  [/\b(?:lowest\s+(?:to\s+)?highest|low\s+(?:to\s+)?high|a\s+(?:to\s+)?z)\b/gu, "asc"],
+  [/\b(?:highest\s+(?:to\s+)?lowest|high\s+(?:to\s+)?low|z\s+(?:to\s+)?a)\b/gu, "desc"],
+  [/\bnew(?:est)?\s+(?:to\s+)?old(?:est)?\b/gu, "newest"],
+  [/\bold(?:est)?\s+(?:to\s+)?new(?:est)?\b/gu, "oldest"],
+  [/\b(?:ascending|asc|lowest|low)\b/gu, "asc"],
+  [/\b(?:descending|desc|highest|high)\b/gu, "desc"],
+  [/\b(?:newest|new|recent|recently|latest)\b/gu, "newest"],
+  [/\b(?:oldest|old|earliest)\b/gu, "oldest"]
+];
+
+const CANONICAL_STEMS = new Map<string, string>([
+  ["popular", "popular"],
+  ["popularity", "popular"],
+  ["relevance", "relevance"],
+  ["relevant", "relevance"],
+  ["rating", "rating"],
+  ["ratings", "rating"],
+  ["rated", "rating"],
+  ["featured", "featured"],
+  ["recommended", "featured"],
+  ["alphabetical", "alphabetical"],
+  ["alphabetically", "alphabetical"],
+  ["alphabetic", "alphabetical"]
+]);
+
+const STEM_SUFFIXES: ReadonlyArray<readonly [string, string]> = [
+  ["ically", "ic"],
+  ["ance", "ant"],
+  ["ence", "ent"],
+  ["ity", ""],
+  ["ies", "y"],
+  ["ied", "y"],
+  ["ing", ""],
+  ["est", ""],
+  ["ly", ""],
+  ["ed", ""],
+  ["es", ""],
+  ["s", ""]
+];
+
+const FOUR_PLUS_LETTERS = /^[a-z]{4,}$/u;
+const FIVE_PLUS_LETTERS = /^[a-z]{5,}$/u;
+
+/**
+ * Deterministic semantic/stem fallback when exact value and label matches fail.
+ * Refuses quoted literals (`"2"`) and pure numeric/symbol requests, enforces
+ * sort-direction polarity (never matching opposite directions), and returns
+ * `undefined` unless a strict unique option wins.
+ */
+function uniqueSemanticOption<T>(
+  options: readonly T[],
+  rawWanted: string,
+  readLabel: (option: T) => string
+): T | undefined {
+  const trimmed = rawWanted.trim();
+  if (!trimmed || WRAPPED_QUOTES.test(trimmed) || !HAS_LETTER.test(trimmed)) return undefined;
+  const wanted = semanticProfile(trimmed);
+  if (wanted.tokens.size === 0 && wanted.directions.size === 0) return undefined;
+  if (hasDirectionConflict(wanted.directions, wanted.directions)) return undefined;
+
+  const exactMatches: T[] = [];
+  const coveredMatches: T[] = [];
+  for (const option of options) {
+    const label = normalizeLabel(readLabel(option));
+    if (!label) continue;
+    const candidate = semanticProfile(label);
+    if (!coversProfile(wanted, candidate)) continue;
+    if (candidate.tokens.size === wanted.tokens.size && candidate.directions.size === wanted.directions.size) {
+      exactMatches.push(option);
+    } else {
+      coveredMatches.push(option);
+    }
+  }
+  if (exactMatches.length === 1) return exactMatches[0];
+  if (exactMatches.length > 1) return undefined;
+  return coveredMatches.length === 1 ? coveredMatches[0] : undefined;
+}
+
+function semanticProfile(raw: string): SemanticProfile {
+  let working = normalizeLabel(raw).toLowerCase().replace(SEPARATOR_PUNCTUATION, " ");
+  const directions = new Set<SortDirection>();
+  for (const [pattern, direction] of DIRECTION_PHRASES) {
+    pattern.lastIndex = 0;
+    if (pattern.test(working)) {
+      directions.add(direction);
+      pattern.lastIndex = 0;
+      working = working.replace(pattern, " ");
+    }
+  }
+  const tokens = new Set<string>();
+  for (const part of working.split(/\s+/u)) {
+    if (!part || FILLER_STOPWORDS.has(part)) continue;
+    tokens.add(stemToken(part));
+  }
+  return { tokens, directions };
+}
+
+function stemToken(token: string): string {
+  const canonical = CANONICAL_STEMS.get(token);
+  if (canonical) return canonical;
+  if (!/^[a-z]+$/u.test(token)) return token;
+  let current = token;
+  for (const [suffix, replacement] of STEM_SUFFIXES) {
+    if (suffix === "s" && current.endsWith("ss")) continue;
+    if (!current.endsWith(suffix)) continue;
+    const base = current.slice(0, current.length - suffix.length) + replacement;
+    if (FOUR_PLUS_LETTERS.test(base)) {
+      current = base;
+      break;
+    }
+    if (suffix === "ed") {
+      const minusD = current.slice(0, current.length - 1);
+      if (FOUR_PLUS_LETTERS.test(minusD)) {
+        current = minusD;
+        break;
+      }
+    }
+  }
+  if (current.endsWith("e") && FIVE_PLUS_LETTERS.test(current)) {
+    current = current.slice(0, current.length - 1);
+  }
+  return CANONICAL_STEMS.get(current) ?? current;
+}
+
+function hasDirectionConflict(a: ReadonlySet<SortDirection>, b: ReadonlySet<SortDirection>): boolean {
+  for (const dir of a) {
+    if (b.has(OPPOSITE_DIRECTION[dir])) return true;
+  }
+  return false;
+}
+
+function coversProfile(wanted: SemanticProfile, candidate: SemanticProfile): boolean {
+  if (hasDirectionConflict(wanted.directions, candidate.directions)) return false;
+  for (const dir of wanted.directions) {
+    if (!candidate.directions.has(dir)) return false;
+  }
+  for (const token of wanted.tokens) {
+    if (!candidate.tokens.has(token)) return false;
+  }
+  return true;
 }
 
 /**
@@ -345,13 +513,16 @@ function findAriaOption(options: readonly Element[], request: WebAutomationOptio
   if (request.by === "label") {
     const wanted = normalizeLabel(request.label);
     return options.find((opt) => ariaOptionLabel(opt) === wanted)
-      ?? onlyAriaOptionReading(options, request.label);
+      ?? onlyAriaOptionReading(options, request.label)
+      ?? uniqueSemanticOption(options, request.label, ariaOptionLabel);
   }
   const byValue = options.find((opt) => {
     const val = opt.getAttribute("data-value") ?? opt.getAttribute("value");
     return val !== null && val === request.value;
   });
-  return byValue ?? onlyAriaOptionReading(options, request.value);
+  return byValue
+    ?? onlyAriaOptionReading(options, request.value)
+    ?? uniqueSemanticOption(options, request.value, ariaOptionLabel);
 }
 
 function onlyAriaOptionReading(options: readonly Element[], words: string): Element | undefined {

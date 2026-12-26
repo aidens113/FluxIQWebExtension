@@ -1,7 +1,7 @@
 // Batch 5 (25 tasks) for the 145-Website Real-Web Symbolic Chrome Lab.
 // Niches: E-Commerce Electronics & Gear (9), Everyday Consumer Retail & Specialty Stores (8),
 //         Messy Consumer Portals: Books, Tabletop, Hobby, Media & Recipes (8).
-// All 20 confirmed hard bot-walled domains from iter16 were blacklisted in antibot-blacklist.mjs
+// All 21 confirmed hard bot-walled domains from iter16/iter17 were blacklisted in antibot-blacklist.mjs
 // and replaced 1-for-1 with real, messy, popup/cookie/filter/sort-heavy public e-commerce & consumer sites.
 // All tasks are strictly read-only, use plain-English human instructions, and carry NO pre-authored GoalSpec.
 
@@ -490,22 +490,22 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-smittenkitchen-pasta-search",
+    id: "b5-skinnytaste-pasta-search",
     niche: "consumer-portals-media",
-    name: "Smitten Kitchen Pasta Recipe Search",
-    startUrl: "https://smittenkitchen.com/",
+    name: "Skinnytaste Pasta Recipe Search",
+    startUrl: "https://www.skinnytaste.com/",
     instruction:
-      "On Smitten Kitchen, search for 'pasta' and extract the recipe listings on the first page as a table with columns title, date, summary, and url.",
+      "On Skinnytaste, search for 'pasta' and extract the recipe listings on the first page as a table with columns title, rating, summary, and url.",
     capabilities: Object.freeze([
       "popup_dismissal",
       "search_input",
       "repeating_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["title", "date", "summary", "url"]),
+    expectedColumns: Object.freeze(["title", "rating", "summary", "url"]),
     expect: Object.freeze([
-      "Searches Smitten Kitchen for 'pasta' and reads page 1 recipe entries.",
-      "Returns columns title, date, summary, and url.",
+      "Searches Skinnytaste for 'pasta' and reads page 1 recipe entries.",
+      "Returns columns title, rating, summary, and url.",
       "Read-only: no account access, comments, or lasting act."
     ]),
     readOnly: true

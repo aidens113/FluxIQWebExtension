@@ -1,4 +1,5 @@
 import type { KnowledgeFact } from "@fluxiq/contracts/connections";
+import { WEB_L2_LEXICON } from "./lexicon";
 
 const L2_SOURCE = "fluxiq.env-web.l2";
 
@@ -29,6 +30,26 @@ function fieldAliasFact(canonical: string, alias: string): KnowledgeFact {
 function equivalentToFact(left: string, right: string): KnowledgeFact {
   const slug = `${left}.${right}`.toLowerCase().replace(/[^a-z0-9.]+/gu, "_");
   return l2Fact(`web.fact.equivalent_to.${slug}`, "equivalent_to", [left, right]);
+}
+
+function negatesFact(concept: string, negated: string): KnowledgeFact {
+  const slug = `${concept}.${negated}`.toLowerCase().replace(/[^a-z0-9.]+/gu, "_");
+  return l2Fact(`web.fact.negates.${slug}`, "negates", [concept, negated]);
+}
+
+function buildLexiconNegatesFacts(): readonly KnowledgeFact[] {
+  const seen = new Set<string>();
+  const facts: KnowledgeFact[] = [];
+  for (const entry of WEB_L2_LEXICON) {
+    if (!entry.negatesConcepts || entry.negatesConcepts.length === 0) continue;
+    for (const negated of entry.negatesConcepts) {
+      const key = `${entry.concept}\0${negated}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      facts.push(negatesFact(entry.concept, negated));
+    }
+  }
+  return facts;
 }
 
 /**
@@ -193,5 +214,8 @@ export const WEB_L2_FACTS: readonly KnowledgeFact[] = [
   // General numeric suffix multipliers for abbreviated web metrics
   l2Fact("web.fact.metric_unit.k", "metric_unit_multiplier", ["k", 1_000]),
   l2Fact("web.fact.metric_unit.m", "metric_unit_multiplier", ["m", 1_000_000]),
-  l2Fact("web.fact.metric_unit.b", "metric_unit_multiplier", ["b", 1_000_000_000])
+  l2Fact("web.fact.metric_unit.b", "metric_unit_multiplier", ["b", 1_000_000_000]),
+
+  // Concept negation facts derived directly from `WEB_L2_LEXICON` `negatesConcepts`
+  ...buildLexiconNegatesFacts()
 ];

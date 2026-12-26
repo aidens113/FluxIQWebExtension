@@ -36,9 +36,11 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "cookie_banner",
     [
       "cookie policy", "cookie preferences", "cookie settings", "cookie banner", "cookie notice",
-      "we use cookies", "use cookies", "uses cookies", "this site uses cookies",
+      "we use cookies", "use cookies", "uses cookies", "uses cookies to",
+      "this site uses cookies", "this website uses cookies",
       "cookies, pixels", "cookies and similar", "cookies and similar technologies",
       "manage cookies", "privacy choices", "your privacy choices", "your privacy",
+      "we value your privacy", "value your privacy",
       "privacy preferences", "privacy banner", "consent preferences"
     ],
     "neutral"
@@ -47,9 +49,11 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "web.lex.cookie-reject",
     "cookie_reject",
     [
-      "reject all", "reject all cookies", "reject non-essential", "reject optional",
-      "reject optional cookies", "reject cookies", "decline all", "decline optional",
-      "decline cookies", "necessary only", "necessary cookies only", "essential only",
+      "reject all", "reject all cookies", "reject non-essential", "reject non-essential cookies",
+      "reject optional", "reject optional cookies", "reject cookies",
+      "decline all", "decline all cookies", "decline optional", "decline cookies",
+      "deny all", "use necessary cookies only",
+      "necessary only", "necessary cookies only", "essential only",
       "essential cookies only", "only necessary", "only essential", "only essential cookies",
       "continue without accepting", "do not accept", "refuse all"
     ],
@@ -70,7 +74,7 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
   webLex(
     "web.lex.cookie-overlay-reject",
     "cookie_overlay_reject",
-    ["reject", "decline", "refuse"],
+    ["reject", "decline", "refuse", "deny"],
     "negative",
     "phrase",
     ["cookie_accept", "cookie_overlay_accept"]

@@ -50,25 +50,24 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-europepmc-mrna",
+    id: "b2-pmc-mrna-vaccine",
     niche: "Science, Medicine & Academic Research",
-    name: "Europe PMC mRNA Vaccine Literature (2 pages + sort + citation filter)",
-    startUrl: "https://europepmc.org/",
+    name: "PubMed Central mRNA Vaccine Literature (2 pages + sort + text filter)",
+    startUrl: "https://pmc.ncbi.nlm.nih.gov/",
     instruction:
-      "On Europe PMC, search for 'mRNA vaccine', sort the results by Times Cited (highest first), and go through the first 2 pages of search results (stopping after page 2). Return every article that has at least 10 citations, deduplicated in result order, as a table with columns title, authors, journal, year, and citations.",
+      "On PubMed Central (PMC), search for 'mRNA vaccine', sort the results by Publication Date (newest first), and go through the first 2 pages of search results (stopping after page 2). Return every article whose title or snippet mentions 'vaccine' or 'clinical' (case-insensitive), deduplicated in result order, as a table with columns title, authors, journal, pmcid, and url.",
     capabilities: Object.freeze([
-      "client_spa",
       "search_input",
-      "sort_control",
+      "sort_dropdown",
       "pagination_2pages",
-      "numeric_filter",
+      "text_predicate_filter",
       "repeating_cards"
     ]),
-    expectedColumns: Object.freeze(["title", "authors", "journal", "year", "citations"]),
+    expectedColumns: Object.freeze(["title", "authors", "journal", "pmcid", "url"]),
     expect: Object.freeze([
-      "Searches Europe PMC for 'mRNA vaccine', sorts by citations, and collects pages 1 and 2 only.",
-      "Filters to articles with citations >= 10 and returns columns title, authors, journal, year, and citations.",
-      "Read-only: no sign-in, claiming articles, or other lasting act."
+      "Searches PubMed Central for 'mRNA vaccine', sorts by Publication Date (newest first), and collects pages 1 and 2 only.",
+      "Filters to articles mentioning 'vaccine' or 'clinical' and returns columns title, authors, journal, pmcid, and url.",
+      "Read-only: no sign-in, collection saving, or other lasting act."
     ]),
     readOnly: true
   }),
@@ -94,23 +93,23 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-doaj-open-journals",
+    id: "b2-medlineplus-healthtopics-drilldown",
     niche: "Science, Medicine & Academic Research",
-    name: "DOAJ Machine Learning Journals (2 pages + fee-free semantic filter)",
-    startUrl: "https://doaj.org/",
+    name: "MedlinePlus Health Topics A Drill-down (top 4 topics)",
+    startUrl: "https://medlineplus.gov/healthtopics_a.html",
     instruction:
-      "On the Directory of Open Access Journals (DOAJ), search journals for 'machine learning' and go through the first 2 pages of journal results (stopping after page 2). Return only the journals that indicate they charge no publication fees (without APCs), deduplicated in result order, as a table with columns journal, publisher, issn, country, and url.",
+      "On the MedlinePlus Health Topics A page, take the first 4 linked health topics in page order, open each topic's page to read its title and opening summary paragraph, and return a table with columns topic, summary, and url.",
     capabilities: Object.freeze([
-      "search_input",
-      "pagination_2pages",
-      "semantic_row_filter",
-      "repeating_cards"
+      "doc_hierarchy",
+      "top_n_drilldown",
+      "for_each",
+      "cross_page_synthesis"
     ]),
-    expectedColumns: Object.freeze(["journal", "publisher", "issn", "country", "url"]),
+    expectedColumns: Object.freeze(["topic", "summary", "url"]),
     expect: Object.freeze([
-      "Searches DOAJ journals for 'machine learning' across pages 1 and 2 only.",
-      "Filters to fee-free / no-APC journals and returns columns journal, publisher, issn, country, and url.",
-      "Read-only: no sign-in, application submission, or other lasting act."
+      "Selects the first 4 health topics from the MedlinePlus A index and visits each linked topic page.",
+      "Synthesizes a 4-row table with columns topic, summary, and url.",
+      "Read-only: no sign-in, form submission, or other lasting act."
     ]),
     readOnly: true
   }),
@@ -177,23 +176,23 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-cern-cds-higgs",
+    id: "b2-osti-fusion-energy",
     niche: "Science, Medicine & Academic Research",
-    name: "CERN Document Server Higgs Boson Records (2 pages + text filter)",
-    startUrl: "https://cds.cern.ch/",
+    name: "OSTI.GOV Fusion Energy Research (2 pages + text filter)",
+    startUrl: "https://www.osti.gov/",
     instruction:
-      "On the CERN Document Server, search for 'Higgs boson' and go through the first 2 pages of search results (stopping after page 2). Return every record whose title or description mentions 'ATLAS' or 'CMS' (case-insensitive), deduplicated in result order, as a table with columns recordId, title, authors, date, and url.",
+      "On OSTI.GOV, search for 'fusion energy' and go through the first 2 pages of search results (stopping after page 2). Return every research record whose title or description mentions 'fusion' or 'plasma' (case-insensitive), deduplicated in result order, as a table with columns title, authors, date, resourceType, and url.",
     capabilities: Object.freeze([
       "search_input",
       "pagination_2pages",
       "text_predicate_filter",
       "repeating_cards"
     ]),
-    expectedColumns: Object.freeze(["recordId", "title", "authors", "date", "url"]),
+    expectedColumns: Object.freeze(["title", "authors", "date", "resourceType", "url"]),
     expect: Object.freeze([
-      "Searches CERN Document Server for 'Higgs boson' across pages 1 and 2 only.",
-      "Filters to records mentioning 'ATLAS' or 'CMS' and returns columns recordId, title, authors, date, and url.",
-      "Read-only: no sign-in, basket mutation, or other lasting act."
+      "Searches OSTI.GOV for 'fusion energy' across pages 1 and 2 only.",
+      "Filters to records mentioning 'fusion' or 'plasma' and returns columns title, authors, date, resourceType, and url.",
+      "Read-only: no sign-in, export mutation, or other lasting act."
     ]),
     readOnly: true
   }),
@@ -306,23 +305,23 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-britannica-renaissance",
+    id: "b2-newworldencyclopedia-renaissance",
     niche: "Encyclopedias, Wikis & Structured Reference",
-    name: "Encyclopaedia Britannica Renaissance Search (2 pages + text filter)",
-    startUrl: "https://www.britannica.com/",
+    name: "New World Encyclopedia Renaissance Art Search (2 pages + text filter)",
+    startUrl: "https://www.newworldencyclopedia.org/entry/Info:Main_Page",
     instruction:
-      "On Encyclopaedia Britannica, search for 'Renaissance' and go through the first 2 pages of search results (stopping after page 2). Return every result whose title or description mentions 'art' or 'Italy' (case-insensitive), deduplicated in result order, as a table with columns title, category, snippet, and url.",
+      "On New World Encyclopedia, search for 'Renaissance art' and go through the first 2 pages of search results (stopping after page 2). Return every result whose title or snippet mentions 'Renaissance' or 'Italy' (case-insensitive), deduplicated in result order, as a table with columns title, snippet, and url.",
     capabilities: Object.freeze([
       "search_input",
       "pagination_2pages",
       "text_predicate_filter",
       "repeating_cards"
     ]),
-    expectedColumns: Object.freeze(["title", "category", "snippet", "url"]),
+    expectedColumns: Object.freeze(["title", "snippet", "url"]),
     expect: Object.freeze([
-      "Searches Britannica for 'Renaissance' across pages 1 and 2 only.",
-      "Filters to results mentioning 'art' or 'Italy' and returns columns title, category, snippet, and url.",
-      "Read-only: no sign-in, subscription, or other lasting act."
+      "Searches New World Encyclopedia for 'Renaissance art' across pages 1 and 2 only.",
+      "Filters to results mentioning 'Renaissance' or 'Italy' and returns columns title, snippet, and url.",
+      "Read-only: no sign-in, editing, or other lasting act."
     ]),
     readOnly: true
   }),
@@ -395,34 +394,33 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-congress-ai-legislation",
+    id: "b2-legislation-uk-climate",
     niche: "Government, Civic, Legal & Public Open Data",
-    name: "Congress.gov Artificial Intelligence Legislation (2 pages + sort)",
-    startUrl: "https://www.congress.gov/",
+    name: "Legislation.gov.uk Climate Legislation Search (2 pages + text filter)",
+    startUrl: "https://www.legislation.gov.uk/",
     instruction:
-      "On Congress.gov, search legislation for 'artificial intelligence', sort the results by Date of Introduction (Newest to Oldest) or Latest Action (Newest to Oldest), and go through the first 2 pages of results (stopping after page 2). Return every legislative item whose title mentions 'Act' or 'Intelligence' (case-insensitive), deduplicated in result order, as a table with columns billNumber, title, sponsor, latestAction, and url.",
+      "On Legislation.gov.uk, search for 'climate' and go through the first 2 pages of search results (stopping after page 2). Return every legislative item whose title mentions 'Climate' or 'Act' (case-insensitive), deduplicated in result order, as a table with columns title, year, legislationType, and url.",
     capabilities: Object.freeze([
       "search_input",
-      "sort_dropdown",
       "pagination_2pages",
       "text_predicate_filter",
-      "repeating_cards"
+      "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["billNumber", "title", "sponsor", "latestAction", "url"]),
+    expectedColumns: Object.freeze(["title", "year", "legislationType", "url"]),
     expect: Object.freeze([
-      "Searches Congress.gov for 'artificial intelligence', sorts newest first, and collects pages 1 and 2 only.",
-      "Filters matching bills/resolutions and returns columns billNumber, title, sponsor, latestAction, and url.",
+      "Searches Legislation.gov.uk for 'climate' and collects pages 1 and 2 only.",
+      "Filters matching legislation and returns columns title, year, legislationType, and url.",
       "Read-only: no sign-in, alert creation, or other lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-federalregister-energy",
+    id: "b2-courtlistener-patent-opinions",
     niche: "Government, Civic, Legal & Public Open Data",
-    name: "Federal Register Renewable Energy Documents (2 pages + sort + filter)",
-    startUrl: "https://www.federalregister.gov/",
+    name: "CourtListener Patent Opinions Search (2 pages + sort + text filter)",
+    startUrl: "https://www.courtlistener.com/",
     instruction:
-      "On the Federal Register, search for 'renewable energy', sort the results by Newest, and go through the first 2 pages of search results (stopping after page 2). Return every document whose title or summary mentions 'energy', 'solar', or 'wind' (case-insensitive), deduplicated in result order, as a table with columns title, documentType, agency, publishedDate, and url.",
+      "On CourtListener, search for 'patent', sort the results by Date (newest first), and go through the first 2 pages of search results (stopping after page 2). Return every opinion whose title or snippet mentions 'patent' or 'court' (case-insensitive), deduplicated in result order, as a table with columns caseName, court, dateFiled, snippet, and url.",
     capabilities: Object.freeze([
       "search_input",
       "sort_dropdown",
@@ -430,11 +428,11 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
       "text_predicate_filter",
       "repeating_cards"
     ]),
-    expectedColumns: Object.freeze(["title", "documentType", "agency", "publishedDate", "url"]),
+    expectedColumns: Object.freeze(["caseName", "court", "dateFiled", "snippet", "url"]),
     expect: Object.freeze([
-      "Searches the Federal Register for 'renewable energy', sorts by Newest, and collects pages 1 and 2 only.",
-      "Filters matching documents and returns columns title, documentType, agency, publishedDate, and url.",
-      "Read-only: no sign-in, public comment submission, or other lasting act."
+      "Searches CourtListener for 'patent', sorts by Date (newest first), and collects pages 1 and 2 only.",
+      "Filters matching opinions and returns columns caseName, court, dateFiled, snippet, and url.",
+      "Read-only: no sign-in, alert creation, or other lasting act."
     ]),
     readOnly: true
   }),
@@ -503,22 +501,22 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-worldbank-climate-drilldown",
+    id: "b2-datagovuk-climate-datasets",
     niche: "Government, Civic, Legal & Public Open Data",
-    name: "World Bank Open Data Climate Indicators (4-item drill-down)",
-    startUrl: "https://data.worldbank.org/indicator",
+    name: "data.gov.uk Climate Datasets Search (2 pages + text filter)",
+    startUrl: "https://www.data.gov.uk/search",
     instruction:
-      "On the World Bank Open Data Indicators page, locate the Climate Change section, take the first 4 listed indicators, open each indicator's page to read its title and the most recent global (World) value and year displayed, and return a table with columns indicator, latestValue, latestYear, and url.",
+      "On data.gov.uk search, search for 'climate' and go through the first 2 pages of search results (stopping after page 2). Return every dataset whose title or summary mentions 'climate' or 'environment' (case-insensitive), deduplicated in result order, as a table with columns title, publisher, lastUpdated, summary, and url.",
     capabilities: Object.freeze([
-      "client_spa",
-      "doc_hierarchy",
-      "top_n_drilldown",
-      "cross_page_synthesis"
+      "search_input",
+      "pagination_2pages",
+      "text_predicate_filter",
+      "repeating_cards"
     ]),
-    expectedColumns: Object.freeze(["indicator", "latestValue", "latestYear", "url"]),
+    expectedColumns: Object.freeze(["title", "publisher", "lastUpdated", "summary", "url"]),
     expect: Object.freeze([
-      "Locates the Climate Change indicators on World Bank Open Data and visits the first 4 indicator pages.",
-      "Synthesizes a 4-row table with columns indicator, latestValue, latestYear, and url.",
+      "Searches data.gov.uk for 'climate' across pages 1 and 2 only.",
+      "Filters to datasets mentioning 'climate' or 'environment' and returns columns title, publisher, lastUpdated, summary, and url.",
       "Read-only: no sign-in or other lasting act."
     ]),
     readOnly: true
