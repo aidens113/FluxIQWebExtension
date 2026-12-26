@@ -13,10 +13,18 @@
 
 import { parseArgs, runRealWebLab } from "./real-web-lab/index.mjs";
 import { REAL_WEB_TASKS } from "./real-web-tasks.mjs";
+import { REAL_WEB_TASKS_100, REAL_WEB_TASKS_100_BATCHES } from "./real-web-tasks-100/index.mjs";
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  await runRealWebLab({ args, tasks: REAL_WEB_TASKS });
+  let tasks =
+    args.suite === "100"
+      ? (args.batch !== undefined ? REAL_WEB_TASKS_100_BATCHES[args.batch] : REAL_WEB_TASKS_100)
+      : REAL_WEB_TASKS;
+  if (args.offset > 0 || args.limit !== undefined) {
+    tasks = tasks.slice(args.offset, args.limit !== undefined ? args.offset + args.limit : undefined);
+  }
+  await runRealWebLab({ args, tasks });
 }
 
 void main().catch((err) => {
