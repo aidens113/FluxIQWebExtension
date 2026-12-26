@@ -2,7 +2,7 @@ import type { EnvironmentNode, EnvironmentNodeAttributeMap, EnvironmentView } fr
 import { isOffscreenOrClipped } from "../document-layers";
 import { loadingEvidence } from "../evidence";
 import { withSelectorMemo } from "../selector";
-import { composedParent } from "../shadow-dom";
+import { composedClosest, composedParent } from "../shadow-dom";
 import { addressAttributes } from "./address";
 import { collectBoundedRenderedElements, isTableHeaderRow } from "./bounded-walk";
 import { buildViewContext, collectTextLines } from "./context";
@@ -280,6 +280,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
 
         const topRoots = walk.elements.filter((el) => !parentOf.has(el) && !listInfo.groupedCompanions.has(el));
         const nodes = topRoots.flatMap((root) => buildNode(root));
+        disambiguateListNodes(nodes);
         const framesUnavailable = countUnavailableFrames(nodes);
         const context = buildViewContext(doc, {
           loadingSummary: loading.summary,
@@ -406,11 +407,143 @@ function hasShownContent(
 function isSingleElementHidden(element: Element): boolean {
   const tag = element.tagName.toLowerCase();
   if (tag === "input" && element.getAttribute("type")?.trim().toLowerCase() === "hidden") return true;
+  if (composedClosest(element, "[inert]") !== null) return true;
   if (typeof getComputedStyle === "function") {
     const style = getComputedStyle(element);
     if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return true;
+    const opacity = typeof style.opacity === "string" ? style.opacity.trim() : "";
+    if (opacity !== "" && Number(opacity) === 0) return true;
   }
-  return typeof element.checkVisibility === "function" && !element.checkVisibility();
+  if (tag !== "option" && tag !== "optgroup" && tag !== "area" && hasDocumentLayout(element.ownerDocument)) {
+    const rect = element.getBoundingClientRect?.();
+    if (rect && (rect.width <= 0 || rect.height <= 0)) return true;
+  }
+  return typeof element.checkVisibility === "function"
+    && !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true });
+}
+
+function hasDocumentLayout(doc: Document | null | undefined): boolean {
+  if (!doc) return false;
+  for (const el of [doc.documentElement, doc.body]) {
+    if (el && typeof el.getBoundingClientRect === "function") {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) return true;
+    }
+  }
+  return false;
+}
+
+function disambiguateListNodes(roots: readonly EnvironmentNode[]): void {
+  const listNodes: EnvironmentNode[] = [];
+  const collect = (nodes: readonly EnvironmentNode[]): void => {
+    for (const node of nodes) {
+      if (node.hidden !== true && node.actions?.includes("read_list")) {
+        listNodes.push(node);
+      }
+      if (node.children) collect(node.children);
+    }
+  };
+  collect(roots);
+  if (listNodes.length < 2) return;
+
+  const idCounts = new Map<string, number>();
+  const testIdCounts = new Map<string, number>();
+  for (const node of listNodes) {
+    const eid = typeof node.attributes.elementId === "string" ? node.attributes.elementId : undefined;
+    if (eid) idCounts.set(eid, (idCounts.get(eid) ?? 0) + 1);
+    const tid = typeof node.attributes.testId === "string" ? node.attributes.testId : undefined;
+    if (tid) testIdCounts.set(tid, (testIdCounts.get(tid) ?? 0) + 1);
+  }
+  const hasUniqueAnchor = (node: EnvironmentNode): boolean => {
+    const eid = typeof node.attributes.elementId === "string" ? node.attributes.elementId : undefined;
+    if (eid && idCounts.get(eid) === 1) return true;
+    const tid = typeof node.attributes.testId === "string" ? node.attributes.testId : undefined;
+    return Boolean(tid && testIdCounts.get(tid) === 1);
+  };
+
+  const parent = listNodes.map((_, idx) => idx);
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]!]!;
+      i = parent[i]!;
+    }
+    return i;
+  };
+  const union = (a: number, b: number): void => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+
+  const labelTokens = listNodes.map((node) => normalizedTokenSet(node.attributes.label));
+  const normLabels = listNodes.map((node) => normalizedString(node.attributes.label));
+  const normNames = listNodes.map((node) => normalizedString(node.attributes.accessibleName));
+
+  for (let i = 0; i < listNodes.length; i += 1) {
+    const a = listNodes[i]!;
+    const aUnique = hasUniqueAnchor(a);
+    for (let j = i + 1; j < listNodes.length; j += 1) {
+      const b = listNodes[j]!;
+      const bUnique = hasUniqueAnchor(b);
+      if (aUnique && bUnique) continue;
+      if (normLabels[i] === normLabels[j]) {
+        union(i, j);
+        continue;
+      }
+      if (a.attributes.tag !== b.attributes.tag || a.attributes.role !== b.attributes.role) continue;
+      if (normNames[i] !== "" && normNames[i] === normNames[j]) {
+        union(i, j);
+        continue;
+      }
+      if (hasHighTokenOverlap(labelTokens[i]!, labelTokens[j]!)) {
+        union(i, j);
+      }
+    }
+  }
+
+  const groups = new Map<number, number[]>();
+  for (let i = 0; i < listNodes.length; i += 1) {
+    const root = find(i);
+    const members = groups.get(root) ?? [];
+    members.push(i);
+    groups.set(root, members);
+  }
+
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    for (let ordinal = 0; ordinal < members.length; ordinal += 1) {
+      const node = listNodes[members[ordinal]!]!;
+      const compactPath = compactStructuralToken(node.attributes.xpath ?? node.attributes.selector);
+      const token = `list${ordinal + 1}`;
+      node.attributes.label = compactPath ? `${compactPath} ${token}` : token;
+    }
+  }
+}
+
+function normalizedString(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/gu, " ").trim().toLowerCase() : "";
+}
+
+function normalizedTokenSet(value: unknown): ReadonlySet<string> {
+  const norm = normalizedString(value);
+  if (!norm) return new Set();
+  return new Set(norm.split(/[^a-z0-9]+/u).filter(Boolean));
+}
+
+function hasHighTokenOverlap(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  const maxSize = Math.max(left.size, right.size);
+  if (maxSize === 0) return false;
+  let shared = 0;
+  for (const token of left) {
+    if (right.has(token)) shared += 1;
+  }
+  return shared >= 2 && shared * 3 >= maxSize * 2;
+}
+
+function compactStructuralToken(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.replace(/^\/html\/body\/?/iu, "").replace(/^\/\/\*\[@id=["']?/iu, "");
+  return trimmed.toLowerCase().replace(/[^a-z0-9]/gu, "");
 }
 
 function countUnavailableFrames(nodes: readonly EnvironmentNode[]): number {

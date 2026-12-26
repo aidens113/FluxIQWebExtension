@@ -418,6 +418,10 @@ function authoredListName(element: Element): string | undefined {
 }
 
 const SECTION_CONTEXT_TAGS = new Set(["section", "aside", "article", "main", "nav"]);
+const NON_HEADING_WRAPPER_TAGS = new Set([
+  "section", "aside", "article", "main", "nav", "ul", "ol", "dl", "table", "tbody", "thead", "tfoot"
+]);
+const CARD_OR_BODY_SELECTOR = "p, article, li, tr, table, ul, ol, dl";
 const LIST_HEADING_SELECTOR = "h1,h2,h3,h4,h5,h6,[role='heading']";
 const PROSE_IDENTITY_TAGS = new Set(["p", "pre", "code", "blockquote"]);
 const NON_PROSE_ROLES = new Set([
@@ -573,14 +577,46 @@ function compactHeadingToken(text: string | undefined): string | undefined {
   return compact ? `hd${compact}` : undefined;
 }
 
+function tableCaption(element: Element): string | undefined {
+  const tag = element.tagName.toLowerCase();
+  const table = tag === "table" ? element : (tag === "tbody" ? element.parentElement : null);
+  if (!table || table.tagName.toLowerCase() !== "table") return undefined;
+  for (const child of table.children) {
+    if (child.tagName.toLowerCase() === "caption") {
+      const text = normalizedText(textOutsideSensitiveControls(child));
+      if (text && text.length <= 80) return text;
+      break;
+    }
+  }
+  return undefined;
+}
+
+function headingLabelFromBranch(node: Element): string | undefined {
+  const tag = node.tagName.toLowerCase();
+  if (/^h[1-6]$/u.test(tag) || writtenRole(node) === "heading") {
+    const text = normalizedText(textOutsideSensitiveControls(node));
+    return text && !/\d/.test(text) && text.length <= 80 ? text : undefined;
+  }
+  if (NON_HEADING_WRAPPER_TAGS.has(tag) || writtenRole(node) === "region") return undefined;
+  if (typeof node.querySelectorAll !== "function") return undefined;
+  const headings = Array.from(node.querySelectorAll(LIST_HEADING_SELECTOR));
+  if (headings.length !== 1) return undefined;
+  if (typeof node.querySelector === "function" && node.querySelector(CARD_OR_BODY_SELECTOR) !== null) return undefined;
+  const text = normalizedText(textOutsideSensitiveControls(headings[0]!));
+  return text && !/\d/.test(text) && text.length <= 80 ? text : undefined;
+}
+
 function enclosingListHeading(element: Element): string | undefined {
-  let cursor = composedParent(element);
+  const caption = tableCaption(element);
+  if (caption) return caption;
+
+  let cursor: Element | null = element;
   for (let depth = 0; cursor && depth < 6; depth += 1, cursor = composedParent(cursor)) {
-    const section = cursor;
-    const tag = section.tagName.toLowerCase();
+    const tag = cursor.tagName.toLowerCase();
     if (tag === "body" || tag === "html") break;
-    const role = writtenRole(section);
-    if (SECTION_CONTEXT_TAGS.has(tag) || role === "region") {
+    const role = writtenRole(cursor);
+    if (depth > 0 && (SECTION_CONTEXT_TAGS.has(tag) || role === "region")) {
+      const section = cursor;
       const aria = normalizedText(authoredNameAttribute(section));
       if (aria) return aria;
       const headings = typeof section.querySelectorAll === "function" ? Array.from(section.querySelectorAll(LIST_HEADING_SELECTOR)) : [];
@@ -588,6 +624,10 @@ function enclosingListHeading(element: Element): string | undefined {
       const text = outside ? normalizedText(outside.textContent) : undefined;
       if (text && !/\d/.test(text) && text.length <= 80) return text;
       break;
+    }
+    for (let sib = cursor.previousElementSibling; sib; sib = sib.previousElementSibling) {
+      const preceding = headingLabelFromBranch(sib);
+      if (preceding) return preceding;
     }
   }
   return undefined;

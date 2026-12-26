@@ -11,6 +11,22 @@ import { WEB_L2_VIEW_STATE_FACT_RULES } from "./view-state-fact-rules";
  */
 export const WEB_L2_FACT_RULES: readonly FactRule[] = [
   // ---- Stratum 0 FactRules ----
+  factRule(
+    "web.fact.read-only-goal-extract",
+    "Mark active extract_data goal as read-only so write, cart, and lasting rules never hijack extraction",
+    0,
+    [when(atom("active_goal_kind", lit("extract_data")))],
+    atom("web_read_only_goal", lit(true))
+  ),
+  ...(["searchQuery", "sortOption", "filterOption", "navCategory", "targetSection"] as const).map((binding) =>
+    factRule(
+      `web.fact.read-only-goal-${binding}`,
+      `Mark goal carrying ${binding} discovery binding as read-only for cart, form, and lasting write rules`,
+      0,
+      [when(atom("input_binding", lit(binding), v("val", "string")))],
+      atom("web_read_only_goal", lit(true))
+    )
+  ),
   ...([
     ["plain", "plain text", "field"],
     ["email", "email", "field:email"],

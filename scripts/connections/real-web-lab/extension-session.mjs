@@ -238,21 +238,19 @@ export async function detectCaptchaOrAntiBot(extSession, tabId, page, httpStatus
     domProbe = await page.evaluate(() => {
       const bodyText = (document.body?.innerText ?? "").replace(/\s+/g, " ").trim();
       const shortBody = bodyText.slice(0, 600);
-      const widgetSelectors = [
+      const botCheckWidgetSelectors = [
         'iframe[src*="challenges.cloudflare.com" i]',
         'iframe[src*="turnstile" i]',
         'iframe[src*="hcaptcha" i]',
-        'iframe[src*="recaptcha" i]:not([src*="size=invisible" i])',
         'iframe[src*="awswaf" i]',
         "#challenge-running",
         "#cf-challenge-running",
         ".cf-turnstile",
         ".h-captcha",
-        '.g-recaptcha:not([data-size="invisible"])',
         "aws-waf-captcha"
       ];
       const matchedWidgets = [];
-      for (const sel of widgetSelectors) {
+      for (const sel of botCheckWidgetSelectors) {
         const el = document.querySelector(sel);
         if (el && el.getClientRects().length > 0) matchedWidgets.push(sel);
       }

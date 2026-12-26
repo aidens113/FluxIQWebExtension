@@ -35,16 +35,11 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "web.lex.cookie-banner",
     "cookie_banner",
     [
-      "cookie policy",
-      "cookie preferences",
-      "cookie settings",
-      "we use cookies",
-      "this site uses cookies",
-      "cookies and similar technologies",
-      "manage cookies",
-      "privacy choices",
-      "your privacy choices",
-      "consent preferences"
+      "cookie policy", "cookie preferences", "cookie settings", "cookie banner", "cookie notice",
+      "we use cookies", "use cookies", "uses cookies", "this site uses cookies",
+      "cookies, pixels", "cookies and similar", "cookies and similar technologies",
+      "manage cookies", "privacy choices", "your privacy choices", "your privacy",
+      "privacy preferences", "privacy banner", "consent preferences"
     ],
     "neutral"
   ),
@@ -52,60 +47,48 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "web.lex.cookie-reject",
     "cookie_reject",
     [
-      "reject all",
-      "reject all cookies",
-      "reject non-essential",
-      "decline all",
-      "decline optional",
-      "decline cookies",
-      "necessary only",
-      "essential only",
-      "only necessary",
-      "only essential cookies",
-      "continue without accepting",
-      "do not accept",
-      "refuse all"
+      "reject all", "reject all cookies", "reject non-essential", "reject optional",
+      "reject optional cookies", "reject cookies", "decline all", "decline optional",
+      "decline cookies", "necessary only", "necessary cookies only", "essential only",
+      "essential cookies only", "only necessary", "only essential", "only essential cookies",
+      "continue without accepting", "do not accept", "refuse all"
     ],
     "negative",
     "phrase",
-    ["cookie_accept"]
+    ["cookie_accept", "cookie_overlay_accept"]
   ),
   webLex(
     "web.lex.cookie-accept",
     "cookie_accept",
     [
-      "accept all",
-      "accept all cookies",
-      "accept cookies",
-      "allow all",
-      "allow all cookies",
-      "agree and continue",
-      "i accept",
-      "i agree",
-      "got it"
+      "accept all", "accept all cookies", "accept cookies", "accept and continue",
+      "allow all", "allow all cookies", "agree and continue", "i accept", "i agree",
+      "got it", "confirm my choices", "save preferences", "save cookie preferences"
     ],
+    "positive"
+  ),
+  webLex(
+    "web.lex.cookie-overlay-reject",
+    "cookie_overlay_reject",
+    ["reject", "decline", "refuse"],
+    "negative",
+    "phrase",
+    ["cookie_accept", "cookie_overlay_accept"]
+  ),
+  webLex(
+    "web.lex.cookie-overlay-accept",
+    "cookie_overlay_accept",
+    ["ok", "accept", "agree", "allow"],
     "positive"
   ),
   webLex(
     "web.lex.dismiss-overlay",
     "dismiss_overlay",
     [
-      "close",
-      "close dialog",
-      "close modal",
-      "close popup",
-      "close notification",
-      "close toast",
-      "close notice",
-      "dismiss",
-      "dismiss notification",
-      "dismiss alert",
-      "dismiss banner",
-      "no thanks",
-      "not now",
-      "maybe later",
-      "skip for now",
-      "continue shopping"
+      "close", "close dialog", "close modal", "close popup", "close notification",
+      "close toast", "close notice", "dismiss", "dismiss notification", "dismiss alert",
+      "dismiss banner", "no thanks", "no, thanks", "no thank you", "not now",
+      "maybe later", "skip for now", "continue shopping", "continue to site"
     ],
     "neutral"
   ),
@@ -113,26 +96,11 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "web.lex.dismiss-control",
     "dismiss_control",
     [
-      "close",
-      "close dialog",
-      "close modal",
-      "close popup",
-      "close notification",
-      "close toast",
-      "close notice",
-      "close banner",
-      "close overlay",
-      "close window",
-      "dismiss",
-      "dismiss announcement",
-      "dismiss notification",
-      "dismiss alert",
-      "dismiss banner",
-      "dismiss notice",
-      "no thanks",
-      "not now",
-      "maybe later",
-      "skip for now"
+      "close", "close dialog", "close modal", "close popup", "close notification",
+      "close toast", "close notice", "close banner", "close overlay", "close window",
+      "dismiss", "dismiss announcement", "dismiss notification", "dismiss alert",
+      "dismiss banner", "dismiss notice", "no thanks", "no, thanks", "no thank you",
+      "not now", "maybe later", "skip for now", "continue shopping", "continue to site"
     ],
     "neutral"
   ),
@@ -273,35 +241,33 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "web.lex.sort-control",
     "sort_control",
     [
-      "sort by",
-      "sort order",
-      "order by",
-      "sort results",
-      "sort options",
-      "sorted by",
-      "sort",
-      "order",
-      "order results",
-      "ordering",
-      "display",
-      "display order",
-      "arrange",
-      "arrange by"
+      "sort by", "sort order", "order by", "sort results", "sort options",
+      "sorted by", "sort", "order", "order results", "ordering",
+      "display", "display order", "arrange", "arrange by"
     ],
     "neutral"
+  ),
+  webLex(
+    "web.lex.not-sort-control",
+    "not_sort_control",
+    [
+      "purchase order", "purchase orders", "order history", "my orders", "your orders",
+      "past orders", "recent orders", "view orders", "track order", "track orders",
+      "track my order", "order status", "order tracking", "place order", "confirm order",
+      "review order", "complete order", "submit order", "cancel order", "return order",
+      "bulk order", "quick order", "back order", "pre-order", "preorder",
+      "work order", "money order", "court order", "executive order", "in order to"
+    ],
+    "negative",
+    "phrase",
+    ["sort_control"]
   ),
   webLex(
     "web.lex.sort-option-label",
     "sort_option_label",
     [
-      "relevance",
-      "best match",
-      "most relevant",
-      "featured",
-      "recommended",
-      "popular",
-      "newest",
-      "top rated"
+      "relevance", "best match", "most relevant", "featured", "recommended",
+      "popular", "newest", "top rated", "default ranking", "top matches", "best selling"
     ],
     "neutral"
   ),
@@ -339,6 +305,22 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "prev_page_control",
     ["previous page", "previous", "prev", "newer", "back to previous"],
     "neutral"
+  ),
+  webLex(
+    "web.lex.not-next-page",
+    "not_next_page",
+    [
+      "more filters", "more options", "more about", "more debate", "more news",
+      "more stories", "more topics", "more categories", "more actions", "more settings",
+      "more tools", "more links", "more ways",
+      "+ 1 more", "+ 2 more", "+ 3 more", "+ 4 more", "+ 5 more",
+      "+ 6 more", "+ 7 more", "+ 8 more", "+ 9 more",
+      "1 more", "2 more", "3 more", "4 more", "5 more",
+      "6 more", "7 more", "8 more", "9 more"
+    ],
+    "negative",
+    "phrase",
+    ["next_batch", "next_page_control"]
   ),
 
   // Sorting options, navigation categories, and general card/table metadata concepts

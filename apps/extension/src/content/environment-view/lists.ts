@@ -1,5 +1,16 @@
-import { analyzeListPaginationWithDepth, buildTableGrid, companionRowAt, createPaginationScanCache, detectDefinitionList, detectTableRowStride, isInsideShadowRoot } from "../extraction";
+import { analyzeListPaginationWithDepth, companionRowAt, createPaginationScanCache, detectDefinitionList, detectTableRowStride, isInsideShadowRoot } from "../extraction";
 import { hasMixedRowShapes } from "./bounded-walk";
+import {
+  BODY_CONTENT_TAGS,
+  collectTableColumns,
+  HEADING_TAGS,
+  isControlElement,
+  isExplicitListContainer,
+  isExplicitProseListContainer,
+  isExplicitRecord,
+  isHeadingOnlyItem,
+  isStructuredRun
+} from "./list-records";
 import { writtenRole } from "./roles";
 import { detectSmallList, type SmallListDeps, type SmallPagerScanCache } from "./small-list";
 
@@ -13,8 +24,6 @@ const RECORD_CONTAINER_TAGS = new Set(["li", "tr", "article"]);
 const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "article"]);
 const FACET_ROLES = new Set(["checkbox", "radio", "switch", "search", "searchbox", "combobox", "slider", "spinbutton"]);
 const EXPLICIT_LIST_CONTAINER_TAGS = new Set(["ul", "ol", "dl", "table", "tbody"]);
-const EXPLICIT_LIST_CONTAINER_ROLES = new Set(["list", "feed", "grid", "listbox"]);
-const PROSE_LIST_ROLES = new Set(["list", "feed"]);
 const DOCUMENT_CONTAINER_TAGS = new Set(["section", "main", "article"]);
 const EDITORIAL_PROSE_ITEM_TAGS = new Set(["p", "figure", "blockquote", "pre"]);
 const STRUCTURED_DATA_LIST_TAGS = new Set(["table", "tbody", "dl"]);
@@ -42,6 +51,8 @@ type SubtreeRecordStats = {
   readonly hasSectionHeading: boolean;
   readonly hasNestedListTag: boolean;
   readonly hasNestedTableOrDl: boolean;
+  readonly hasAnyHeading: boolean;
+  readonly hasBodyContent: boolean;
 };
 
 type ListAnalysisCache = {
@@ -58,6 +69,7 @@ type ListAnalysisCache = {
   readonly sigClassSet: WeakMap<Element, ReadonlySet<string>>;
   readonly classSig: WeakMap<Element, string | undefined>;
   readonly customTagSet: WeakMap<Element, ReadonlySet<string>>;
+  readonly headingOnly: WeakMap<Element, boolean>;
 };
 
 function createAnalysisCache(childrenOf: (el: Element) => readonly Element[]): ListAnalysisCache {
@@ -74,7 +86,8 @@ function createAnalysisCache(childrenOf: (el: Element) => readonly Element[]): L
     sigClasses: new WeakMap(),
     sigClassSet: new WeakMap(),
     classSig: new WeakMap(),
-    customTagSet: new WeakMap()
+    customTagSet: new WeakMap(),
+    headingOnly: new WeakMap()
   };
 }
 
@@ -390,24 +403,24 @@ function ancestorCustomTagSet(element: Element, cache: ListAnalysisCache): Reado
 
 const EMPTY_TAG_SET: ReadonlySet<string> = new Set();
 
-function isExplicitListContainer(element: Element): boolean {
-  const tag = element.tagName.toLowerCase();
-  if (EXPLICIT_LIST_CONTAINER_TAGS.has(tag)) return true;
-  const role = writtenRole(element);
-  return role !== undefined && EXPLICIT_LIST_CONTAINER_ROLES.has(role);
-}
-
-function isExplicitProseListContainer(parent: Element | null): boolean {
-  if (!parent) return false;
-  const role = writtenRole(parent);
-  return role !== undefined && PROSE_LIST_ROLES.has(role);
+function isHeadingOnlyCached(element: Element, cache: ListAnalysisCache): boolean {
+  const cached = cache.headingOnly.get(element);
+  if (cached !== undefined) return cached;
+  if (isExplicitRecord(element)) {
+    cache.headingOnly.set(element, false);
+    return false;
+  }
+  const stats = subtreeRecordStats(element, cache);
+  const result = stats.hasAnyHeading && !stats.hasBodyContent && isHeadingOnlyItem(element);
+  cache.headingOnly.set(element, result);
+  return result;
 }
 
 function isProseOrDocumentSectionItem(element: Element, parent: Element | null, cache: ListAnalysisCache): boolean {
   const tag = element.tagName.toLowerCase();
-  if (tag !== "section" && !EDITORIAL_PROSE_ITEM_TAGS.has(tag)) return false;
+  if (tag === "p") return !isExplicitProseListContainer(parent) && !isExplicitRecord(element);
+  if (tag !== "section" && !EDITORIAL_PROSE_ITEM_TAGS.has(tag)) return isHeadingOnlyCached(element, cache);
   if (isExplicitProseListContainer(parent) || isExplicitRecord(element)) return false;
-  if (tag === "p") return true;
   if (EDITORIAL_PROSE_ITEM_TAGS.has(tag)) return parent !== null && DOCUMENT_CONTAINER_TAGS.has(parent.tagName.toLowerCase()) && !isExplicitListContainer(parent);
   const stats = subtreeRecordStats(element, cache);
   return stats.hasSectionHeading || stats.hasNestedListTag;
@@ -634,22 +647,6 @@ function hasContentLinkOrMedia(element: Element, cache: ListAnalysisCache): bool
   return result;
 }
 
-function isStructuredRun(
-  children: readonly Element[],
-  start: number,
-  count: number,
-  childrenOf: (el: Element) => readonly Element[]
-): boolean {
-  const sample = children[start];
-  if (!sample) return false;
-  const tag = sample.tagName.toLowerCase();
-  const role = writtenRole(sample);
-  if (RECORD_CONTAINER_TAGS.has(tag) || (role !== undefined && EXPLICIT_RECORD_ROLES.has(role))) {
-    return count >= 3;
-  }
-  return count >= 6 || childrenOf(sample).length >= 2;
-}
-
 function shapeSignature(element: Element, cache: ListAnalysisCache, depth: number): string {
   const tag = element.tagName.toLowerCase();
   if (depth >= 2) return tag;
@@ -678,13 +675,6 @@ function classSignature(element: Element, cache: ListAnalysisCache): string | un
   return signature;
 }
 
-function isExplicitRecord(element: Element): boolean {
-  const tag = element.tagName.toLowerCase();
-  if (RECORD_CONTAINER_TAGS.has(tag)) return true;
-  const role = writtenRole(element);
-  return role !== undefined && EXPLICIT_RECORD_ROLES.has(role);
-}
-
 function hasExplicitRecordAncestor(element: Element, cache: ListAnalysisCache): boolean {
   const cached = cache.explicitRecordAncestor.get(element);
   if (cached !== undefined) return cached;
@@ -694,16 +684,10 @@ function hasExplicitRecordAncestor(element: Element, cache: ListAnalysisCache): 
   return result;
 }
 
-function isControlElement(element: Element): boolean {
-  const tag = element.tagName.toLowerCase();
-  if (CONTROL_TAGS.has(tag)) return true;
-  const role = writtenRole(element);
-  return role !== undefined && CONTROL_ROLES.has(role);
-}
-
 function subtreeRecordStats(element: Element, cache: ListAnalysisCache): SubtreeRecordStats {
   const cached = cache.recordStats.get(element);
   if (cached !== undefined) return cached;
+  const selfTag = element.tagName.toLowerCase();
   let textLeaves = 0;
   let textChars = 0;
   let outsideControlChars = 0;
@@ -713,6 +697,8 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
   let hasSectionHeading = false;
   let hasNestedListTag = false;
   let hasNestedTableOrDl = false;
+  let hasAnyHeading = HEADING_TAGS.has(selfTag) || (element.hasAttribute("role") && writtenRole(element) === "heading");
+  let hasBodyContent = BODY_CONTENT_TAGS.has(selfTag);
 
   for (const child of element.childNodes) {
     if (child.nodeType === TEXT_NODE) {
@@ -738,6 +724,8 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
     if (SECTION_HEADING_TAGS.has(childTag) || childStats.hasSectionHeading) hasSectionHeading = true;
     if (EXPLICIT_LIST_CONTAINER_TAGS.has(childTag) || childStats.hasNestedListTag) hasNestedListTag = true;
     if (STRUCTURED_DATA_LIST_TAGS.has(childTag) || childStats.hasNestedTableOrDl) hasNestedTableOrDl = true;
+    if (childStats.hasAnyHeading) hasAnyHeading = true;
+    if (childStats.hasBodyContent) hasBodyContent = true;
     if (!isControlElement(childEl)) {
       outsideControlChars += childStats.outsideControlChars;
       if ((childTag === "a" && childEl.hasAttribute("href")) || childStats.hasContentLink) {
@@ -755,7 +743,9 @@ function subtreeRecordStats(element: Element, cache: ListAnalysisCache): Subtree
     hasContentLink,
     hasSectionHeading,
     hasNestedListTag,
-    hasNestedTableOrDl
+    hasNestedTableOrDl,
+    hasAnyHeading,
+    hasBodyContent
   };
   cache.recordStats.set(element, stats);
   return stats;
@@ -780,18 +770,4 @@ function computeDataRecord(element: Element, cache: ListAnalysisCache): boolean 
     return false;
   }
   return stats.outsideControlChars > 0 && stats.textLeaves >= 2 && stats.textChars >= 12 && (stats.structures > 0 || (tag !== "a" && tag !== "span"));
-}
-
-function collectTableColumns(
-  table: Element,
-  childrenOf: (el: Element) => readonly Element[],
-  columns: Map<Element, string>
-): void {
-  const grid = buildTableGrid(table, childrenOf);
-  if (grid.columns.length === 0) return;
-  for (const [cell, placement] of grid.placements) {
-    if (placement.isHeader) continue;
-    const header = grid.columnHeaders[placement.colIndex];
-    if (header) columns.set(cell, header);
-  }
 }

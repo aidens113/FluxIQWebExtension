@@ -2,11 +2,13 @@ import type { FactRule } from "@fluxiq/contracts/connections";
 import { atom, factRule, lit, v, when } from "./rule-builders";
 
 /**
- * Stratified L2 web overlay and modal FactRules (strata 0-4):
+ * Stratified L2 web overlay and modal FactRules (strata 0-7):
  * - Stratum 0: modal and overlay root markers (`web_in_modal_root`, `web_in_overlay_root`)
  * - Stratum 1: active overlay signals (`view_overlay_active`) and depth-1 descendant closure
- * - Stratum 2: unobstructed `web_view_clear` and depth-2 descendant closure
- * - Stratum 3-4: bounded overlay descendant closure (`web_in_overlay_node`) for dismiss gating
+ * - Stratum 2-4: bounded overlay descendant closure up to depth 4
+ * - Stratum 5: unified overlay descendant marker (`web_in_overlay_node`) for dismiss gating
+ * - Stratum 6: cookie banner activation when banner text sits nested inside an overlay container
+ * - Stratum 7: `web_cookie_banner_active` and unobstructed `web_view_clear`
  */
 export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   // ---- Stratum 0 ----
@@ -57,6 +59,28 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     "Mark node declaring covers attribute as an active overlay container",
     0,
     [when(atom("node_attr", v("ov", "nodeId"), lit("covers"), v("cov", "string")))],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.overlay-root-cookie-region",
+    "Mark non-record region labeled as a cookie/privacy banner as an active overlay container",
+    0,
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("kind"), lit("region"))),
+      when(atom("phrase_concept", v("ov", "nodeId"), lit("cookie_banner"), lit("neutral"))),
+      when(atom("record_owner", v("ov", "nodeId"), v("grp", "nodeId")), "unknown")
+    ],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.overlay-root-cookie-alert",
+    "Mark non-record alert carrying cookie/privacy banner copy as an active overlay container",
+    0,
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("kind"), lit("alert"))),
+      when(atom("phrase_concept", v("ov", "nodeId"), lit("cookie_banner"), lit("neutral"))),
+      when(atom("record_owner", v("ov", "nodeId"), v("grp", "nodeId")), "unknown")
+    ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
 
@@ -143,16 +167,6 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     atom("web_in_modal_depth2", v("n", "nodeId"))
   ),
   factRule(
-    "web.fact.view-clear",
-    "Derive unobstructed view state when no modal, dialog, cookie banner, or covering layer is active",
-    2,
-    [
-      when(atom("node_present", v("anyNode", "nodeId"))),
-      when(atom("view_overlay_active", v("overlayKind", "string")), "unknown")
-    ],
-    atom("web_view_clear", lit(true))
-  ),
-  factRule(
     "web.fact.in-overlay-depth2",
     "Mark second-level descendant inside an active overlay container",
     2,
@@ -160,7 +174,7 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     atom("web_in_overlay_depth2", v("n", "nodeId"))
   ),
 
-  // ---- Stratum 3 & 4 (bounded overlay descendant closure) ----
+  // ---- Stratum 3-5 (bounded overlay descendant closure up to depth 4) ----
   factRule(
     "web.fact.in-overlay-depth3",
     "Mark third-level descendant inside an active overlay container",
@@ -169,24 +183,70 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     atom("web_in_overlay_depth3", v("n", "nodeId"))
   ),
   factRule(
+    "web.fact.in-overlay-depth4",
+    "Mark fourth-level descendant inside an active overlay container",
+    4,
+    [when(atom("web_in_overlay_depth3", v("p", "nodeId"))), when(atom("child_of", v("n", "nodeId"), v("p", "nodeId")))],
+    atom("web_in_overlay_depth4", v("n", "nodeId"))
+  ),
+  factRule(
     "web.fact.in-overlay-node-d1",
     "Expose depth-1 overlay descendant for dismiss gating",
-    4,
+    5,
     [when(atom("web_in_overlay_depth1", v("n", "nodeId")))],
     atom("web_in_overlay_node", v("n", "nodeId"))
   ),
   factRule(
     "web.fact.in-overlay-node-d2",
     "Expose depth-2 overlay descendant for dismiss gating",
-    4,
+    5,
     [when(atom("web_in_overlay_depth2", v("n", "nodeId")))],
     atom("web_in_overlay_node", v("n", "nodeId"))
   ),
   factRule(
     "web.fact.in-overlay-node-d3",
     "Expose depth-3 overlay descendant for dismiss gating",
-    4,
+    5,
     [when(atom("web_in_overlay_depth3", v("n", "nodeId")))],
     atom("web_in_overlay_node", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-overlay-node-d4",
+    "Expose depth-4 overlay descendant for dismiss gating",
+    5,
+    [when(atom("web_in_overlay_depth4", v("n", "nodeId")))],
+    atom("web_in_overlay_node", v("n", "nodeId"))
+  ),
+
+  // ---- Stratum 6 (nested cookie banner activation inside overlay containers) ----
+  factRule(
+    "web.fact.overlay-active-cookie-banner-descendant",
+    "Mark cookie banner overlay active when non-record banner text sits nested inside an overlay or dialog container",
+    6,
+    [
+      when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
+      when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
+      when(atom("web_in_overlay_node", v("n", "nodeId")))
+    ],
+    atom("view_overlay_active", lit("cookie_banner"))
+  ),
+
+  // ---- Stratum 7 (cookie banner gate & unobstructed view state) ----
+  factRule(
+    "web.fact.cookie-banner-active",
+    "Expose active cookie/consent banner gate derived from view_overlay_active",
+    7,
+    [when(atom("view_overlay_active", lit("cookie_banner")))],
+    atom("web_cookie_banner_active", lit(true))
+  ),
+  factRule(
+    "web.fact.view-clear",
+    "Derive unobstructed view state when no modal, dialog, cookie banner, or covering layer is active",
+    7,
+    [
+      when(atom("node_present", v("anyNode", "nodeId"))),
+      when(atom("view_overlay_active", v("overlayKind", "string")), "unknown")
+    ],
+    atom("web_view_clear", lit(true))
   )
 ];

@@ -12,6 +12,8 @@ import {
   when
 } from "./rule-builders";
 
+const NOT_READ_ONLY_GOAL = when(atom("web_read_only_goal", lit(true)), "unknown");
+
 /**
  * Generalized, site-agnostic L2 web TransitionRules covering SPA loading patience,
  * overlays/modals/cookie banners, search/filter/sort/pagination, catalog/cart/checkout
@@ -77,7 +79,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.dismiss-cookie-reject",
     "Reject optional cookies on interrupting cookie/consent banner",
     [
-      when(atom("view_state", lit("cookie_banner"))),
+      when(atom("web_cookie_banner_active", lit(true))),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("cookie_reject"), lit("negative"))),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId"))
@@ -86,6 +88,22 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     v("ctrl", "nodeId"),
     "reversible",
     { supportCount: 24, specificity: 8 }
+  ),
+  transitionRule(
+    "web.trans.dismiss-cookie-overlay-reject",
+    "Reject optional cookies via short Reject/Decline button strictly inside an active cookie banner overlay",
+    [
+      when(atom("web_cookie_banner_active", lit(true))),
+      when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("cookie_overlay_reject"), lit("negative"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId"))
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "reversible",
+    { supportCount: 23, specificity: 9 }
   ),
   transitionRule(
     "web.trans.dismiss-modal-close",
@@ -104,11 +122,29 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     { supportCount: 16, specificity: 7 }
   ),
   transitionRule(
+    "web.trans.dismiss-cookie-overlay-accept",
+    "Dismiss active cookie banner overlay via short Ok/Accept button strictly inside the banner when no reject or close control is offered",
+    [
+      when(atom("web_cookie_banner_active", lit(true))),
+      when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("cookie_overlay_accept"), lit("positive"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("cookie_overlay_accept"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId"))
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "reversible",
+    { supportCount: 6, specificity: 5 }
+  ),
+  transitionRule(
     "web.trans.dismiss-cookie-accept-fallback",
     "Accept cookie banner only when no reject or dismiss control is offered",
     [
-      when(atom("view_state", lit("cookie_banner"))),
+      when(atom("web_cookie_banner_active", lit(true))),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("cookie_accept"), lit("positive"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("cookie_accept"), lit("negative")), "unknown"),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId"))
     ],
@@ -230,6 +266,8 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Click Add to Cart inside targetQuery-matched available card respecting maxPrice/minRating",
     [
       when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
+      when(atom("view_state", lit("item_in_cart")), "unknown"),
       when(atom("web_available_offer", v("card", "nodeId"), v("price", "number"), v("currency", "string"))),
       when(atom("web_card_matches_target", v("card", "nodeId"))),
       when(atom("web_offer_excluded", v("card", "nodeId")), "unknown"),
@@ -252,6 +290,8 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Click Add to Cart inside an available product card respecting maxPrice/minRating",
     [
       when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
+      when(atom("view_state", lit("item_in_cart")), "unknown"),
       when(atom("web_available_offer", v("card", "nodeId"), v("price", "number"), v("currency", "string"))),
       when(atom("web_offer_excluded", v("card", "nodeId")), "unknown"),
       when(atom("child_of", v("btn", "nodeId"), v("card", "nodeId"))),
@@ -273,6 +313,8 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Click Add to Cart on a product detail page after variant selection",
     [
       when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
+      when(atom("view_state", lit("item_in_cart")), "unknown"),
       when(atom("phrase_concept", v("btn", "nodeId"), lit("add_to_cart"), lit("positive"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("btn", "nodeId")),
@@ -358,6 +400,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Advance from cart to checkout summary",
     [
       when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("proceed_checkout"), lit("positive"))),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId")),
@@ -375,6 +418,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Confirm purchase order (lasting financial act requiring explicit permission)",
     [
       when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive"))),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId")),
@@ -392,6 +436,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Permanent deletion control (lasting destructive act requiring explicit permission)",
     [
       when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative"))),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId")),
@@ -409,6 +454,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "Public publishing control (lasting external act requiring explicit permission)",
     [
       when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral"))),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId")),
@@ -463,6 +509,8 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.check-required-checkbox",
     "Check required unchecked consent/agreement checkbox",
     [
+      when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
       when(atom("web_checkbox_needs_check", v("cb", "nodeId"))),
       when(atom("offers_action", v("cb", "nodeId"), lit("check"))),
       NOT_UNAVAILABLE(v("cb", "nodeId")),
@@ -531,6 +579,8 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "web.trans.submit-form",
     "Submit completed form when no required or consent items remain incomplete",
     [
+      when(atom("active_goal_kind", lit("achieve_facts"))),
+      NOT_READ_ONLY_GOAL,
       when(atom("web_text_field", v("anyField", "nodeId"))),
       when(atom("web_form_incomplete", lit("required")), "unknown"),
       when(atom("web_form_incomplete", lit("consent")), "unknown"),

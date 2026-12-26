@@ -125,6 +125,7 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
         when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
         when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit("button"))),
         when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("neutral"))),
+        when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
         when(atom("node_attr", v("b", "nodeId"), lit("open"), lit(true)), "unknown"),
         when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
         when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
@@ -151,6 +152,7 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
         when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
         when(atom("node_attr", v("cb", "nodeId"), lit("kind"), lit("combobox"))),
         when(atom("phrase_concept", v("cb", "nodeId"), lit("sort_control"), lit("neutral"))),
+        when(atom("phrase_concept", v("cb", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
         when(atom("matches_query", v("cb", "nodeId"), lit("value"), v("opt", "string")), "unknown")
       ],
       atom("web_sort_control_mismatch", lit(true))

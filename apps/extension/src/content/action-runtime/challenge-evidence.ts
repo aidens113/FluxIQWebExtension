@@ -63,7 +63,7 @@
 // whose modal turns into "Confirm you are human", is a long page whose check
 // is in neither its headings nor a small document.
 
-import { openRootsWithin } from "../shadow-dom";
+import { composedParent, openRootsWithin } from "../shadow-dom";
 
 export type ChallengeKind = "captcha" | "credential" | "payment";
 
@@ -97,7 +97,9 @@ export function robotCheckIn(root: Element, scope: "dialog" | "page"): RobotChec
     const text = scopeText(root, "dialog");
     if (renderedMatch(root, PICTURE_CHECK_SELECTOR) || PICTURE_WORDS.test(text)) return "person_only";
     if (SELF_CLEARING_WORDS.test(text) || checkingControlIn(root, text) || retriesByItselfIn(root, text)) return "self_clearing";
-    if (renderedMatch(root, NON_WIDGET_CAPTCHA_SELECTOR) || PERSON_WORDS.test(text)) return "person_only";
+    if (renderedWidgetMatch(root, NON_WIDGET_CAPTCHA_SELECTOR, false) || hasVisibleRecaptchaChallengeFrame(root, false) || PERSON_WORDS.test(text)) {
+      return "person_only";
+    }
     return undefined;
   }
 
@@ -106,14 +108,17 @@ export function robotCheckIn(root: Element, scope: "dialog" | "page"): RobotChec
       const regionCheck = robotCheckIn(region, "dialog");
       if (regionCheck !== undefined) return regionCheck;
     }
-    if (renderedMatch(root, CAPTCHA_WIDGET_SELECTOR)) return "person_only";
+    if (renderedWidgetMatch(root, CAPTCHA_WIDGET_SELECTOR, true)) return "person_only";
+    if (hasVisibleRecaptchaChallengeFrame(root, true)) return "person_only";
     return undefined;
   }
 
   const text = scopeText(root, "page");
   if (renderedMatch(root, PICTURE_CHECK_SELECTOR) || PICTURE_WORDS.test(text)) return "person_only";
   if (SELF_CLEARING_WORDS.test(text) || checkingControlIn(root, text) || retriesByItselfIn(root, text)) return "self_clearing";
-  if (renderedMatch(root, NON_WIDGET_CAPTCHA_SELECTOR) || PERSON_WORDS.test(text)) return "person_only";
+  if (renderedWidgetMatch(root, NON_WIDGET_CAPTCHA_SELECTOR, false) || hasVisibleRecaptchaChallengeFrame(root, false) || PERSON_WORDS.test(text)) {
+    return "person_only";
+  }
   return undefined;
 }
 
@@ -125,7 +130,7 @@ function scopeText(root: Element, scope: "dialog" | "page"): string {
 
 const CAPTCHA_WIDGET_SELECTOR = [
   'iframe[src*="recaptcha" i]:not([src*="size=invisible" i])',
-  'iframe[src*="hcaptcha" i]',
+  'iframe[src*="hcaptcha" i]:not([src*="size=invisible" i])',
   'iframe[src*="turnstile" i]',
   'iframe[src*="challenges.cloudflare.com" i]',
   'iframe[src*="awswaf" i]',
@@ -135,13 +140,15 @@ const CAPTCHA_WIDGET_SELECTOR = [
   'iframe[aria-label*="captcha" i]:not([src*="size=invisible" i])',
   "aws-waf-captcha",
   ".g-recaptcha:not([data-size=\"invisible\"])",
-  ".h-captcha",
-  ".cf-turnstile",
+  ".h-captcha:not([data-size=\"invisible\"])",
+  ".cf-turnstile:not([data-size=\"invisible\"])",
   '[role="checkbox"][aria-label*="not a robot" i]',
   '[role="checkbox"][aria-label*="human" i]',
   '[role="checkbox"][aria-label*="captcha" i]',
   'input[aria-label*="captcha" i]'
 ].join(", ");
+
+const RECAPTCHA_BFRAME_SELECTOR = 'iframe[src*="recaptcha" i][src*="/bframe" i]';
 
 const NON_WIDGET_CAPTCHA_SELECTOR = [
   CAPTCHA_WIDGET_SELECTOR,
@@ -220,19 +227,167 @@ const REGION_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [a
 /** A control a page disables while something it started is still running. */
 const DISABLED_CONTROL_SELECTOR = 'button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled, [role="button"][aria-disabled="true"], button[aria-disabled="true"]';
 
-/** Whether anything under the root, or the root itself, matches and has a box on screen. An unsupported selector is no answer. */
+/** Whether anything under the root, or the root itself, matches and is painted on screen. An unsupported selector is no answer. */
 function renderedMatch(root: Element, selector: string): boolean {
   try {
-    if (root.matches(selector) && root.getClientRects().length > 0) return true;
+    if (root.matches(selector) && isElementPainted(root, root)) return true;
     for (const scope of [root, ...openRootsWithin(root)]) {
       for (const element of scope.querySelectorAll(selector)) {
-        if (element.getClientRects().length > 0) return true;
+        if (isElementPainted(element, root)) return true;
       }
     }
   } catch {
     return false;
   }
   return false;
+}
+
+/**
+ * Matches interactive CAPTCHA widgets while ignoring passive/background embeds:
+ * `.grecaptcha-badge` containers, `data-size="invisible"` wrappers, hidden/zero-opacity/
+ * offscreen/tiny frames (such as parked reCAPTCHA `bframe` popups), and non-blocking
+ * form widgets placed inside a content-rich page's `<footer>`.
+ */
+function renderedWidgetMatch(root: Element, selector: string, excludeRichPageFooter: boolean): boolean {
+  try {
+    if (root.matches(selector) && isActiveCaptchaWidget(root, root, excludeRichPageFooter)) return true;
+    for (const scope of [root, ...openRootsWithin(root)]) {
+      for (const element of scope.querySelectorAll(selector)) {
+        if (isActiveCaptchaWidget(element, root, excludeRichPageFooter)) return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Detects an actively displayed reCAPTCHA `bframe` challenge popup even when its `src`
+ * carries `size=invisible` (reCAPTCHA v2 Invisible upgrades low-score requests to a visible
+ * image challenge frame). Passive parked `bframe`s are hidden/offscreen and ignored.
+ */
+function hasVisibleRecaptchaChallengeFrame(root: Element, excludeRichPageFooter: boolean): boolean {
+  if (!hasDocumentLayout(root)) return false;
+  try {
+    for (const scope of [root, ...openRootsWithin(root)]) {
+      for (const element of scope.querySelectorAll(RECAPTCHA_BFRAME_SELECTOR)) {
+        if (!isActiveCaptchaWidget(element, root, excludeRichPageFooter)) continue;
+        const rect = element.getBoundingClientRect();
+        if (rect.width >= 100 && rect.height >= 100) return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function isActiveCaptchaWidget(element: Element, root: Element, excludeRichPageFooter: boolean): boolean {
+  if (!isElementPainted(element, root)) return false;
+  if (isPassiveRecaptchaOrInvisibleWidget(element)) return false;
+  if (excludeRichPageFooter && isPassiveFooterWidget(element)) return false;
+  if (isTinyOrOffscreenWidget(element, root)) return false;
+  return true;
+}
+
+function isElementPainted(element: Element, _root: Element, memo?: WeakMap<Element, boolean>): boolean {
+  if (element.getClientRects().length === 0) return false;
+  return areComputedStylesVisible(element, memo);
+}
+
+function areComputedStylesVisible(element: Element, memo?: WeakMap<Element, boolean>): boolean {
+  const cached = memo?.get(element);
+  if (cached !== undefined) return cached;
+  const style = computedStyleOf(element);
+  if (style) {
+    if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") {
+      memo?.set(element, false);
+      return false;
+    }
+    const opacity = typeof style.opacity === "string" ? style.opacity.trim() : "";
+    if (opacity !== "" && Number(opacity) === 0) {
+      memo?.set(element, false);
+      return false;
+    }
+  }
+  const parent = parentElementOf(element);
+  const visible = parent ? areComputedStylesVisible(parent, memo) : true;
+  memo?.set(element, visible);
+  return visible;
+}
+
+function isPassiveRecaptchaOrInvisibleWidget(element: Element): boolean {
+  for (let cur: Element | null = element; cur; cur = parentElementOf(cur)) {
+    const cls = cur.getAttribute?.("class") ?? "";
+    if (/\bgrecaptcha-badge\b/iu.test(cls)) return true;
+    const dataSize = cur.getAttribute?.("data-size")?.trim().toLowerCase();
+    if (dataSize === "invisible") return true;
+  }
+  return false;
+}
+
+function isPassiveFooterWidget(element: Element): boolean {
+  const tag = element.tagName.toLowerCase();
+  const cls = element.getAttribute?.("class") ?? "";
+  const src = element.getAttribute?.("src") ?? "";
+  const isBlockingWallVendor = tag === "aws-waf-captcha"
+    || /\bcf-turnstile\b/iu.test(cls)
+    || /(?:challenges\.cloudflare\.com|turnstile|awswaf)/iu.test(src);
+  if (isBlockingWallVendor) return false;
+  for (let cur: Element | null = element; cur; cur = parentElementOf(cur)) {
+    const ancTag = cur.tagName?.toLowerCase?.();
+    if (ancTag === "footer") return true;
+    const role = cur.getAttribute?.("role")?.trim().toLowerCase().split(/\s+/u)[0];
+    if (role === "contentinfo") return true;
+  }
+  return false;
+}
+
+function isTinyOrOffscreenWidget(element: Element, root: Element): boolean {
+  if (typeof element.getBoundingClientRect !== "function" || !hasDocumentLayout(root)) return false;
+  const rect = element.getBoundingClientRect();
+  if (rect.width <= 1 && rect.height <= 1) return true;
+  if (rect.right <= 0 || rect.bottom <= 0) return true;
+  const view = root.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : undefined);
+  if (view && view.innerWidth > 0 && view.innerHeight > 0 && isWithinFixedLayer(element)) {
+    if (rect.left >= view.innerWidth || rect.top >= view.innerHeight) return true;
+  }
+  return false;
+}
+
+function isWithinFixedLayer(element: Element): boolean {
+  for (let cur: Element | null = element; cur; cur = parentElementOf(cur)) {
+    if (computedStyleOf(cur)?.position === "fixed") return true;
+  }
+  return false;
+}
+
+function hasDocumentLayout(root: Element): boolean {
+  const docEl = root.ownerDocument?.documentElement;
+  for (const el of [root, docEl]) {
+    if (el && typeof el.getBoundingClientRect === "function") {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) return true;
+    }
+  }
+  return false;
+}
+
+function parentElementOf(element: Element): Element | null {
+  if ("parentNode" in element) {
+    return composedParent(element);
+  }
+  return (element as { parentElement?: Element | null }).parentElement ?? null;
+}
+
+function computedStyleOf(element: Element): CSSStyleDeclaration | undefined {
+  const view = element.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : undefined);
+  const readStyle = typeof view?.getComputedStyle === "function"
+    ? view.getComputedStyle.bind(view)
+    : (typeof getComputedStyle === "function" ? getComputedStyle : undefined);
+  if (!readStyle) return undefined;
+  return readStyle(element);
 }
 
 /** The root's text as a reader sees it, bounded. `innerText` skips what is not rendered; `textContent` is the fallback where there is no layout. */
@@ -322,10 +477,11 @@ function retriesByItselfIn(root: Element, text: string): boolean {
 /** Every painted element under the root, open shadow roots included, that matches. An unsupported selector matches nothing. */
 function renderedMatches(root: Element, selector: string): Element[] {
   const found: Element[] = [];
+  const memo = new WeakMap<Element, boolean>();
   try {
     for (const scope of [root, ...openRootsWithin(root)]) {
       for (const element of scope.querySelectorAll(selector)) {
-        if (element.getClientRects().length > 0) found.push(element);
+        if (isElementPainted(element, root, memo)) found.push(element);
       }
     }
   } catch (error) {

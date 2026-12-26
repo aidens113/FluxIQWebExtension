@@ -2,7 +2,14 @@ import { ACTIVITY_OVERLAY_HOST_ATTRIBUTE, PICKER_HOST_ATTRIBUTE } from "../picke
 import { writtenRole } from "./roles";
 
 const NOT_RENDERED_TAGS = new Set(["script", "style", "noscript", "template"]);
-const BOXLESS_RENDERED_TAGS = new Set(["area"]);
+const BOXLESS_RENDERED_TAGS = new Set(["area", "option", "optgroup"]);
+const ZERO_SIZE_CONTROL_TAGS = new Set(["a", "button", "input", "select", "textarea", "summary"]);
+const ZERO_SIZE_CONTROL_ROLES = new Set([
+  "button", "link", "checkbox", "radio", "switch", "tab", "menuitem",
+  "menuitemcheckbox", "menuitemradio", "option", "combobox", "textbox",
+  "searchbox", "slider", "spinbutton", "listbox", "treeitem"
+]);
+const VISIBILITY_OPTIONS = { checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true } as const;
 const NAV_CONTAINER_TAGS = new Set(["nav", "header", "footer"]);
 const NAV_CONTAINER_ROLES = new Set(["navigation", "toolbar", "menu", "menubar", "tablist", "banner", "search"]);
 const EXPLICIT_LIST_CONTAINER_ROLES = new Set(["list", "feed", "grid", "listbox", "table", "rowgroup"]);
@@ -34,6 +41,7 @@ export function collectBoundedRenderedElements(
   const hidden = new Set<Element>();
   const start = root.documentElement;
   if (!start) return includeHidden ? { elements, hidden } : { elements };
+  const hasLayout = hasDocumentLayout(root);
 
   const pending: Element[] = [start];
   const insideUnrendered: boolean[] = [false];
@@ -46,17 +54,22 @@ export function collectBoundedRenderedElements(
 
     let unrendered = inside;
     let standing: "listed" | "page" | "unseen";
+    const tag = element.tagName.toLowerCase();
+    let role: string | undefined;
+    let roleRead = false;
     if (unrendered) {
       if (isNeverListedHidden(element)) continue;
       standing = isPageElement(element, root) ? "page" : "unseen";
     } else {
       const style = typeof getComputedStyle === "function" ? getComputedStyle(element) : undefined;
-      if (style?.display === "none") {
+      if (style?.display === "none" || element.hasAttribute("inert") || hasZeroOpacity(style)) {
         if (!includeHidden || isNeverListedHidden(element)) continue;
         unrendered = true;
         standing = isPageElement(element, root) ? "page" : "unseen";
       } else {
-        standing = standingOfElement(element, style, root);
+        role = writtenRole(element);
+        roleRead = true;
+        standing = standingOfElement(element, tag, role, style, root, hasLayout);
       }
     }
 
@@ -66,8 +79,7 @@ export function collectBoundedRenderedElements(
       hidden.add(element);
     }
 
-    const tag = element.tagName.toLowerCase();
-    const role = writtenRole(element);
+    if (!roleRead) role = writtenRole(element);
     const childInNav = inNav || NAV_CONTAINER_TAGS.has(tag) || (role !== undefined && NAV_CONTAINER_ROLES.has(role));
     const rawChildren = composedChildrenOf(element);
     const children = selectBoundedChildren(tag, role, rawChildren, includeHidden, unrendered, childInNav, itemSpan);
@@ -132,15 +144,47 @@ function isPageElement(element: Element, root: Document): boolean {
   return element === root.documentElement || element === root.body;
 }
 
+function hasZeroOpacity(style: CSSStyleDeclaration | undefined): boolean {
+  const raw = style?.opacity;
+  if (typeof raw !== "string") return false;
+  const trimmed = raw.trim();
+  return trimmed !== "" && Number(trimmed) === 0;
+}
+
+function hasDocumentLayout(root: Document): boolean {
+  for (const el of [root.documentElement, root.body]) {
+    if (el && typeof el.getBoundingClientRect === "function") {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) return true;
+    }
+  }
+  return false;
+}
+
+function isBoxZeroSized(element: Element, tag: string, role: string | undefined): boolean {
+  if (typeof element.getBoundingClientRect !== "function") return false;
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return true;
+  if (ZERO_SIZE_CONTROL_TAGS.has(tag) || (role !== undefined && ZERO_SIZE_CONTROL_ROLES.has(role))) {
+    return rect.width <= 0 || rect.height <= 0;
+  }
+  return false;
+}
+
 function standingOfElement(
   element: Element,
+  tag: string,
+  role: string | undefined,
   style: CSSStyleDeclaration | undefined,
-  root: Document
+  root: Document,
+  hasLayout: boolean
 ): "listed" | "page" | "unseen" {
   if (isPageElement(element, root)) return "page";
   if (style && (style.visibility === "hidden" || style.visibility === "collapse")) return "unseen";
-  if (style?.display === "contents" || BOXLESS_RENDERED_TAGS.has(element.tagName.toLowerCase())) return "listed";
-  return typeof element.checkVisibility !== "function" || element.checkVisibility() ? "listed" : "unseen";
+  if (style?.display === "contents" || BOXLESS_RENDERED_TAGS.has(tag)) return "listed";
+  if (typeof element.checkVisibility === "function" && !element.checkVisibility(VISIBILITY_OPTIONS)) return "unseen";
+  if (hasLayout && isBoxZeroSized(element, tag, role)) return "unseen";
+  return "listed";
 }
 
 function composedChildrenOf(element: Element): ArrayLike<Element> {
@@ -185,13 +229,15 @@ function selectBoundedChildren(
 }
 
 function isElementRenderedQuick(element: Element, insideUnrendered: boolean): boolean {
-  if (insideUnrendered || isPrunedWithItsSubtree(element)) return false;
+  if (insideUnrendered || isPrunedWithItsSubtree(element) || element.hasAttribute("inert")) return false;
   if (typeof getComputedStyle === "function") {
     const style = getComputedStyle(element);
-    if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+    if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse" || hasZeroOpacity(style)) {
+      return false;
+    }
     if (style.display === "contents") return true;
   }
-  return typeof element.checkVisibility !== "function" || element.checkVisibility();
+  return typeof element.checkVisibility !== "function" || element.checkVisibility(VISIBILITY_OPTIONS);
 }
 
 function pruneTableChildren(
