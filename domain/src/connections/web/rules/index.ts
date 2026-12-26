@@ -12,6 +12,7 @@ import { WEB_L2_TRANSITION_RULES } from "./transition-rules";
 import { WEB_L2_UIKIT_PRIOR_RULES } from "./uikit-priors-rules";
 
 export { WEB_L2_COMPOUND_WIDGET_RULES } from "./compound-widget-rules";
+export { WEB_L2_METHOD_RULES } from "./method-rules";
 export { WEB_L2_OVERLAY_TRANSITION_RULES } from "./overlay-transition-rules";
 export {
   WEB_L2_SEARCH_FIELD_FACT_RULES,

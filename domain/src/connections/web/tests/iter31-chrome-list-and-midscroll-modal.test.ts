@@ -9,11 +9,11 @@ import {
   WEB_L2_RULES
 } from "../../index";
 import {
+  WEB_L2_METHOD_RULES,
   WEB_L2_OVERLAY_TRANSITION_RULES,
   WEB_L2_SEARCH_FIELD_FACT_RULES,
   WEB_L2_SEARCH_TRANSITION_RULES
 } from "../rules";
-import { WEB_L2_METHOD_RULES } from "../rules/method-rules";
 
 function node(
   ref: string,
