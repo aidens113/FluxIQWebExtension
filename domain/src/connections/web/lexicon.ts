@@ -169,6 +169,22 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "neutral"
   ),
   webLex(
+    "web.lex.not-search-submit",
+    "not_search_submit",
+    [
+      "clear search",
+      "clear query",
+      "clear input",
+      "reset search",
+      "close search",
+      "cancel search",
+      "erase search"
+    ],
+    "negative",
+    "phrase",
+    ["search_submit"]
+  ),
+  webLex(
     "web.lex.search-results",
     "search_results",
     [

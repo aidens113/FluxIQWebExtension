@@ -2,13 +2,14 @@ import type { FactRule } from "@fluxiq/contracts/connections";
 import { atom, factRule, lit, v, when } from "./rule-builders";
 
 /**
- * Stratified L2 web overlay and modal FactRules (strata 0-7):
- * - Stratum 0: modal and overlay root markers (`web_in_modal_root`, `web_in_overlay_root`)
- * - Stratum 1: active overlay signals (`view_overlay_active`) and depth-1 descendant closure
- * - Stratum 2-4: bounded overlay descendant closure up to depth 4
- * - Stratum 5: unified overlay descendant marker (`web_in_overlay_node`) for dismiss gating
- * - Stratum 6: cookie banner activation when banner text sits nested inside an overlay container
- * - Stratum 7: `web_cookie_banner_active` and unobstructed `web_view_clear`
+ * Stratified L2 web overlay and modal FactRules (strata 0-10):
+ * - Stratum 0: modal/overlay roots (`web_in_modal_root`, `web_in_overlay_root`) and non-banner exclusions
+ * - Stratum 1: active overlay signals (`view_overlay_active`), depth-1 closure, and non-record cookie cues
+ * - Stratum 2-4: bounded overlay descendant closure up to depth 4 and depth-1/2 cookie banner container cues
+ * - Stratum 5-7: overlay node exposure, non-dialog cookie banner core, and innermost non-dialog banner root
+ * - Stratum 8: overlay node exposure for non-dialog cookie banner descendants
+ * - Stratum 9: nested and container cookie banner activation (`view_overlay_active("cookie_banner")`)
+ * - Stratum 10: `web_cookie_banner_active` and unobstructed `web_view_clear`
  */
 export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   // ---- Stratum 0 ----
@@ -83,8 +84,74 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
+  ...(["main", "nav", "table", "list", "article", "form"] as const).map((kind) =>
+    factRule(
+      `web.fact.non-banner-container-kind-${kind}`,
+      `Exclude ${kind} landmark/data container from non-dialog cookie banner detection`,
+      0,
+      [when(atom("node_attr", v("ov", "nodeId"), lit("kind"), lit(kind)))],
+      atom("web_non_banner_container", v("ov", "nodeId"))
+    )
+  ),
+  factRule(
+    "web.fact.non-banner-container-read-list",
+    "Exclude extractable list container from non-dialog cookie banner detection",
+    0,
+    [when(atom("offers_action", v("ov", "nodeId"), lit("read_list")))],
+    atom("web_non_banner_container", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.non-banner-container-child-read-list",
+    "Exclude page wrapper directly containing an extractable list from non-dialog cookie banner detection",
+    0,
+    [
+      when(atom("child_of", v("c", "nodeId"), v("ov", "nodeId"))),
+      when(atom("offers_action", v("c", "nodeId"), lit("read_list")))
+    ],
+    atom("web_non_banner_container", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.non-banner-container-child-main",
+    "Exclude page wrapper directly containing a main landmark from non-dialog cookie banner detection",
+    0,
+    [
+      when(atom("child_of", v("c", "nodeId"), v("ov", "nodeId"))),
+      when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit("main")))
+    ],
+    atom("web_non_banner_container", v("ov", "nodeId"))
+  ),
 
   // ---- Stratum 1 ----
+  factRule(
+    "web.fact.cookie-banner-text",
+    "Mark non-clickable cookie/privacy banner copy outside extractable records",
+    1,
+    [
+      when(atom("phrase_concept", v("txt", "nodeId"), lit("cookie_banner"), lit("neutral"))),
+      when(atom("offers_action", v("txt", "nodeId"), lit("click")), "unknown"),
+      when(atom("web_in_extractable_record", v("txt", "nodeId")), "unknown")
+    ],
+    atom("web_cookie_banner_text", v("txt", "nodeId"))
+  ),
+  ...([
+    ["reject", "cookie_reject", "negative", false],
+    ["overlay-reject", "cookie_overlay_reject", "negative", false],
+    ["accept", "cookie_accept", "positive", true],
+    ["overlay-accept", "cookie_overlay_accept", "positive", true]
+  ] as const).map(([suffix, concept, polarity, checkNotNegated]) =>
+    factRule(
+      `web.fact.cookie-banner-button-${suffix}`,
+      `Mark clickable ${concept} control outside extractable records for cookie banner container detection`,
+      1,
+      [
+        when(atom("phrase_concept", v("btn", "nodeId"), lit(concept), lit(polarity))),
+        ...(checkNotNegated ? [when(atom("phrase_concept", v("btn", "nodeId"), lit(concept), lit("negative")), "unknown")] : []),
+        when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
+        when(atom("web_in_extractable_record", v("btn", "nodeId")), "unknown")
+      ],
+      atom("web_cookie_banner_button", v("btn", "nodeId"))
+    )
+  ),
   factRule(
     "web.fact.overlay-active-modal",
     "Mark modal overlay active",
@@ -173,8 +240,32 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     [when(atom("web_in_overlay_depth1", v("p", "nodeId"))), when(atom("child_of", v("n", "nodeId"), v("p", "nodeId")))],
     atom("web_in_overlay_depth2", v("n", "nodeId"))
   ),
+  factRule(
+    "web.fact.cookie-container-text-d1",
+    "Mark non-excluded container directly holding cookie banner copy",
+    2,
+    [
+      when(atom("child_of", v("txt", "nodeId"), v("ov", "nodeId"))),
+      when(atom("web_cookie_banner_text", v("txt", "nodeId"))),
+      when(atom("web_non_banner_container", v("ov", "nodeId")), "unknown"),
+      when(atom("web_in_extractable_record", v("ov", "nodeId")), "unknown")
+    ],
+    atom("web_cookie_container_has_text_d1", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.cookie-container-btn-d1",
+    "Mark non-excluded container directly holding a clickable cookie consent button",
+    2,
+    [
+      when(atom("child_of", v("btn", "nodeId"), v("ov", "nodeId"))),
+      when(atom("web_cookie_banner_button", v("btn", "nodeId"))),
+      when(atom("web_non_banner_container", v("ov", "nodeId")), "unknown"),
+      when(atom("web_in_extractable_record", v("ov", "nodeId")), "unknown")
+    ],
+    atom("web_cookie_container_has_btn_d1", v("ov", "nodeId"))
+  ),
 
-  // ---- Stratum 3-5 (bounded overlay descendant closure up to depth 4) ----
+  // ---- Stratum 3-5 (bounded overlay descendant closure up to depth 4 & non-dialog cookie banner detection) ----
   factRule(
     "web.fact.in-overlay-depth3",
     "Mark third-level descendant inside an active overlay container",
@@ -183,11 +274,76 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     atom("web_in_overlay_depth3", v("n", "nodeId"))
   ),
   factRule(
+    "web.fact.cookie-container-text-d2",
+    "Mark non-excluded container holding cookie banner copy at depth 2 when the intermediate wrapper has no consent button",
+    3,
+    [
+      when(atom("child_of", v("mid", "nodeId"), v("ov", "nodeId"))),
+      when(atom("web_cookie_container_has_text_d1", v("mid", "nodeId"))),
+      when(atom("web_cookie_container_has_btn_d1", v("mid", "nodeId")), "unknown"),
+      when(atom("web_non_banner_container", v("ov", "nodeId")), "unknown"),
+      when(atom("web_in_extractable_record", v("ov", "nodeId")), "unknown")
+    ],
+    atom("web_cookie_container_has_text_d2", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.cookie-container-btn-d2",
+    "Mark non-excluded container holding a cookie consent button at depth 2 when the intermediate wrapper has no banner copy",
+    3,
+    [
+      when(atom("child_of", v("mid", "nodeId"), v("ov", "nodeId"))),
+      when(atom("web_cookie_container_has_btn_d1", v("mid", "nodeId"))),
+      when(atom("web_cookie_container_has_text_d1", v("mid", "nodeId")), "unknown"),
+      when(atom("web_non_banner_container", v("ov", "nodeId")), "unknown"),
+      when(atom("web_in_extractable_record", v("ov", "nodeId")), "unknown")
+    ],
+    atom("web_cookie_container_has_btn_d2", v("ov", "nodeId"))
+  ),
+  factRule(
     "web.fact.in-overlay-depth4",
     "Mark fourth-level descendant inside an active overlay container",
     4,
     [when(atom("web_in_overlay_depth3", v("p", "nodeId"))), when(atom("child_of", v("n", "nodeId"), v("p", "nodeId")))],
     atom("web_in_overlay_depth4", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.cookie-container-has-text-self",
+    "Recognize container carrying cookie banner copy directly on itself",
+    4,
+    [
+      when(atom("web_cookie_banner_text", v("ov", "nodeId"))),
+      when(atom("web_non_banner_container", v("ov", "nodeId")), "unknown"),
+      when(atom("web_in_extractable_record", v("ov", "nodeId")), "unknown")
+    ],
+    atom("web_cookie_container_has_text", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.cookie-container-has-text-d1",
+    "Expose depth-1 cookie banner copy container",
+    4,
+    [when(atom("web_cookie_container_has_text_d1", v("ov", "nodeId")))],
+    atom("web_cookie_container_has_text", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.cookie-container-has-text-d2",
+    "Expose depth-2 cookie banner copy container",
+    4,
+    [when(atom("web_cookie_container_has_text_d2", v("ov", "nodeId")))],
+    atom("web_cookie_container_has_text", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.cookie-container-has-btn-d1",
+    "Expose depth-1 cookie consent button container",
+    4,
+    [when(atom("web_cookie_container_has_btn_d1", v("ov", "nodeId")))],
+    atom("web_cookie_container_has_btn", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.cookie-container-has-btn-d2",
+    "Expose depth-2 cookie consent button container",
+    4,
+    [when(atom("web_cookie_container_has_btn_d2", v("ov", "nodeId")))],
+    atom("web_cookie_container_has_btn", v("ov", "nodeId"))
   ),
   factRule(
     "web.fact.in-overlay-node-d1",
@@ -217,12 +373,66 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     [when(atom("web_in_overlay_depth4", v("n", "nodeId")))],
     atom("web_in_overlay_node", v("n", "nodeId"))
   ),
+  factRule(
+    "web.fact.cookie-banner-core",
+    "Mark non-excluded container holding both cookie banner copy and a clickable consent button",
+    5,
+    [
+      when(atom("web_cookie_container_has_text", v("ov", "nodeId"))),
+      when(atom("web_cookie_container_has_btn", v("ov", "nodeId")))
+    ],
+    atom("web_cookie_banner_core", v("ov", "nodeId"))
+  ),
 
-  // ---- Stratum 6 (nested cookie banner activation inside overlay containers) ----
+  // ---- Stratum 6-8 (innermost non-dialog cookie banner root & overlay descendant exposure) ----
+  factRule(
+    "web.fact.has-child-cookie-banner",
+    "Mark parent container that wraps an inner cookie banner container so outer page wrappers never absorb unrelated buttons",
+    6,
+    [
+      when(atom("child_of", v("child", "nodeId"), v("ov", "nodeId"))),
+      when(atom("web_cookie_banner_core", v("child", "nodeId")))
+    ],
+    atom("web_has_child_cookie_banner", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.cookie-banner-root",
+    "Select innermost non-dialog cookie banner container holding both banner copy and consent button",
+    7,
+    [
+      when(atom("web_cookie_banner_core", v("ov", "nodeId"))),
+      when(atom("web_has_child_cookie_banner", v("ov", "nodeId")), "unknown"),
+      when(atom("web_in_overlay_root", v("ov", "nodeId")), "unknown")
+    ],
+    atom("web_cookie_banner_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-overlay-node-cookie-banner-d1",
+    "Expose direct child of a non-dialog cookie banner container for dismiss gating",
+    8,
+    [
+      when(atom("web_cookie_banner_root", v("ov", "nodeId"))),
+      when(atom("child_of", v("n", "nodeId"), v("ov", "nodeId")))
+    ],
+    atom("web_in_overlay_node", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-overlay-node-cookie-banner-d2",
+    "Expose depth-2 descendant of a non-dialog cookie banner container for dismiss gating",
+    8,
+    [
+      when(atom("web_cookie_banner_root", v("ov", "nodeId"))),
+      when(atom("child_of", v("mid", "nodeId"), v("ov", "nodeId"))),
+      when(atom("child_of", v("n", "nodeId"), v("mid", "nodeId")))
+    ],
+    atom("web_in_overlay_node", v("n", "nodeId"))
+  ),
+
+  // ---- Stratum 9 (nested and non-dialog container cookie banner activation) ----
   factRule(
     "web.fact.overlay-active-cookie-banner-descendant",
     "Mark cookie banner overlay active when non-record banner text sits nested inside an overlay or dialog container",
-    6,
+    9,
     [
       when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
       when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
@@ -230,19 +440,26 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     ],
     atom("view_overlay_active", lit("cookie_banner"))
   ),
+  factRule(
+    "web.fact.overlay-active-cookie-banner-container",
+    "Mark cookie banner overlay active from a non-dialog cookie banner container holding banner text and consent button",
+    9,
+    [when(atom("web_cookie_banner_root", v("ov", "nodeId")))],
+    atom("view_overlay_active", lit("cookie_banner"))
+  ),
 
-  // ---- Stratum 7 (cookie banner gate & unobstructed view state) ----
+  // ---- Stratum 10 (cookie banner gate & unobstructed view state) ----
   factRule(
     "web.fact.cookie-banner-active",
     "Expose active cookie/consent banner gate derived from view_overlay_active",
-    7,
+    10,
     [when(atom("view_overlay_active", lit("cookie_banner")))],
     atom("web_cookie_banner_active", lit(true))
   ),
   factRule(
     "web.fact.view-clear",
     "Derive unobstructed view state when no modal, dialog, cookie banner, or covering layer is active",
-    7,
+    10,
     [
       when(atom("node_present", v("anyNode", "nodeId"))),
       when(atom("view_overlay_active", v("overlayKind", "string")), "unknown")

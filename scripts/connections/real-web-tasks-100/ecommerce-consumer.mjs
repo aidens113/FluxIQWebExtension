@@ -1,6 +1,8 @@
-// Batch 5 (25 tasks) for the 125-Website Real-Web Symbolic Chrome Lab.
+// Batch 5 (25 tasks) for the 145-Website Real-Web Symbolic Chrome Lab.
 // Niches: E-Commerce Electronics & Gear (9), Everyday Consumer Retail & Specialty Stores (8),
-//         Messy Consumer Portals: Autos, Real Estate, Reviews, Media & Recipes (8).
+//         Messy Consumer Portals: Books, Tabletop, Hobby, Media & Recipes (8).
+// All 20 confirmed hard bot-walled domains from iter16 were blacklisted in antibot-blacklist.mjs
+// and replaced 1-for-1 with real, messy, popup/cookie/filter/sort-heavy public e-commerce & consumer sites.
 // All tasks are strictly read-only, use plain-English human instructions, and carry NO pre-authored GoalSpec.
 
 export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
@@ -8,24 +10,25 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
   // Niche 1: E-Commerce Electronics & Gear (9 sites)
   // =========================================================================
   Object.freeze({
-    id: "b5-ebay-keyboards-sort",
+    id: "b5-mechanicalkeyboards-keycaps-sort",
     niche: "ecommerce-electronics-gear",
-    name: "eBay Mechanical Keyboard Search (lowest price + shipping sort)",
-    startUrl: "https://www.ebay.com/",
+    name: "MechanicalKeyboards.com Keycaps Search (price low to high)",
+    startUrl: "https://mechanicalkeyboards.com/",
     instruction:
-      "On eBay, search for 'mechanical keyboard', sort the results by Price: lowest first, and extract the listings on the first page as a table with columns title, price, shipping, condition, and url.",
+      "On MechanicalKeyboards.com, search for 'mechanical keyboard', sort the results by Price: low to high, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
       "sort_dropdown",
       "repeating_product_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["title", "price", "shipping", "condition", "url"]),
+    expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches eBay for 'mechanical keyboard' and sorts results by Price + Shipping: lowest first.",
-      "Extracts page 1 listings with columns title, price, shipping, condition, and url.",
-      "Read-only: no account access, bidding, watchlist, or lasting act."
+      "Searches MechanicalKeyboards.com for 'mechanical keyboard' and sorts results by Price: low to high.",
+      "Extracts page 1 listings with columns title, price, rating, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
@@ -52,14 +55,15 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-bhphoto-camera-sort",
+    id: "b5-partsexpress-speakers-sort",
     niche: "ecommerce-electronics-gear",
-    name: "B&H Photo Mirrorless Camera Search (price low to high)",
-    startUrl: "https://www.bhphotovideo.com/",
+    name: "Parts Express Bookshelf Speaker Search (price low to high)",
+    startUrl: "https://www.parts-express.com/",
     instruction:
-      "On B&H Photo Video, search for 'mirrorless camera', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
+      "On Parts Express, search for 'bookshelf speaker', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
       "sort_dropdown",
       "repeating_product_cards",
@@ -67,31 +71,32 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches B&H Photo Video for 'mirrorless camera' and sorts by Price: Low to High.",
+      "Searches Parts Express for 'bookshelf speaker' and sorts by Price: Low to High.",
       "Extracts page 1 products with columns title, price, rating, and url.",
-      "Read-only: no account access, saving items, or lasting act."
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-microcenter-gpu-search",
+    id: "b5-matterhackers-filament-sort",
     niche: "ecommerce-electronics-gear",
-    name: "Micro Center RTX 4070 Search (price low to high)",
-    startUrl: "https://www.microcenter.com/",
+    name: "MatterHackers PLA Filament Search (price low to high)",
+    startUrl: "https://www.matterhackers.com/",
     instruction:
-      "On Micro Center, search for 'RTX 4070', sort the results by Price Low to High, and extract the product listings on the first page as a table with columns title, price, sku, and url.",
+      "On MatterHackers, search for 'PLA filament', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
       "sort_dropdown",
       "repeating_product_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["title", "price", "sku", "url"]),
+    expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Micro Center for 'RTX 4070' and sorts by Price Low to High.",
-      "Extracts page 1 products with columns title, price, sku, and url.",
-      "Read-only: no account access, reserving items, or lasting act."
+      "Searches MatterHackers for 'PLA filament' and sorts by Price: Low to High.",
+      "Extracts page 1 products with columns title, price, rating, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
@@ -118,36 +123,38 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-rei-tent-sort",
+    id: "b5-pimoroni-pico-sort",
     niche: "ecommerce-electronics-gear",
-    name: "REI Ultralight Tent Search (price low to high)",
-    startUrl: "https://www.rei.com/",
+    name: "Pimoroni Raspberry Pi Pico Search (price low to high)",
+    startUrl: "https://shop.pimoroni.com/",
     instruction:
-      "On REI, search for 'ultralight tent', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns brand, title, price, rating, and url.",
+      "On Pimoroni, search for 'Raspberry Pi Pico', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, availability, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
       "sort_dropdown",
       "repeating_product_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["brand", "title", "price", "rating", "url"]),
+    expectedColumns: Object.freeze(["title", "price", "availability", "url"]),
     expect: Object.freeze([
-      "Searches REI for 'ultralight tent' and sorts by Price: Low to High.",
-      "Extracts page 1 products with columns brand, title, price, rating, and url.",
-      "Read-only: no account access, wishlisting, or lasting act."
+      "Searches Pimoroni for 'Raspberry Pi Pico' and sorts by Price: Low to High.",
+      "Extracts page 1 products with columns title, price, availability, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-sweetwater-interface-sort",
+    id: "b5-ifixit-screwdriver-sort",
     niche: "ecommerce-electronics-gear",
-    name: "Sweetwater Audio Interface Search (price low to high)",
-    startUrl: "https://www.sweetwater.com/",
+    name: "iFixit Store Screwdriver Kit Search (price low to high)",
+    startUrl: "https://www.ifixit.com/Store",
     instruction:
-      "On Sweetwater, search for 'audio interface', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
+      "On the iFixit Store, search for 'screwdriver kit', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
       "sort_dropdown",
       "repeating_product_cards",
@@ -155,9 +162,9 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Sweetwater for 'audio interface' and sorts by Price: Low to High.",
+      "Searches the iFixit Store for 'screwdriver kit' and sorts by Price: Low to High.",
       "Extracts page 1 products with columns title, price, rating, and url.",
-      "Read-only: no account access, wishlisting, or lasting act."
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
@@ -184,23 +191,23 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-digikey-esp32-search",
+    id: "b5-pololu-stepper-search",
     niche: "ecommerce-electronics-gear",
-    name: "DigiKey ESP32 Component Search",
-    startUrl: "https://www.digikey.com/",
+    name: "Pololu Stepper Motor Component Search",
+    startUrl: "https://www.pololu.com/",
     instruction:
-      "On DigiKey, search for 'ESP32' and extract the matching electronic component listings on the first page as a table with columns partNumber, manufacturer, description, price, and url.",
+      "On Pololu, search for 'stepper motor' and extract the matching product listings on the first page as a table with columns sku, title, price, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "search_input",
-      "dense_table",
+      "repeating_product_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["partNumber", "manufacturer", "description", "price", "url"]),
+    expectedColumns: Object.freeze(["sku", "title", "price", "url"]),
     expect: Object.freeze([
-      "Searches DigiKey for 'ESP32' and reads the component results table.",
-      "Extracts page 1 components with columns partNumber, manufacturer, description, price, and url.",
-      "Read-only: no account access, BOM saving, or lasting act."
+      "Searches Pololu for 'stepper motor' and reads page 1 component listings.",
+      "Extracts page 1 products with columns sku, title, price, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
@@ -209,90 +216,93 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
   // Niche 2: Everyday Consumer Retail & Specialty Stores (8 sites)
   // =========================================================================
   Object.freeze({
-    id: "b5-target-coffee-sort",
+    id: "b5-rockler-clamps-sort",
     niche: "consumer-retail-specialty",
-    name: "Target Coffee Maker Search (price low to high)",
-    startUrl: "https://www.target.com/",
+    name: "Rockler Bar Clamp Search (price low to high)",
+    startUrl: "https://www.rockler.com/",
     instruction:
-      "On Target, search for 'coffee maker', sort the results by Price: low to high, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
+      "On Rockler, search for 'bar clamp', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
     capabilities: Object.freeze([
-      "modern_web_app",
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
-      "sort_control",
-      "repeating_product_cards"
+      "sort_dropdown",
+      "repeating_product_cards",
+      "multi_column_table"
     ]),
     expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Target for 'coffee maker' and sorts by Price: low to high.",
+      "Searches Rockler for 'bar clamp' and sorts by Price: Low to High.",
       "Extracts page 1 products with columns title, price, rating, and url.",
-      "Read-only: no account access, saving items, or lasting act."
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-homedepot-drill-sort",
+    id: "b5-lodge-skillet-sort",
     niche: "consumer-retail-specialty",
-    name: "Home Depot Cordless Drill Search (price low to high)",
-    startUrl: "https://www.homedepot.com/",
+    name: "Lodge Cast Iron Skillet Search (price low to high)",
+    startUrl: "https://www.lodgecastiron.com/",
     instruction:
-      "On The Home Depot, search for 'cordless drill', sort the results by Price Low to High, and extract the product listings on the first page as a table with columns brand, title, price, rating, and url.",
+      "On Lodge Cast Iron, search for 'cast iron skillet', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
     capabilities: Object.freeze([
       "modern_web_app",
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
       "sort_dropdown",
       "repeating_product_cards"
     ]),
-    expectedColumns: Object.freeze(["brand", "title", "price", "rating", "url"]),
+    expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Home Depot for 'cordless drill' and sorts by Price Low to High.",
-      "Extracts page 1 products with columns brand, title, price, rating, and url.",
-      "Read-only: no account access, list saving, or lasting act."
+      "Searches Lodge Cast Iron for 'cast iron skillet' and sorts by Price: Low to High.",
+      "Extracts page 1 products with columns title, price, rating, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-walmart-airfryer-sort",
+    id: "b5-bellroy-wallet-search",
     niche: "consumer-retail-specialty",
-    name: "Walmart Air Fryer Search (price low sort)",
-    startUrl: "https://www.walmart.com/",
+    name: "Bellroy Leather Wallet Search",
+    startUrl: "https://bellroy.com/",
     instruction:
-      "On Walmart, search for 'air fryer', sort the results by Price: low to high, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
+      "On Bellroy, search for 'leather wallet' and extract the product listings on the first page as a table with columns title, price, description, and url.",
     capabilities: Object.freeze([
       "modern_web_app",
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
-      "sort_control",
       "repeating_product_cards"
+    ]),
+    expectedColumns: Object.freeze(["title", "price", "description", "url"]),
+    expect: Object.freeze([
+      "Searches Bellroy for 'leather wallet' and reads page 1 product cards.",
+      "Extracts page 1 products with columns title, price, description, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
+    ]),
+    readOnly: true
+  }),
+  Object.freeze({
+    id: "b5-gouletpens-fountain-sort",
+    niche: "consumer-retail-specialty",
+    name: "Goulet Pens Fountain Pen Search (price low to high)",
+    startUrl: "https://www.gouletpens.com/",
+    instruction:
+      "On The Goulet Pen Company, search for 'fountain pen', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
+    capabilities: Object.freeze([
+      "ecommerce_catalog",
+      "popup_dismissal",
+      "search_input",
+      "sort_dropdown",
+      "repeating_product_cards",
+      "multi_column_table"
     ]),
     expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Walmart for 'air fryer' and sorts by Price low.",
+      "Searches The Goulet Pen Company for 'fountain pen' and sorts by Price: Low to High.",
       "Extracts page 1 products with columns title, price, rating, and url.",
-      "Read-only: no account access, list saving, or lasting act."
-    ]),
-    readOnly: true
-  }),
-  Object.freeze({
-    id: "b5-etsy-wallet-sort",
-    niche: "consumer-retail-specialty",
-    name: "Etsy Leather Wallet Search (lowest price sort)",
-    startUrl: "https://www.etsy.com/",
-    instruction:
-      "On Etsy, search for 'leather wallet', sort the results by Price: lowest first, and extract the item listings on the first page as a table with columns title, shop, price, rating, and url.",
-    capabilities: Object.freeze([
-      "modern_web_app",
-      "ecommerce_catalog",
-      "search_input",
-      "sort_dropdown",
-      "repeating_product_cards"
-    ]),
-    expectedColumns: Object.freeze(["title", "shop", "price", "rating", "url"]),
-    expect: Object.freeze([
-      "Searches Etsy for 'leather wallet' and sorts by Lowest Price.",
-      "Extracts page 1 listings with columns title, shop, price, rating, and url.",
-      "Read-only: no account access, favoriting, or lasting act."
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
@@ -319,24 +329,25 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-sephora-sunscreen-sort",
+    id: "b5-spicehouse-pepper-sort",
     niche: "consumer-retail-specialty",
-    name: "Sephora Sunscreen Search (price low to high)",
-    startUrl: "https://www.sephora.com/",
+    name: "The Spice House Peppercorn Search (price low to high)",
+    startUrl: "https://www.thespicehouse.com/",
     instruction:
-      "On Sephora, search for 'sunscreen', sort the results by Price Low to High, and extract the product listings on the first page as a table with columns brand, title, price, rating, and url.",
+      "On The Spice House, search for 'peppercorn', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
     capabilities: Object.freeze([
       "modern_web_app",
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
       "sort_control",
       "repeating_product_cards"
     ]),
-    expectedColumns: Object.freeze(["brand", "title", "price", "rating", "url"]),
+    expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Sephora for 'sunscreen' and sorts by Price Low to High.",
-      "Extracts page 1 products with columns brand, title, price, rating, and url.",
-      "Read-only: no account access, loving items, or lasting act."
+      "Searches The Spice House for 'peppercorn' and sorts by Price: Low to High.",
+      "Extracts page 1 products with columns title, price, rating, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
@@ -362,14 +373,15 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-chewy-dogbed-sort",
+    id: "b5-timbuk2-backpack-sort",
     niche: "consumer-retail-specialty",
-    name: "Chewy Dog Bed Search (price low to high)",
-    startUrl: "https://www.chewy.com/",
+    name: "Timbuk2 Laptop Backpack Search (price low to high)",
+    startUrl: "https://www.timbuk2.com/",
     instruction:
-      "On Chewy, search for 'dog bed', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
+      "On Timbuk2, search for 'laptop backpack', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
+      "popup_dismissal",
       "search_input",
       "sort_dropdown",
       "repeating_product_cards",
@@ -377,176 +389,187 @@ export const REAL_WEB_TASKS_BATCH_5 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Chewy for 'dog bed' and sorts by Price: Low to High.",
+      "Searches Timbuk2 for 'laptop backpack' and sorts by Price: Low to High.",
       "Extracts page 1 products with columns title, price, rating, and url.",
-      "Read-only: no account access, autoship setup, or lasting act."
+      "Read-only: no account access, cart actions, or lasting act."
     ]),
     readOnly: true
   }),
 
   // =========================================================================
-  // Niche 3: Messy Consumer Portals (Autos, Real Estate, Reviews, Media, Recipes) (8 sites)
+  // Niche 3: Messy Consumer Portals (Books, Tabletop, Hobby, Recipes, Media) (8 sites)
   // =========================================================================
   Object.freeze({
-    id: "b5-autotrader-civic-sort",
+    id: "b5-abebooks-scifi-sort",
     niche: "consumer-portals-media",
-    name: "Autotrader Honda Civic Listings Browse",
-    startUrl: "https://www.autotrader.com/",
+    name: "AbeBooks Project Hail Mary Search (lowest price sort)",
+    startUrl: "https://www.abebooks.com/",
     instruction:
-      "On Autotrader, search for 'Honda Civic' and extract the vehicle listings on the first page as a table with columns title, price, mileage, dealer, and url.",
+      "On AbeBooks, search for 'Project Hail Mary', sort the results by Price: lowest first, and extract the book listings on the first page as a table with columns title, author, price, seller, and url.",
+    capabilities: Object.freeze([
+      "ecommerce_catalog",
+      "popup_dismissal",
+      "search_input",
+      "sort_dropdown",
+      "repeating_cards",
+      "multi_column_table"
+    ]),
+    expectedColumns: Object.freeze(["title", "author", "price", "seller", "url"]),
+    expect: Object.freeze([
+      "Searches AbeBooks for 'Project Hail Mary' and sorts by lowest price.",
+      "Extracts page 1 book listings with columns title, author, price, seller, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
+    ]),
+    readOnly: true
+  }),
+  Object.freeze({
+    id: "b5-miniaturemarket-catan-sort",
+    niche: "consumer-portals-media",
+    name: "Miniature Market Catan Board Game Search (price low to high)",
+    startUrl: "https://www.miniaturemarket.com/",
+    instruction:
+      "On Miniature Market, search for 'Catan', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, availability, and url.",
+    capabilities: Object.freeze([
+      "ecommerce_catalog",
+      "popup_dismissal",
+      "search_input",
+      "sort_dropdown",
+      "repeating_product_cards",
+      "multi_column_table"
+    ]),
+    expectedColumns: Object.freeze(["title", "price", "availability", "url"]),
+    expect: Object.freeze([
+      "Searches Miniature Market for 'Catan' and sorts by Price: Low to High.",
+      "Extracts page 1 board game listings with columns title, price, availability, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
+    ]),
+    readOnly: true
+  }),
+  Object.freeze({
+    id: "b5-novelkeys-keycaps-sort",
+    niche: "consumer-portals-media",
+    name: "NovelKeys Keycaps Search (price low to high)",
+    startUrl: "https://novelkeys.com/",
+    instruction:
+      "On NovelKeys, search for 'keycaps', sort the results by Price: Low to High, and extract the product listings on the first page as a table with columns title, price, availability, and url.",
     capabilities: Object.freeze([
       "modern_web_app",
+      "ecommerce_catalog",
+      "popup_dismissal",
+      "search_input",
+      "sort_dropdown",
+      "repeating_product_cards"
+    ]),
+    expectedColumns: Object.freeze(["title", "price", "availability", "url"]),
+    expect: Object.freeze([
+      "Searches NovelKeys for 'keycaps' and sorts by Price: Low to High.",
+      "Extracts page 1 product listings with columns title, price, availability, and url.",
+      "Read-only: no account access, cart actions, or lasting act."
+    ]),
+    readOnly: true
+  }),
+  Object.freeze({
+    id: "b5-recipetineats-curry-search",
+    niche: "consumer-portals-media",
+    name: "RecipeTin Eats Chicken Curry Recipe Search",
+    startUrl: "https://www.recipetineats.com/",
+    instruction:
+      "On RecipeTin Eats, search for 'chicken curry' and extract the recipe listings on the first page as a table with columns title, rating, description, and url.",
+    capabilities: Object.freeze([
+      "popup_dismissal",
       "search_input",
       "repeating_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["title", "price", "mileage", "dealer", "url"]),
+    expectedColumns: Object.freeze(["title", "rating", "description", "url"]),
     expect: Object.freeze([
-      "Searches or browses Honda Civic listings on Autotrader.",
-      "Extracts page 1 vehicle cards with columns title, price, mileage, dealer, and url.",
-      "Read-only: no account access, dealer inquiries, or lasting act."
+      "Searches RecipeTin Eats for 'chicken curry' and reads page 1 recipe cards.",
+      "Returns columns title, rating, description, and url.",
+      "Read-only: no account access, comments, or lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-cars-camry-browse",
+    id: "b5-smittenkitchen-pasta-search",
     niche: "consumer-portals-media",
-    name: "Cars.com Toyota Camry Listings Browse",
-    startUrl: "https://www.cars.com/",
+    name: "Smitten Kitchen Pasta Recipe Search",
+    startUrl: "https://smittenkitchen.com/",
     instruction:
-      "On Cars.com, search for 'Toyota Camry' and extract the vehicle listings on the first page as a table with columns title, price, mileage, dealer, and url.",
+      "On Smitten Kitchen, search for 'pasta' and extract the recipe listings on the first page as a table with columns title, date, summary, and url.",
     capabilities: Object.freeze([
-      "modern_web_app",
+      "popup_dismissal",
       "search_input",
       "repeating_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["title", "price", "mileage", "dealer", "url"]),
+    expectedColumns: Object.freeze(["title", "date", "summary", "url"]),
     expect: Object.freeze([
-      "Browses or searches Toyota Camry listings on Cars.com.",
-      "Extracts page 1 vehicle cards with columns title, price, mileage, dealer, and url.",
-      "Read-only: no account access, dealer messages, or lasting act."
+      "Searches Smitten Kitchen for 'pasta' and reads page 1 recipe entries.",
+      "Returns columns title, date, summary, and url.",
+      "Read-only: no account access, comments, or lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-redfin-seattle-homes",
+    id: "b5-minimalistbaker-soup-search",
     niche: "consumer-portals-media",
-    name: "Redfin Seattle Listed Homes (page 1)",
-    startUrl: "https://www.redfin.com/city/16163/WA/Seattle",
+    name: "Minimalist Baker Lentil Soup Recipe Search",
+    startUrl: "https://minimalistbaker.com/",
     instruction:
-      "On Redfin's Seattle real estate listings page, extract the listed homes shown on page 1 as a table with columns address, price, beds, baths, sqft, and url.",
+      "On Minimalist Baker, search for 'lentil soup' and extract the recipe listings on the first page as a table with columns title, rating, summary, and url.",
     capabilities: Object.freeze([
-      "modern_web_app",
-      "repeating_cards",
-      "multi_column_table"
-    ]),
-    expectedColumns: Object.freeze(["address", "price", "beds", "baths", "sqft", "url"]),
-    expect: Object.freeze([
-      "Extracts Seattle home listing cards shown on page 1 of Redfin.",
-      "Returns columns address, price, beds, baths, sqft, and url.",
-      "Read-only: no account access, tour requests, or lasting act."
-    ]),
-    readOnly: true
-  }),
-  Object.freeze({
-    id: "b5-goodreads-scifi-search",
-    niche: "consumer-portals-media",
-    name: "Goodreads Book Search (Project Hail Mary)",
-    startUrl: "https://www.goodreads.com/",
-    instruction:
-      "On Goodreads, search for 'Project Hail Mary' and extract the matching book results on the first page as a table with columns title, author, rating, and url.",
-    capabilities: Object.freeze([
+      "popup_dismissal",
       "search_input",
       "repeating_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["title", "author", "rating", "url"]),
+    expectedColumns: Object.freeze(["title", "rating", "summary", "url"]),
     expect: Object.freeze([
-      "Searches Goodreads for 'Project Hail Mary' and reads page 1 book results.",
-      "Returns columns title, author, rating, and url.",
-      "Read-only: no account access, shelving, rating, or lasting act."
+      "Searches Minimalist Baker for 'lentil soup' and reads page 1 recipe cards.",
+      "Returns columns title, rating, summary, and url.",
+      "Read-only: no account access, newsletter signup, or lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-allrecipes-curry-search",
+    id: "b5-myanimelist-top-anime",
     niche: "consumer-portals-media",
-    name: "Allrecipes Chicken Curry Recipe Search",
-    startUrl: "https://www.allrecipes.com/",
+    name: "MyAnimeList Top Anime Chart (score >= 9.0 filter)",
+    startUrl: "https://myanimelist.net/topanime.php",
     instruction:
-      "On Allrecipes, search for 'chicken curry' and extract the recipe listings on the first page as a table with columns title, rating, ratingsCount, and url.",
+      "On the MyAnimeList Top Anime page, extract every anime with score >= 9.0, preserving rank order, as a table with columns rank, title, score, episodes, and url.",
     capabilities: Object.freeze([
-      "search_input",
-      "repeating_cards",
-      "multi_column_table"
-    ]),
-    expectedColumns: Object.freeze(["title", "rating", "ratingsCount", "url"]),
-    expect: Object.freeze([
-      "Searches Allrecipes for 'chicken curry' and reads page 1 recipe cards.",
-      "Returns columns title, rating, ratingsCount, and url.",
-      "Read-only: no account access, saving recipes, or lasting act."
-    ]),
-    readOnly: true
-  }),
-  Object.freeze({
-    id: "b5-imdb-top250-2000s",
-    niche: "consumer-portals-media",
-    name: "IMDb Top 250 Movies (2000 or later filter)",
-    startUrl: "https://www.imdb.com/chart/top/",
-    instruction:
-      "On the IMDb Top 250 Movies page, extract every movie released in 2000 or later, preserving rank order, as a table with columns rank, title, year, rating, and url.",
-    capabilities: Object.freeze([
-      "modern_web_app",
+      "popup_dismissal",
       "ordered_list_extraction",
-      "date_filter",
+      "numeric_filter",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["rank", "title", "year", "rating", "url"]),
+    expectedColumns: Object.freeze(["rank", "title", "score", "episodes", "url"]),
     expect: Object.freeze([
-      "Reads the IMDb Top 250 Movies list and filters to movies with release year >= 2000.",
-      "Returns columns rank, title, year, rating, and url in rank order.",
-      "Read-only: no account access, rating, watchlist, or lasting act."
+      "Reads the MyAnimeList Top Anime table and filters to entries with score >= 9.0.",
+      "Returns columns rank, title, score, episodes, and url in rank order.",
+      "Read-only: no account access, list edits, or lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b5-trustpilot-electronics",
+    id: "b5-modrinth-optimization-search",
     niche: "consumer-portals-media",
-    name: "Trustpilot Electronics & Technology Companies Directory",
-    startUrl: "https://www.trustpilot.com/categories/electronics_technology",
+    name: "Modrinth Mods Catalog Search (optimization)",
+    startUrl: "https://modrinth.com/mods",
     instruction:
-      "On Trustpilot's Electronics & Technology category page, extract the listed companies on page 1 as a table with columns company, rating, reviews, and url.",
+      "On Modrinth Mods, search for 'optimization' and extract the mod listings on the first page as a table with columns name, author, downloads, followers, and url.",
     capabilities: Object.freeze([
       "modern_web_app",
+      "search_input",
       "repeating_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["company", "rating", "reviews", "url"]),
+    expectedColumns: Object.freeze(["name", "author", "downloads", "followers", "url"]),
     expect: Object.freeze([
-      "Extracts company directory cards from page 1 of Trustpilot's Electronics & Technology category.",
-      "Returns columns company, rating, reviews, and url.",
-      "Read-only: no account access, review posting, or lasting act."
-    ]),
-    readOnly: true
-  }),
-  Object.freeze({
-    id: "b5-producthunt-today",
-    niche: "consumer-portals-media",
-    name: "Product Hunt Today's Featured Products",
-    startUrl: "https://www.producthunt.com/",
-    instruction:
-      "On Product Hunt, extract today's featured product listings on page 1 as a table with columns name, tagline, upvotes, and url.",
-    capabilities: Object.freeze([
-      "modern_web_app",
-      "repeating_cards",
-      "multi_column_table"
-    ]),
-    expectedColumns: Object.freeze(["name", "tagline", "upvotes", "url"]),
-    expect: Object.freeze([
-      "Extracts today's featured product cards from the Product Hunt homepage.",
-      "Returns columns name, tagline, upvotes, and url.",
-      "Read-only: no account access, upvoting, commenting, or lasting act."
+      "Searches Modrinth Mods for 'optimization' and reads page 1 mod cards.",
+      "Returns columns name, author, downloads, followers, and url.",
+      "Read-only: no account access, downloads, or lasting act."
     ]),
     readOnly: true
   })

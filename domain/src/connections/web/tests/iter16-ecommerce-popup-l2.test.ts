@@ -564,4 +564,96 @@ test("Cookie banner with 'use cookies, pixels...' dismisses via Reject/Ok strict
     assert.equal(out.status, "achieved");
     assert.deepEqual(events, ["click:btn-essential", "read_list:items"]);
   }
+
+  // Case E: Non-<dialog> fixed bottom banner container (div/section/region without dialog kind) holding
+  // "use cookies, pixels..." + "Ok" button dismisses ONLY the banner's "Ok" button and never an outside "Ok"
+  {
+    let open = true;
+    const events: string[] = [];
+    const currentView = () =>
+      view([
+        ...(open
+          ? [
+              node("fixed-cookie-bar", { kind: "div" }, [], [
+                node("bar-copy-wrap", { kind: "div" }, [], [
+                  node("bar-copy", {
+                    kind: "p",
+                    text: "Our store and our digital partners use cookies, pixels and similar technologies."
+                  })
+                ]),
+                node("bar-actions", { kind: "div" }, [], [
+                  node("bar-ok", { kind: "button", text: "Ok" }, ["click"])
+                ])
+              ])
+            ]
+          : []),
+        node("outside-ok", { kind: "button", text: "Ok" }, ["click"]),
+        node("items", { kind: "list", text: "Products" }, ["read_list"])
+      ]);
+
+    const out = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: { id: "goal.non-dialog-cookie-bar-ok", kind: "extract_data", fields: ["title"] },
+      options: SYMBOLIC_OPTS,
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "bar-ok") open = false;
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "Floor Lamp" }], coverage: { more: false } } };
+        }
+        return { ok: true, view: currentView() };
+      },
+      verifyOffline
+    });
+
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["click:bar-ok", "read_list:items"]);
+  }
+
+  // Case F: Non-<dialog> fixed cookie banner with both "Ok" and "Reject" prefers "Reject" over "Ok"
+  {
+    let open = true;
+    const events: string[] = [];
+    const currentView = () =>
+      view([
+        node("page-shell", { kind: "div" }, [], [
+          ...(open
+            ? [
+                node("cookie-section", { kind: "section" }, [], [
+                  node("bar-copy", {
+                    kind: "p",
+                    text: "We and our digital partners use cookies, pixels and similar technologies."
+                  }),
+                  node("bar-ok", { kind: "button", text: "Ok" }, ["click"]),
+                  node("bar-reject", { kind: "button", text: "Reject" }, ["click"])
+                ])
+              ]
+            : []),
+          node("outside-ok", { kind: "button", text: "Ok" }, ["click"]),
+          node("items", { kind: "list", text: "Products" }, ["read_list"])
+        ])
+      ]);
+
+    const out = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: { id: "goal.non-dialog-cookie-bar-reject", kind: "extract_data", fields: ["title"] },
+      options: SYMBOLIC_OPTS,
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "bar-reject" || req.targetRef === "bar-ok") open = false;
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "Side Table" }], coverage: { more: false } } };
+        }
+        return { ok: true, view: currentView() };
+      },
+      verifyOffline
+    });
+
+    assert.equal(out.status, "achieved");
+    assert.deepEqual(events, ["click:bar-reject", "read_list:items"]);
+  }
 });

@@ -191,10 +191,18 @@ export function summarizeSuite(reports, fxkmStats, extManifest, flowStoreInfo) {
     if (Array.isArray(r._rawStepDurationsMs)) allStepDurations.push(...r._rawStepDurationsMs);
   }
 
+  const totalTasks = reports.length;
+  const achieved = statusCounts.achieved ?? 0;
+  const captchaBlocked = statusCounts.captcha_blocked ?? 0;
+  const testableTasks = Math.max(0, totalTasks - captchaBlocked);
+  const testableAchievedRate = testableTasks > 0 ? Number((achieved / testableTasks).toFixed(4)) : null;
+
   return {
-    totalTasks: reports.length,
-    achieved: statusCounts.achieved ?? 0,
-    captchaBlocked: statusCounts.captcha_blocked ?? 0,
+    totalTasks,
+    testableTasks,
+    achieved,
+    testableAchievedRate,
+    captchaBlocked,
     failed: statusCounts.failed ?? 0,
     waitingForPerson: statusCounts.waiting_for_person ?? 0,
     statusCounts,

@@ -472,3 +472,124 @@ test("passive reCAPTCHA badge/scripts/parked bframe/footer widget do not false-f
     assert.equal(challengeIn(visibleCheckboxDoc.body as unknown as Element, "page"), "captcha");
   });
 });
+
+test("role=listbox, menu, menubar, tablist, and radiogroup sort popovers are never classified as read_list", () => {
+  const doc = createTestDocument("https://shop.example/catalog", "Catalog");
+
+  const makeSortOption = (label: string, note: string) =>
+    doc.el("div", { class: "sort-option-row" }, [
+      doc.el("button", { class: "sort-popover-item", type: "button" }, [
+        doc.el("span", {}, [label])
+      ]),
+      doc.el("span", { class: "sort-option-note" }, [note])
+    ]);
+
+  const sortListbox = doc.el("div", { id: "sort-listbox", role: "listbox", "aria-label": "Sort options" }, [
+    doc.el("div", { id: "sort-listbox-inner", class: "popover-body" }, [
+      makeSortOption("Featured", "Default order"),
+      makeSortOption("Lowest price", "Cheapest first"),
+      makeSortOption("Highest price", "Most expensive first"),
+      makeSortOption("Best rating", "Top reviewed")
+    ])
+  ]);
+
+  const radioGroup = doc.el("div", { id: "sort-radiogroup", role: "radiogroup", "aria-label": "View density" }, [
+    doc.el("div", { class: "opt-wrap" }, [doc.el("span", {}, ["Compact"]), doc.el("span", {}, ["More per row"])]),
+    doc.el("div", { class: "opt-wrap" }, [doc.el("span", {}, ["Standard"]), doc.el("span", {}, ["Default layout"])]),
+    doc.el("div", { class: "opt-wrap" }, [doc.el("span", {}, ["Expanded"]), doc.el("span", {}, ["Large preview"])])
+  ]);
+
+  const catalogList = doc.el("ul", { id: "catalog-list" }, [
+    doc.el("li", {}, [doc.el("a", { href: "/p/1" }, ["Cast Iron Pot"]), doc.el("span", {}, ["$49.99"])]),
+    doc.el("li", {}, [doc.el("a", { href: "/p/2" }, ["Steel Skillet"]), doc.el("span", {}, ["$39.99"])]),
+    doc.el("li", {}, [doc.el("a", { href: "/p/3" }, ["Sauce Pan"]), doc.el("span", {}, ["$29.99"])])
+  ]);
+
+  doc.body.appendChild(sortListbox);
+  doc.body.appendChild(radioGroup);
+  doc.body.appendChild(catalogList);
+
+  const view = withTestDom(doc, () => captureEnvironmentView({ frameId: 0 }));
+  const all = flatten(view.nodes);
+  const lists = all.filter((n) => n.actions?.includes("read_list"));
+
+  assert.deepEqual(
+    lists.map((n) => n.attributes.elementId),
+    ["catalog-list"],
+    `Only the real catalog list should offer read_list, got ${JSON.stringify(lists.map((n) => n.attributes.elementId))}`
+  );
+  const lowestPriceBtn = all.find((n) => n.attributes.kind === "button" && String(n.attributes.text ?? "").includes("Lowest price"));
+  assert.ok(lowestPriceBtn, "Lowest price button inside role=listbox popover must remain visible and clickable");
+  assert.ok(lowestPriceBtn.actions?.includes("click"));
+});
+
+test("off-viewport position:fixed slide-over drawers are hidden while below-fold static content stays visible", () => {
+  const doc = createTestDocument("https://shop.example/gear", "Gear");
+  doc.documentElement.stubRect = rect(0, 0, 1280, 2400);
+  doc.body.stubRect = rect(0, 0, 1280, 2400);
+
+  // Closed right-side fixed slide-over cart drawer translated past viewportWidth (1280).
+  const closeRightBtn = doc.el("button", { id: "close-cart-right" }, ["Close Cart"]);
+  closeRightBtn.stubRect = rect(1300, 24, 96, 36);
+  const rightDrawerInner = doc.el("div", { class: "drawer-header" }, [closeRightBtn]);
+  rightDrawerInner.stubStyle = { display: "block", visibility: "visible", position: "relative" };
+  rightDrawerInner.stubRect = rect(1280, 0, 400, 80);
+  const rightDrawer = doc.el("aside", { id: "cart-drawer-right" }, [rightDrawerInner]);
+  rightDrawer.stubStyle = { display: "block", visibility: "visible", position: "fixed" };
+  rightDrawer.stubRect = rect(1280, 0, 400, 800);
+
+  // Closed left-side fixed drawer translated to rect.right <= 0.
+  const closeLeftBtn = doc.el("button", { id: "close-nav-left" }, ["Close Menu"]);
+  closeLeftBtn.stubRect = rect(-260, 24, 96, 36);
+  const leftDrawer = doc.el("aside", { id: "nav-drawer-left" }, [closeLeftBtn]);
+  leftDrawer.stubStyle = { display: "block", visibility: "visible", position: "fixed" };
+  leftDrawer.stubRect = rect(-320, 0, 320, 800);
+
+  // Closed top fixed bar translated above viewport (rect.bottom <= 0).
+  const topHiddenBtn = doc.el("button", { id: "close-top-bar" }, ["Dismiss Bar"]);
+  topHiddenBtn.stubRect = rect(20, -60, 120, 40);
+  const topBar = doc.el("div", { id: "top-bar-hidden" }, [topHiddenBtn]);
+  topBar.stubStyle = { display: "block", visibility: "visible", position: "fixed" };
+  topBar.stubRect = rect(0, -80, 1280, 80);
+
+  // Visible fixed cookie/promo bar inside viewport MUST stay visible.
+  const visibleFixedBtn = doc.el("button", { id: "visible-fixed-btn" }, ["Accept"]);
+  visibleFixedBtn.stubRect = rect(900, 720, 120, 40);
+  const visibleFixedBar = doc.el("div", { id: "visible-fixed-bar" }, [visibleFixedBtn]);
+  visibleFixedBar.stubStyle = { display: "block", visibility: "visible", position: "fixed" };
+  visibleFixedBar.stubRect = rect(0, 700, 1280, 100);
+
+  // Normal below-the-fold static/relative content MUST remain visible (scrollable into view).
+  const belowFoldBtn = doc.el("button", { id: "below-fold-static-btn" }, ["Load More"]);
+  belowFoldBtn.stubRect = rect(40, 1800, 160, 44);
+  // Scrolled-above static content when page is scrolled (scrollY > 0) MUST remain visible.
+  doc.defaultView.scrollY = 400;
+  const scrolledAboveStaticBtn = doc.el("button", { id: "above-fold-static-btn" }, ["Back To Top"]);
+  scrolledAboveStaticBtn.stubRect = rect(40, -120, 140, 40);
+
+  doc.body.appendChild(rightDrawer);
+  doc.body.appendChild(leftDrawer);
+  doc.body.appendChild(topBar);
+  doc.body.appendChild(visibleFixedBar);
+  doc.body.appendChild(belowFoldBtn);
+  doc.body.appendChild(scrolledAboveStaticBtn);
+
+  withTestDom(doc, () => {
+    const view = captureEnvironmentView({ frameId: 0 });
+    const ids = new Set(flatten(view.nodes).map((n) => n.attributes.elementId).filter(Boolean));
+
+    assert.equal(ids.has("close-cart-right"), false, "right off-viewport fixed Close Cart must be excluded");
+    assert.equal(ids.has("close-nav-left"), false, "left off-viewport fixed Close Menu must be excluded");
+    assert.equal(ids.has("close-top-bar"), false, "above-top off-viewport fixed button must be excluded");
+    assert.equal(ids.has("visible-fixed-btn"), true, "in-viewport fixed button must remain visible");
+    assert.equal(ids.has("below-fold-static-btn"), true, "below-the-fold static button must remain visible");
+    assert.equal(ids.has("above-fold-static-btn"), true, "scrolled static button must remain visible");
+
+    const fullView = captureEnvironmentView({ frameId: 0, includeHidden: true });
+    const fullAll = flatten(fullView.nodes);
+    for (const hiddenId of ["close-cart-right", "close-nav-left", "close-top-bar"]) {
+      const node = fullAll.find((n) => n.attributes.elementId === hiddenId);
+      assert.equal(node?.hidden, true, `expected #${hiddenId} to be marked hidden: true under includeHidden`);
+    }
+  });
+});

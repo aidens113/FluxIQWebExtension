@@ -42,17 +42,21 @@ export function collectBoundedRenderedElements(
   const start = root.documentElement;
   if (!start) return includeHidden ? { elements, hidden } : { elements };
   const hasLayout = hasDocumentLayout(root);
+  const viewportWidth = hasLayout ? viewportWidthOf(root) : 0;
 
   const pending: Element[] = [start];
   const insideUnrendered: boolean[] = [false];
   const insideNav: boolean[] = [false];
+  const insideFixed: boolean[] = [false];
 
   for (let element = pending.pop(); element; element = pending.pop()) {
     const inside = insideUnrendered.pop() === true;
     const inNav = insideNav.pop() === true;
+    const inFixed = insideFixed.pop() === true;
     if (isPrunedWithItsSubtree(element)) continue;
 
     let unrendered = inside;
+    let isFixed = inFixed;
     let standing: "listed" | "page" | "unseen";
     const tag = element.tagName.toLowerCase();
     let role: string | undefined;
@@ -62,6 +66,7 @@ export function collectBoundedRenderedElements(
       standing = isPageElement(element, root) ? "page" : "unseen";
     } else {
       const style = typeof getComputedStyle === "function" ? getComputedStyle(element) : undefined;
+      if (style?.position === "fixed") isFixed = true;
       if (style?.display === "none" || element.hasAttribute("inert") || hasZeroOpacity(style)) {
         if (!includeHidden || isNeverListedHidden(element)) continue;
         unrendered = true;
@@ -69,7 +74,7 @@ export function collectBoundedRenderedElements(
       } else {
         role = writtenRole(element);
         roleRead = true;
-        standing = standingOfElement(element, tag, role, style, root, hasLayout);
+        standing = standingOfElement(element, tag, role, style, root, hasLayout, isFixed, viewportWidth);
       }
     }
 
@@ -87,6 +92,7 @@ export function collectBoundedRenderedElements(
       pending.push(children[index]!);
       insideUnrendered.push(unrendered);
       insideNav.push(childInNav);
+      insideFixed.push(isFixed);
     }
   }
   return includeHidden ? { elements, hidden } : { elements };
@@ -161,6 +167,22 @@ function hasDocumentLayout(root: Document): boolean {
   return false;
 }
 
+function viewportWidthOf(root: Document): number {
+  const view = root.defaultView;
+  if (typeof view?.innerWidth === "number" && view.innerWidth > 0) return view.innerWidth;
+  if (typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth > 0) {
+    return window.innerWidth;
+  }
+  const clientWidth = root.documentElement?.clientWidth ?? 0;
+  return clientWidth > 0 ? clientWidth : 0;
+}
+
+function isFixedOffViewport(element: Element, viewportWidth: number): boolean {
+  if (viewportWidth <= 0 || typeof element.getBoundingClientRect !== "function") return false;
+  const rect = element.getBoundingClientRect();
+  return rect.right <= 0 || rect.left >= viewportWidth || rect.bottom <= 0;
+}
+
 function isBoxZeroSized(element: Element, tag: string, role: string | undefined): boolean {
   if (typeof element.getBoundingClientRect !== "function") return false;
   const rect = element.getBoundingClientRect();
@@ -177,13 +199,16 @@ function standingOfElement(
   role: string | undefined,
   style: CSSStyleDeclaration | undefined,
   root: Document,
-  hasLayout: boolean
+  hasLayout: boolean,
+  isFixed: boolean,
+  viewportWidth: number
 ): "listed" | "page" | "unseen" {
   if (isPageElement(element, root)) return "page";
   if (style && (style.visibility === "hidden" || style.visibility === "collapse")) return "unseen";
   if (style?.display === "contents" || BOXLESS_RENDERED_TAGS.has(tag)) return "listed";
   if (typeof element.checkVisibility === "function" && !element.checkVisibility(VISIBILITY_OPTIONS)) return "unseen";
   if (hasLayout && isBoxZeroSized(element, tag, role)) return "unseen";
+  if (hasLayout && isFixed && isFixedOffViewport(element, viewportWidth)) return "unseen";
   return "listed";
 }
 

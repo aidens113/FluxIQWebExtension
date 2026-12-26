@@ -14,7 +14,7 @@ import {
 import { writtenRole } from "./roles";
 import { detectSmallList, type SmallListDeps, type SmallPagerScanCache } from "./small-list";
 
-const NAV_ROLES = new Set(["navigation", "toolbar", "menu", "menubar", "tablist", "banner", "search"]);
+const NAV_ROLES = new Set(["navigation", "toolbar", "menu", "menubar", "tablist", "listbox", "radiogroup", "banner", "search"]);
 const NAV_TAGS = new Set(["nav", "header", "footer"]);
 const CONTROL_TAGS = new Set(["button", "input", "select", "option", "textarea", "label"]);
 const CONTROL_LIST_HOST_TAGS = new Set(["a", ...CONTROL_TAGS]);

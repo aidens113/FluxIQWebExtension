@@ -3,6 +3,8 @@
 //             Search + Sort + Top-3/4 Cross-Page for_each Spec Drill-Down (5),
 //             Multi-Hop Category/Filter + Compound Negation/OR + 2-3 Page Pagination (5),
 //             Dense Multi-Table / Comparison / Deal Aggregator Stress (4).
+// All 11 confirmed hard bot-walled domains from iter16 were blacklisted in antibot-blacklist.mjs
+// and replaced 1-for-1 with real, messy, popup/cookie/filter/sort-heavy public e-commerce & catalog sites.
 // All tasks are strictly read-only, natural plain English, and carry NO pre-authored GoalSpec.
 
 export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
@@ -33,12 +35,12 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-lowes-drills-2p-compound",
+    id: "b6-wholelattelove-espresso-2p-compound",
     niche: "stress-ecommerce-compound-2p",
-    name: "Lowe's Cordless Drills (sort + 2 pages + price/rating filter)",
-    startUrl: "https://www.lowes.com/",
+    name: "Whole Latte Love Espresso Machines (sort + 2 pages + price/rating filter)",
+    startUrl: "https://www.wholelattelove.com/",
     instruction:
-      "On Lowe's, search for 'cordless drill', sort the results by Price Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $50 and $250 with rating >= 4.2, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
+      "On Whole Latte Love, search for 'espresso machine', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $200 and $1,500 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -49,19 +51,19 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "brand", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Lowe's for 'cordless drill', sorts Price Low to High, and collects pages 1 and 2.",
-      "Filters to $50-$250 and rating >= 4.2, deduplicated in order, with columns title, brand, price, rating, and url.",
+      "Searches Whole Latte Love for 'espresso machine', sorts Price Low to High, and collects pages 1 and 2.",
+      "Filters to $200-$1500 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
       "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-wayfair-chairs-2p-compound",
+    id: "b6-merlincycles-helmets-2p-compound",
     niche: "stress-ecommerce-compound-2p",
-    name: "Wayfair Ergonomic Office Chairs (sort + 2 pages + price/rating filter)",
-    startUrl: "https://www.wayfair.com/",
+    name: "Merlin Cycles Bike Helmets (sort + 2 pages + price/rating filter)",
+    startUrl: "https://www.merlincycles.com/",
     instruction:
-      "On Wayfair, search for 'ergonomic office chair', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $120 and $450 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
+      "On Merlin Cycles, search for 'bike helmet', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $40 and $250 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -72,19 +74,19 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "brand", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Wayfair for 'ergonomic office chair', sorts Price Low to High, and collects pages 1 and 2.",
-      "Filters to $120-$450 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
+      "Searches Merlin Cycles for 'bike helmet', sorts Price Low to High, and collects pages 1 and 2.",
+      "Filters to $40-$250 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
       "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-zappos-trail-shoes-2p-compound",
+    id: "b6-blackdiamond-climbing-2p-compound",
     niche: "stress-ecommerce-compound-2p",
-    name: "Zappos Trail Running Shoes (sort + 2 pages + price/rating filter)",
-    startUrl: "https://www.zappos.com/",
+    name: "Black Diamond Climbing Gear (sort + 2 pages + price/rating filter)",
+    startUrl: "https://www.blackdiamondequipment.com/",
     instruction:
-      "On Zappos, search for 'trail running shoes', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $60 and $180 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
+      "On Black Diamond Equipment, search for 'climbing', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $30 and $250 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -95,8 +97,8 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "brand", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Zappos for 'trail running shoes', sorts Price Low to High, and collects pages 1 and 2.",
-      "Filters to $60-$180 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
+      "Searches Black Diamond Equipment for 'climbing', sorts Price Low to High, and collects pages 1 and 2.",
+      "Filters to $30-$250 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
       "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
@@ -125,12 +127,12 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-nordstrom-backpacks-2p-compound",
+    id: "b6-bikeinn-shoes-2p-compound",
     niche: "stress-ecommerce-compound-2p",
-    name: "Nordstrom Laptop Backpacks (sort + 2 pages + price/rating filter)",
-    startUrl: "https://www.nordstrom.com/",
+    name: "Bikeinn Cycling Shoes (sort + 2 pages + price/rating filter)",
+    startUrl: "https://www.bikeinn.com/",
     instruction:
-      "On Nordstrom, search for 'laptop backpack', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $50 and $250 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
+      "On Bikeinn, search for 'cycling shoes', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $60 and $250 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -141,8 +143,8 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "brand", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Nordstrom for 'laptop backpack', sorts Price Low to High, and collects pages 1 and 2.",
-      "Filters to $50-$250 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
+      "Searches Bikeinn for 'cycling shoes', sorts Price Low to High, and collects pages 1 and 2.",
+      "Filters to $60-$250 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
       "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
@@ -175,12 +177,12 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-reverb-synths-drilldown",
+    id: "b6-prusa3d-printers-drilldown",
     niche: "stress-crosspage-foreach-drilldown",
-    name: "Reverb Analog Synthesizers (sort + top 3 listing drill-down)",
-    startUrl: "https://reverb.com/",
+    name: "Prusa3D 3D Printers (sort + top 3 product spec drill-down)",
+    startUrl: "https://www.prusa3d.com/",
     instruction:
-      "On Reverb, search for 'analog synthesizer', sort the results by Price: Low to High, pick the first 3 matching listings in order, open each listing page to read its title, price, condition, seller location, and description overview, and return a table with columns title, price, condition, location, and url.",
+      "On Prusa3D, search for '3D printer', sort the results by Price: Low to High, pick the first 3 matching products in order, open each product page to read its title, price, availability, and key specifications overview, and return a table with columns title, price, availability, specs, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -189,21 +191,21 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
       "top_n_drilldown",
       "cross_page_synthesis"
     ]),
-    expectedColumns: Object.freeze(["title", "price", "condition", "location", "url"]),
+    expectedColumns: Object.freeze(["title", "price", "availability", "specs", "url"]),
     expect: Object.freeze([
-      "Searches Reverb for 'analog synthesizer', sorts Price Low to High, and opens the first 3 listing pages.",
-      "Extracts detail-page fields into columns title, price, condition, location, and url.",
-      "Read-only: no account access, offers, cart actions, or lasting acts."
+      "Searches Prusa3D for '3D printer', sorts Price Low to High, and opens the top 3 product pages.",
+      "Synthesizes detail-page fields into columns title, price, availability, specs, and url.",
+      "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-patagonia-jackets-drilldown",
+    id: "b6-gloriousgaming-mice-drilldown",
     niche: "stress-crosspage-foreach-drilldown",
-    name: "Patagonia Rain Jackets (sort + top 3 product spec drill-down)",
-    startUrl: "https://www.patagonia.com/",
+    name: "Glorious Gaming Mice (sort + top 3 product spec drill-down)",
+    startUrl: "https://www.gloriousgaming.com/",
     instruction:
-      "On Patagonia, search for 'rain jacket', sort the results by Price: Low to High, pick the first 3 matching products in order, open each product page to read its title, price, rating, and weight or materials specifications, and return a table with columns title, price, rating, specs, and url.",
+      "On Glorious Gaming, search for 'gaming mouse', sort the results by Price: Low to High, pick the first 3 matching products in order, open each product page to read its title, price, rating, and weight or sensor specifications, and return a table with columns title, price, rating, specs, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -214,7 +216,7 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "price", "rating", "specs", "url"]),
     expect: Object.freeze([
-      "Searches Patagonia for 'rain jacket', sorts Price Low to High, and opens the top 3 product pages.",
+      "Searches Glorious Gaming for 'gaming mouse', sorts Price Low to High, and opens the top 3 product pages.",
       "Synthesizes detail-page specs into columns title, price, rating, specs, and url.",
       "Read-only: no account access, cart actions, or lasting acts."
     ]),
@@ -244,12 +246,12 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-williamssonoma-espresso-drilldown",
+    id: "b6-seattlecoffeegear-grinders-drilldown",
     niche: "stress-crosspage-foreach-drilldown",
-    name: "Williams Sonoma Espresso Machines (sort + top 3 spec drill-down)",
-    startUrl: "https://www.williams-sonoma.com/",
+    name: "Seattle Coffee Gear Grinders (sort + top 3 spec drill-down)",
+    startUrl: "https://www.seattlecoffeegear.com/",
     instruction:
-      "On Williams Sonoma, search for 'espresso machine', sort the results by Price: Low to High, pick the first 3 matching products in order, open each product page to read its title, brand, price, and dimensions or specifications overview, and return a table with columns title, brand, price, specs, and url.",
+      "On Seattle Coffee Gear, search for 'coffee grinder', sort the results by Price: Low to High, pick the first 3 matching products in order, open each product page to read its title, brand, price, and burr or dimensions specifications overview, and return a table with columns title, brand, price, specs, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -260,9 +262,9 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "brand", "price", "specs", "url"]),
     expect: Object.freeze([
-      "Searches Williams Sonoma for 'espresso machine', sorts Price Low to High, and opens the top 3 product pages.",
+      "Searches Seattle Coffee Gear for 'coffee grinder', sorts Price Low to High, and opens the top 3 product pages.",
       "Synthesizes detail-page fields into columns title, brand, price, specs, and url.",
-      "Read-only: no account access, registry, cart actions, or lasting acts."
+      "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
   }),
@@ -294,24 +296,24 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-adidas-sneakers-negation-2p",
+    id: "b6-vuori-mens-negation-2p",
     niche: "stress-multihop-negation-pagination",
-    name: "Adidas Men's Shoes (category + OR/negation + 2 pages)",
-    startUrl: "https://www.adidas.com/us",
+    name: "Vuori Men's Apparel (category + sort + OR/negation + 2 pages)",
+    startUrl: "https://www.vuoriclothing.com/",
     instruction:
-      "On Adidas, open the Men's Shoes category, filter to Running, go through the first 2 pages of results (stopping after page 2), keep every shoe whose title contains 'Ultraboost' or 'Samba' (case-insensitive) while excluding 'Slide' and 'Kids', and return a table with columns title, category, price, rating, and url.",
+      "On Vuori, open the Men's category, sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep every item whose title contains 'Short' or 'Jogger' (case-insensitive) while excluding 'Youth' and 'Hat', and return a table with columns title, category, price, colors, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
       "multi_hop_nav",
-      "facet_filter",
+      "sort_dropdown",
       "pagination_2pages",
       "compound_text_negation_filter"
     ]),
-    expectedColumns: Object.freeze(["title", "category", "price", "rating", "url"]),
+    expectedColumns: Object.freeze(["title", "category", "price", "colors", "url"]),
     expect: Object.freeze([
-      "Navigates Men's Shoes on Adidas, narrows category, and collects pages 1 and 2.",
-      "Applies compound OR + negation filter and returns columns title, category, price, rating, and url.",
+      "Navigates Men's apparel on Vuori, sorts by price, and collects pages 1 and 2.",
+      "Applies compound OR + negation filter and returns columns title, category, price, colors, and url.",
       "Read-only: no account access, bag actions, or lasting acts."
     ]),
     readOnly: true
@@ -340,25 +342,25 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-crateandbarrel-dining-negation-2p",
+    id: "b6-gog-rpg-negation-2p",
     niche: "stress-multihop-negation-pagination",
-    name: "Crate & Barrel Dining Tables (category + sort + OR/negation + 2 pages)",
-    startUrl: "https://www.crateandbarrel.com/",
+    name: "GOG.com RPG Games (filter + sort + OR/negation + 2 pages)",
+    startUrl: "https://www.gog.com/en/games",
     instruction:
-      "On Crate & Barrel, open the Dining Tables category, sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep every table whose title contains 'Wood' or 'Oak' (case-insensitive) while excluding 'Outdoor' and 'Bar', and return a table with columns title, material, price, dimensions, and url.",
+      "On GOG.com Games, filter to RPG, sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep every game whose title contains 'Edition' or 'Quest' (case-insensitive) while excluding 'DLC' and 'Soundtrack', and return a table with columns title, price, discount, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
-      "multi_hop_nav",
+      "facet_filter",
       "sort_dropdown",
       "pagination_2pages",
       "compound_text_negation_filter"
     ]),
-    expectedColumns: Object.freeze(["title", "material", "price", "dimensions", "url"]),
+    expectedColumns: Object.freeze(["title", "price", "discount", "rating", "url"]),
     expect: Object.freeze([
-      "Navigates Furniture -> Dining Tables on Crate & Barrel, sorts by price, and scans pages 1 and 2.",
-      "Applies compound OR + negation filter and returns columns title, material, price, dimensions, and url.",
-      "Read-only: no account access, registry, cart actions, or lasting acts."
+      "Filters GOG.com catalog to RPG, sorts Price Low to High, and scans pages 1 and 2.",
+      "Applies compound OR + negation filter and returns columns title, price, discount, rating, and url.",
+      "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
   }),
@@ -391,35 +393,36 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
   // Archetype 4: Dense Multi-Table / Comparison / Deal Aggregator Stress (4 sites)
   // =========================================================================
   Object.freeze({
-    id: "b6-pcpartpicker-gpus-table-2p",
+    id: "b6-steam-rpg-catalog-2p",
     niche: "stress-dense-tables-aggregators",
-    name: "PCPartPicker Video Cards Dense Table (sort + 2 pages + range/negation)",
-    startUrl: "https://pcpartpicker.com/products/video-card/",
+    name: "Steam Store RPG Catalog (search + sort + 2 pages + range/negation)",
+    startUrl: "https://store.steampowered.com/search/",
     instruction:
-      "On PCPartPicker's Video Cards table, sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep every video card priced between $250 and $800 with rating >= 4.0, while excluding 'GT 1030', and return a table with columns name, chipset, memory, price, rating, and url.",
+      "On Steam Search, search for 'strategy RPG', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep every game priced between $5 and $40, while excluding 'DLC' and 'Soundtrack', and return a table with columns title, releaseDate, reviews, price, and url.",
     capabilities: Object.freeze([
       "dense_table",
       "popup_dismissal",
+      "search_input",
       "sort_control",
       "pagination_2pages",
       "compound_numeric_filter",
       "compound_text_negation_filter"
     ]),
-    expectedColumns: Object.freeze(["name", "chipset", "memory", "price", "rating", "url"]),
+    expectedColumns: Object.freeze(["title", "releaseDate", "reviews", "price", "url"]),
     expect: Object.freeze([
-      "Sorts PCPartPicker's dense GPU table by Price Low to High and scans pages 1 and 2.",
-      "Applies numeric price/rating bounds plus negation filter and extracts 6 columns.",
-      "Read-only: no account access, build edits, or lasting acts."
+      "Searches Steam Store for 'strategy RPG', sorts Price Low to High, and scans pages 1 and 2.",
+      "Applies numeric price bounds plus negation filter and extracts 5 columns.",
+      "Read-only: no account access, wishlisting, or lasting acts."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-gsmarena-galaxy-specs-drilldown",
+    id: "b6-audiophonics-dac-specs-drilldown",
     niche: "stress-dense-tables-aggregators",
-    name: "GSMArena Galaxy S24 Phone Specs (search + top 3 dense spec drill-down)",
-    startUrl: "https://www.gsmarena.com/",
+    name: "Audiophonics DAC Amplifiers (search + top 3 dense spec drill-down)",
+    startUrl: "https://www.audiophonics.fr/en/",
     instruction:
-      "On GSMArena, search for 'Samsung Galaxy S24', pick the first 3 matching phone models in order, open each phone specification page to extract its model name, release date, display size, battery capacity, and chipset from the specs table, and return a table with columns model, releaseDate, display, battery, chipset, and url.",
+      "On Audiophonics, search for 'DAC amplifier', pick the first 3 matching audio devices in order, open each product specification page to extract its model name, brand, price, inputs, and output power from the specs table, and return a table with columns model, brand, price, specs, and url.",
     capabilities: Object.freeze([
       "dense_table",
       "popup_dismissal",
@@ -427,11 +430,11 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
       "top_n_drilldown",
       "cross_page_synthesis"
     ]),
-    expectedColumns: Object.freeze(["model", "releaseDate", "display", "battery", "chipset", "url"]),
+    expectedColumns: Object.freeze(["model", "brand", "price", "specs", "url"]),
     expect: Object.freeze([
-      "Searches GSMArena for 'Samsung Galaxy S24' and opens the first 3 phone spec pages.",
-      "Extracts dense hardware spec rows into columns model, releaseDate, display, battery, chipset, and url.",
-      "Read-only: no account access, comments, or lasting acts."
+      "Searches Audiophonics for 'DAC amplifier' and opens the first 3 product spec pages.",
+      "Extracts dense hardware spec rows into columns model, brand, price, specs, and url.",
+      "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
   }),
