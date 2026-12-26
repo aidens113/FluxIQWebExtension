@@ -1,6 +1,7 @@
 // Confirmed hard anti-bot walled domains observed during real-Chrome lab runs
 // (iter16: lab100-b1-iter16.json, lab100-b2-iter16.json, lab100-b5-iter16.json, lab100-b6-iter16.json;
-//  iter17: lab100-b5-iter17.json).
+//  iter17: lab100-b5-iter17.json;
+//  iter18: Batches 2, 3, and 4 after passive-reCAPTCHA exclusion).
 // Standing policy: never bypass CAPTCHAs or hard WAF/bot walls; blacklist confirmed
 // bot-walled domains here and replace them in active batches with real, unblocked public websites.
 
@@ -17,7 +18,27 @@ export const ANTIBOT_BLACKLIST_ENTRIES = Object.freeze([
     replacementHost: "nuget.org"
   }),
 
-  // Batch 2 (7 confirmed hard bot-walled domains replaced 1-for-1 in science-gov.mjs)
+  // Batch 2 (9 confirmed hard bot-walled domains replaced 1-for-1 in science-gov.mjs)
+  Object.freeze({
+    host: "pubmed.ncbi.nlm.nih.gov",
+    sourceBatch: 2,
+    previousTaskId: "b2-pubmed-crispr",
+    blockType: "AWS WAF challenge (self_clearing)",
+    reason: "Blocked by AWS WAF self_clearing challenge on search submit in iter18 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-scielo-vaccine-research",
+    replacementHost: "search.scielo.org"
+  }),
+  Object.freeze({
+    host: "pmc.ncbi.nlm.nih.gov",
+    sourceBatch: 2,
+    previousTaskId: "b2-pmc-mrna-vaccine",
+    blockType: "AWS WAF challenge (self_clearing)",
+    reason: "Blocked by AWS WAF self_clearing challenge on search results in iter18 Batch 2.",
+    replaced: true,
+    replacementTaskId: "b2-sciencedaily-health-drilldown",
+    replacementHost: "sciencedaily.com"
+  }),
   Object.freeze({
     host: "europepmc.org",
     sourceBatch: 2,
@@ -87,6 +108,170 @@ export const ANTIBOT_BLACKLIST_ENTRIES = Object.freeze([
     replaced: true,
     replacementTaskId: "b2-datagovuk-climate-datasets",
     replacementHost: "data.gov.uk"
+  }),
+
+  // Batch 3 (9 confirmed hard bot-walled domains replaced 1-for-1 in culture-finance.mjs)
+  Object.freeze({
+    host: "loc.gov",
+    sourceBatch: 3,
+    previousTaskId: "b3-loc-maps-railroad-2pages",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 3 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b3-sciencemuseum-locomotive-2pages",
+    replacementHost: "collection.sciencemuseumgroup.org.uk"
+  }),
+  Object.freeze({
+    host: "si.edu",
+    sourceBatch: 3,
+    previousTaskId: "b3-smithsonian-openaccess-drilldown",
+    blockType: "Cloudflare 403",
+    reason: "Blocked with Cloudflare 403 anti-bot challenge in iter18 Batch 3.",
+    replaced: true,
+    replacementTaskId: "b3-vam-ceramics-drilldown",
+    replacementHost: "collections.vam.ac.uk"
+  }),
+  Object.freeze({
+    host: "artic.edu",
+    sourceBatch: 3,
+    previousTaskId: "b3-artic-collection-monet",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 3 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b3-rijksmuseum-rembrandt-collection",
+    replacementHost: "rijksmuseum.nl"
+  }),
+  Object.freeze({
+    host: "bls.gov",
+    sourceBatch: 3,
+    previousTaskId: "b3-bls-state-unemployment-table",
+    blockType: "Akamai Access Denied",
+    reason: "Blocked with Akamai Access Denied in iter18 Batch 3.",
+    replaced: true,
+    replacementTaskId: "b3-eia-state-electricity-table",
+    replacementHost: "eia.gov"
+  }),
+  Object.freeze({
+    host: "coingecko.com",
+    sourceBatch: 3,
+    previousTaskId: "b3-coingecko-positive-24h-coins",
+    blockType: "Hard anti-bot / Cloudflare wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 3 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b3-companiesmarketcap-positive-1d",
+    replacementHost: "companiesmarketcap.com"
+  }),
+  Object.freeze({
+    host: "bookshop.org",
+    sourceBatch: 3,
+    previousTaskId: "b3-bookshop-ml-books-under-40",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 3 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b3-mitpress-ml-books-sort",
+    replacementHost: "mitpress.mit.edu"
+  }),
+  Object.freeze({
+    host: "bandcamp.com",
+    sourceBatch: 3,
+    previousTaskId: "b3-bandcamp-discover-ambient",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 3 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b3-fma-ambient-catalog",
+    replacementHost: "freemusicarchive.org"
+  }),
+  Object.freeze({
+    host: "discogs.com",
+    sourceBatch: 3,
+    previousTaskId: "b3-discogs-kind-of-blue-2pages",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 3 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b3-acousticsounds-miles-davis-2pages",
+    replacementHost: "store.acousticsounds.com"
+  }),
+  Object.freeze({
+    host: "boardgamegeek.com",
+    sourceBatch: 3,
+    previousTaskId: "b3-bgg-top-boardgames-filter",
+    blockType: "Cloudflare anti-bot wall",
+    reason: "Blocked by Cloudflare anti-bot wall in iter18 Batch 3.",
+    replaced: true,
+    replacementTaskId: "b3-boardgameoracle-top-boardgames",
+    replacementHost: "boardgameoracle.com"
+  }),
+
+  // Batch 4 (7 confirmed hard bot-walled domains replaced 1-for-1 in jobs-travel.mjs)
+  Object.freeze({
+    host: "weworkremotely.com",
+    sourceBatch: 4,
+    previousTaskId: "b4-wwr-programming-jobs",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 4 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b4-remotive-software-jobs",
+    replacementHost: "remotive.com"
+  }),
+  Object.freeze({
+    host: "atlasobscura.com",
+    sourceBatch: 4,
+    previousTaskId: "b4-atlas-obscura-places-2pages",
+    blockType: "Cloudflare anti-bot wall",
+    reason: "Blocked by Cloudflare anti-bot wall in iter18 Batch 4.",
+    replaced: true,
+    replacementTaskId: "b4-geonames-countries-population",
+    replacementHost: "geonames.org"
+  }),
+  Object.freeze({
+    host: "seriouseats.com",
+    sourceBatch: 4,
+    previousTaskId: "b4-serious-eats-pasta-recipes",
+    blockType: "Cloudflare 403",
+    reason: "Blocked with Cloudflare 403 anti-bot challenge in iter18 Batch 4.",
+    replaced: true,
+    replacementTaskId: "b4-bbcfood-pasta-recipes",
+    replacementHost: "bbc.co.uk"
+  }),
+  Object.freeze({
+    host: "budgetbytes.com",
+    sourceBatch: 4,
+    previousTaskId: "b4-budget-bytes-under-10",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 4 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b4-pinchofyum-dinner-2pages",
+    replacementHost: "pinchofyum.com"
+  }),
+  Object.freeze({
+    host: "whc.unesco.org",
+    sourceBatch: 4,
+    previousTaskId: "b4-unesco-heritage-japan",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 4 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b4-japanguide-destinations-drilldown",
+    replacementHost: "japan-guide.com"
+  }),
+  Object.freeze({
+    host: "lichess.org",
+    sourceBatch: 4,
+    previousTaskId: "b4-lichess-blitz-leaderboard",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 4 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b4-fide-top-chess-leaderboard",
+    replacementHost: "ratings.fide.com"
+  }),
+  Object.freeze({
+    host: "speedrun.com",
+    sourceBatch: 4,
+    previousTaskId: "b4-speedrun-mario-leaderboards",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed hard anti-bot wall in iter18 Batch 4 after passive-reCAPTCHA exclusion.",
+    replaced: true,
+    replacementTaskId: "b4-olympedia-medals-table",
+    replacementHost: "olympedia.org"
   }),
 
   // Batch 5 (21 confirmed hard bot-walled domains replaced 1-for-1 in ecommerce-consumer.mjs)

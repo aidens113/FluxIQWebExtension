@@ -68,22 +68,21 @@ export const REAL_WEB_TASKS_BATCH_4 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b4-wwr-programming-jobs",
+    id: "b4-remotive-software-jobs",
     niche: "jobs-careers-education",
-    name: "We Work Remotely Programming Jobs (title filter)",
-    startUrl: "https://weworkremotely.com/",
+    name: "Remotive Remote Software Development Jobs (title filter)",
+    startUrl: "https://remotive.com/remote-jobs/software-development",
     instruction:
-      "On We Work Remotely, open the Full-Stack Programming or Programming jobs category from the main page, and return every job posting whose title mentions 'Senior' or 'Engineer' (case-insensitive) as a table with columns title, company, region, and url.",
+      "On Remotive's Remote Software Development jobs page, return every visible job posting whose title mentions 'Senior' or 'Engineer' (case-insensitive) as a table with columns title, company, location, and url.",
     capabilities: Object.freeze([
-      "nav_link",
       "repeating_cards",
       "text_predicate_filter",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["title", "company", "region", "url"]),
+    expectedColumns: Object.freeze(["title", "company", "location", "url"]),
     expect: Object.freeze([
-      "Navigates into the Programming jobs listing on We Work Remotely.",
-      "Filters postings to titles mentioning 'Senior' or 'Engineer' and returns columns title, company, region, and url.",
+      "Reads the Remote Software Development job listings on Remotive.",
+      "Filters postings to titles mentioning 'Senior' or 'Engineer' and returns columns title, company, location, and url.",
       "Read-only: no sign-in, job application, or other lasting act."
     ]),
     readOnly: true
@@ -235,42 +234,42 @@ export const REAL_WEB_TASKS_BATCH_4 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b4-atlas-obscura-places-2pages",
+    id: "b4-geonames-countries-population",
     niche: "food-travel-geography",
-    name: "Atlas Obscura Unusual Places (2 pages)",
-    startUrl: "https://www.atlasobscura.com/places",
+    name: "GeoNames Country Directory Table (population filter)",
+    startUrl: "https://www.geonames.org/countries/",
     instruction:
-      "On Atlas Obscura's Places directory, browse through the first 2 pages of places (stopping after page 2) and return every place card, deduplicated in page order, as a table with columns title, location, summary, and url.",
+      "On the GeoNames Country Codes directory page, read the main countries table and return every country whose population is at least 50,000,000, preserving table order, as a table with columns isoCode, country, capital, areaKm2, population, and continent.",
     capabilities: Object.freeze([
-      "repeating_cards",
-      "pagination_2pages",
+      "html_data_table",
+      "numeric_filter",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["title", "location", "summary", "url"]),
+    expectedColumns: Object.freeze(["isoCode", "country", "capital", "areaKm2", "population", "continent"]),
     expect: Object.freeze([
-      "Collects place cards across pages 1 and 2 of Atlas Obscura Places only.",
-      "Returns deduplicated rows with columns title, location, summary, and url.",
-      "Read-only: no sign-in, bookmarking, or other lasting act."
+      "Extracts country rows from the live GeoNames Country Codes table.",
+      "Filters to countries with population >= 50,000,000 and returns columns isoCode, country, capital, areaKm2, population, and continent.",
+      "Read-only: no sign-in, editing, or other lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b4-serious-eats-pasta-recipes",
+    id: "b4-bbcfood-pasta-recipes",
     niche: "food-travel-geography",
-    name: "Serious Eats Pasta Recipes Drill-down (top 3)",
-    startUrl: "https://www.seriouseats.com/",
+    name: "BBC Food Pasta Recipes Drill-down (top 3)",
+    startUrl: "https://www.bbc.co.uk/food",
     instruction:
-      "On Serious Eats, search for 'pasta', open the first 3 recipe results, read each recipe's author, total time, and servings/yield, and return a table with columns title, author, totalTime, servings, and url.",
+      "On BBC Food, search for 'pasta', open the first 3 recipe results, read each recipe's preparation time, cooking time, and serves/yield, and return a table with columns title, prepTime, cookTime, serves, and url.",
     capabilities: Object.freeze([
       "search_input",
       "top_n_drilldown",
       "cross_page_synthesis"
     ]),
-    expectedColumns: Object.freeze(["title", "author", "totalTime", "servings", "url"]),
+    expectedColumns: Object.freeze(["title", "prepTime", "cookTime", "serves", "url"]),
     expect: Object.freeze([
-      "Searches Serious Eats for 'pasta' and opens the first 3 linked recipe pages.",
-      "Synthesizes columns title, author, totalTime, servings, and url from the opened recipe pages.",
-      "Read-only: no sign-in, rating, commenting, or other lasting act."
+      "Searches BBC Food for 'pasta' and opens the first 3 linked recipe pages.",
+      "Synthesizes columns title, prepTime, cookTime, serves, and url from the opened recipe pages.",
+      "Read-only: no sign-in, rating, saving, or other lasting act."
     ]),
     readOnly: true
   }),
@@ -295,43 +294,42 @@ export const REAL_WEB_TASKS_BATCH_4 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b4-budget-bytes-under-10",
+    id: "b4-pinchofyum-dinner-2pages",
     niche: "food-travel-geography",
-    name: "Budget Bytes Dinner Recipes Under $10 (2 pages + price filter)",
-    startUrl: "https://www.budgetbytes.com/",
+    name: "Pinch of Yum Dinner Recipes (2 pages + reviews filter)",
+    startUrl: "https://pinchofyum.com/recipes/dinner",
     instruction:
-      "On Budget Bytes, open the Dinner recipes section from the navigation, go through the first 2 pages of recipe listings (stopping after page 2), and return every recipe whose listed total recipe cost is under $10 as a table with columns title, totalCost, costPerServing, and url.",
+      "On Pinch of Yum's Dinner Recipes archive, go through the first 2 pages of recipe listings (stopping after page 2), and return every recipe that shows at least 20 reviews as a table with columns title, reviews, rating, and url.",
     capabilities: Object.freeze([
-      "nav_link",
       "pagination_2pages",
       "numeric_filter",
       "card_extraction"
     ]),
-    expectedColumns: Object.freeze(["title", "totalCost", "costPerServing", "url"]),
+    expectedColumns: Object.freeze(["title", "reviews", "rating", "url"]),
     expect: Object.freeze([
-      "Navigates to Dinner recipes on Budget Bytes and collects pages 1 and 2 only.",
-      "Filters to recipes with total cost under $10 and returns columns title, totalCost, costPerServing, and url.",
+      "Collects Dinner Recipes across pages 1 and 2 on Pinch of Yum only.",
+      "Filters to recipes with at least 20 reviews and returns columns title, reviews, rating, and url.",
       "Read-only: no sign-in, commenting, or other lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b4-unesco-heritage-japan",
+    id: "b4-japanguide-destinations-drilldown",
     niche: "food-travel-geography",
-    name: "UNESCO World Heritage Sites in Japan Drill-down (top 3)",
-    startUrl: "https://whc.unesco.org/en/list/",
+    name: "Japan Guide Top Destinations Drill-down (top 3)",
+    startUrl: "https://www.japan-guide.com/e/e623a.html",
     instruction:
-      "On the UNESCO World Heritage List page, find the entries listed under Japan, open the first 3 Japanese World Heritage site pages to check their category (Cultural, Natural, or Mixed) and year of inscription, and return a table with columns siteName, category, inscribedYear, and url.",
+      "On Japan Guide's Top Destinations in Japan page, take the first 3 linked destination guides, open each destination page to read its title and overview summary, and return a table with columns destination, region, summary, and url.",
     capabilities: Object.freeze([
       "section_navigation",
       "top_n_drilldown",
       "cross_page_synthesis"
     ]),
-    expectedColumns: Object.freeze(["siteName", "category", "inscribedYear", "url"]),
+    expectedColumns: Object.freeze(["destination", "region", "summary", "url"]),
     expect: Object.freeze([
-      "Locates Japan on the UNESCO World Heritage List and opens the first 3 site detail pages.",
-      "Returns columns siteName, category, inscribedYear, and url from the detail pages.",
-      "Read-only: no sign-in, donations, or other lasting act."
+      "Selects the first 3 Japanese destinations from Japan Guide and opens each linked guide page.",
+      "Returns columns destination, region, summary, and url from the detail pages.",
+      "Read-only: no sign-in, hotel booking, or other lasting act."
     ]),
     readOnly: true
   }),
@@ -440,43 +438,42 @@ export const REAL_WEB_TASKS_BATCH_4 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b4-lichess-blitz-leaderboard",
+    id: "b4-fide-top-chess-leaderboard",
     niche: "sports-security-standards",
-    name: "Lichess Blitz Top 10 Leaderboard",
-    startUrl: "https://lichess.org/player",
+    name: "FIDE World Top 10 Chess Players Leaderboard",
+    startUrl: "https://ratings.fide.com/top_lists.phtml",
     instruction:
-      "On the Lichess Players leaderboard page, open the Blitz leaderboard, extract the top 10 ranked players, and return them as a table with columns rank, username, title, rating, and progress.",
+      "On the FIDE World Top Chess Players leaderboard page, extract the top 10 ranked players from the leaderboard table and return them as a table with columns rank, name, federation, rating, and birthYear.",
     capabilities: Object.freeze([
-      "nav_link",
       "multi_column_table",
-      "numeric_extraction"
+      "numeric_extraction",
+      "top_n_rows"
     ]),
-    expectedColumns: Object.freeze(["rank", "username", "title", "rating", "progress"]),
+    expectedColumns: Object.freeze(["rank", "name", "federation", "rating", "birthYear"]),
     expect: Object.freeze([
-      "Navigates to the Lichess Blitz leaderboard and extracts the top 10 players.",
-      "Returns columns rank, username, title, rating, and progress.",
-      "Read-only: no sign-in, game challenges, or other lasting act."
+      "Reads the FIDE World Top Chess Players leaderboard and extracts the top 10 players.",
+      "Returns columns rank, name, federation, rating, and birthYear.",
+      "Read-only: no sign-in, form submission, or other lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b4-speedrun-mario-leaderboards",
+    id: "b4-olympedia-medals-table",
     niche: "sports-security-standards",
-    name: "Speedrun.com Mario Leaderboards Drill-down (top 3)",
-    startUrl: "https://www.speedrun.com/games",
+    name: "Olympedia All-Time Olympic Medals by Country (100+ Gold filter)",
+    startUrl: "https://www.olympedia.org/statistics/medal/country",
     instruction:
-      "On Speedrun.com's Games directory, search for 'Super Mario', open the first 3 matching game pages to read the #1 ranked runner and record time on each game's default leaderboard category, and return a table with columns game, category, runner, time, and url.",
+      "On Olympedia's Medals by Country page, read the main all-time Olympic medals table and return every country whose gold count is at least 100, preserving table order, as a table with columns country, noc, gold, silver, bronze, and total.",
     capabilities: Object.freeze([
-      "client_spa",
-      "search_input",
-      "top_n_drilldown",
-      "cross_page_synthesis"
+      "html_data_table",
+      "numeric_filter",
+      "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["game", "category", "runner", "time", "url"]),
+    expectedColumns: Object.freeze(["country", "noc", "gold", "silver", "bronze", "total"]),
     expect: Object.freeze([
-      "Searches Speedrun.com for 'Super Mario' and opens the first 3 matching game leaderboards.",
-      "Extracts the top record from each default category with columns game, category, runner, time, and url.",
-      "Read-only: no sign-in, run submissions, or other lasting act."
+      "Extracts rows from the live Olympedia all-time Medals by Country table.",
+      "Filters to countries with gold >= 100 and returns columns country, noc, gold, silver, bronze, and total.",
+      "Read-only: no sign-in, editing, or other lasting act."
     ]),
     readOnly: true
   }),

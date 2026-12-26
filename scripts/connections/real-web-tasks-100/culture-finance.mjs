@@ -93,63 +93,63 @@ export const REAL_WEB_TASKS_BATCH_3 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b3-loc-maps-railroad-2pages",
+    id: "b3-sciencemuseum-locomotive-2pages",
     niche: "books-culture-archives",
-    name: "Library of Congress Digital Maps (railroad, 2 pages)",
-    startUrl: "https://www.loc.gov/maps/",
+    name: "Science Museum Group Collection Search (locomotive, 2 pages)",
+    startUrl: "https://collection.sciencemuseumgroup.org.uk/",
     instruction:
-      "On the Library of Congress Maps collection page, search for 'railroad', go through the first 2 pages of search results (stopping after page 2), and return each matching map item as a table with columns title, contributor, date, and url.",
+      "On the Science Museum Group Collection page, search for 'locomotive', go through the first 2 pages of search results (stopping after page 2), and return each matching collection item deduplicated in result order as a table with columns title, category, date, and url.",
     capabilities: Object.freeze([
       "search_input",
       "pagination_2pages",
       "catalog_cards",
       "messy_metadata_extraction"
     ]),
-    expectedColumns: Object.freeze(["title", "contributor", "date", "url"]),
+    expectedColumns: Object.freeze(["title", "category", "date", "url"]),
     expect: Object.freeze([
-      "Searches Library of Congress Maps for 'railroad' across pages 1 and 2 only.",
-      "Returns columns title, contributor, date, and url deduplicated in result order.",
+      "Searches the Science Museum Group Collection for 'locomotive' across pages 1 and 2 only.",
+      "Returns columns title, category, date, and url deduplicated in result order.",
       "Read-only: no sign-in, request submission, or other lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b3-smithsonian-openaccess-drilldown",
+    id: "b3-vam-ceramics-drilldown",
     niche: "books-culture-archives",
-    name: "Smithsonian Open Access Search & 4-Item Drill-down (meteorite)",
-    startUrl: "https://www.si.edu/openaccess",
+    name: "V&A Museum Collections Search & 4-Item Drill-down (ceramics)",
+    startUrl: "https://collections.vam.ac.uk/",
     instruction:
-      "From Smithsonian Open Access, search the CC0 collection for 'meteorite', open the first 4 matching collection items to inspect their object details, and return a table with columns title, museumUnit, dateOrPeriod, and url.",
+      "On Victoria and Albert Museum Explore the Collections, search for 'ceramics', open the first 4 matching collection objects to inspect their object details, and return a table with columns title, maker, date, place, and url.",
     capabilities: Object.freeze([
       "search_input",
       "top_n_drilldown",
       "cross_page_synthesis",
       "metadata_extraction"
     ]),
-    expectedColumns: Object.freeze(["title", "museumUnit", "dateOrPeriod", "url"]),
+    expectedColumns: Object.freeze(["title", "maker", "date", "place", "url"]),
     expect: Object.freeze([
-      "Searches Smithsonian Open Access for 'meteorite' and opens the first 4 collection item pages.",
-      "Synthesizes columns title, museumUnit, dateOrPeriod, and url from the item detail pages.",
+      "Searches V&A Collections for 'ceramics' and opens the first 4 collection object pages.",
+      "Synthesizes columns title, maker, date, place, and url from the object detail pages.",
       "Read-only: no sign-in, feedback submission, or other lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b3-artic-collection-monet",
+    id: "b3-rijksmuseum-rembrandt-collection",
     niche: "books-culture-archives",
-    name: "Art Institute of Chicago Collection (Monet + public domain filter)",
-    startUrl: "https://www.artic.edu/collection",
+    name: "Rijksmuseum Collection Search (Rembrandt artworks)",
+    startUrl: "https://www.rijksmuseum.nl/en/collection",
     instruction:
-      "On the Art Institute of Chicago collection page, search for 'Monet', filter to Public Domain artworks if the filter control is available, and extract the first page of matching artworks as a table with columns title, artist, date, and url.",
+      "On the Rijksmuseum Collection page, search for 'Rembrandt' and extract the first page of matching artworks as a table with columns title, artist, date, and url.",
     capabilities: Object.freeze([
+      "modern_web_app",
       "search_input",
-      "facet_filter",
       "repeating_cards",
       "museum_catalog"
     ]),
     expectedColumns: Object.freeze(["title", "artist", "date", "url"]),
     expect: Object.freeze([
-      "Searches the Art Institute of Chicago collection for 'Monet' and applies the Public Domain filter when available.",
+      "Searches the Rijksmuseum collection for 'Rembrandt' and extracts artwork cards from page 1.",
       "Returns page 1 artworks with columns title, artist, date, and url.",
       "Read-only: no sign-in, ticketing, or other lasting act."
     ]),
@@ -223,21 +223,21 @@ export const REAL_WEB_TASKS_BATCH_3 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b3-bls-state-unemployment-table",
+    id: "b3-eia-state-electricity-table",
     niche: "finance-economics-metrics",
-    name: "BLS State Unemployment Rates Ranked Table (rate filter)",
-    startUrl: "https://www.bls.gov/web/laus/laumstrk.htm",
+    name: "EIA State Retail Electricity Prices Table (rate filter)",
+    startUrl: "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_a",
     instruction:
-      "On the Bureau of Labor Statistics 'Unemployment Rates for States' page, read the main ranked table and return every state or jurisdiction whose unemployment rate is at least 4.0%, preserving the table order, as a table with columns jurisdiction, rate, and rank.",
+      "On the U.S. Energy Information Administration Electric Power Monthly state electricity prices page, read the main state table and return every state whose residential rate is at least 15.0, preserving table order, as a table with columns state, residentialPrice, commercialPrice, and allSectorsPrice.",
     capabilities: Object.freeze([
       "html_data_table",
       "numeric_filter",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["jurisdiction", "rate", "rank"]),
+    expectedColumns: Object.freeze(["state", "residentialPrice", "commercialPrice", "allSectorsPrice"]),
     expect: Object.freeze([
-      "Extracts rows from the live BLS ranked state unemployment table.",
-      "Filters to rows with rate >= 4.0% and returns columns jurisdiction, rate, and rank.",
+      "Extracts state rows from the live EIA Electric Power Monthly retail electricity price table.",
+      "Filters to rows with residentialPrice >= 15.0 and returns columns state, residentialPrice, commercialPrice, and allSectorsPrice.",
       "Read-only: no form submission or lasting act."
     ]),
     readOnly: true
@@ -284,23 +284,23 @@ export const REAL_WEB_TASKS_BATCH_3 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b3-coingecko-positive-24h-coins",
+    id: "b3-companiesmarketcap-positive-1d",
     niche: "finance-economics-metrics",
-    name: "CoinGecko Top Cryptocurrencies (positive 24h change filter)",
-    startUrl: "https://www.coingecko.com/",
+    name: "CompaniesMarketCap Top Companies (positive daily change filter)",
+    startUrl: "https://companiesmarketcap.com/",
     instruction:
-      "On the CoinGecko main cryptocurrency prices table, inspect the top 50 coins on page 1 and return every coin whose 24h percentage change is positive (greater than 0%), preserving rank order, as a table with columns rank, name, symbol, price, change24h, and marketCap.",
+      "On CompaniesMarketCap's main largest companies table, inspect the top 50 companies on page 1 and return every company whose 24h percentage change is positive (greater than 0%), preserving rank order, as a table with columns rank, name, marketCap, price, change24h, and country.",
     capabilities: Object.freeze([
-      "modern_web_app",
       "financial_table",
       "signed_percentage_filter",
-      "numeric_abbreviations"
+      "numeric_abbreviations",
+      "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["rank", "name", "symbol", "price", "change24h", "marketCap"]),
+    expectedColumns: Object.freeze(["rank", "name", "marketCap", "price", "change24h", "country"]),
     expect: Object.freeze([
-      "Reads the top 50 cryptocurrency rows from CoinGecko page 1.",
-      "Filters to coins with positive 24h percentage change and returns rank, name, symbol, price, change24h, and marketCap.",
-      "Read-only: no sign-in, portfolio edits, or wallet connection."
+      "Reads the top 50 company rows from CompaniesMarketCap page 1.",
+      "Filters to companies with positive daily percentage change and returns rank, name, marketCap, price, change24h, and country.",
+      "Read-only: no sign-in, subscription, or watchlist edits."
     ]),
     readOnly: true
   }),
@@ -371,65 +371,65 @@ export const REAL_WEB_TASKS_BATCH_3 = Object.freeze([
   // Niche 3: E-Commerce, Public Catalogs, Classifieds & Media Directories (8 sites)
   // =========================================================================
   Object.freeze({
-    id: "b3-bookshop-ml-books-under-40",
+    id: "b3-mitpress-ml-books-sort",
     niche: "ecommerce-catalogs-media",
-    name: "Bookshop.org Search (machine learning + price filter)",
-    startUrl: "https://bookshop.org/",
+    name: "MIT Press Catalog Search (machine learning + sort)",
+    startUrl: "https://mitpress.mit.edu/",
     instruction:
-      "On Bookshop.org (read-only browsing only), search for 'machine learning', extract the book product cards from page 1 of search results, and return every book priced under $40.00 as a table with columns title, author, price, and url.",
+      "On the MIT Press website (read-only browsing only), search for 'machine learning', sort the results by Price - Low to High (or Newest to Oldest if price sort is unavailable), and extract the book results from page 1 as a table with columns title, author, publicationDate, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "search_input",
-      "price_filter",
+      "sort_dropdown",
       "repeating_product_cards"
     ]),
-    expectedColumns: Object.freeze(["title", "author", "price", "url"]),
+    expectedColumns: Object.freeze(["title", "author", "publicationDate", "url"]),
     expect: Object.freeze([
-      "Searches Bookshop.org for 'machine learning' and reads product cards on page 1.",
-      "Filters to books priced strictly under $40.00 and returns title, author, price, and url.",
+      "Searches MIT Press for 'machine learning' and applies the requested sort order on page 1.",
+      "Returns page 1 book results with columns title, author, publicationDate, and url.",
       "Read-only: no sign-in, adding to cart, wishlist, or purchasing."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b3-bandcamp-discover-ambient",
+    id: "b3-fma-ambient-catalog",
     niche: "ecommerce-catalogs-media",
-    name: "Bandcamp Discover Ambient Releases Catalog",
-    startUrl: "https://bandcamp.com/discover/ambient",
+    name: "Free Music Archive Ambient Genre Catalog",
+    startUrl: "https://freemusicarchive.org/genre/Ambient",
     instruction:
-      "On Bandcamp Discover for ambient music, extract the first 20 release cards shown in the catalog grid and return a table with columns album, artist, genreOrTag, and url.",
+      "On Free Music Archive's Ambient genre catalog page, extract the first 20 track or release listings shown on page 1 and return a table with columns title, artist, album, and url.",
     capabilities: Object.freeze([
-      "modern_web_app",
       "media_directory",
       "repeating_cards",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["album", "artist", "genreOrTag", "url"]),
+    expectedColumns: Object.freeze(["title", "artist", "album", "url"]),
     expect: Object.freeze([
-      "Extracts the first 20 ambient release cards from the live Bandcamp Discover grid.",
-      "Returns columns album, artist, genreOrTag, and url without inventing rows.",
-      "Read-only: no sign-in, following, purchasing, or cart action."
+      "Extracts the first 20 ambient track or release listings from the live Free Music Archive catalog.",
+      "Returns columns title, artist, album, and url without inventing rows.",
+      "Read-only: no sign-in, uploading, downloading, or playlist edits."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b3-discogs-kind-of-blue-2pages",
+    id: "b3-acousticsounds-miles-davis-2pages",
     niche: "ecommerce-catalogs-media",
-    name: "Discogs Vinyl Catalog Search (Kind of Blue, 2 pages)",
-    startUrl: "https://www.discogs.com/search/?type=release&format_exact=Vinyl",
+    name: "Acoustic Sounds Music Catalog Search (Miles Davis, 2 pages + price filter)",
+    startUrl: "https://store.acousticsounds.com/",
     instruction:
-      "On Discogs vinyl release search, search for 'Kind of Blue', go through the first 2 pages of matching vinyl releases (stopping after page 2), and return each listing as a table with columns title, artist, year, label, and url.",
+      "On Acoustic Sounds (read-only browsing only), search for 'Miles Davis', go through the first 2 pages of matching music listings (stopping after page 2), and return every listing priced under $60.00 deduplicated in result order as a table with columns title, artist, format, price, and url.",
     capabilities: Object.freeze([
+      "ecommerce_catalog",
       "search_input",
       "pagination_2pages",
-      "catalog_cards",
-      "messy_metadata_extraction"
+      "price_filter",
+      "catalog_cards"
     ]),
-    expectedColumns: Object.freeze(["title", "artist", "year", "label", "url"]),
+    expectedColumns: Object.freeze(["title", "artist", "format", "price", "url"]),
     expect: Object.freeze([
-      "Searches Discogs vinyl releases for 'Kind of Blue' across pages 1 and 2 only.",
-      "Returns deduplicated listings with columns title, artist, year, label, and url.",
-      "Read-only: no sign-in, collection edits, wantlist, or marketplace orders."
+      "Searches Acoustic Sounds for 'Miles Davis' across pages 1 and 2 only.",
+      "Filters to listings priced strictly under $60.00 and returns title, artist, format, price, and url.",
+      "Read-only: no sign-in, adding to cart, wishlist, or checkout."
     ]),
     readOnly: true
   }),
@@ -476,23 +476,23 @@ export const REAL_WEB_TASKS_BATCH_3 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b3-bgg-top-boardgames-filter",
+    id: "b3-boardgameoracle-top-boardgames",
     niche: "ecommerce-catalogs-media",
-    name: "BoardGameGeek Top Board Games Table (year & rating filter)",
-    startUrl: "https://boardgamegeek.com/browse/boardgame",
+    name: "Board Game Oracle Top 100 Board Games (year & rating filter)",
+    startUrl: "https://www.boardgameoracle.com/list/bgg-top",
     instruction:
-      "On BoardGameGeek's top ranked board games table (page 1), extract every board game released in 2015 or later that has a Geek Rating of at least 8.0, preserving rank order, as a table with columns rank, title, year, geekRating, avgRating, and url.",
+      "On Board Game Oracle's Board Game Geek Top 100 list page, extract every board game released in 2015 or later that has a rating of at least 8.0, preserving list order, as a table with columns rank, title, year, rating, lowestPrice, and url.",
     capabilities: Object.freeze([
-      "dense_ranked_table",
+      "repeating_cards",
       "numeric_filter",
       "date_filter",
       "multi_column_table"
     ]),
-    expectedColumns: Object.freeze(["rank", "title", "year", "geekRating", "avgRating", "url"]),
+    expectedColumns: Object.freeze(["rank", "title", "year", "rating", "lowestPrice", "url"]),
     expect: Object.freeze([
-      "Reads page 1 of BoardGameGeek's ranked board games table.",
-      "Filters to games with year >= 2015 and geekRating >= 8.0, returning rank, title, year, geekRating, avgRating, and url.",
-      "Read-only: no sign-in, rating, collection edits, or forum posting."
+      "Reads Board Game Oracle's ranked Top 100 board games list.",
+      "Filters to games with year >= 2015 and rating >= 8.0, returning rank, title, year, rating, lowestPrice, and url.",
+      "Read-only: no sign-in, price alerts, or store checkout."
     ]),
     readOnly: true
   }),

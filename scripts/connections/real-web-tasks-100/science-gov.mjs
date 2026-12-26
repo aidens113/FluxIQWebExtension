@@ -28,12 +28,12 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-pubmed-crispr",
+    id: "b2-scielo-vaccine-research",
     niche: "Science, Medicine & Academic Research",
-    name: "PubMed CRISPR Gene Therapy Search (2 pages + sort + text filter)",
-    startUrl: "https://pubmed.ncbi.nlm.nih.gov/",
+    name: "SciELO Vaccine Literature Search (2 pages + sort + text filter)",
+    startUrl: "https://search.scielo.org/?lang=en",
     instruction:
-      "On PubMed, search for 'CRISPR gene therapy', sort the results by Most Recent (or Publication Date), and go through the first 2 pages of search results (stopping after page 2). Return every article whose title or snippet mentions 'clinical' or 'trial' (case-insensitive), deduplicated in result order, as a table with columns pmid, title, authors, journalDate, and url.",
+      "On SciELO Search, search for 'vaccine', sort the results by Newest (or Publication Date) if a sort control is available, and go through the first 2 pages of search results (stopping after page 2). Return every article whose title or abstract mentions 'vaccine' or 'clinical' (case-insensitive), deduplicated in result order, as a table with columns title, authors, journal, year, and url.",
     capabilities: Object.freeze([
       "search_input",
       "sort_dropdown",
@@ -41,33 +41,32 @@ export const REAL_WEB_TASKS_BATCH_2 = Object.freeze([
       "text_predicate_filter",
       "repeating_cards"
     ]),
-    expectedColumns: Object.freeze(["pmid", "title", "authors", "journalDate", "url"]),
+    expectedColumns: Object.freeze(["title", "authors", "journal", "year", "url"]),
     expect: Object.freeze([
-      "Searches PubMed for 'CRISPR gene therapy', sorts by most recent, and collects results across pages 1 and 2 only.",
-      "Filters to articles mentioning 'clinical' or 'trial' and returns columns pmid, title, authors, journalDate, and url.",
-      "Read-only: no sign-in, saving to collections, or other lasting act."
+      "Searches SciELO for 'vaccine', sorts by newest when available, and collects results across pages 1 and 2 only.",
+      "Filters to articles mentioning 'vaccine' or 'clinical' and returns columns title, authors, journal, year, and url.",
+      "Read-only: no sign-in, export mutation, or other lasting act."
     ]),
     readOnly: true
   }),
   Object.freeze({
-    id: "b2-pmc-mrna-vaccine",
+    id: "b2-sciencedaily-health-drilldown",
     niche: "Science, Medicine & Academic Research",
-    name: "PubMed Central mRNA Vaccine Literature (2 pages + sort + text filter)",
-    startUrl: "https://pmc.ncbi.nlm.nih.gov/",
+    name: "ScienceDaily Health & Medicine Research Drill-down (top 4 releases)",
+    startUrl: "https://www.sciencedaily.com/news/health_medicine/",
     instruction:
-      "On PubMed Central (PMC), search for 'mRNA vaccine', sort the results by Publication Date (newest first), and go through the first 2 pages of search results (stopping after page 2). Return every article whose title or snippet mentions 'vaccine' or 'clinical' (case-insensitive), deduplicated in result order, as a table with columns title, authors, journal, pmcid, and url.",
+      "On ScienceDaily's Health & Medicine News page, take the first 4 linked research stories in page order, open each story's page to read its publication date, source, and opening summary, and return a table with columns title, date, source, summary, and url.",
     capabilities: Object.freeze([
-      "search_input",
-      "sort_dropdown",
-      "pagination_2pages",
-      "text_predicate_filter",
-      "repeating_cards"
+      "doc_hierarchy",
+      "top_n_drilldown",
+      "for_each",
+      "cross_page_synthesis"
     ]),
-    expectedColumns: Object.freeze(["title", "authors", "journal", "pmcid", "url"]),
+    expectedColumns: Object.freeze(["title", "date", "source", "summary", "url"]),
     expect: Object.freeze([
-      "Searches PubMed Central for 'mRNA vaccine', sorts by Publication Date (newest first), and collects pages 1 and 2 only.",
-      "Filters to articles mentioning 'vaccine' or 'clinical' and returns columns title, authors, journal, pmcid, and url.",
-      "Read-only: no sign-in, collection saving, or other lasting act."
+      "Selects the first 4 health and medicine research stories from ScienceDaily and visits each release page.",
+      "Synthesizes a 4-row table with columns title, date, source, summary, and url.",
+      "Read-only: no sign-in, newsletter subscription, or other lasting act."
     ]),
     readOnly: true
   }),
