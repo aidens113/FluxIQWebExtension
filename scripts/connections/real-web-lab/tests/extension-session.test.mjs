@@ -98,3 +98,4 @@ test("re-poll drops stale initial httpStatus once the page navigates to a new UR
   assert.equal(result.blocked, false);
   assert.deepEqual(seenStatuses, [403, null]);
 });
+

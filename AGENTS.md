@@ -852,3 +852,43 @@ realistic scenario's task, site, products, names or answer. The Lab measures
 whether FluxIQ generalises; an example shaped like lane D's friend requests
 would make a pass mean nothing. Examples use a different kind of site and act
 with the same structure.
+
+**Iterate fast and run multiple tasks in parallel wherever possible** (user,
+2026-12-26): "make sure to keep iterating fast please. Do multiple tasks at once
+wherever possible. Put this into agents.md as well please". Supervisors must fan
+out disjoint work across parallel workers, batch independent reads/edits/builds,
+and use fast targeted or offline replay checks between full sweeps rather than
+serializing independent work.
+
+**Majority symbolic execution; use LLMs sparsely to teach permanent symbolic
+rules** (user, 2026-12-26): "lets go for the majority symbolic, ocassionally use
+LLM to TEACH the model how to do it in the future. this is a very important
+concept that I'd generally like to keep". Symbolic reasoning handles the default
+path with zero LLM calls; opt-in LLM escalations (`teacherOnGap` / goal
+translation) resolve genuine knowledge gaps and distill verified transitions
+into permanent L2.5/L3 symbolic rules so repeat runs stay zero-LLM.
+
+**Automated browser tests use normal unmodified Chrome and the real Extension
+Chat UI** (user, 2026-12-26): automated real-website tests must move off
+Playwright/Puppeteer onto a normal, unmodified Chrome browser (no stealth mods)
+and drive every test through the actual FluxIQ Side Panel Chat UI (using only
+compile-time-gated dev test hooks that are stripped from production builds).
+
+**Pre-`main` `pixelscan.net/bot-check` extension hygiene check** (user,
+2026-12-26): "it should be a policy to do that pixelscan check every time before
+pushing main. this will help a lot with preventing our users from facing all
+types of problems using the extension, which would be very bad". Before
+promoting `dev` to `main`, run the stock-Chrome + unpacked FluxIQ extension
+hygiene check against `https://pixelscan.net/bot-check` (stopping and reporting
+if gated by a CAPTCHA) to verify the extension itself does not leak automation
+markers, unintended window globals, or fingerprint anomalies that could cause
+false flags for real users.
+
+**Do not touch the CAPTCHA detection system without explicit human approval**
+(user, 2026-12-26): "one instruction, do not touch the captcha detection system
+at all without human approval. This is now a rule". Agents and workers must
+never modify, refactor, relax, tighten, or add timers/workarounds to any CAPTCHA
+or bot-challenge detection logic in the extension, domain, or lab scripts
+without explicit prior approval from the user. Include this rule in the
+must-not-touch constraints of every worker brief that touches extension content,
+background, domain rules, or lab runners.

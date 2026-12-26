@@ -142,7 +142,7 @@ async function bundleExtension() {
  * `check-extension.mjs` reads to hold the browser-imports rule's entries to
  * the real bundle.
  *
- * @param {{ logLevel?: import("esbuild").LogLevel, write?: boolean, inputs?: Set<string>, metafiles?: import("esbuild").Metafile[] }} [options]
+ * @param {{ logLevel?: import("esbuild").LogLevel, write?: boolean, inputs?: Set<string>, metafiles?: import("esbuild").Metafile[], devTestBridge?: boolean }} [options]
  * @returns {Promise<string>}
  */
 export async function bundleExtensionEntry(name, outputDir, options = {}) {
@@ -151,9 +151,13 @@ export async function bundleExtensionEntry(name, outputDir, options = {}) {
   }
   const entry = extensionEntries[name];
   const outfile = path.join(outputDir, entry.outfile);
+  const devTestBridge = options.devTestBridge ?? process.env.FLUXIQ_DEV_TEST_BRIDGE === "1";
   const result = await build({
     bundle: true,
-    define: { __FLUXIQ_BUILD_IDENTITY_JSON__: JSON.stringify(BUILD_IDENTITY_PLACEHOLDER) },
+    define: {
+      __FLUXIQ_BUILD_IDENTITY_JSON__: JSON.stringify(BUILD_IDENTITY_PLACEHOLDER),
+      __FLUXIQ_DEV_TEST_BRIDGE__: JSON.stringify(devTestBridge)
+    },
     metafile: options.inputs !== undefined || options.metafiles !== undefined,
     platform: "browser",
     target: ["chrome109", "firefox109"],

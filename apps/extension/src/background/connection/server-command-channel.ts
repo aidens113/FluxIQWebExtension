@@ -59,6 +59,7 @@ import {
 } from "./runtime-status";
 import { compactObject } from "./value-readers";
 import { DatasetCaptureCommands } from "./dataset-capture";
+import { DEV_TEST_SERVER_COMMAND_TYPE, dispatchDevTestCommand } from "../dev-test-bridge";
 
 type SessionReadyMessage = Extract<ClientGatewayServerMessage, { type: "server.session_ready" }>;
 
@@ -153,6 +154,13 @@ export class ServerCommandChannel {
   async handleMessage(message: ClientGatewayServerMessage): Promise<void> {
     if (message.type === "server.dataset_capture_ack") {
       this.captures.acknowledged(message.payload);
+      return;
+    }
+    if (typeof __FLUXIQ_DEV_TEST_BRIDGE__ !== "undefined" && __FLUXIQ_DEV_TEST_BRIDGE__ && (message as { type?: string }).type === DEV_TEST_SERVER_COMMAND_TYPE) {
+      await dispatchDevTestCommand(
+        message as unknown as { id?: string; type?: string; payload?: { requestId?: unknown; command?: unknown; payload?: unknown } },
+        (type, payload) => (this.deps.gateway.sendLive as (frameType: string, framePayload: unknown) => Promise<void>)(type, payload)
+      );
       return;
     }
     this.deps.gateway.noteMessageReceived();

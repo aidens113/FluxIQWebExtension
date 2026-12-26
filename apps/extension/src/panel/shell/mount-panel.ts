@@ -62,6 +62,7 @@ import { createTasksPanel } from "../tasks";
 import { createSettingsView } from "../settings";
 import { mountThemeChoice } from "../theme-choice";
 import { createPanelStore } from "../state";
+import { mountPanelDevTestBridge } from "../dev-test-bridge";
 import type { PanelContext, PanelPorts, PanelSurface } from "./contracts";
 import { createRunFollow } from "./run-follow";
 import { INITIAL_SHELL, reduceShell, shellScreen, type ShellEvent, type ShellScreen } from "./screen-state";
@@ -354,6 +355,18 @@ export function mountPanel(root: HTMLElement, surface: PanelSurface, ports: Pane
     visible = true;
     activate();
   });
+  if (typeof __FLUXIQ_DEV_TEST_BRIDGE__ !== "undefined" && __FLUXIQ_DEV_TEST_BRIDGE__) {
+    mountPanelDevTestBridge({
+      root,
+      surface,
+      showChatTab: () => dispatch({ type: "tab", tab: "chat" }),
+      getScreen: () => screen,
+      getConnectionState: () => store.current()?.connectionState,
+      getProjectId: () => store.current()?.projectId,
+      getTarget: () => chat.target(),
+      fillComposer: (text) => chat.fillComposer(text)
+    });
+  }
   draw();
 }
 

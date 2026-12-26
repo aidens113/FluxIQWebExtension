@@ -22,7 +22,15 @@ import { readBuildIdentity, handleReportProblem, localProblemLogStore, ProblemLo
 import { browserReconnectAlarms, RECONNECT_ALARM_NAME, ReconnectWatchdog } from "./reconnect-watchdog";
 import { handleAutomationRelay, type AutomationRelayDeps } from "./automation-relay";
 import { isDedicatedRuntimeMessage } from "./dedicated-runtime-message";
+import { createBackgroundDevTestBridge, registerDevTestCommandHandler } from "./dev-test-bridge";
 import { attachManagedPolicyChangeListener, ManagedPolicyBootstrap, readManagedPageWorldPolicy, readManagedPolicy } from "./managed-policy/index";
+
+const devTestBridge = typeof __FLUXIQ_DEV_TEST_BRIDGE__ !== "undefined" && __FLUXIQ_DEV_TEST_BRIDGE__
+  ? createBackgroundDevTestBridge()
+  : undefined;
+if (typeof __FLUXIQ_DEV_TEST_BRIDGE__ !== "undefined" && __FLUXIQ_DEV_TEST_BRIDGE__ && devTestBridge) {
+  registerDevTestCommandHandler((message, sendLive) => devTestBridge.handleServerCommand(message, sendLive));
+}
 
 let connection: FluxIQConnection | undefined;
 // One connection is built at a time. Without this, two events that wake the
@@ -185,6 +193,9 @@ async function syncManagedPolicyChange(): Promise<void> {
 
 chrome.runtime.onConnect.addListener((port) => {
   acceptActionEvidencePort(port);
+  if (typeof __FLUXIQ_DEV_TEST_BRIDGE__ !== "undefined" && __FLUXIQ_DEV_TEST_BRIDGE__ && devTestBridge) {
+    devTestBridge.handleConnect(port);
+  }
 });
 
 const ACTIVE_TAB_UPDATE_COALESCE_MS = 150;
@@ -291,6 +302,19 @@ async function handleRuntimeMessage(message: unknown, sender: chrome.runtime.Mes
 
   const panel = await handlePanelControl(typed, sender, panelControlDeps(manager, () => statusWithQueue(manager)));
   if (panel.handled) return panel.response;
+
+  if (typeof __FLUXIQ_DEV_TEST_BRIDGE__ !== "undefined" && __FLUXIQ_DEV_TEST_BRIDGE__ && devTestBridge) {
+    const devTest = await devTestBridge.handleRuntimeMessage(typed, sender, {
+      readSettings,
+      writeSettings,
+      updateSettings: (nextSettings) => manager.updateSettings(nextSettings),
+      noteConnectedByPerson: () => autoConnect.noteConnectedByPerson(),
+      connect: (options) => manager.connect(options),
+      syncReconnectWatchdog: () => syncReconnectWatchdog(manager),
+      status: () => manager.status()
+    });
+    if (devTest.handled) return devTest.response;
+  }
 
   if (typed.type === RUNTIME_MESSAGES.getStatus) {
     // A panel asking for status is a panel that just opened: the moment a

@@ -1,4 +1,5 @@
 import type { EnvironmentNode } from "@fluxiq/contracts/environment-nodes";
+import { ensureNoticeObserver, readActionUrlDiff, readRecentNotices } from "../page-changes";
 import { screenContextUrl } from "./address";
 import { normalizedText } from "./identity-readers";
 import { isElementSensitive } from "./secrets";
@@ -17,7 +18,7 @@ export type ContextBuildFacts = {
 
 /**
  * Assembles `view.context` header lines (`title`, `url`, `loading`, `frames`, `covering`,
- * `dialog`, `selected`, `resultCount`), omitting empty keys.
+ * `dialog`, `selected`, `resultCount`, `notices`, `urlDiff`), omitting empty keys.
  */
 export function buildViewContext(
   doc: Document,
@@ -28,7 +29,8 @@ export function buildViewContext(
   const title = normalizedText(doc.title);
   if (title) out.title = title;
 
-  const url = screenContextUrl(readDocumentHref(doc));
+  const docHref = readDocumentHref(doc);
+  const url = screenContextUrl(docHref);
   if (url) out.url = url;
 
   if (facts.loadingSummary) out.loading = facts.loadingSummary;
@@ -41,6 +43,13 @@ export function buildViewContext(
 
   const resultCount = detectResultCount(facts.resultCountTextNodes);
   if (resultCount !== undefined) out.resultCount = String(resultCount);
+
+  ensureNoticeObserver(doc);
+  const recentNotices = readRecentNotices();
+  if (recentNotices.length > 0) out.notices = recentNotices.join("; ");
+
+  const urlDiff = readActionUrlDiff(docHref);
+  if (urlDiff) out.urlDiff = urlDiff;
 
   const sideChannel = extractVerifiedSideChannel(doc);
   if (sideChannel.pageEntityType) out.entityType = sideChannel.pageEntityType;

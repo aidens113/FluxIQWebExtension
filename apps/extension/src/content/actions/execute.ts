@@ -95,6 +95,7 @@ import { faultMayHideBehindLayer, recordRecovery, runWithRecovery } from "../act
 import { requiredChoiceUnmet } from "../action-runtime/required-choices";
 import { snapshotCaptureOptionsFor } from "../../shared/snapshot-capture-options";
 import { loadingEvidence } from "../evidence";
+import { ensureNoticeObserver, recordActionUrlStart, recordActionUrlTransition } from "../page-changes";
 import { actionRefOf, contentVerbName } from "./action-parameters";
 import { observePageIdentity, reportPageChange } from "./page-identity";
 import { watchActionNavigation } from "../action-runtime/navigation-watch";
@@ -168,6 +169,9 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
     await addressSettled();
   }
   const startedAt = Date.now();
+  const urlBefore = typeof location !== "undefined" ? location.href : undefined;
+  if (typeof document !== "undefined") ensureNoticeObserver(document);
+  recordActionUrlStart(urlBefore);
   // What the document says of its own navigation while the action runs, for the
   // worker's landing check (task speed S10, `action-runtime/navigation-watch.ts`).
   const navigation = watchActionNavigation();
@@ -240,6 +244,7 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
   } finally {
     navigation.stop();
     transition?.stop();
+    recordActionUrlTransition(urlBefore, typeof location !== "undefined" ? location.href : undefined);
   }
   const answered = measuredShown(recordRecovery(ran.result, ran.account, cleared));
   // A key sent with no target of its own goes to the focused control, whose form says where it submits.

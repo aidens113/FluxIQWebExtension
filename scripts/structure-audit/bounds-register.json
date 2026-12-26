@@ -106,6 +106,12 @@
         "reason": "Shows the first 12 characters of a screenshot's sha256 in an activity line; a short name for it, not data."
       }
     },
+    "apps/extension/src/background/dev-test-bridge.ts": {
+      "func:slice:2000": {
+        "class": "wire",
+        "reason": "Caps the body text snippet returned by the dev-test eval_tab_diagnostics probe (2,000 chars) so diagnostic envelopes stay bounded; dev-test only and never used for task data extraction."
+      }
+    },
     "apps/extension/src/background/diagnostics/diagnostic-redaction.ts": {
       "MAXIMUM_DIAGNOSTIC_TEXT_LENGTH": {
         "class": "safety",
@@ -1264,6 +1270,34 @@
         "reason": "Running minimum Y coordinate accumulator while computing an SVG path bounding box."
       }
     },
+    "apps/extension/src/content/page-changes/notice-ledger.ts": {
+      "MAX_LIVE_REGION_TEXT_CHARS": {
+        "class": "threshold",
+        "reason": "Rejects ARIA live-region containers whose text exceeds 400 characters so whole-page or large container updates are not mistaken for short toast or status notices."
+      },
+      "MAX_NOTICES": {
+        "class": "model-view",
+        "reason": "Retains at most the 5 most recent distinct ARIA live-region status notices within the 10-second window for compact post-action environment context; never limits extracted page data."
+      },
+      "MAX_NOTICE_CHARS": {
+        "class": "model-view",
+        "reason": "Trims each recorded ARIA live-region notice line to 160 characters for compact post-action causal context; never limits extracted page data."
+      }
+    },
+    "apps/extension/src/content/page-changes/url-diff.ts": {
+      "MAX_DIFF_PARTS": {
+        "class": "model-view",
+        "reason": "Shows up to 6 changed semantic query-parameter entries (plus a count of remaining changes) in the compact post-action URL delta summary; never alters the page URL or extracted data."
+      },
+      "MAX_PARAM_VALUE_CHARS": {
+        "class": "model-view",
+        "reason": "Clips each displayed query-parameter value or hash in the compact post-action URL delta summary to 48 characters; never alters the page URL or extracted data."
+      },
+      "MAX_URL_DIFF_CHARS": {
+        "class": "model-view",
+        "reason": "Caps the overall post-action semantic URL delta summary string to 220 characters for compact environment-view context; never alters the page URL or extracted data."
+      }
+    },
     "apps/extension/src/content/picker/preview.ts": {
       "minItems": {
         "class": "owned",
@@ -1408,6 +1442,20 @@
       "startingHumanness:min:100": {
         "class": "numeric",
         "reason": "Keeps a humanness reading inside its own 0 to 100 scale after rounding; the range of the measure, not a cut of data."
+      }
+    },
+    "apps/extension/src/panel/dev-test-bridge.ts": {
+      "MAX_MESSAGES": {
+        "class": "wire",
+        "reason": "Caps the chat stream snapshot returned by the dev-test read_chat_ui probe to the last 40 rendered panel items so dev-test responses stay bounded; never affects chat storage or task execution."
+      },
+      "MAX_TEXT": {
+        "class": "wire",
+        "reason": "Caps individual text fields returned by the dev-test read_chat_ui probe to 4,000 characters so dev-test responses stay bounded; never affects chat storage or task execution."
+      },
+      "driveChatSubmit:min:100": {
+        "class": "timing",
+        "reason": "Brief settle pause (at most 100 ms, capped to freshThreadWaitMs) after clicking New Chat in the dev-test driver before polling for the composer to re-enable; ends nothing."
       }
     },
     "apps/extension/src/panel/getting-started/reachability/reader.ts": {

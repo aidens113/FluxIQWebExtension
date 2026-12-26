@@ -23,7 +23,10 @@ export function parseArgs(argv) {
     freshFlows: false,
     headed: false,
     headedCount: 3,
-    concurrency: 4
+    concurrency: 4,
+    chromeMode: "playwright",
+    chromeExe: undefined,
+    chromeProfile: undefined
   };
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
@@ -90,9 +93,24 @@ export function parseArgs(argv) {
     } else if (token.startsWith("--concurrency=")) {
       const n = Number(token.slice("--concurrency=".length));
       if (Number.isInteger(n) && n >= 1 && n <= 8) args.concurrency = n;
+    } else if (token === "--chrome-mode" && argv[i + 1]) {
+      args.chromeMode = argv[i + 1].trim();
+      i += 1;
+    } else if (token.startsWith("--chrome-mode=")) {
+      args.chromeMode = token.slice("--chrome-mode=".length).trim();
+    } else if (token === "--chrome-exe" && argv[i + 1]) {
+      args.chromeExe = argv[i + 1].trim();
+      i += 1;
+    } else if (token.startsWith("--chrome-exe=")) {
+      args.chromeExe = token.slice("--chrome-exe=".length).trim();
+    } else if (token === "--chrome-profile" && argv[i + 1]) {
+      args.chromeProfile = path.resolve(argv[i + 1].trim());
+      i += 1;
+    } else if (token.startsWith("--chrome-profile=")) {
+      args.chromeProfile = path.resolve(token.slice("--chrome-profile=".length).trim());
     } else if (token === "--help" || token === "-h") {
       console.log(
-        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100] [--batch 1..6] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
+        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100|commerce200|all] [--batch 1..20] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--chrome-mode playwright|stock-chat] [--chrome-exe path] [--chrome-profile dir] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
       );
       process.exit(0);
     }
