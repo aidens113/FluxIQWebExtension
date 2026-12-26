@@ -39,6 +39,7 @@ import type { WebAutomationNextPageWay } from "../../../shared/protocol";
 import { nextControlOnPage, type NextControlChoice } from "../detect-pagination";
 import { waitUntil } from "../list-wait";
 import { isDisabled, leadsToThisPage, linkAddress, readPager, type PagerReading } from "../pager-reading";
+import { querySelectorDeep } from "../shadow-query";
 import { afterListChange, clickable, pastDeadline } from "./list-change";
 import { clearCover } from "./covered-press";
 import { awaitPageLoadTurn } from "./load-pace";
@@ -126,7 +127,7 @@ function keepingFollowing(next: HTMLElement, pager: PagerReading | undefined): H
  * passed first.
  */
 async function awaitNextControl(selector: string | undefined, progress: PaginationProgress): Promise<NextControlChoice | "timed_out" | undefined> {
-  const look = (): NextControlChoice | undefined => nextControlOnPage(selector === undefined ? null : document.querySelector(selector), progress.shown);
+  const look = (): NextControlChoice | undefined => nextControlOnPage(selector === undefined ? null : querySelectorDeep(selector), progress.shown);
   const seen: { choice: NextControlChoice | undefined } = { choice: look() };
   if (seen.choice !== undefined || !progress.shown[0]?.parentElement) return seen.choice;
   const outcome = await waitUntil(() => {

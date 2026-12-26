@@ -6,6 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeListPagination, createPaginationScanCache, detectPagination, nextControlOnPage, paginationControls, PROPOSED_MAX_PAGES, paginationKindForLabel } from "../detect-pagination";
+import { querySelectorDeep } from "../shadow-query";
+import { fakeShadowDom } from "./fake-shadow-dom";
 import { el as pageEl, asElements as pageElements, page, type PageElement } from "./selector-page";
 import { FakeElement } from "./store-pager";
 
@@ -473,5 +475,84 @@ test("detectPagination and analyzeListPagination recognize Page 2 >>, bare Page 
     assert.deepEqual(summary.controls, [drawnNext as unknown as Element]);
   } finally {
     stoodDrawn.restore();
+  }
+}));
+
+test("shadow DOM pagination controls inside a custom element open shadow root are detected and resolved via >> selectors", () => withElementNames(() => {
+  const { el: shadowEl, shadow } = fakeShadowDom();
+  const cards = [1, 2, 3].map((i) => shadowEl("li", { class: "book" }, shadowEl("a", { href: `/book/${i}` }, `Book ${i}`)));
+  const list = shadowEl("ul", { class: "list-books" }, ...cards);
+  const nextLink = shadowEl("a", { href: "?page=2" }, "Go to next page");
+  const nav = shadowEl("nav", {}, shadowEl("a", { href: "?page=1", "aria-current": "page" }, "1"), nextLink);
+  const pagerHost = shadow(shadowEl("my-pager", {}), nav);
+  const wrapper = shadowEl("div", { class: "pager-wrapper" }, pagerHost);
+  const root = shadowEl("main", { id: "searchResults" }, list, wrapper);
+
+  // Wire minimal selector-resolution hooks (`isConnected`, `getRootNode`, `localName`, `namespaceURI`, `document`)
+  // so `selectorWithShadowHosts` emits `... >> ...` and `querySelectorDeep` resolves it end-to-end.
+  const queryWithCombinators = (scope: { children: Element[]; querySelectorAll(s: string): Element[] }, sel: string): Element[] => {
+    const steps = sel.split(/\s*>\s*/u).map((s) => s.trim()).filter(Boolean);
+    if (steps.length <= 1) {
+      if (steps[0] === ":root") return [root];
+      return scope.querySelectorAll(sel);
+    }
+    let current: Element[] = steps[0] === ":root" ? [root] : scope.querySelectorAll(steps[0]!);
+    for (let i = 1; i < steps.length; i += 1) {
+      const step = steps[i]!;
+      current = current.flatMap((el) => Array.from(el.children).filter((ch) => ch.matches(step)));
+    }
+    return current;
+  };
+  const fakeDoc = {
+    nodeType: 9,
+    documentElement: root,
+    querySelectorAll: (sel: string) => queryWithCombinators(root as unknown as { children: Element[]; querySelectorAll(s: string): Element[] }, sel),
+    querySelector: (sel: string) => queryWithCombinators(root as unknown as { children: Element[]; querySelectorAll(s: string): Element[] }, sel)[0] ?? null
+  };
+  const annotate = (node: Element, rootNode: unknown): void => {
+    const rec = node as unknown as Record<string, unknown>;
+    rec.isConnected = true;
+    rec.localName = node.tagName.toLowerCase();
+    rec.namespaceURI = "http://www.w3.org/1999/xhtml";
+    rec.getRootNode = () => rootNode;
+    const rawMatches = node.matches.bind(node);
+    rec.matches = (sel: string) => sel.split(",").some((part) => rawMatches(part.trim()));
+    for (const child of Array.from(node.children)) annotate(child, rootNode);
+    const sr = node.shadowRoot;
+    if (sr) {
+      const srRec = sr as unknown as Record<string, unknown>;
+      const rawSrQsa = sr.querySelectorAll.bind(sr);
+      srRec.querySelectorAll = (sel: string) => queryWithCombinators({ children: Array.from(sr.children), querySelectorAll: rawSrQsa }, sel);
+      for (const child of Array.from(sr.children)) annotate(child, sr);
+    }
+  };
+  annotate(root, fakeDoc);
+
+  const savedDoc = (globalThis as Record<string, unknown>).document;
+  const savedCss = (globalThis as Record<string, unknown>).CSS;
+  (globalThis as Record<string, unknown>).document = fakeDoc;
+  (globalThis as Record<string, unknown>).CSS = { escape: (s: string) => s };
+  try {
+    assert.equal(paginationKindForLabel("Go to next page", undefined), "next");
+
+    const proposal = detectPagination(cards, list);
+    assert.equal(proposal?.mode, "next", JSON.stringify(proposal));
+    const nextSelector = (proposal as { next: string }).next;
+    assert.ok(nextSelector.includes(">>"), `Expected shadow-piercing >> selector, got ${nextSelector}`);
+    assert.equal(querySelectorDeep(nextSelector, fakeDoc as unknown as Document), nextLink);
+
+    const foundNext = nextControlOnPage(null, cards);
+    assert.equal(foundNext?.control, nextLink);
+    assert.equal(foundNext?.by, "label");
+
+    const controls = paginationControls(cards, list);
+    assert.deepEqual(controls, [nextLink]);
+
+    const summary = analyzeListPagination(cards, list, createPaginationScanCache());
+    assert.equal(summary.paginated, true);
+    assert.deepEqual(summary.controls, [nextLink]);
+  } finally {
+    (globalThis as Record<string, unknown>).document = savedDoc;
+    (globalThis as Record<string, unknown>).CSS = savedCss;
   }
 }));

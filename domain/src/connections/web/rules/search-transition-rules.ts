@@ -122,11 +122,37 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     { supportCount: 21, specificity: 9 }
   ),
   transitionRule(
+    "web.trans.choose-menuitem-link-sort-option",
+    "Choose matching clickable link inside an opened ARIA menuitem wrapper for sortOption",
+    [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
+      when(atom("node_attr", v("mi", "nodeId"), lit("kind"), lit("menuitem"))),
+      when(atom("child_of", v("optNode", "nodeId"), v("mi", "nodeId"))),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("link"))),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("optNode", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("node_attr", v("mi", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("mi", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("mi", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_in_extractable_record", v("optNode", "nodeId")), "unknown"),
+      when(atom("offers_action", v("optNode", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("optNode", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("optNode", "nodeId"),
+    "read_only",
+    { supportCount: 22, specificity: 10 }
+  ),
+  transitionRule(
     "web.trans.choose-menuitem-sort-option",
-    "Choose matching menuitem inside an opened ARIA sort menu for sortOption",
+    "Choose matching menuitem inside an opened ARIA sort menu for sortOption when it does not wrap a clickable child link",
     [
       when(atom("view_state", lit("sorted_results")), "unknown"),
       when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("menuitem"))),
+      when(atom("web_menuitem_has_child_link", v("optNode", "nodeId")), "unknown"),
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
       when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
       when(atom("node_attr", v("optNode", "nodeId"), lit("selected"), lit(true)), "unknown"),

@@ -5,7 +5,7 @@ export { currentPageNumber, followingPageControl, isDisabled, readPager } from "
 export type { PagerReading } from "./pager-reading";
 export { leadsToThisPage, linkAddress, sameDocument } from "./page-address";
 export { pageDrawnControls } from "./drawn-control";
-export { collectLevelControls, isHiddenControl } from "./control-scan";
+export { collectLevelControls, currentShadowHostAncestors, isHiddenControl, withShadowHostAncestors } from "./control-scan";
 export {
   FORWARD_LABEL,
   PAGER_NEXT_LABEL,

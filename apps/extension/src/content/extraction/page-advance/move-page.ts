@@ -40,6 +40,7 @@ import { failedMove, listAbsentMove, stoppedMove, type PageMoveOptions, type Pag
 import { PaginationFault, paginationStopOf } from "./pagination-fault";
 import { watchListLoading } from "./list-loading";
 import { pageShownNow } from "./shown-page";
+import { querySelectorDeep } from "../shadow-query";
 import { stepPage } from "./step-page";
 import type { PageStep, PaginationProgress } from "./types";
 import { PageMovePersonCheck } from "./person-check";
@@ -72,7 +73,7 @@ async function movePageNow(request: WebAutomationNextPageRequest, options: PageM
     // No page control at all is a list that fits one page, not a pager that
     // does not say where it is: nothing is pressed and the list has ended. Only
     // a settled list says so; one still loading may not have drawn its pager.
-    if (document.querySelector(way.pages) === null) {
+    if (querySelectorDeep(way.pages) === null) {
       if (!watchListLoading(request.item, shown[0]).shown()) return { outcome: "ended", stop: "no_following_page" };
       return failedMove("page_fault", `The list is still loading and the pager ${JSON.stringify(way.pages)} has not shown, so whether a page follows is not known.`, undefined, true);
     }

@@ -1,6 +1,6 @@
 import type { EnvironmentNodeAttributeMap } from "@fluxiq/contracts/environment-nodes";
 import { textOutsideSensitiveControls } from "../sensitive-text";
-import { normalizedText } from "./identity-readers";
+import { capturePageFlags, normalizedText } from "./identity-readers";
 import { controlKind, isControl, isField, textKind, writtenRole } from "./roles";
 import { applyStateAttributes } from "./state";
 
@@ -11,6 +11,8 @@ export type CarrierMap = {
   readonly text: Map<Element, string>;
   /** Trimmed element `id` values present in `elements` for O(1) lookup. */
   readonly listedIds: ReadonlySet<string>;
+  /** Optional memoized `ownText(el)` table populated during word-carrier computation. */
+  readonly ownTexts?: WeakMap<Element, string>;
 };
 
 const FORM_FIELD_TAGS = new Set(["input", "select", "textarea"]);
@@ -24,12 +26,21 @@ const PRESERVED_SEMANTIC_ROLES = new Set([
 export function computeWordCarriers(
   elements: readonly Element[],
   childrenOf: (el: Element) => readonly Element[],
-  doc: Document
+  doc: Document,
+  isControlEl: (el: Element) => boolean = isControl
 ): CarrierMap {
   const carrier = new Map<Element, Element>();
   const text = new Map<Element, string>();
+  const ownTexts = new WeakMap<Element, string>();
   const byId = new Map<string, Element>();
   const listedIds = new Set<string>();
+  const cachedOwnText = (el: Element): string => {
+    const existing = ownTexts.get(el);
+    if (existing !== undefined) return existing;
+    const computed = ownText(el);
+    ownTexts.set(el, computed);
+    return computed;
+  };
   for (const el of elements) {
     const id = el.getAttribute("id")?.trim();
     if (id) {
@@ -40,20 +51,20 @@ export function computeWordCarriers(
 
   for (const el of elements) {
     const tag = el.tagName.toLowerCase();
-    if (tag === "label") carryLabel(el, byId, doc, childrenOf, carrier, text);
+    if (tag === "label") carryLabel(el, byId, doc, childrenOf, carrier, text, isControlEl, cachedOwnText);
     if (tag === "select") {
       for (const desc of collectDescendants(el, childrenOf)) carrier.set(desc, el);
     }
   }
 
   for (const el of elements) {
-    if (!isControl(el)) continue;
+    if (!isControlEl(el)) continue;
     const tag = el.tagName.toLowerCase();
-    if (tag === "select" || ownText(el) !== "" || text.has(el) || carrier.has(el)) continue;
-    carryOnlyWords(el, childrenOf, carrier, text);
+    if (tag === "select" || text.has(el) || carrier.has(el) || cachedOwnText(el) !== "") continue;
+    carryOnlyWords(el, childrenOf, carrier, text, isControlEl, cachedOwnText);
   }
 
-  return { carrier, text, listedIds };
+  return { carrier, text, listedIds, ownTexts };
 }
 
 /** Builds shown text, authored labels, kind, column, group, and state attributes for `element`. */
@@ -78,7 +89,14 @@ export function shownAttributesFor(
   const tag = element.tagName.toLowerCase();
   const isControlNode = facts.control || facts.pressesField;
   const isCarried = facts.carriers.carrier.has(element);
-  const carriedText = isCarried ? "" : (facts.carriers.text.get(element) ?? (tag === "select" ? "" : ownText(element)));
+  const readOwnText = (): string => {
+    const cached = facts.carriers.ownTexts?.get(element);
+    if (cached !== undefined) return cached;
+    const computed = ownText(element);
+    facts.carriers.ownTexts?.set(element, computed);
+    return computed;
+  };
+  const carriedText = isCarried ? "" : (facts.carriers.text.get(element) ?? (tag === "select" ? "" : readOwnText()));
   const authored = readAttr(element, "aria-label");
   const alt = isCarried ? undefined : readAttr(element, "alt");
   const title = readAttr(element, "title");
@@ -123,8 +141,11 @@ export function shownAttributesFor(
   }
 
   if (isControlNode && !isCarried) {
-    const group = groupWords(element);
-    if (group && group !== words && group !== explicitName) out.group = group;
+    const pageFlags = capturePageFlags();
+    if (!pageFlags || pageFlags.hasFieldsetOrGroup) {
+      const group = groupWords(element);
+      if (group && group !== words && group !== explicitName) out.group = group;
+    }
   }
 
   if (facts.unavailable) out.unavailable = true;
@@ -136,6 +157,21 @@ export function shownAttributesFor(
 
 /** Normalized direct text nodes belonging directly to `element`, excluding sensitive subtrees. */
 export function ownText(element: Element): string {
+  const children = element.childNodes;
+  if (children) {
+    let joined = "";
+    for (let i = 0; i < children.length; i += 1) {
+      const node = children[i];
+      if (node && node.nodeType === 3) {
+        const piece = node.nodeValue ?? "";
+        if (piece) joined = joined ? `${joined} ${piece}` : piece;
+      }
+    }
+    const normalized = joined.replace(/\s+/gu, " ").trim();
+    if (normalized === "") return "";
+    const pageFlags = capturePageFlags();
+    if (pageFlags && !pageFlags.hasAnySensitiveControl) return normalized;
+  }
   const raw = textOutsideSensitiveControls(element, "own");
   return raw.replace(/\s+/gu, " ").trim();
 }
@@ -154,7 +190,9 @@ function carryLabel(
   doc: Document,
   childrenOf: (el: Element) => readonly Element[],
   carrier: Map<Element, Element>,
-  text: Map<Element, string>
+  text: Map<Element, string>,
+  isControlEl: (el: Element) => boolean,
+  readOwnText: (el: Element) => string
 ): void {
   const forId = label.getAttribute("for")?.trim();
   const field = forId
@@ -162,9 +200,9 @@ function carryLabel(
     : collectDescendants(label, childrenOf).find((el) => FORM_FIELD_TAGS.has(el.tagName.toLowerCase()));
   if (!field || !FORM_FIELD_TAGS.has(field.tagName.toLowerCase())) return;
   if (readAttr(field, "aria-label") || text.has(field)) return;
-  const speaking = [label, ...insidesOf(label, childrenOf)].filter((el) => ownText(el) !== "");
+  const speaking = [label, ...insidesOf(label, childrenOf, isControlEl)].filter((el) => readOwnText(el) !== "");
   if (speaking.length === 0) return;
-  text.set(field, speaking.map(ownText).join(" "));
+  text.set(field, speaking.map(readOwnText).join(" "));
   for (const el of speaking) carrier.set(el, field);
 }
 
@@ -172,17 +210,19 @@ function carryOnlyWords(
   control: Element,
   childrenOf: (el: Element) => readonly Element[],
   carrier: Map<Element, Element>,
-  text: Map<Element, string>
+  text: Map<Element, string>,
+  isControlEl: (el: Element) => boolean,
+  readOwnText: (el: Element) => string
 ): void {
-  const inside = insidesOf(control, childrenOf);
-  const speaking = inside.filter((el) => ownText(el) !== "" && !carrier.has(el));
+  const inside = insidesOf(control, childrenOf, isControlEl);
+  const speaking = inside.filter((el) => readOwnText(el) !== "" && !carrier.has(el));
   const pictures = inside.filter(
     (el) => el.tagName.toLowerCase() === "img" && Boolean(readAttr(el, "alt")) && !carrier.has(el)
   );
   if (speaking.length + pictures.length !== 1) return;
   const only = speaking[0] ?? pictures[0];
   if (!only) return;
-  const words = speaking.length === 1 ? ownText(only) : readAttr(only, "alt");
+  const words = speaking.length === 1 ? readOwnText(only) : readAttr(only, "alt");
   if (!words) return;
   const authored = readAttr(control, "aria-label");
   if (authored === undefined) text.set(control, words);
@@ -190,27 +230,61 @@ function carryOnlyWords(
   carrier.set(only, control);
 }
 
-function insidesOf(element: Element, childrenOf: (el: Element) => readonly Element[]): Element[] {
+function insidesOf(
+  element: Element,
+  childrenOf: (el: Element) => readonly Element[],
+  isControlEl: (el: Element) => boolean
+): Element[] {
   const out: Element[] = [];
-  for (const child of childrenOf(element)) {
-    if (isControl(child)) continue;
-    out.push(child, ...insidesOf(child, childrenOf));
-  }
+  const visit = (parent: Element): void => {
+    for (const child of childrenOf(parent)) {
+      if (isControlEl(child)) continue;
+      out.push(child);
+      visit(child);
+    }
+  };
+  visit(element);
   return out;
 }
 
 function collectDescendants(element: Element, childrenOf: (el: Element) => readonly Element[]): Element[] {
   const out: Element[] = [];
-  for (const child of childrenOf(element)) {
-    out.push(child, ...collectDescendants(child, childrenOf));
-  }
+  const visit = (parent: Element): void => {
+    for (const child of childrenOf(parent)) {
+      out.push(child);
+      visit(child);
+    }
+  };
+  visit(element);
   return out;
 }
 
 function readableWords(element: Element, fallback: string): string {
+  const childCount = element.children?.length ?? 0;
+  if (childCount === 0 && (element.childNodes?.length ?? 0) <= 1) return fallback;
+  if (childCount === 1 && (element.children[0]!.children?.length ?? 0) === 0 && !hasDirectTextNode(element)) {
+    return fallback;
+  }
+  const rawText = element.textContent ?? "";
+  if (!rawText) return fallback;
+  const fbCompact = fallback.replace(/\s+/gu, "");
+  const rawCompact = rawText.replace(/\s+/gu, "");
+  if (rawCompact.length < fbCompact.length) return fallback;
+  const pageFlags = capturePageFlags();
+  if (pageFlags && !pageFlags.hasTextBearingSensitiveHost && rawCompact !== fbCompact) return fallback;
   const readable = normalizedText(textOutsideSensitiveControls(element, "readable"));
   if (!readable || readable === fallback) return fallback;
-  return readable.replace(/\s+/gu, "") === fallback.replace(/\s+/gu, "") ? readable : fallback;
+  return readable.replace(/\s+/gu, "") === fbCompact ? readable : fallback;
+}
+
+function hasDirectTextNode(element: Element): boolean {
+  const nodes = element.childNodes;
+  if (!nodes) return false;
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i];
+    if (node && node.nodeType === 3 && (node.nodeValue ?? "").trim() !== "") return true;
+  }
+  return false;
 }
 
 function buttonValueText(element: Element, control: boolean): string | undefined {

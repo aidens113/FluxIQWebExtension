@@ -1,5 +1,7 @@
 import { createPaginationScanCache } from "../extraction";
+import { currentShadowHostAncestors } from "../extraction/pager-reading";
 import { textOutsideSensitiveControls } from "../sensitive-text";
+import { composedParent } from "../shadow-dom";
 import { writtenRole } from "./roles";
 
 const NAV_ROLES = new Set(["navigation", "toolbar", "menu", "menubar", "tablist", "banner", "search"]);
@@ -8,16 +10,23 @@ const CONTROL_TAGS = new Set(["button", "input", "select", "option", "textarea",
 const CONTROL_ROLES = new Set(["button", "combobox", "checkbox", "radio", "switch", "textbox", "slider", "spinbutton"]);
 const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 const PAGER_SKIP_LANDMARK_TAGS = new Set(["main", "header", "footer", "aside"]);
-const PAGER_COMBINED_SELECTOR = 'a,button,[role="button"],[role="link"],[aria-disabled="true"],[disabled],[aria-current]';
 const PAGER_BOUNDARY_TAGS = new Set(["aside", "li", "tr", "article"]);
 const PAGER_STOP_AFTER_TAGS = new Set(["main", "section", "body"]);
 const PAGER_BOUNDARY_ROLES = new Set(["complementary", "listitem", "row", "article"]);
 const PAGER_PREV_LABEL = /\bprev(?:ious)?\s+(?:(?:\p{L}+\s+){0,2})?page\b|^[^\p{L}\p{N}]*(?:prev(?:ious)?|earlier|newer)(?:\s+\p{L}+)?[^\p{L}\p{N}]*$/u;
 const PAGER_NEXT_LABEL = /\bnext\s+(?:(?:\p{L}+\s+){0,2})?page\b|^next\b[^\p{L}\p{N}]*$/u;
 const PAGER_STEP_BACK_LABEL = /^back\b[^\p{L}\p{N}]*$/u;
+const PAGER_CANDIDATE_TAGS = new Set(["a", "button"]);
+const PAGER_CANDIDATE_ROLES = new Set(["button", "link"]);
+
+export type SmallPagerBranchSummary = {
+  readonly hasDirectional: boolean;
+  readonly digitCount: number;
+  readonly hasCurrentGt1: boolean;
+};
 
 export type SmallPagerScanCache = {
-  readonly branch: WeakMap<Element, readonly Element[]>;
+  readonly branch: WeakMap<Element, SmallPagerBranchSummary>;
   readonly hidden: WeakMap<Element, boolean>;
 };
 
@@ -124,13 +133,9 @@ function hasSurroundingPager(
     const levelTag = level.tagName.toLowerCase();
     const levelRole = writtenRole(level);
     if (levelTag === "body") break;
-    const found = collectOutsideListSubtrees(level, prevChild, runSet, listSubtrees, smallPagerCache.branch).filter((el) => !isHiddenInPager(el, smallPagerCache));
-    if (found.some((el) => isPagerDirectionalControl(el, paginationCache))) return true;
-    const digitCount = found.filter((el) => /^\d+$/u.test(pagerControlLabel(el, paginationCache))).length;
-    if (digitCount >= 2 && found.some((el) => {
-      const text = pagerControlLabel(el, paginationCache);
-      return (el.getAttribute("aria-current") ?? "false") !== "false" && /^\d+$/u.test(text) && Number(text) > 1;
-    })) return true;
+    const summary = summarizeOutsideListSubtrees(level, prevChild, runSet, listSubtrees, paginationCache, smallPagerCache);
+    if (summary.hasDirectional) return true;
+    if (summary.digitCount >= 2 && summary.hasCurrentGt1) return true;
     if (PAGER_BOUNDARY_TAGS.has(levelTag) || PAGER_STOP_AFTER_TAGS.has(levelTag) || (levelRole !== undefined && PAGER_BOUNDARY_ROLES.has(levelRole))) break;
     prevChild = level;
     level = level.parentElement;
@@ -138,34 +143,117 @@ function hasSurroundingPager(
   return false;
 }
 
-function collectOutsideListSubtrees(
+function summarizeOutsideListSubtrees(
   level: Element,
   skipChild: Element | null,
   runSet: ReadonlySet<Element>,
   listSubtrees: ReadonlySet<Element>,
-  cache: WeakMap<Element, readonly Element[]>
-): readonly Element[] {
-  const out: Element[] = [];
+  paginationCache: ReturnType<typeof createPaginationScanCache>,
+  smallPagerCache: SmallPagerScanCache
+): SmallPagerBranchSummary {
+  let digitCount = 0;
+  let hasCurrentGt1 = false;
+  const shadowAncestors = currentShadowHostAncestors();
   for (const child of level.children) {
     if (child === skipChild || runSet.has(child) || listSubtrees.has(child)) continue;
     if (PAGER_SKIP_LANDMARK_TAGS.has(child.tagName.toLowerCase())) continue;
-    let found = cache.get(child);
-    if (found === undefined) {
-      const matches = typeof (child as { querySelectorAll?: unknown }).querySelectorAll === "function" ? Array.from(child.querySelectorAll(PAGER_COMBINED_SELECTOR)) : [];
-      if (typeof child.matches === "function" && child.matches(PAGER_COMBINED_SELECTOR)) matches.unshift(child);
-      found = matches;
-      cache.set(child, found);
-    }
-    for (const el of found) out.push(el);
+    if (isHiddenInPager(child, smallPagerCache)) continue;
+    const branchSummary = summarizeBranchBottomUp(child, paginationCache, smallPagerCache, shadowAncestors);
+    if (branchSummary.hasDirectional) return { hasDirectional: true, digitCount, hasCurrentGt1 };
+    digitCount += branchSummary.digitCount;
+    if (branchSummary.hasCurrentGt1) hasCurrentGt1 = true;
   }
-  return out;
+  return { hasDirectional: false, digitCount, hasCurrentGt1 };
+}
+
+const EMPTY_PAGER_SUMMARY: SmallPagerBranchSummary = { hasDirectional: false, digitCount: 0, hasCurrentGt1: false };
+const DIRECTIONAL_PAGER_SUMMARY: SmallPagerBranchSummary = { hasDirectional: true, digitCount: 0, hasCurrentGt1: false };
+
+function summarizeBranchBottomUp(
+  node: Element,
+  paginationCache: ReturnType<typeof createPaginationScanCache>,
+  smallPagerCache: SmallPagerScanCache,
+  shadowAncestors: ReadonlySet<Element> | undefined
+): SmallPagerBranchSummary {
+  const cached = smallPagerCache.branch.get(node);
+  if (cached !== undefined) return cached;
+  if (isSelfHiddenInPager(node)) {
+    smallPagerCache.hidden.set(node, true);
+    smallPagerCache.branch.set(node, EMPTY_PAGER_SUMMARY);
+    return EMPTY_PAGER_SUMMARY;
+  }
+
+  let digitCount = 0;
+  let hasCurrentGt1 = false;
+  if (isPagerCandidateElement(node)) {
+    if (isPagerDirectionalControl(node, paginationCache)) {
+      smallPagerCache.branch.set(node, DIRECTIONAL_PAGER_SUMMARY);
+      return DIRECTIONAL_PAGER_SUMMARY;
+    }
+    const text = pagerControlLabel(node, paginationCache);
+    if (/^\d+$/u.test(text)) {
+      digitCount += 1;
+      if ((node.getAttribute("aria-current") ?? "false") !== "false" && Number(text) > 1) {
+        hasCurrentGt1 = true;
+      }
+    }
+  }
+
+  const children = node.children;
+  for (let i = 0; i < children.length; i += 1) {
+    const sub = summarizeBranchBottomUp(children[i]!, paginationCache, smallPagerCache, shadowAncestors);
+    if (sub.hasDirectional) {
+      smallPagerCache.branch.set(node, DIRECTIONAL_PAGER_SUMMARY);
+      return DIRECTIONAL_PAGER_SUMMARY;
+    }
+    digitCount += sub.digitCount;
+    if (sub.hasCurrentGt1) hasCurrentGt1 = true;
+  }
+
+  if (node.shadowRoot?.children && (shadowAncestors === undefined || shadowAncestors.has(node))) {
+    const shadowChildren = node.shadowRoot.children;
+    for (let i = 0; i < shadowChildren.length; i += 1) {
+      const sub = summarizeBranchBottomUp(shadowChildren[i]!, paginationCache, smallPagerCache, shadowAncestors);
+      if (sub.hasDirectional) {
+        smallPagerCache.branch.set(node, DIRECTIONAL_PAGER_SUMMARY);
+        return DIRECTIONAL_PAGER_SUMMARY;
+      }
+      digitCount += sub.digitCount;
+      if (sub.hasCurrentGt1) hasCurrentGt1 = true;
+    }
+  }
+
+  const summary = digitCount === 0 && !hasCurrentGt1
+    ? EMPTY_PAGER_SUMMARY
+    : { hasDirectional: false, digitCount, hasCurrentGt1 };
+  smallPagerCache.branch.set(node, summary);
+  return summary;
+}
+
+function isPagerCandidateElement(el: Element): boolean {
+  const tag = el.tagName.toLowerCase();
+  if (PAGER_CANDIDATE_TAGS.has(tag)) return true;
+  const role = writtenRole(el);
+  if (role !== undefined && PAGER_CANDIDATE_ROLES.has(role)) return true;
+  return el.getAttribute("aria-disabled") === "true" || el.hasAttribute("disabled") || el.hasAttribute("aria-current");
+}
+
+function isSelfHiddenInPager(el: Element): boolean {
+  if (el.getAttribute("hidden") !== null || el.getAttribute("aria-hidden")?.trim().toLowerCase() === "true") {
+    return true;
+  }
+  if (typeof getComputedStyle === "function") {
+    const s = getComputedStyle(el);
+    if (s?.display === "none" || s?.visibility === "hidden" || s?.visibility === "collapse") return true;
+  }
+  return false;
 }
 
 function isHiddenInPager(el: Element, smallPagerCache: SmallPagerScanCache): boolean {
   const cached = smallPagerCache.hidden.get(el);
   if (cached !== undefined) return cached;
   let hidden = false;
-  for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+  for (let cur: Element | null = el; cur; cur = composedParent(cur)) {
     if (cur.getAttribute("hidden") !== null || cur.getAttribute("aria-hidden")?.trim().toLowerCase() === "true") {
       hidden = true;
       break;

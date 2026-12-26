@@ -78,8 +78,9 @@
 
 import type { WebAutomationExtractListPagination } from "@fluxiq-web-extension/domain/client";
 import { accessibleNameFor } from "../identity";
-import { selectorFor } from "../selector";
+import { selectorFor, shadowHostChain } from "../selector";
 import { textOutsideSensitiveControls } from "../sensitive-text";
+import { composedParent } from "../shadow-dom";
 import { styleMemo } from "../style-memo";
 import { generalizedItemSelector } from "./item-selector";
 import {
@@ -255,7 +256,7 @@ export function analyzeListPaginationWithDepth(
       level = level.parentElement;
       continue;
     }
-    const outsideControls = cachedLevelQuery(cache.semantic, level, CONTROL_SELECTOR).filter(outsideRun);
+    const outsideControls = cachedIncrementalControls(cache.semantic, level, prevLevel, CONTROL_SELECTOR).filter(outsideRun);
     const explicitDirect = outsideControls.filter((control) => isActionableCached(control, cache) && !isHiddenControl(control, cache.hidden));
     if (explicitDirect.length > 0) return { paginated: true, controls: explicitDirect, depth };
     const bareForward = outsideControls.filter((control) =>
@@ -266,7 +267,7 @@ export function analyzeListPaginationWithDepth(
     const visibleDigitControls = outsideControls.filter((control) => shownNumberCached(control, cache) !== undefined && !isHiddenControl(control, cache.hidden));
     const numbered = numberedControlsCached(visibleDigitControls, cache);
     if (numbered && numbered.controls.length > 1) {
-      const pages = generalizedItemSelector(numbered.controls, `${selectorFor(numbered.holder)}${numbered.via}`);
+      const pages = generalizedItemSelector(numbered.controls, `${selectorWithShadowHosts(numbered.holder)}${numbered.via}`);
       if (pages) {
         const following = numberedAfterCurrent(level, visibleDigitControls, outsideRun, cache);
         return following && !isDisabledControl(following)
@@ -275,11 +276,11 @@ export function analyzeListPaginationWithDepth(
       }
     }
 
-    const drawn = cachedDrawnControls(level, cache)
+    const drawn = cachedIncrementalDrawnControls(level, prevLevel, cache)
       .filter((element) => outsideRun(element) && !isDisabledControl(element) && (drawnKind(element) !== undefined || isPagerNextCached(element, cache)) && !isHiddenControl(element, cache.hidden));
     if (drawn.length > 0) return { paginated: true, controls: drawn, depth };
 
-    const ended = cachedLevelQuery(cache.disabled, level, '[aria-disabled="true"]')
+    const ended = cachedIncrementalControls(cache.disabled, level, prevLevel, '[aria-disabled="true"]')
       .find((control) => outsideRun(control) && isPagerNextCached(control, cache) && !isHiddenControl(control, cache.hidden));
     if (
       ended !== undefined ||
@@ -355,20 +356,70 @@ export function paginationControls(run: readonly Element[], container: Element):
   });
 }
 
-function cachedDrawnControls(level: Element, cache: PaginationScanCache): readonly Element[] {
-  const existing = cache.drawn.get(level);
-  if (existing !== undefined) return existing;
-  const found = pageDrawnControls(level, (el) => hasFastDrawnPagerLabel(el, MAX_DRAWN_LABEL));
-  cache.drawn.set(level, found);
-  return found;
+function cachedIncrementalDrawnControls(
+  level: Element,
+  prevLevel: Element | null,
+  cache: PaginationScanCache
+): Element[] {
+  if (prevLevel === null) {
+    return pageDrawnControls(level, (el) => hasFastDrawnPagerLabel(el, MAX_DRAWN_LABEL));
+  }
+  if (level.shadowRoot) {
+    return pageDrawnControls(level, (el) => hasFastDrawnPagerLabel(el, MAX_DRAWN_LABEL), prevLevel);
+  }
+  const out: Element[] = [];
+  const children = level.children;
+  for (let i = 0; i < children.length; i += 1) {
+    const child = children[i]!;
+    if (child === prevLevel) continue;
+    let found = cache.drawn.get(child);
+    if (found === undefined) {
+      found = pageDrawnControls(child, (el) => hasFastDrawnPagerLabel(el, MAX_DRAWN_LABEL), null, true);
+      cache.drawn.set(child, found);
+    }
+    for (const el of found) out.push(el);
+  }
+  return out;
 }
 
-function cachedLevelQuery(cache: WeakMap<Element, readonly Element[]>, level: Element, selector: string): readonly Element[] {
-  const existing = cache.get(level);
+function cachedBranchControls(
+  cache: WeakMap<Element, readonly Element[]>,
+  branch: Element,
+  selector: string
+): readonly Element[] {
+  const existing = cache.get(branch);
   if (existing !== undefined) return existing;
-  const queried = Array.from(level.querySelectorAll(selector));
-  cache.set(level, queried);
+  const queried = collectLevelControls(branch, selector, null);
+  if (typeof branch.matches === "function" && branch.matches(selector)) {
+    queried.unshift(branch);
+  }
+  cache.set(branch, queried);
   return queried;
+}
+
+function cachedIncrementalControls(
+  cache: WeakMap<Element, readonly Element[]>,
+  level: Element,
+  prevLevel: Element | null,
+  selector: string
+): Element[] {
+  if (prevLevel === null || level.shadowRoot) {
+    return collectLevelControls(level, selector, prevLevel);
+  }
+  const out: Element[] = [];
+  const children = level.children;
+  for (let i = 0; i < children.length; i += 1) {
+    const child = children[i]!;
+    if (child === prevLevel) continue;
+    for (const el of cachedBranchControls(cache, child, selector)) out.push(el);
+  }
+  return out;
+}
+
+function selectorWithShadowHosts(element: Element): string {
+  const local = selectorFor(element);
+  const hosts = shadowHostChain(element);
+  return hosts && hosts.length > 0 ? `${hosts.join(" >> ")} >> ${local}` : local;
 }
 
 function outsideRunPredicate(run: readonly Element[]): (element: Element) => boolean {
@@ -376,7 +427,7 @@ function outsideRunPredicate(run: readonly Element[]): (element: Element) => boo
   const runSet = new Set(run);
   const ancestorMemo = new WeakMap<Element, boolean>();
   return (element: Element): boolean => {
-    for (let current: Element | null = element; current; current = current.parentElement) {
+    for (let current: Element | null = element; current; current = composedParent(current)) {
       if (runSet.has(current)) return false;
       const cached = ancestorMemo.get(current);
       if (cached !== undefined) {
@@ -470,14 +521,14 @@ function proposalAmong(controls: readonly Element[], ended: Element | undefined,
   if (controls.length === 0 && !ended) return undefined;
   const visible = (control: Element): boolean => !isHiddenControl(control, hiddenMemo);
   const next = controls.find((control) => (kindOf(control) === "next" || isBarePageForward(control, controls)) && visible(control)) ?? ended;
-  if (next) return { mode: "next", next: selectorFor(next), maxPages: PROPOSED_MAX_PAGES };
+  if (next) return { mode: "next", next: selectorWithShadowHosts(next), maxPages: PROPOSED_MAX_PAGES };
   const loadMore = controls.find((control) => kindOf(control) === "loadMore" && visible(control));
-  if (loadMore) return { mode: "loadMore", control: selectorFor(loadMore), maxPages: PROPOSED_MAX_PAGES };
+  if (loadMore) return { mode: "loadMore", control: selectorWithShadowHosts(loadMore), maxPages: PROPOSED_MAX_PAGES };
   const numbered = numberedControls(controls, (control) => isNumberLabelled(control) && visible(control));
-  const pages = numbered && numbered.controls.length > 1 ? generalizedItemSelector(numbered.controls, `${selectorFor(numbered.holder)}${numbered.via}`) : undefined;
+  const pages = numbered && numbered.controls.length > 1 ? generalizedItemSelector(numbered.controls, `${selectorWithShadowHosts(numbered.holder)}${numbered.via}`) : undefined;
   if (pages) return { mode: "numbered", pages: pages.selector, maxPages: PROPOSED_MAX_PAGES };
   const nextByPager = controls.find((control) => (isPagerNext(control) || isPaginationArrowNext(control)) && visible(control));
-  return nextByPager ? { mode: "next", next: selectorFor(nextByPager), maxPages: PROPOSED_MAX_PAGES } : undefined;
+  return nextByPager ? { mode: "next", next: selectorWithShadowHosts(nextByPager), maxPages: PROPOSED_MAX_PAGES } : undefined;
 }
 
 /** What a drawn element's short label says, read only to recognize it (D3); `undefined` for a long or silent one. */
@@ -770,7 +821,7 @@ function numberedAfterCurrent(
       ? currentInLevel
       : undefined;
   } else {
-    marked = Array.from(level.querySelectorAll("[aria-current]")).find((element) => outsideRun(element) && isMarkedCurrent(element) && shownNumber(element) !== undefined);
+    marked = collectLevelControls(level, "[aria-current]", null).find((element) => outsideRun(element) && isMarkedCurrent(element) && shownNumber(element) !== undefined);
   }
   const number = marked === undefined ? currentPageNumber(numberedControls(controls, (c) => shownNumberCached(c, cache) !== undefined)?.controls ?? []) : shownNumberCached(marked, cache);
   if (number === undefined) return undefined;
@@ -779,7 +830,7 @@ function numberedAfterCurrent(
 
 function cachedCurrentMarked(cache: WeakMap<Element, Element | undefined>, level: Element): Element | undefined {
   if (cache.has(level)) return cache.get(level);
-  const found = Array.from(level.querySelectorAll("[aria-current]")).find(isMarkedCurrent);
+  const found = collectLevelControls(level, "[aria-current]", null).find(isMarkedCurrent);
   cache.set(level, found);
   return found;
 }

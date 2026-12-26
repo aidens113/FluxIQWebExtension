@@ -106,7 +106,7 @@ export async function dispatchActionViaExtension(extSession, tabId, page, req, s
 
     if (ok && VIEW_CHANGING_ACTIONS.has(req.action)) {
       if (!navigated) {
-        await page.waitForTimeout(350);
+        await page.waitForTimeout(150);
       }
       const readyState = await page.evaluate(() => document.readyState).catch(() => "loading");
       const currentUrl = page.url();

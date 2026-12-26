@@ -22,11 +22,12 @@
 // 3. otherwise there is none, and the list has ended there.
 
 import { detectPagination } from "../detect-pagination";
+import { querySelectorDeep } from "../shadow-query";
 
 /** The control a `loadMore` move presses on this page, or `undefined` when the page shows none; see the header. */
 export function loadMoreControlOnPage(named: Element | null, run: readonly Element[]): Element | undefined {
   if (named !== null && !run.some((item) => item === named || (typeof item.contains === "function" && item.contains(named)))) return named;
   const container = run[0]?.parentElement ?? null;
   const way = container === null ? undefined : detectPagination(run, container);
-  return (way?.mode === "loadMore" ? document.querySelector(way.control) : null) ?? undefined;
+  return (way?.mode === "loadMore" ? querySelectorDeep(way.control) : null) ?? undefined;
 }

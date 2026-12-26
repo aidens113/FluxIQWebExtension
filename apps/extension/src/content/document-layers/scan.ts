@@ -3,7 +3,7 @@
 // `extraction/` can hit-test covering layers without creating an import cycle.
 
 import { isExtensionUiNode } from "../picker-host";
-import { deepElementFromPoint } from "../selector";
+import { activeSelectorMemo, deepElementFromPoint, type SelectorMemo } from "../selector";
 import { composedContains, composedParent } from "../shadow-dom";
 
 export type LayerScanResult = {
@@ -13,7 +13,36 @@ export type LayerScanResult = {
 };
 
 type ClipBox = { left: number; top: number; right: number; bottom: number };
+type ClipEntry = { readonly box: ClipBox | null; readonly fixed: boolean };
 type ViewportInfo = { width: number; height: number; scrollX: number; scrollY: number };
+
+type LayerCaptureMemo = {
+  readonly viewports: WeakMap<Document, ViewportInfo | null>;
+  readonly rects: WeakMap<Element, DOMRect>;
+  readonly offscreen: WeakMap<Element, boolean>;
+};
+
+const layerCaptureMemos = new WeakMap<SelectorMemo, LayerCaptureMemo>();
+
+function activeLayerMemo(): LayerCaptureMemo | undefined {
+  const selMemo = activeSelectorMemo();
+  if (!selMemo) return undefined;
+  let memo = layerCaptureMemos.get(selMemo);
+  if (!memo) {
+    memo = { viewports: new WeakMap(), rects: new WeakMap(), offscreen: new WeakMap() };
+    layerCaptureMemos.set(selMemo, memo);
+  }
+  return memo;
+}
+
+function cachedRect(element: Element, memo: LayerCaptureMemo | undefined): DOMRect | undefined {
+  if (typeof element.getBoundingClientRect !== "function") return undefined;
+  const cached = memo?.rects.get(element);
+  if (cached !== undefined) return cached;
+  const rect = element.getBoundingClientRect();
+  memo?.rects.set(element, rect);
+  return rect;
+}
 
 const CHROME_LANDMARK_TAGS = new Set(["header", "nav", "footer"]);
 const CHROME_LANDMARK_ROLES = new Set(["banner", "navigation", "contentinfo", "search"]);
@@ -34,20 +63,25 @@ export function scanDocumentLayers(
 
   const blockerByVictim = new Map<Element, Element>();
   const victimsMap = new Map<Element, Element[]>();
+  const memo = activeLayerMemo();
 
-  const view = resolveViewport(doc);
+  const view = resolveViewport(doc, memo);
   if (view && typeof doc.elementFromPoint === "function") {
-    const clips = new Map<Element, ClipBox | null>();
+    const clips = new Map<Element, ClipEntry>();
     for (const candidate of renderedElements) {
       if (!isControlEl(candidate)) continue;
-      if (isOffscreenOrClipped(candidate, doc) || hasZeroOpacity(candidate)) continue;
-      const point = clippedHitPoint(candidate, clips, view);
+      if (isOffscreenOrClipped(candidate, doc)) continue;
+      const rect = cachedRect(candidate, memo);
+      if (!rect || !(rect.width > 0) || !(rect.height > 0)) continue;
+      if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= view.width || rect.top >= view.height) continue;
+      if (hasZeroOpacity(candidate)) continue;
+      const point = clippedHitPoint(candidate, rect, clips, view, memo);
       if (!point) continue;
       const hit = deepElementFromPoint(point.x, point.y);
       if (!hit || hit === candidate || isExtensionUiNode(hit)) continue;
       if (composedContains(candidate, hit) || composedContains(hit, candidate)) continue;
       const blocker = overlayRoot(hit, candidate, doc);
-      if (escapedByScrolling(candidate, blocker, doc, view)) continue;
+      if (escapedByScrolling(candidate, blocker, doc, view, memo)) continue;
       blockerByVictim.set(candidate, blocker);
       const bucket = victimsMap.get(blocker) ?? [];
       bucket.push(candidate);
@@ -56,7 +90,7 @@ export function scanDocumentLayers(
 
     // Filter out non-blocking chrome bars and incidental overlaps from ordinary page content.
     for (const [blocker, victims] of [...victimsMap.entries()]) {
-      if (isBlockingLayer(blocker, victims, view, doc)) continue;
+      if (isBlockingLayer(blocker, victims, view, doc, memo)) continue;
       victimsMap.delete(blocker);
       for (const victim of victims) {
         if (blockerByVictim.get(victim) === blocker) blockerByVictim.delete(victim);
@@ -73,14 +107,23 @@ export function scanDocumentLayers(
  * skip links). Zero-sized stub rects in unit harnesses are left untouched.
  */
 export function isOffscreenOrClipped(element: Element, doc: Document): boolean {
-  if (typeof element.getBoundingClientRect !== "function") return false;
-  const rect = element.getBoundingClientRect();
+  const memo = activeLayerMemo();
+  const cached = memo?.offscreen.get(element);
+  if (cached !== undefined) return cached;
+  const result = computeOffscreenOrClipped(element, doc, memo);
+  memo?.offscreen.set(element, result);
+  return result;
+}
+
+function computeOffscreenOrClipped(element: Element, doc: Document, memo: LayerCaptureMemo | undefined): boolean {
+  const rect = cachedRect(element, memo);
+  if (!rect) return false;
   const hasStyle = typeof getComputedStyle === "function";
   const style = hasStyle ? getComputedStyle(element) : undefined;
   if (style && isClippedHidden(style, rect)) return true;
   if (!(rect.width > 0 && rect.height > 0)) return false;
 
-  const view = resolveViewport(doc);
+  const view = resolveViewport(doc, memo);
   if (!view) return false;
   if (style?.position === "fixed") {
     return rect.right <= 0 || rect.bottom <= 0 || rect.left >= view.width || rect.top >= view.height;
@@ -111,81 +154,93 @@ export function isModalDialog(element: Element): boolean {
   }
 }
 
-function resolveViewport(doc: Document): ViewportInfo | undefined {
+function resolveViewport(doc: Document, memo?: LayerCaptureMemo): ViewportInfo | undefined {
+  const cached = memo?.viewports.get(doc);
+  if (cached !== undefined) return cached ?? undefined;
   const defaultView = doc.defaultView as (Window & Partial<ViewportInfo>) | null;
   const globalWin = typeof window !== "undefined" ? window : undefined;
   const width = defaultView?.innerWidth ?? globalWin?.innerWidth ?? 0;
   const height = defaultView?.innerHeight ?? globalWin?.innerHeight ?? 0;
-  if (!(width > 0) || !(height > 0)) return undefined;
-  return {
-    width,
-    height,
-    scrollX: defaultView?.scrollX ?? globalWin?.scrollX ?? 0,
-    scrollY: defaultView?.scrollY ?? globalWin?.scrollY ?? 0
-  };
+  const result = !(width > 0) || !(height > 0)
+    ? null
+    : {
+        width,
+        height,
+        scrollX: defaultView?.scrollX ?? globalWin?.scrollX ?? 0,
+        scrollY: defaultView?.scrollY ?? globalWin?.scrollY ?? 0
+      };
+  memo?.viewports.set(doc, result);
+  return result ?? undefined;
 }
 
 function clippedHitPoint(
   element: Element,
-  clips: Map<Element, ClipBox | null>,
-  view: ViewportInfo
+  rect: DOMRect,
+  clips: Map<Element, ClipEntry>,
+  view: ViewportInfo,
+  memo: LayerCaptureMemo | undefined
 ): { x: number; y: number } | undefined {
-  if (typeof element.getBoundingClientRect !== "function") return undefined;
-  const rect = element.getBoundingClientRect();
-  if (!(rect.width > 0) || !(rect.height > 0)) return undefined;
   let left = Math.max(0, rect.left);
   let top = Math.max(0, rect.top);
   let right = Math.min(view.width, rect.right);
   let bottom = Math.min(view.height, rect.bottom);
-  for (const box of clippingAncestors(element, clips)) {
+  if (right - left <= 0 || bottom - top <= 0) return undefined;
+  for (const box of clippingAncestors(element, clips, memo)) {
     left = Math.max(left, box.left);
     top = Math.max(top, box.top);
     right = Math.min(right, box.right);
     bottom = Math.min(bottom, box.bottom);
+    if (right - left <= 0 || bottom - top <= 0) return undefined;
   }
-  if (right - left <= 0 || bottom - top <= 0) return undefined;
   return { x: left + (right - left) / 2, y: top + (bottom - top) / 2 };
 }
 
-function clippingAncestors(element: Element, clips: Map<Element, ClipBox | null>): ClipBox[] {
+function clippingAncestors(
+  element: Element,
+  clips: Map<Element, ClipEntry>,
+  memo: LayerCaptureMemo | undefined
+): ClipBox[] {
   if (typeof getComputedStyle !== "function") return [];
   const boxes: ClipBox[] = [];
   for (let current = composedParent(element); current; current = composedParent(current)) {
     const tag = current.tagName.toLowerCase();
     if (tag === "html" || tag === "body") break;
-    const style = getComputedStyle(current);
-    let clip = clips.get(current);
-    if (clip === undefined) {
+    let entry = clips.get(current);
+    if (entry === undefined) {
+      const style = getComputedStyle(current);
       const clipsAxis = (value: string | undefined): boolean =>
         value === "hidden" || value === "scroll" || value === "auto" || value === "clip";
+      let box: ClipBox | null = null;
       if (clipsAxis(style.overflowX) || clipsAxis(style.overflowY)) {
-        const rect = current.getBoundingClientRect();
-        clip = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
-      } else {
-        clip = null;
+        const rect = cachedRect(current, memo) ?? current.getBoundingClientRect();
+        box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
       }
-      clips.set(current, clip);
-      if (style.position === "fixed") {
-        if (clip) boxes.push(clip);
-        break;
-      }
+      entry = { box, fixed: style.position === "fixed" };
+      clips.set(current, entry);
     }
-    if (clip) boxes.push(clip);
+    if (entry.box) boxes.push(entry.box);
+    if (entry.fixed) break;
   }
   return boxes;
 }
 
-function escapedByScrolling(candidate: Element, blocker: Element, doc: Document, view: ViewportInfo): boolean {
+function escapedByScrolling(
+  candidate: Element,
+  blocker: Element,
+  doc: Document,
+  view: ViewportInfo,
+  memo: LayerCaptureMemo | undefined
+): boolean {
   if (!isPinned(blocker, doc) || isPinned(candidate, doc)) return false;
   const scroller = doc.scrollingElement ?? doc.documentElement;
   const scrollHeight = scroller?.scrollHeight ?? view.height;
-  const rect = candidate.getBoundingClientRect();
+  const rect = cachedRect(candidate, memo) ?? candidate.getBoundingClientRect();
   const x = rect.left + rect.width / 2;
   const centerY = rect.top + view.scrollY + rect.height / 2;
   const maxScroll = Math.max(0, scrollHeight - view.height);
   const scrollTo = Math.min(Math.max(centerY - view.height / 2, 0), maxScroll);
   const y = centerY - scrollTo;
-  const cover = blocker.getBoundingClientRect();
+  const cover = cachedRect(blocker, memo) ?? blocker.getBoundingClientRect();
   return !(x >= cover.left && x <= cover.right && y >= cover.top && y <= cover.bottom);
 }
 
@@ -213,7 +268,8 @@ function isBlockingLayer(
   blocker: Element,
   victims: readonly Element[],
   view: ViewportInfo,
-  doc: Document
+  doc: Document,
+  memo: LayerCaptureMemo | undefined
 ): boolean {
   if (isOpenDialogElement(blocker)) return true;
   if (typeof blocker.querySelector === "function" && blocker.querySelector("dialog[open],[role='dialog'],[role='alertdialog'],[aria-modal='true']") !== null) {
@@ -222,7 +278,7 @@ function isBlockingLayer(
   const tag = blocker.tagName.toLowerCase();
   const role = blocker.getAttribute("role")?.trim().toLowerCase().split(/\s+/u)[0];
   const isChromeLandmark = CHROME_LANDMARK_TAGS.has(tag) || (role !== undefined && CHROME_LANDMARK_ROLES.has(role));
-  const rect = typeof blocker.getBoundingClientRect === "function" ? blocker.getBoundingClientRect() : undefined;
+  const rect = cachedRect(blocker, memo);
   const coversCenter = rect !== undefined
     && rect.left <= view.width / 2
     && rect.right >= view.width / 2
@@ -280,13 +336,19 @@ function hasZeroOpacity(element: Element): boolean {
 }
 
 function isClippedHidden(style: CSSStyleDeclaration, rect: DOMRect): boolean {
-  const clip = (style.clip ?? "").replace(/\s+/gu, " ").trim().toLowerCase();
-  const clipPath = (style.clipPath ?? "").replace(/\s+/gu, " ").trim().toLowerCase();
-  if (clip === "rect(0px, 0px, 0px, 0px)" || clip === "rect(0, 0, 0, 0)" || clip === "rect(1px, 1px, 1px, 1px)") {
-    return true;
+  const rawClip = style.clip;
+  if (rawClip && rawClip !== "auto") {
+    const clip = rawClip.replace(/\s+/gu, " ").trim().toLowerCase();
+    if (clip === "rect(0px, 0px, 0px, 0px)" || clip === "rect(0, 0, 0, 0)" || clip === "rect(1px, 1px, 1px, 1px)") {
+      return true;
+    }
   }
-  if (/^inset\(\s*(?:5\d|[6-9]\d|100)%/u.test(clipPath)) {
-    return true;
+  const rawClipPath = style.clipPath;
+  if (rawClipPath && rawClipPath !== "none") {
+    const clipPath = rawClipPath.replace(/\s+/gu, " ").trim().toLowerCase();
+    if (/^inset\(\s*(?:5\d|[6-9]\d|100)%/u.test(clipPath)) {
+      return true;
+    }
   }
   if (rect.width > 0 && rect.height > 0 && rect.width <= 2 && rect.height <= 2) {
     const overflow = style.overflow ?? "";

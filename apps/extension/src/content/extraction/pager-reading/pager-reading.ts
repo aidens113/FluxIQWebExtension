@@ -25,18 +25,21 @@ export type PagerReading = { current: number; following: HTMLElement | undefined
  * of the page is carried anywhere.
  */
 export function readPager(next: HTMLElement): PagerReading | undefined {
-  let pager: Element | null = next.parentElement;
-  for (let depth = 0; pager && depth < PAGER_LEVELS; depth += 1, pager = pager.parentElement) {
+  let pager: ParentNode | null = next.parentElement
+    ?? (next.parentNode && typeof (next.parentNode as ParentNode).querySelectorAll === "function" ? next.parentNode as ParentNode : null);
+  for (let depth = 0; pager && depth < PAGER_LEVELS; depth += 1) {
     const numbered = Array.from(pager.querySelectorAll("*")).filter((element) => element.children.length === 0 && pageNumber(element) !== undefined);
     const current = currentPage(numbered);
     const number = current === undefined ? undefined : pageNumber(current);
-    if (number === undefined) continue;
-    const following = numbered.map(pageControlOf).find((control) => control !== undefined && pageNumber(control) === number + 1);
-    return {
-      current: number,
-      following: following instanceof HTMLElement && !isDisabled(following) ? following : undefined,
-      later: numbered.some((element) => (pageNumber(element) ?? 0) > number)
-    };
+    if (number !== undefined) {
+      const following = numbered.map(pageControlOf).find((control) => control !== undefined && pageNumber(control) === number + 1);
+      return {
+        current: number,
+        following: following instanceof HTMLElement && !isDisabled(following) ? following : undefined,
+        later: numbered.some((element) => (pageNumber(element) ?? 0) > number)
+      };
+    }
+    pager = "parentElement" in pager ? (pager as Element).parentElement : null;
   }
   return undefined;
 }

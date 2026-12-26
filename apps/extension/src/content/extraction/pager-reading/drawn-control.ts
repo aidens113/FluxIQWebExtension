@@ -19,39 +19,71 @@
 import { hasClickHandler } from "../../element-traits";
 import { ownPressCursor } from "../../evidence";
 import { pageListensForPress } from "../../page-press";
+import { currentShadowHostAncestors } from "./control-scan";
 
-/** The elements a semantic control already names, which are found as controls without this. */
-const SEMANTIC_CONTROL = 'a,button,input,select,textarea,[role="button"],[role="link"]';
+const SEMANTIC_TAGS = new Set(["a", "button", "input", "select", "textarea"]);
+const SEMANTIC_ROLES = new Set(["button", "link"]);
 
 /** How many child elements a drawn control holds at most: its words, an arrow or an icon. */
 const MAX_CHILDREN = 2;
 
-const SKIP_DRAWN_TAGS = new Set(["script", "style", "noscript", "template"]);
+const SKIP_DRAWN_TAGS = new Set(["script", "style", "noscript", "template", "svg", "path", "g", "img", "br", "hr", "meta", "link"]);
 
-/** The page-drawn controls under `level` that `says` accepts, in document order; see the header. */
-export function pageDrawnControls(level: Element, says: (element: Element) => boolean, skipChild?: Element | null): Element[] {
+/** The page-drawn controls under `level` (piercing open shadow roots) that `says` accepts, in document order; see the header. */
+export function pageDrawnControls(
+  level: Element,
+  says: (element: Element) => boolean,
+  skipChild?: Element | null,
+  includeRoot = false
+): Element[] {
   const out: Element[] = [];
   const stack: Element[] = [];
-  for (let i = level.children.length - 1; i >= 0; i -= 1) {
-    const child = level.children[i]!;
-    if (child !== skipChild) stack.push(child);
+  const shadowAncestors = currentShadowHostAncestors();
+  if (includeRoot) {
+    stack.push(level);
+  } else {
+    for (let i = level.children.length - 1; i >= 0; i -= 1) {
+      const child = level.children[i]!;
+      if (child !== skipChild) stack.push(child);
+    }
+    if (level.shadowRoot?.children && (shadowAncestors === undefined || shadowAncestors.has(level))) {
+      for (let i = level.shadowRoot.children.length - 1; i >= 0; i -= 1) {
+        stack.push(level.shadowRoot.children[i]!);
+      }
+    }
   }
   while (stack.length > 0) {
     const element = stack.pop()!;
     const tag = element.tagName.toLowerCase();
     if (SKIP_DRAWN_TAGS.has(tag)) continue;
-    if (element.children.length <= MAX_CHILDREN && !matchesSemantic(element) && says(element) && pageMadePressable(element)) {
+    const childCount = element.children.length;
+    if (
+      childCount <= MAX_CHILDREN
+      && (element.firstChild !== null || element.getAttribute("aria-label") !== null || element.getAttribute("title") !== null)
+      && !matchesSemantic(element, tag)
+      && says(element)
+      && pageMadePressable(element)
+    ) {
       out.push(element);
     }
-    for (let i = element.children.length - 1; i >= 0; i -= 1) {
+    for (let i = childCount - 1; i >= 0; i -= 1) {
       stack.push(element.children[i]!);
+    }
+    if (element.shadowRoot?.children && (shadowAncestors === undefined || shadowAncestors.has(element))) {
+      for (let i = element.shadowRoot.children.length - 1; i >= 0; i -= 1) {
+        stack.push(element.shadowRoot.children[i]!);
+      }
     }
   }
   return out;
 }
 
-function matchesSemantic(element: Element): boolean {
-  return typeof element.matches === "function" && element.matches(SEMANTIC_CONTROL);
+function matchesSemantic(element: Element, tag: string): boolean {
+  if (SEMANTIC_TAGS.has(tag)) return true;
+  const role = element.getAttribute("role");
+  if (!role) return false;
+  const first = role.trim().toLowerCase().split(/\s+/u)[0];
+  return first !== undefined && SEMANTIC_ROLES.has(first);
 }
 
 /** Whether the page made the element a control, by the signs the page view reads (header). A cursor is unknown where nothing computes styles. */

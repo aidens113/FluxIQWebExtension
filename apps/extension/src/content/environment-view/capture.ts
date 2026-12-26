@@ -70,11 +70,20 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
       const childGetterRendered = (el: Element): readonly Element[] => childrenRendered.get(el) ?? [];
 
       return withIdentityCaptureCache(doc, walk.elements, () => {
+        const controlMemo = new WeakMap<Element, boolean>();
+        const isControlCached = (el: Element): boolean => {
+          const cached = controlMemo.get(el);
+          if (cached !== undefined) return cached;
+          const result = isControl(el);
+          controlMemo.set(el, result);
+          return result;
+        };
+
         const listInfo = analyzeLists(pageRoot, childGetterRendered);
-        const carriers = computeWordCarriers(renderedOnly, childGetterRendered, doc);
+        const carriers = computeWordCarriers(renderedOnly, childGetterRendered, doc, isControlCached);
         const hoverTargets = hoverRevealTargets(doc, renderedOnly);
 
-        const rawLayers = scanDocumentLayers(renderedOnly, (el) => isControl(el), doc);
+        const rawLayers = scanDocumentLayers(renderedOnly, isControlCached, doc);
         const frontLayer = createFrontLayerPredicate();
         const blockerByVictim = new Map<Element, Element>();
         const victimsByBlocker = new Map<Element, Element[]>();
@@ -107,12 +116,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
             return emittedChildren;
           }
 
-          // Exclude visually-hidden / off-screen / sr-only controls (e.g. skip links) from visible nodes.
-          if (!isHidden && isOffscreenOrClipped(element, doc)) {
-            return emittedChildren;
-          }
-
-          const control = !isHidden && isControl(element);
+          const control = !isHidden && isControlCached(element);
           const hiddenControl = isHidden && isControl(element, { allowOwnCursor: false });
           const effectiveControl = control || hiddenControl;
           const pressesField = !isHidden && isMissingForLabel(element, carriers.listedIds);
@@ -178,6 +182,10 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           const isRecord = !hasLine && isRecordNode(element, emittedChildren.length, listInfo.records, isHidden);
           const isSemanticContainer = !hasLine && !isRecord && !isHidden && SEMANTIC_CONTAINER_TAGS.has(tag) && emittedChildren.length > 0;
           if (!hasLine && !isRecord && !isSemanticContainer) return emittedChildren;
+          // Exclude visually-hidden / off-screen / sr-only controls (e.g. skip links) from visible nodes.
+          if (!isHidden && isOffscreenOrClipped(element, doc)) {
+            return emittedChildren;
+          }
           if (isRecord && !shown.kind) shown.kind = RECORD_TAG_KINDS.has(tag) ? tag : "item";
           if (isSemanticContainer && !shown.kind) shown.kind = tag;
 

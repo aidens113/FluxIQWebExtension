@@ -1,4 +1,5 @@
 import { isSensitiveFieldSignature } from "../../shared/sensitive-field";
+import { activeSelectorMemo, type SelectorMemo } from "../selector";
 import { isWithinSensitiveControl } from "../sensitive-text";
 import { controlKind, inputType } from "./roles";
 
@@ -6,17 +7,45 @@ const HELD_SECRET_HTML_ATTRIBUTES = new Set([
   "value", "checked", "selected", "label", "aria-valuenow", "aria-valuetext"
 ]);
 
+const sensitiveMemos = new WeakMap<SelectorMemo, WeakMap<Element, boolean>>();
+
+function activeSensitiveMemo(): WeakMap<Element, boolean> | undefined {
+  const selMemo = activeSelectorMemo();
+  if (!selMemo) return undefined;
+  let memo = sensitiveMemos.get(selMemo);
+  if (!memo) {
+    memo = new WeakMap();
+    sensitiveMemos.set(selMemo, memo);
+  }
+  return memo;
+}
+
 /**
  * True when `element` is or sits inside a sensitive control (`type="password"`,
  * OTP/card signature, `data-sensitive`). Covers both native `HTMLInputElement`
  * instances and lightweight DOM test elements.
  */
 export function isElementSensitive(element: Element, labelWords?: readonly (string | undefined)[]): boolean {
+  if (labelWords === undefined) {
+    const memo = activeSensitiveMemo();
+    if (memo) return isElementSensitiveMemoized(element, memo);
+  }
   if (isWithinSensitiveControl(element)) return true;
   for (let current: Element | null = element; current; current = current.parentElement) {
     if (isSensitiveTagOrAttributes(current, current === element ? labelWords : undefined)) return true;
   }
   return false;
+}
+
+function isElementSensitiveMemoized(element: Element, memo: WeakMap<Element, boolean>): boolean {
+  const cached = memo.get(element);
+  if (cached !== undefined) return cached;
+  let result = isWithinSensitiveControl(element) || isSensitiveTagOrAttributes(element, undefined);
+  if (!result && element.parentElement) {
+    result = isElementSensitiveMemoized(element.parentElement, memo);
+  }
+  memo.set(element, result);
+  return result;
 }
 
 /**

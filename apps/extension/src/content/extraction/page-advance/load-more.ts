@@ -46,6 +46,7 @@ import type { WebAutomationNextPageWay } from "../../../shared/protocol";
 import { waitUntil, type WaitOutcome } from "../list-wait";
 import { offeredLoadRetry } from "../load-retry";
 import { isDisabled } from "../pager-reading";
+import { querySelectorDeep } from "../shadow-query";
 import { PAGER_POLL_MS } from "./follow-next";
 import { clickable, LIST_CHANGE_POLL_MS, LIST_CHANGE_TIMEOUT_MS, pastDeadline } from "./list-change";
 import { loadMoreControlOnPage } from "./appending-control";
@@ -68,7 +69,7 @@ const LOAD_RETRIES = 2;
 const HIDDEN_CONTROL_GRACE_MS = 1_000;
 /** Presses the way's load-more control; `bound`, when there is one, is the pages the read may read. */
 export async function pressLoadMore(way: Extract<WebAutomationNextPageWay, { mode: "loadMore" }>, progress: PaginationProgress, bound: number | undefined, observe: typeof loaderSettlement.watch = loaderSettlement.watch): Promise<PageStep> {
-  const onPage = (): Element | null => loadMoreControlOnPage(document.querySelector(way.control), progress.shown) ?? null;
+  const onPage = (): Element | null => loadMoreControlOnPage(querySelectorDeep(way.control), progress.shown) ?? null;
   let found = await renderedLoadMore(onPage, progress);
   if (found === "timed_out") return { outcome: "timed_out", stop: "deadline" };
   if (!found) {

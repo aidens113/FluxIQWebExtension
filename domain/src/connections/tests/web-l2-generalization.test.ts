@@ -499,6 +499,110 @@ test("open-matching-target + returnToList supports drill-down back navigation", 
   assert.deepEqual(events, ["click", "back", "read_list"]);
 });
 
+test("ARIA menuitem wrapping an inner clickable link activates the inner link rather than the outer menuitem wrapper", async () => {
+  const core = await loadCoreConnectionsRuntime();
+  const kb = core.compileKnowledgeBase([core.FLUXIQ_GLOBAL_MODEL_V1, FLUXIQ_WEB_L2_PACK], webEnvironment);
+
+  // Case 1: <li role="menuitem"><a href="?sort=downloads">All-Time Downloads</a></li>
+  {
+    let menuOpen = false;
+    let sortedUrl = "https://example.test/search?q=serde";
+    const events: string[] = [];
+    const currentView = (): EnvironmentView => ({
+      nodes: [
+        node("sort-trigger", { kind: "button", text: sortedUrl.includes("sort=") ? "Downloads" : "Relevance", ...(menuOpen ? { open: true } : {}) }, ["click"]),
+        ...(menuOpen
+          ? [
+              node("mi-rel", { kind: "menuitem" }, ["click"], [
+                node("lnk-rel", { kind: "link", text: "Relevance", ...(!sortedUrl.includes("sort=") ? { current: true } : {}) }, ["click"])
+              ]),
+              node("mi-all-dl", { kind: "menuitem", name: "All-Time Downloads" }, ["click"], [
+                node("lnk-all-dl", { kind: "link", text: "All-Time Downloads", ...(sortedUrl.includes("sort=downloads") ? { current: true } : {}) }, ["click"])
+              ]),
+              node("mi-recent-dl", { kind: "menuitem", name: "Recent Downloads" }, ["click"], [
+                node("lnk-recent-dl", { kind: "link", text: "Recent Downloads", ...(sortedUrl.includes("sort=recent-downloads") ? { current: true } : {}) }, ["click"])
+              ])
+            ]
+          : []),
+        node("results", { kind: "list", text: "Results" }, ["read_list"])
+      ],
+      settled: true,
+      context: { url: sortedUrl }
+    });
+
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: { id: "goal.menuitem-link-sort", kind: "extract_data", fields: ["title"], inputBindings: { sortOption: "Downloads" } },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "sort-trigger") {
+          menuOpen = true;
+          return { ok: true, view: currentView() };
+        }
+        if (req.targetRef === "mi-all-dl" || req.targetRef === "mi-recent-dl") {
+          // Clicking the outer <li> wrapper does nothing in SPA routers.
+          return { ok: true, view: currentView() };
+        }
+        if (req.targetRef === "lnk-all-dl") {
+          sortedUrl = "https://example.test/search?q=serde&sort=downloads";
+          menuOpen = false;
+          return { ok: true, view: currentView() };
+        }
+        if (req.targetRef === "lnk-recent-dl") {
+          sortedUrl = "https://example.test/search?q=serde&sort=recent-downloads";
+          menuOpen = false;
+          return { ok: true, view: currentView() };
+        }
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "Top Package" }], coverage: { more: false } } };
+        }
+        return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.equal(events.length, 3, `Expected 3 steps without wasting clicks on outer menuitem wrappers: ${JSON.stringify(events)}`);
+    assert.equal(events[0], "click:sort-trigger");
+    assert.ok(events[1] === "click:lnk-all-dl" || events[1] === "click:lnk-recent-dl", `Expected inner link click, got ${events[1]}`);
+    assert.equal(events[2], "read_list:results");
+  }
+
+  // Case 2: plain <button role="menuitem">Downloads</button> without a child link still clicks the menuitem directly
+  {
+    let sorted = false;
+    const events: string[] = [];
+    const currentView = () => view([
+      node("mi-plain", { kind: "menuitem", text: "Most Downloads", ...(sorted ? { selected: true } : {}) }, ["click"]),
+      node("results", { kind: "list", text: "Results" }, ["read_list"])
+    ]);
+
+    const outcome = await core.runSymbolicFluxNode({
+      environment: webEnvironment,
+      kb,
+      goal: { id: "goal.plain-menuitem-sort", kind: "extract_data", fields: ["title"], inputBindings: { sortOption: "Downloads" } },
+      options: { reasoner: "symbolic", offlineEngine: true, recordings: true },
+      getView: currentView,
+      dispatch: async (req) => {
+        events.push(`${req.action}:${req.targetRef ?? ""}`);
+        if (req.targetRef === "mi-plain") {
+          sorted = true;
+          return { ok: true, view: currentView() };
+        }
+        if (req.action === "read_list") {
+          return { ok: true, view: currentView(), data: { rows: [{ title: "Top Item" }], coverage: { more: false } } };
+        }
+        return { ok: false, error: `Unexpected ${req.action}:${req.targetRef ?? ""}` };
+      },
+      verifyOffline
+    });
+    assert.equal(outcome.status, "achieved");
+    assert.deepEqual(events, ["click:mi-plain", "read_list:results"]);
+  }
+});
+
 test("Web L2 pack source stays 100% site-agnostic (zero domains, URLs, CSS classes, or benchmark site names)", () => {
   const forbidden = /\b(?:hackernews|ycombinator|news\.ycombinator|wikipedia|osrs|oldschool|runescape|arxiv|github|pypi|crates\.io|mdn|stackoverflow|openlibrary|lobsters|lobste\.rs|ds-skip-link|skip-link|mw-content-text|athing)\b|https?:\/\//iu;
   for (const filePath of collectSourceFiles(WEB_PACK_DIR)) {

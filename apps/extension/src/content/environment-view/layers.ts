@@ -1,6 +1,6 @@
 import { layerKind, wayOutIntent } from "../action-runtime/interference";
 import { isModalDialog, isOpenDialogElement, scanDocumentLayers, type LayerScanResult } from "../document-layers";
-import { frontLayerTest } from "../evidence";
+import { frontLayerTest, type LayerKind } from "../evidence";
 import { composedParent, shadowHostsOf } from "../shadow-dom";
 import { accessibleNameFor } from "./identity-readers";
 import { isField } from "./roles";
@@ -14,9 +14,28 @@ export type LayerFlags = {
 
 export type FrontLayerPredicate = (element: Element) => boolean;
 
+type FrontLayerMemo = {
+  readonly layerKinds: WeakMap<Element, LayerKind | null>;
+  readonly enclosingByVictims: WeakMap<ReadonlyMap<Element, readonly Element[]>, WeakMap<Element, Element | null>>;
+};
+
+const frontLayerMemos = new WeakMap<FrontLayerPredicate, FrontLayerMemo>();
+
 /** Allocates a per-capture `frontLayerTest()` predicate when `getComputedStyle` is available. */
 export function createFrontLayerPredicate(): FrontLayerPredicate | undefined {
-  return typeof getComputedStyle === "function" ? frontLayerTest() : undefined;
+  if (typeof getComputedStyle !== "function") return undefined;
+  const pred = frontLayerTest();
+  frontLayerMemos.set(pred, { layerKinds: new WeakMap(), enclosingByVictims: new WeakMap() });
+  return pred;
+}
+
+function cachedLayerKind(element: Element, memo: FrontLayerMemo | undefined): LayerKind | undefined {
+  if (!memo) return layerKind(element);
+  const cached = memo.layerKinds.get(element);
+  if (cached !== undefined) return cached ?? undefined;
+  const kind = layerKind(element);
+  memo.layerKinds.set(element, kind ?? null);
+  return kind;
 }
 
 /** Layer attribute string (`"dialog"`, `"consent"`, `"rate_limit"`, `"robot_check"`, or `"layer"`). */
@@ -78,15 +97,46 @@ function findEnclosingInterruptingLayer(
   frontLayer?: FrontLayerPredicate
 ): Element | undefined {
   const inFront = frontLayer ?? createFrontLayerPredicate();
-  for (let current: Element | null = element; current; current = composedParent(current)) {
-    const tag = current.tagName.toLowerCase();
-    if (tag === "html" || tag === "body") break;
-    if (isOpenDialogElement(current) || victimsByBlocker.has(current)) return current;
-    if (inFront?.(current) && layerKind(current) !== undefined) return current;
+  const memo = frontLayer ? frontLayerMemos.get(frontLayer) : undefined;
+  let enclosingCache: WeakMap<Element, Element | null> | undefined;
+  if (memo) {
+    enclosingCache = memo.enclosingByVictims.get(victimsByBlocker);
+    if (!enclosingCache) {
+      enclosingCache = new WeakMap();
+      memo.enclosingByVictims.set(victimsByBlocker, enclosingCache);
+    }
   }
-  for (const host of shadowHostsOf(element)) {
-    if (isOpenDialogElement(host) || victimsByBlocker.has(host)) return host;
-    if (inFront?.(host) && layerKind(host) !== undefined) return host;
+
+  const isInterrupting = (node: Element): boolean =>
+    isOpenDialogElement(node)
+    || victimsByBlocker.has(node)
+    || (Boolean(inFront?.(node)) && cachedLayerKind(node, memo) !== undefined);
+
+  const resolve = (node: Element): Element | null => {
+    const cached = enclosingCache?.get(node);
+    if (cached !== undefined) return cached;
+    const tag = node.tagName.toLowerCase();
+    if (tag === "html" || tag === "body") {
+      enclosingCache?.set(node, null);
+      return null;
+    }
+    if (isInterrupting(node)) {
+      enclosingCache?.set(node, node);
+      return node;
+    }
+    const parent = composedParent(node);
+    const found = parent ? resolve(parent) : null;
+    enclosingCache?.set(node, found);
+    return found;
+  };
+
+  const found = resolve(element);
+  if (found) return found;
+  // Connected elements already walked all shadow hosts via `composedParent`; only fallback when detached.
+  if (element.isConnected === false) {
+    for (const host of shadowHostsOf(element)) {
+      if (isInterrupting(host)) return host;
+    }
   }
   return undefined;
 }

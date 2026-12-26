@@ -198,6 +198,30 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     atom("web_combobox_control", v("c", "nodeId"))
   ),
   factRule(
+    "web.fact.menuitem-has-child-link",
+    "Mark ARIA menuitem wrapper that delegates activation to a clickable child link",
+    0,
+    [
+      when(atom("node_attr", v("mi", "nodeId"), lit("kind"), lit("menuitem"))),
+      when(atom("child_of", v("lnk", "nodeId"), v("mi", "nodeId"))),
+      when(atom("node_attr", v("lnk", "nodeId"), lit("kind"), lit("link"))),
+      when(atom("offers_action", v("lnk", "nodeId"), lit("click")))
+    ],
+    atom("web_menuitem_has_child_link", v("mi", "nodeId"))
+  ),
+  factRule(
+    "web.fact.menuitem-child-link",
+    "Mark clickable link nested directly inside an ARIA menuitem wrapper",
+    0,
+    [
+      when(atom("node_attr", v("mi", "nodeId"), lit("kind"), lit("menuitem"))),
+      when(atom("child_of", v("lnk", "nodeId"), v("mi", "nodeId"))),
+      when(atom("node_attr", v("lnk", "nodeId"), lit("kind"), lit("link"))),
+      when(atom("offers_action", v("lnk", "nodeId"), lit("click")))
+    ],
+    atom("web_menuitem_child_link", v("lnk", "nodeId"))
+  ),
+  factRule(
     "web.fact.in-extractable-record-direct",
     "Mark node inside a repeating record directly under an extractable list or table",
     0,
@@ -536,6 +560,18 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     [
       when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
       when(atom("node_attr", v("optNode", "nodeId"), lit("kind"), lit("menuitem"))),
+      when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
+      when(atom("web_in_extractable_record", v("optNode", "nodeId")), "unknown")
+    ],
+    atom("web_visible_sort_option_match", lit(true))
+  ),
+  factRule(
+    "web.fact.visible-sort-option-match-menuitem-link",
+    "Detect visible clickable link inside a menuitem wrapper outside extractable records matching sortOption",
+    1,
+    [
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("web_menuitem_child_link", v("optNode", "nodeId"))),
       when(atom("matches_query", v("optNode", "nodeId"), v("opt", "string"))),
       when(atom("web_in_extractable_record", v("optNode", "nodeId")), "unknown")
     ],

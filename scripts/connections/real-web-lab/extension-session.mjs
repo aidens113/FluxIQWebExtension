@@ -146,17 +146,61 @@ export async function waitForRealPageSettle(page) {
   } catch {
     /* best-effort: sparse or interstitial pages may remain below text threshold */
   }
-  await page.waitForTimeout(800);
   try {
-    const hasAriaBusy = await page.evaluate(() => document.querySelector('[aria-busy="true"]') !== null);
-    if (hasAriaBusy) {
-      const deadline = Date.now() + 2_500;
-      while (Date.now() < deadline) {
-        await page.waitForTimeout(150);
-        const stillBusy = await page.evaluate(() => document.querySelector('[aria-busy="true"]') !== null);
-        if (!stillBusy) break;
-      }
-    }
+    await page.evaluate(
+      ({ quietWindowMs, maxQuietWaitMs, maxBusyWaitMs }) =>
+        new Promise((resolve) => {
+          const root = document.body ?? document.documentElement;
+          const startedAt = Date.now();
+          let quietTimer = null;
+          let maxTimer = null;
+          let busyPoll = null;
+          let done = false;
+
+          const finish = () => {
+            if (done) return;
+            done = true;
+            if (quietTimer !== null) clearTimeout(quietTimer);
+            if (maxTimer !== null) clearTimeout(maxTimer);
+            if (busyPoll !== null) clearInterval(busyPoll);
+            observer?.disconnect();
+            resolve();
+          };
+
+          const isBusy = () => document.querySelector('[aria-busy="true"]') !== null;
+
+          const armQuiet = () => {
+            if (done) return;
+            if (quietTimer !== null) clearTimeout(quietTimer);
+            quietTimer = setTimeout(() => {
+              if (!isBusy() || Date.now() - startedAt >= maxBusyWaitMs) {
+                finish();
+              } else {
+                armQuiet();
+              }
+            }, quietWindowMs);
+          };
+
+          const observer = root && typeof MutationObserver === "function"
+            ? new MutationObserver(() => {
+                armQuiet();
+              })
+            : null;
+          observer?.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-busy", "hidden"] });
+
+          armQuiet();
+          maxTimer = setTimeout(() => {
+            if (!isBusy()) {
+              finish();
+              return;
+            }
+            busyPoll = setInterval(() => {
+              if (!isBusy() || Date.now() - startedAt >= maxBusyWaitMs) finish();
+            }, 100);
+          }, maxQuietWaitMs);
+        }),
+      { quietWindowMs: 150, maxQuietWaitMs: 600, maxBusyWaitMs: 2_500 }
+    );
   } catch {
     /* best-effort: SPA hydration wait may fail if page navigates or closes during settle */
   }

@@ -1,6 +1,5 @@
 import type { EnvironmentNodeAttributeMap } from "@fluxiq/contracts/environment-nodes";
-import { setApartFromLikeSiblings } from "../evidence";
-import { normalizedText } from "./identity-readers";
+import { capturePageFlags, isSetApartFromLikeSiblingsFast, normalizedText } from "./identity-readers";
 import { isEditable, isField, writtenRole } from "./roles";
 
 const FIELD_VALUE_OMITTED_TAGS = new Set([
@@ -32,9 +31,9 @@ export function applyStateAttributes(
   if (isAriaTrue(element, "aria-pressed")) out.pressed = true;
   const current = normalizedText(element.getAttribute("aria-current"));
   if (current && current.toLowerCase() !== "false") out.current = true;
-  if (facts.control && !facts.isHidden && setApartFromLikeSiblings(element)) out.marked = true;
+  if (facts.control && !facts.isHidden && isSetApartFromLikeSiblingsFast(element)) out.marked = true;
 
-  if (isElementDisabled(element)) out.disabled = true;
+  if (isElementDisabled(element, facts.control)) out.disabled = true;
   if (element.hasAttribute("required") || isAriaTrue(element, "aria-required")) out.required = true;
   if (isElementReadonly(element)) out.readonly = true;
   if (isAriaTrue(element, "aria-invalid")) out.invalid = true;
@@ -185,10 +184,14 @@ function readOpenState(element: Element, parent: Element | undefined): boolean |
   return eitherAriaBoolean(element, "aria-expanded");
 }
 
-function isElementDisabled(element: Element): boolean {
+const CURSOR_DISABLED_TAGS = new Set(["a", "button", "input", "select", "textarea", "fieldset", "option", "summary"]);
+
+function isElementDisabled(element: Element, isControlEl = true): boolean {
   if ((element as Element & { disabled?: unknown }).disabled === true) return true;
   if (element.hasAttribute("disabled") || isAriaTrue(element, "aria-disabled")) return true;
-  if (typeof element.closest === "function" && element.closest("fieldset[disabled]") !== null) return true;
+  const pageFlags = capturePageFlags();
+  if ((!pageFlags || pageFlags.hasDisabledFieldset) && typeof element.closest === "function" && element.closest("fieldset[disabled]") !== null) return true;
+  if (!isControlEl && !CURSOR_DISABLED_TAGS.has(element.tagName.toLowerCase())) return false;
   return typeof getComputedStyle === "function" && getComputedStyle(element).cursor === "not-allowed";
 }
 
