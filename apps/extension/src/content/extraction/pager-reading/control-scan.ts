@@ -158,3 +158,95 @@ function drainShadowStack(
     }
   }
 }
+
+function cachedBranchControls(
+  cache: WeakMap<Element, readonly Element[]>,
+  branch: Element,
+  selector: string
+): readonly Element[] {
+  const existing = cache.get(branch);
+  if (existing !== undefined) return existing;
+  const queried = collectLevelControls(branch, selector, null);
+  if (typeof branch.matches === "function" && branch.matches(selector)) {
+    queried.unshift(branch);
+  }
+  cache.set(branch, queried);
+  return queried;
+}
+
+/** Memoized incremental sibling-branch scan over `level`, skipping `prevLevel` when already visited. */
+export function cachedIncrementalControls(
+  cache: WeakMap<Element, readonly Element[]>,
+  level: Element,
+  prevLevel: Element | null,
+  selector: string
+): Element[] {
+  if (prevLevel === null || level.shadowRoot) {
+    return collectLevelControls(level, selector, prevLevel);
+  }
+  const out: Element[] = [];
+  const children = level.children;
+  for (let i = 0; i < children.length; i += 1) {
+    const child = children[i]!;
+    if (child === prevLevel) continue;
+    for (const el of cachedBranchControls(cache, child, selector)) out.push(el);
+  }
+  return out;
+}
+
+/** Memoized predicate returning `true` when `element` sits outside every item in `run` (through composed ancestors). */
+export function outsideRunPredicate(run: readonly Element[]): (element: Element) => boolean {
+  if (run.length === 0) return () => true;
+  const runSet = new Set(run);
+  const ancestorMemo = new WeakMap<Element, boolean>();
+  return (element: Element): boolean => {
+    for (let current: Element | null = element; current; current = composedParent(current)) {
+      if (runSet.has(current)) return false;
+      const cached = ancestorMemo.get(current);
+      if (cached !== undefined) {
+        ancestorMemo.set(element, cached);
+        return cached;
+      }
+    }
+    ancestorMemo.set(element, true);
+    return true;
+  };
+}
+
+/**
+ * Digit-labelled controls in one pager slot: the element holding them, and the
+ * step from it to each control when every control sits alone in a wrapper of
+ * its own (` > li`), or nothing when they are its children.
+ */
+export type NumberedRun = { controls: Element[]; holder: Element; via: string };
+
+/**
+ * The biggest run of digit-labelled controls of one tag and role in one pager
+ * slot: the page's own numbered controls, the current page among them however
+ * it is styled.
+ */
+export function numberedControls(
+  controls: readonly Element[],
+  isDigitControl: (control: Element) => boolean
+): NumberedRun | undefined {
+  const runs: Array<NumberedRun & { kind: string }> = [];
+  for (const control of controls) {
+    if (!isDigitControl(control)) continue;
+    const slot = pagerSlotOf(control);
+    if (!slot) continue;
+    const kind = `${control.tagName}|${control.getAttribute("role") ?? ""}|${slot.via}`;
+    const run = runs.find((candidate) => candidate.holder === slot.holder && candidate.kind === kind);
+    if (run) run.controls.push(control);
+    else runs.push({ controls: [control], ...slot, kind });
+  }
+  // The first of the largest: a list with a pager above and below it is named by the one above.
+  return runs.reduce<NumberedRun | undefined>((largest, run) => largest === undefined || run.controls.length > largest.controls.length ? run : largest, undefined);
+}
+
+/** Where a numbered control sits in its pager; see `NumberedRun`. */
+function pagerSlotOf(control: Element): { holder: Element; via: string } | undefined {
+  const parent = control.parentElement;
+  if (!parent) return undefined;
+  const wrapped = parent.children.length === 1 && parent.parentElement !== null;
+  return wrapped ? { holder: parent.parentElement!, via: ` > ${parent.tagName.toLowerCase()}` } : { holder: parent, via: "" };
+}

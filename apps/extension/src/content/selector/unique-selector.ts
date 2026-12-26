@@ -105,6 +105,14 @@ function searchRoot(element: Element): SearchRoot | undefined {
   return undefined;
 }
 
+function isSelectorQueryUnsupported(error: unknown): boolean {
+  if (error instanceof SyntaxError) return true;
+  if (typeof DOMException !== "undefined" && error instanceof DOMException) {
+    return error.name === "SyntaxError" || error.name === "NotSupportedError";
+  }
+  return error instanceof Error && (error.name === "SyntaxError" || error.name === "NotSupportedError");
+}
+
 function getRootAnchorIndex(root: SearchRoot, memo: SelectorMemo | undefined): RootAnchorIndex | null {
   if (!memo) return null;
   let byRoot = anchorIndices.get(memo);
@@ -114,6 +122,10 @@ function getRootAnchorIndex(root: SearchRoot, memo: SelectorMemo | undefined): R
   }
   const existing = byRoot.get(root);
   if (existing !== undefined) return existing;
+  if (typeof root.querySelectorAll !== "function") {
+    byRoot.set(root, null);
+    return null;
+  }
   try {
     const byId = new Map<string, Element[]>();
     for (const el of root.querySelectorAll("[id]")) {
@@ -155,9 +167,12 @@ function getRootAnchorIndex(root: SearchRoot, memo: SelectorMemo | undefined): R
     const index: RootAnchorIndex = { byId, byTestId, byName, ancestorCounts: new Map() };
     byRoot.set(root, index);
     return index;
-  } catch {
-    byRoot.set(root, null);
-    return null;
+  } catch (error) {
+    if (isSelectorQueryUnsupported(error)) {
+      byRoot.set(root, null);
+      return null;
+    }
+    throw error;
   }
 }
 

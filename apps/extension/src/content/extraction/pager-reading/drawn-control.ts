@@ -20,6 +20,7 @@ import { hasClickHandler } from "../../element-traits";
 import { ownPressCursor } from "../../evidence";
 import { pageListensForPress } from "../../page-press";
 import { currentShadowHostAncestors } from "./control-scan";
+import { hasFastDrawnPagerLabel } from "./label";
 
 const SEMANTIC_TAGS = new Set(["a", "button", "input", "select", "textarea"]);
 const SEMANTIC_ROLES = new Set(["button", "link"]);
@@ -90,4 +91,32 @@ function matchesSemantic(element: Element, tag: string): boolean {
 function pageMadePressable(element: Element): boolean {
   if (hasClickHandler(element) || pageListensForPress(element)) return true;
   return typeof getComputedStyle === "function" && ownPressCursor(element) === "pointer";
+}
+
+/** Memoized incremental scan for drawn pager controls under `level`, skipping `prevLevel` when already visited. */
+export function cachedIncrementalDrawnControls(
+  level: Element,
+  prevLevel: Element | null,
+  drawnCache: WeakMap<Element, readonly Element[]>,
+  maxDrawnLabel: number
+): Element[] {
+  if (prevLevel === null) {
+    return pageDrawnControls(level, (el) => hasFastDrawnPagerLabel(el, maxDrawnLabel));
+  }
+  if (level.shadowRoot) {
+    return pageDrawnControls(level, (el) => hasFastDrawnPagerLabel(el, maxDrawnLabel), prevLevel);
+  }
+  const out: Element[] = [];
+  const children = level.children;
+  for (let i = 0; i < children.length; i += 1) {
+    const child = children[i]!;
+    if (child === prevLevel) continue;
+    let found = drawnCache.get(child);
+    if (found === undefined) {
+      found = pageDrawnControls(child, (el) => hasFastDrawnPagerLabel(el, maxDrawnLabel), null, true);
+      drawnCache.set(child, found);
+    }
+    for (const el of found) out.push(el);
+  }
+  return out;
 }

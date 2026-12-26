@@ -80,13 +80,14 @@ import type { WebAutomationExtractListPagination } from "@fluxiq-web-extension/d
 import { accessibleNameFor } from "../identity";
 import { selectorFor, shadowHostChain } from "../selector";
 import { textOutsideSensitiveControls } from "../sensitive-text";
-import { composedParent } from "../shadow-dom";
 import { styleMemo } from "../style-memo";
 import { generalizedItemSelector } from "./item-selector";
 import {
   FORWARD_LABEL,
   PAGER_NEXT_LABEL,
   STEP_BACK_LABEL,
+  cachedIncrementalControls,
+  cachedIncrementalDrawnControls,
   collectLevelControls,
   controlLabelSource as readControlLabelSource,
   currentPageNumber,
@@ -96,8 +97,11 @@ import {
   isMarkedCurrentControl as isMarkedCurrent,
   isMorePageLink as isMorePageAnchor,
   isPageNumberArrow,
+  numberedControls,
+  outsideRunPredicate,
   pageDrawnControls,
   paginationKindForLabel,
+  type NumberedRun,
   type PaginationControlKind
 } from "./pager-reading";
 
@@ -276,7 +280,7 @@ export function analyzeListPaginationWithDepth(
       }
     }
 
-    const drawn = cachedIncrementalDrawnControls(level, prevLevel, cache)
+    const drawn = cachedIncrementalDrawnControls(level, prevLevel, cache.drawn, MAX_DRAWN_LABEL)
       .filter((element) => outsideRun(element) && !isDisabledControl(element) && (drawnKind(element) !== undefined || isPagerNextCached(element, cache)) && !isHiddenControl(element, cache.hidden));
     if (drawn.length > 0) return { paginated: true, controls: drawn, depth };
 
@@ -356,88 +360,10 @@ export function paginationControls(run: readonly Element[], container: Element):
   });
 }
 
-function cachedIncrementalDrawnControls(
-  level: Element,
-  prevLevel: Element | null,
-  cache: PaginationScanCache
-): Element[] {
-  if (prevLevel === null) {
-    return pageDrawnControls(level, (el) => hasFastDrawnPagerLabel(el, MAX_DRAWN_LABEL));
-  }
-  if (level.shadowRoot) {
-    return pageDrawnControls(level, (el) => hasFastDrawnPagerLabel(el, MAX_DRAWN_LABEL), prevLevel);
-  }
-  const out: Element[] = [];
-  const children = level.children;
-  for (let i = 0; i < children.length; i += 1) {
-    const child = children[i]!;
-    if (child === prevLevel) continue;
-    let found = cache.drawn.get(child);
-    if (found === undefined) {
-      found = pageDrawnControls(child, (el) => hasFastDrawnPagerLabel(el, MAX_DRAWN_LABEL), null, true);
-      cache.drawn.set(child, found);
-    }
-    for (const el of found) out.push(el);
-  }
-  return out;
-}
-
-function cachedBranchControls(
-  cache: WeakMap<Element, readonly Element[]>,
-  branch: Element,
-  selector: string
-): readonly Element[] {
-  const existing = cache.get(branch);
-  if (existing !== undefined) return existing;
-  const queried = collectLevelControls(branch, selector, null);
-  if (typeof branch.matches === "function" && branch.matches(selector)) {
-    queried.unshift(branch);
-  }
-  cache.set(branch, queried);
-  return queried;
-}
-
-function cachedIncrementalControls(
-  cache: WeakMap<Element, readonly Element[]>,
-  level: Element,
-  prevLevel: Element | null,
-  selector: string
-): Element[] {
-  if (prevLevel === null || level.shadowRoot) {
-    return collectLevelControls(level, selector, prevLevel);
-  }
-  const out: Element[] = [];
-  const children = level.children;
-  for (let i = 0; i < children.length; i += 1) {
-    const child = children[i]!;
-    if (child === prevLevel) continue;
-    for (const el of cachedBranchControls(cache, child, selector)) out.push(el);
-  }
-  return out;
-}
-
 function selectorWithShadowHosts(element: Element): string {
   const local = selectorFor(element);
   const hosts = shadowHostChain(element);
   return hosts && hosts.length > 0 ? `${hosts.join(" >> ")} >> ${local}` : local;
-}
-
-function outsideRunPredicate(run: readonly Element[]): (element: Element) => boolean {
-  if (run.length === 0) return () => true;
-  const runSet = new Set(run);
-  const ancestorMemo = new WeakMap<Element, boolean>();
-  return (element: Element): boolean => {
-    for (let current: Element | null = element; current; current = composedParent(current)) {
-      if (runSet.has(current)) return false;
-      const cached = ancestorMemo.get(current);
-      if (cached !== undefined) {
-        ancestorMemo.set(element, cached);
-        return cached;
-      }
-    }
-    ancestorMemo.set(element, true);
-    return true;
-  };
 }
 
 function plainTextCached(control: Element, cache?: PaginationScanCache): string {
@@ -605,44 +531,6 @@ function hasChildTag(root: Element, tagName: string): boolean {
     for (const child of el.children) stack.push(child);
   }
   return false;
-}
-
-/**
- * Digit-labelled controls in one pager slot: the element holding them, and the
- * step from it to each control when every control sits alone in a wrapper of
- * its own (` > li`), or nothing when they are its children.
- */
-type NumberedRun = { controls: Element[]; holder: Element; via: string };
-
-/**
- * The biggest run of digit-labelled controls of one tag and role in one pager
- * slot: the page's own numbered controls, the current page among them however
- * it is styled. See the header for why a slot rather than a template.
- */
-function numberedControls(
-  controls: readonly Element[],
-  isDigitControl: (control: Element) => boolean = isNumberLabelled
-): NumberedRun | undefined {
-  const runs: Array<NumberedRun & { kind: string }> = [];
-  for (const control of controls) {
-    if (!isDigitControl(control)) continue;
-    const slot = pagerSlotOf(control);
-    if (!slot) continue;
-    const kind = `${control.tagName}|${control.getAttribute("role") ?? ""}|${slot.via}`;
-    const run = runs.find((candidate) => candidate.holder === slot.holder && candidate.kind === kind);
-    if (run) run.controls.push(control);
-    else runs.push({ controls: [control], ...slot, kind });
-  }
-  // The first of the largest: a list with a pager above and below it is named by the one above.
-  return runs.reduce<NumberedRun | undefined>((largest, run) => largest === undefined || run.controls.length > largest.controls.length ? run : largest, undefined);
-}
-
-/** Where a numbered control sits in its pager; see `NumberedRun`. */
-function pagerSlotOf(control: Element): { holder: Element; via: string } | undefined {
-  const parent = control.parentElement;
-  if (!parent) return undefined;
-  const wrapped = parent.children.length === 1 && parent.parentElement !== null;
-  return wrapped ? { holder: parent.parentElement!, via: ` > ${parent.tagName.toLowerCase()}` } : { holder: parent, via: "" };
 }
 
 function isNumberLabelled(control: Element): boolean {

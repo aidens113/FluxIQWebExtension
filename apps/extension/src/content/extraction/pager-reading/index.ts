@@ -4,8 +4,17 @@
 export { currentPageNumber, followingPageControl, isDisabled, readPager } from "./pager-reading";
 export type { PagerReading } from "./pager-reading";
 export { leadsToThisPage, linkAddress, sameDocument } from "./page-address";
-export { pageDrawnControls } from "./drawn-control";
-export { collectLevelControls, currentShadowHostAncestors, isHiddenControl, withShadowHostAncestors } from "./control-scan";
+export { cachedIncrementalDrawnControls, pageDrawnControls } from "./drawn-control";
+export {
+  cachedIncrementalControls,
+  collectLevelControls,
+  currentShadowHostAncestors,
+  isHiddenControl,
+  numberedControls,
+  outsideRunPredicate,
+  withShadowHostAncestors,
+  type NumberedRun
+} from "./control-scan";
 export {
   FORWARD_LABEL,
   PAGER_NEXT_LABEL,
