@@ -22,7 +22,8 @@ export function parseArgs(argv) {
     flowStorePath: DEFAULT_FLOW_STORE_PATH,
     freshFlows: false,
     headed: false,
-    headedCount: 3
+    headedCount: 3,
+    concurrency: 4
   };
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
@@ -82,6 +83,13 @@ export function parseArgs(argv) {
     } else if (token.startsWith("--headed-count=")) {
       const n = Number(token.slice("--headed-count=".length));
       if (Number.isInteger(n) && n >= 0) args.headedCount = n;
+    } else if (token === "--concurrency" && argv[i + 1]) {
+      const n = Number(argv[i + 1]);
+      if (Number.isInteger(n) && n >= 1 && n <= 8) args.concurrency = n;
+      i += 1;
+    } else if (token.startsWith("--concurrency=")) {
+      const n = Number(token.slice("--concurrency=".length));
+      if (Number.isInteger(n) && n >= 1 && n <= 8) args.concurrency = n;
     } else if (token === "--help" || token === "-h") {
       console.log(
         "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100] [--batch 1..6] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"

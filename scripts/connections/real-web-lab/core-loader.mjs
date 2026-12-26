@@ -68,10 +68,14 @@ export async function createPersistentJsonFlowStore(filePath, fresh = false) {
       );
     }
   }
-  const persist = async () => {
-    await mkdir(path.dirname(filePath), { recursive: true });
-    const payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), entries: [...map.entries()] }, null, 2);
-    await writeFile(filePath, payload, "utf8");
+  let persistChain = Promise.resolve();
+  const persist = () => {
+    persistChain = persistChain.then(async () => {
+      await mkdir(path.dirname(filePath), { recursive: true });
+      const payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), entries: [...map.entries()] }, null, 2);
+      await writeFile(filePath, payload, "utf8");
+    });
+    return persistChain;
   };
   return {
     filePath,
