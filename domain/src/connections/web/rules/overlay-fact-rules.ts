@@ -84,6 +84,26 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
   factRule(
+    "web.fact.overlay-root-covers-count",
+    "Mark node declaring numeric covers count as an active overlay container (excluding agent-opened layers)",
+    0,
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("covers"), v("cov", "number"))),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
+    "web.fact.overlay-root-covering-target",
+    "Mark non-agent-opened node referenced by another node's coveredBy attribute as an active overlay container",
+    0,
+    [
+      when(atom("node_attr", v("covered", "nodeId"), lit("coveredBy"), v("ov", "nodeId"))),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
+    atom("web_in_overlay_root", v("ov", "nodeId"))
+  ),
+  factRule(
     "web.fact.overlay-root-cookie-region",
     "Mark non-record region labeled as a cookie/privacy banner as an active overlay container (excluding agent-opened layers)",
     0,
@@ -187,22 +207,24 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.overlay-active-dialog-layer",
-    "Mark non-modal dialog layer active when a cookie/consent button is present (modal dialogs use overlay-active-modal)",
+    "Mark non-modal dialog layer active when a cookie/consent button is nested inside it (modal dialogs use overlay-active-modal)",
     2,
     [
       when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("dialog"))),
       when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
       when(atom("web_cookie_banner_button", v("btn", "nodeId")))
     ],
     atom("view_overlay_active", lit("dialog"))
   ),
   factRule(
     "web.fact.overlay-active-dialog-layer-dismiss",
-    "Mark non-modal dialog layer active when a dismiss control is visible",
+    "Mark non-modal dialog layer active when a dismiss control is nested inside it",
     2,
     [
       when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("dialog"))),
       when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
       when(atom("phrase_concept", v("btn", "nodeId"), lit("dismiss_control"), lit("neutral"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click")))
     ],
@@ -210,11 +232,12 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.overlay-active-dialog-layer-icon-close",
-    "Mark non-modal dialog layer active when an icon-only close control is visible",
+    "Mark non-modal dialog layer active when an icon-only close control is nested inside it",
     2,
     [
       when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("dialog"))),
       when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
       when(atom("node_attr", v("btn", "nodeId"), lit("iconMeaning"), lit("close"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click")))
     ],
@@ -222,22 +245,24 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.overlay-active-cookie-layer",
-    "Mark cookie banner overlay active from explicit consent layer when a dismiss or consent button is present (prevents non-modal footer consent bars from deadlocking uncovered controls)",
+    "Mark cookie banner overlay active from explicit consent layer when a dismiss or consent button is nested inside it (prevents non-modal footer consent bars from deadlocking uncovered controls)",
     2,
     [
       when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
       when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
       when(atom("web_cookie_banner_button", v("btn", "nodeId")))
     ],
     atom("view_overlay_active", lit("cookie_banner"))
   ),
   factRule(
     "web.fact.overlay-active-cookie-layer-dismiss",
-    "Mark cookie banner overlay active from explicit consent layer when a dismiss control is visible",
+    "Mark cookie banner overlay active from explicit consent layer when a dismiss control is nested inside it",
     2,
     [
       when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
       when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
       when(atom("phrase_concept", v("btn", "nodeId"), lit("dismiss_control"), lit("neutral"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click")))
     ],
@@ -245,36 +270,88 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.overlay-active-cookie-layer-icon-close",
-    "Mark cookie banner overlay active from explicit consent layer when an icon-only close control is visible",
+    "Mark cookie banner overlay active from explicit consent layer when an icon-only close control is nested inside it",
     2,
     [
       when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
       when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
       when(atom("node_attr", v("btn", "nodeId"), lit("iconMeaning"), lit("close"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click")))
     ],
     atom("view_overlay_active", lit("cookie_banner"))
   ),
   factRule(
+    "web.fact.overlay-active-cookie-layer-continue",
+    "Mark cookie banner overlay active from explicit consent layer when an overlay_continue button is nested inside it",
+    2,
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("overlay_continue"), lit("neutral"))),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click")))
+    ],
+    atom("view_overlay_active", lit("cookie_banner"))
+  ),
+  factRule(
+    "web.fact.overlay-active-overlay-root-dismiss",
+    "Mark active overlay container (backdrop, covering layer, or nested dialog) when a dismiss control sits at any depth inside it",
+    2,
+    [
+      when(atom("web_in_overlay_root", v("ov", "nodeId"))),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("ov", "nodeId"))),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("dismiss_control"), lit("neutral"))),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click")))
+    ],
+    atom("view_overlay_active", lit("dialog"))
+  ),
+  factRule(
+    "web.fact.overlay-active-overlay-root-icon-close",
+    "Mark active overlay container when an icon-only close control sits at any depth inside it",
+    2,
+    [
+      when(atom("web_in_overlay_root", v("ov", "nodeId"))),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("ov", "nodeId"))),
+      when(atom("node_attr", v("btn", "nodeId"), lit("iconMeaning"), lit("close"))),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click")))
+    ],
+    atom("view_overlay_active", lit("dialog"))
+  ),
+  factRule(
+    "web.fact.overlay-active-overlay-root-continue",
+    "Mark active overlay container when an overlay_continue button sits at any depth inside it",
+    2,
+    [
+      when(atom("web_in_overlay_root", v("ov", "nodeId"))),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("ov", "nodeId"))),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("overlay_continue"), lit("neutral"))),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click")))
+    ],
+    atom("view_overlay_active", lit("dialog"))
+  ),
+  factRule(
     "web.fact.overlay-active-cookie-banner",
-    "Mark cookie banner overlay active when non-record banner text sits on an overlay root with a clickable consent/dismiss control",
+    "Mark cookie banner overlay active when non-record banner text sits on an overlay root with a nested clickable consent button",
     2,
     [
       when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
       when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
       when(atom("web_in_overlay_root", v("n", "nodeId"))),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
       when(atom("web_cookie_banner_button", v("btn", "nodeId")))
     ],
     atom("view_overlay_active", lit("cookie_banner"))
   ),
   factRule(
     "web.fact.overlay-active-cookie-banner-root-dismiss",
-    "Mark cookie banner overlay active when non-record banner text sits on an overlay root with a dismiss control",
+    "Mark cookie banner overlay active when non-record banner text sits on an overlay root with a nested dismiss control",
     2,
     [
       when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
       when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
       when(atom("web_in_overlay_root", v("n", "nodeId"))),
+      when(atom("ancestor_of", v("btn", "nodeId"), v("n", "nodeId"))),
       when(atom("phrase_concept", v("btn", "nodeId"), lit("dismiss_control"), lit("neutral"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click")))
     ],
@@ -287,13 +364,14 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   ] as const).map(([suffix, concept, polarity]) =>
     factRule(
       `web.fact.overlay-active-cookie-banner-${suffix}`,
-      `Mark cookie banner overlay active when non-record banner text pairs with ${concept} control`,
-      1,
+      `Mark cookie banner overlay active when non-record banner text pairs with ${concept} control inside an overlay`,
+      15,
       [
         when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
         when(atom("offers_action", v("n", "nodeId"), lit("click")), "unknown"),
         when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
         when(atom("phrase_concept", v("ctrl", "nodeId"), lit(concept), lit(polarity))),
+        when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
         when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
         when(atom("web_in_extractable_record", v("ctrl", "nodeId")), "unknown")
       ],
@@ -309,6 +387,20 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
       when(atom("child_of", v("n", "nodeId"), v("dlg", "nodeId")))
     ],
     atom("web_in_modal_depth1", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-modal-ancestor",
+    "Mark any descendant nested inside a modal dialog via Core ancestor_of",
+    1,
+    [when(atom("web_in_modal_root", v("dlg", "nodeId"))), when(atom("ancestor_of", v("n", "nodeId"), v("dlg", "nodeId")))],
+    atom("web_in_modal_node", v("n", "nodeId"))
+  ),
+  factRule(
+    "web.fact.in-overlay-node-ancestor",
+    "Expose any descendant nested inside an active overlay container (including nested backdrop -> dialog trees) via Core ancestor_of",
+    1,
+    [when(atom("web_in_overlay_root", v("ov", "nodeId"))), when(atom("ancestor_of", v("n", "nodeId"), v("ov", "nodeId")))],
+    atom("web_in_overlay_node", v("n", "nodeId"))
   ),
   factRule(
     "web.fact.in-overlay-depth1",
@@ -580,27 +672,36 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
     )
   ),
 
+  factRule(
+    "web.fact.in-overlay-node-cookie-banner-ancestor",
+    "Expose any descendant nested inside a non-dialog cookie banner container via Core ancestor_of",
+    14,
+    [when(atom("web_cookie_banner_root", v("ov", "nodeId"))), when(atom("ancestor_of", v("n", "nodeId"), v("ov", "nodeId")))],
+    atom("web_in_overlay_node", v("n", "nodeId"))
+  ),
   // ---- Stratum 15 (nested and non-dialog container cookie banner activation) ----
   factRule(
     "web.fact.overlay-active-cookie-banner-descendant",
-    "Mark cookie banner overlay active when non-record banner text sits nested inside an overlay container with a clickable consent button",
+    "Mark cookie banner overlay active when non-record banner text sits nested inside an overlay container with a clickable consent button inside the overlay",
     15,
     [
       when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
       when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
       when(atom("web_in_overlay_node", v("n", "nodeId"))),
+      when(atom("web_in_overlay_node", v("btn", "nodeId"))),
       when(atom("web_cookie_banner_button", v("btn", "nodeId")))
     ],
     atom("view_overlay_active", lit("cookie_banner"))
   ),
   factRule(
     "web.fact.overlay-active-cookie-banner-descendant-dismiss",
-    "Mark cookie banner overlay active when non-record banner text sits nested inside an overlay container with a dismiss control",
+    "Mark cookie banner overlay active when non-record banner text sits nested inside an overlay container with a dismiss control inside the overlay",
     15,
     [
       when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
       when(atom("web_in_extractable_record", v("n", "nodeId")), "unknown"),
       when(atom("web_in_overlay_node", v("n", "nodeId"))),
+      when(atom("web_in_overlay_node", v("btn", "nodeId"))),
       when(atom("phrase_concept", v("btn", "nodeId"), lit("dismiss_control"), lit("neutral"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click")))
     ],

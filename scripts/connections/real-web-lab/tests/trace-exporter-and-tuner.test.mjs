@@ -267,6 +267,87 @@ test("trace exporter output is deterministic and parses with Core trace-replay-s
   }
 });
 
+test("trace exporter scrubs opaque-path mailto/data/javascript URLs, email keys, and encoded URLs without false redaction_failed", async () => {
+  const session = {
+    taskId: "Support for owner@example.com",
+    environmentId: "web-automation",
+    industry: "fashion",
+    suite: "wave8",
+    outcome: "achieved",
+    startUrl: "mailto:julie@example.com?subject=Help&cc=team@example.com",
+    goal: "Contact support@example.com or open mailto:help@example.com",
+    initialView: {
+      settled: true,
+      context: {
+        url: "mailto:care@example.com#reply=agent@example.com",
+        "ctx@example.com": "yes"
+      },
+      nodes: [
+        {
+          ref: "n-mailto",
+          attributes: {
+            kind: "link",
+            href: "mailto:julie@example.com?subject=Order&cc=billing@example.com#sec@example.com",
+            altHref: "mailto:a@example.com,b@example.com",
+            url: "https://shop.example.com/user/alice%40example.com?bob@example.com=1#carol%40example.com",
+            src: "data:text/plain,support@example.com",
+            actionUrl: "javascript:send('help@example.com')",
+            redirectUrl: "sip:sales@example.com",
+            "attr@example.com": "flag",
+            attributes: { "nested@example.com": "nested" }
+          },
+          actions: ["click"]
+        },
+        {
+          ref: "n-whitespace-mailto",
+          attributes: { kind: "link", href: "mailto:trailing@example.com " },
+          actions: ["click"]
+        }
+      ]
+    },
+    transitions: [
+      {
+        stepIndex: 0,
+        action: "click",
+        targetRef: "n-mailto",
+        params: {
+          href: "mailto:param@example.com?subject=Hi",
+          "paramKey@example.com": "val"
+        },
+        ok: true,
+        data: { "row@example.com": "mail sent to dest@example.com" }
+      }
+    ]
+  };
+
+  const bundle = buildOfflineTraceBundle(session);
+  const serialized = serializeDeterministicBundle(bundle);
+  assert.equal(/@example\.com/iu.test(serialized), false, `Expected all emails scrubbed, got: ${serialized}`);
+  assert.equal(/julie%40example\.com|bob%40example\.com|carol%40example\.com|alice%40example\.com/iu.test(serialized), false);
+  assert.ok(bundle.startUrl.startsWith("mailto:[REDACTED_EMAIL]?subject=Help"));
+  assert.ok(bundle.initialView.nodes[0].attributes.href.startsWith("mailto:[REDACTED_EMAIL]?subject=Order"));
+  assert.equal(bundle.initialView.nodes[0].attributes.src, "data:text/plain,[REDACTED_EMAIL]");
+  assert.equal(bundle.initialView.nodes[0].attributes.actionUrl, "javascript:send('[REDACTED_EMAIL]')");
+  assert.equal(bundle.initialView.nodes[0].attributes.redirectUrl, "sip:[REDACTED_EMAIL]");
+  assert.equal(bundle.initialView.nodes[0].attributes["[REDACTED_EMAIL]"], "flag");
+  assert.equal(bundle.initialView.nodes[0].attributes.attributes["[REDACTED_EMAIL]"], "nested");
+  assert.ok(bundle.redactionCount >= 16, `Expected >= 16 redactions, got ${bundle.redactionCount}`);
+
+  // writeOfflineTraceBundle must still fail closed on unredacted secrets/emails passed directly.
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "fluxiq-trace-failclosed-"));
+  try {
+    await assert.rejects(
+      () => writeOfflineTraceBundle({
+        ...bundle,
+        goal: "Unredacted leak@example.com"
+      }, tempDir),
+      /trace_exporter\.redaction_failed: Residual email pattern/u
+    );
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});
+
 test("trace exporter accepts lab-gateway actions shape and fails closed on invalid inputs", () => {
   const gatewaySummary = {
     taskId: "lab-task-1",

@@ -53,6 +53,8 @@ const URL_FIELD_KEYS = new Set([
 const SECRET_INPUT_TYPES = new Set(["password"]);
 const SECRET_AUTOCOMPLETE_RE = /\b(?:current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp)\b/iu;
 const SECRET_LABEL_RE = /^(?:current[-_ ]?)?(?:password|passwd|otp|cvv|cvc|ssn)$/iu;
+const SPECIAL_SCHEME_RE = /^(?:https?|wss?|ftp|file):$/iu;
+const OPAQUE_URL_RE = /^([a-z][a-z0-9+.-]*):([^?#]*)(\?[^#]*)?(#.*)?$/iu;
 const CLEAN_SIG_RE = /^(?:[a-z0-9_-]+:)?[0-9a-f]{16,128}$/iu;
 const EMBEDDED_URL_RE = /https?:\/\/[^\s"'<>)]+/giu;
 const BEARER_OR_BASIC_RE = /\b(bearer|basic)\s+(?!\[REDACTED\])([A-Za-z0-9._~+/=-]{6,})/giu;
@@ -165,12 +167,42 @@ function filterQueryEntries(entries, state) {
       state.redactionCount += 1;
       continue;
     }
-    const before = state.redactionCount;
+    const beforeKey = state.redactionCount;
+    scrubPlainText(k, state);
+    if (state.redactionCount > beforeKey) continue;
+    const beforeVal = state.redactionCount;
     const scrubbedVal = scrubPlainText(v, state);
-    if (state.redactionCount > before) continue;
+    if (state.redactionCount > beforeVal) continue;
     kept.push(`${encodeURIComponent(k)}=${encodeURIComponent(scrubbedVal)}`);
   }
   return kept;
+}
+
+function scrubHashFragment(rawHash, state) {
+  if (!rawHash) return "";
+  if (rawHash.includes("=")) {
+    const keptHash = filterQueryEntries(new URLSearchParams(rawHash).entries(), state);
+    return keptHash.length > 0 ? `#${keptHash.join("&")}` : "";
+  }
+  const cleanHash = scrubPlainText(decodeURIComponentSafe(rawHash), state);
+  return cleanHash ? `#${cleanHash}` : "";
+}
+
+function scrubOpaqueUrlString(rawUrl, state) {
+  const trimmed = rawUrl.trim();
+  const match = OPAQUE_URL_RE.exec(trimmed);
+  if (!match) return scrubPlainText(trimmed, state);
+  const [, scheme, body = "", rawSearch = "", rawHash = ""] = match;
+  const cleanBody = /^https?:\/\//iu.test(body)
+    ? scrubString(body, state, false)
+    : scrubPlainText(decodeURIComponentSafe(body), state);
+  let cleanSearch = "";
+  if (rawSearch.length > 1) {
+    const kept = filterQueryEntries(new URLSearchParams(rawSearch.slice(1)).entries(), state);
+    cleanSearch = kept.length > 0 ? `?${kept.join("&")}` : "";
+  }
+  const cleanHash = rawHash.length > 1 ? scrubHashFragment(rawHash.slice(1), state) : "";
+  return `${scheme}:${cleanBody}${cleanSearch}${cleanHash}`;
 }
 
 function scrubUrlString(rawUrl, state) {
@@ -179,6 +211,10 @@ function scrubUrlString(rawUrl, state) {
     parsed = new URL(rawUrl);
   } catch {
     return scrubPlainText(rawUrl, state);
+  }
+  // Opaque-path URLs (mailto:, data:, javascript:, sip:, etc.) silently ignore pathname assignment.
+  if (!SPECIAL_SCHEME_RE.test(parsed.protocol)) {
+    return scrubOpaqueUrlString(rawUrl, state);
   }
   if (parsed.username) {
     parsed.username = "";
@@ -198,14 +234,7 @@ function scrubUrlString(rawUrl, state) {
     parsed.search = kept.length > 0 ? `?${kept.join("&")}` : "";
   }
   if (parsed.hash) {
-    const rawHash = parsed.hash.slice(1);
-    if (rawHash.includes("=")) {
-      const keptHash = filterQueryEntries(new URLSearchParams(rawHash).entries(), state);
-      parsed.hash = keptHash.length > 0 ? `#${keptHash.join("&")}` : "";
-    } else {
-      const cleanHash = scrubPlainText(rawHash, state);
-      parsed.hash = cleanHash ? `#${cleanHash}` : "";
-    }
+    parsed.hash = scrubHashFragment(parsed.hash.slice(1), state);
   }
   return parsed.toString();
 }
@@ -236,12 +265,16 @@ function scrubEnvironmentNode(node, state, active) {
         state.redactionCount += 1;
         continue;
       }
-      cleanAttrs.push([key, scrubJsonValue(val, state, active, isUrlKey(key))]);
+      const cleanKey = scrubPlainText(key, state);
+      if (isUnsafeProtoKey(cleanKey)) continue;
+      cleanAttrs.push([cleanKey, scrubJsonValue(val, state, active, isUrlKey(key))]);
     }
     cleanAttrs.sort((a, b) => cmp(a[0], b[0]));
-    const out = { ref: node.ref, attributes: Object.fromEntries(cleanAttrs) };
-    if (secretNames.size > 0) out.secret = [...secretNames].sort(cmp);
-    if (Array.isArray(node.actions)) out.actions = node.actions.filter((act) => typeof act === "string");
+    const out = { ref: scrubPlainText(node.ref, state), attributes: Object.fromEntries(cleanAttrs) };
+    if (secretNames.size > 0) out.secret = [...secretNames].map((name) => scrubPlainText(name, state)).sort(cmp);
+    if (Array.isArray(node.actions)) {
+      out.actions = node.actions.filter((act) => typeof act === "string").map((act) => scrubPlainText(act, state));
+    }
     if (node.hidden === true) out.hidden = true;
     if (Array.isArray(node.children) && node.children.length > 0) {
       out.children = node.children.map((child) => {
@@ -276,7 +309,9 @@ function scrubEnvironmentView(view, state) {
         state.redactionCount += 1;
         continue;
       }
-      cleanContext.push([k, scrubString(String(v), state, isUrlKey(k))]);
+      const cleanKey = scrubPlainText(k, state);
+      if (isUnsafeProtoKey(cleanKey)) continue;
+      cleanContext.push([cleanKey, scrubString(String(v), state, isUrlKey(k))]);
     }
     cleanContext.sort((a, b) => cmp(a[0], b[0]));
     if (cleanContext.length > 0) out.context = Object.fromEntries(cleanContext);
@@ -308,7 +343,9 @@ function scrubJsonValue(value, state, active, forceUrl = false) {
         state.redactionCount += 1;
         continue;
       }
-      entries.push([k, scrubJsonValue(v, state, active, isUrlKey(k))]);
+      const cleanKey = scrubPlainText(k, state);
+      if (isUnsafeProtoKey(cleanKey)) continue;
+      entries.push([cleanKey, scrubJsonValue(v, state, active, isUrlKey(k))]);
     }
     entries.sort((a, b) => cmp(a[0], b[0]));
     return Object.fromEntries(entries);
@@ -339,10 +376,15 @@ function scrubParams(rawParams, targetNode, declaredRedactedKeys, state) {
       if (v !== REDACTED_PARAM_SENTINEL) state.redactionCount += 1;
       continue;
     }
-    entries.push([k, scrubJsonValue(v, state, active, isUrlKey(k))]);
+    const cleanKey = scrubPlainText(k, state);
+    if (isUnsafeProtoKey(cleanKey)) continue;
+    entries.push([cleanKey, scrubJsonValue(v, state, active, isUrlKey(k))]);
   }
   entries.sort((a, b) => cmp(a[0], b[0]));
-  return { params: Object.fromEntries(entries), redactedParamKeys: [...redactedSet].sort(cmp) };
+  return {
+    params: Object.fromEntries(entries),
+    redactedParamKeys: [...redactedSet].map((k) => scrubPlainText(k, state)).sort(cmp)
+  };
 }
 
 function canonicalize(value) {
@@ -447,13 +489,15 @@ export function buildOfflineTraceBundle(recordedSession) {
     const cleanBeforeView = step.beforeView !== undefined ? scrubEnvironmentView(step.beforeView, state) : previousAfterView;
     const nodesByRef = new Map();
     collectNodesByRef(cleanBeforeView.nodes, nodesByRef);
-    const targetRef = typeof step.targetRef === "string" && step.targetRef.length > 0 ? step.targetRef : undefined;
+    const targetRef = typeof step.targetRef === "string" && step.targetRef.length > 0
+      ? scrubPlainText(step.targetRef, state)
+      : undefined;
     const { params, redactedParamKeys } = scrubParams(step.params, targetRef ? nodesByRef.get(targetRef) : undefined, step.redactedParamKeys, state);
     const cleanAfterView = step.afterView !== undefined ? scrubEnvironmentView(step.afterView, state) : cleanBeforeView;
     const transition = {
       stepIndex: step.stepIndex,
       beforeStateSignature: resolveBeforeStateSignature(step.beforeStateSignature, cleanBeforeView, state),
-      action: step.action,
+      action: scrubPlainText(step.action, state),
       params,
       ok: Boolean(step.ok),
       afterView: cleanAfterView
@@ -469,8 +513,8 @@ export function buildOfflineTraceBundle(recordedSession) {
   const cleanGoal = typeof rawGoal === "string" ? scrubString(rawGoal, state, false) : scrubJsonValue(rawGoal, state, active, false);
   const bundle = {
     formatVersion: OFFLINE_TRACE_FORMAT_VERSION,
-    taskId: rawTaskId.trim(),
-    environmentId: rawEnvId !== undefined ? rawEnvId.trim() : DEFAULT_ENVIRONMENT_ID,
+    taskId: scrubPlainText(rawTaskId.trim(), state),
+    environmentId: rawEnvId !== undefined ? scrubPlainText(rawEnvId.trim(), state) : DEFAULT_ENVIRONMENT_ID,
     goal: cleanGoal,
     initialView,
     transitions,
@@ -481,7 +525,7 @@ export function buildOfflineTraceBundle(recordedSession) {
   if (recordedSession.inputValues !== undefined) bundle.inputValues = scrubJsonValue(recordedSession.inputValues, state, active, false);
   if (typeof recordedSession.recordedAtMs === "number" && Number.isFinite(recordedSession.recordedAtMs)) bundle.recordedAtMs = recordedSession.recordedAtMs;
   const rawOutcome = recordedSession.outcome ?? recordedSession.status;
-  if (typeof rawOutcome === "string" && rawOutcome.trim().length > 0) bundle.outcome = rawOutcome.trim();
+  if (typeof rawOutcome === "string" && rawOutcome.trim().length > 0) bundle.outcome = scrubPlainText(rawOutcome.trim(), state);
   if (typeof recordedSession.startUrl === "string" && recordedSession.startUrl.trim().length > 0) {
     bundle.startUrl = scrubUrlString(recordedSession.startUrl.trim(), state);
   }

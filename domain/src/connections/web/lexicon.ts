@@ -92,7 +92,8 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "close", "close dialog", "close modal", "close popup", "close notification",
       "close toast", "close notice", "dismiss", "dismiss notification", "dismiss alert",
       "dismiss banner", "no thanks", "no, thanks", "no thank you", "not now",
-      "maybe later", "skip for now", "continue shopping", "continue to site"
+      "maybe later", "skip for now", "continue shopping", "continue to site",
+      "stay on site"
     ],
     "neutral"
   ),
@@ -104,8 +105,16 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "close toast", "close notice", "close banner", "close overlay", "close window",
       "dismiss", "dismiss announcement", "dismiss notification", "dismiss alert",
       "dismiss banner", "dismiss notice", "no thanks", "no, thanks", "no thank you",
-      "not now", "maybe later", "skip for now", "continue shopping", "continue to site"
+      "not now", "maybe later", "skip for now", "continue shopping", "continue to site",
+      "stay on site"
     ],
+    "neutral"
+  ),
+  // Kept separate from dismiss_control so bare "Continue" on checkout forms never triggers outside an overlay.
+  webLex(
+    "web.lex.overlay-continue",
+    "overlay_continue",
+    ["continue", "continue to website", "continue browsing"],
     "neutral"
   ),
 

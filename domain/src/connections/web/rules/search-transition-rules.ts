@@ -468,6 +468,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("phrase_concept", v("btn", "nodeId"), lit("carousel_slide_control"), lit("neutral")), "unknown"),
       when(atom("matches_query", v("btn", "nodeId"), v("opt", "string")), "unknown"),
       when(atom("node_attr", v("btn", "nodeId"), lit("open"), lit(true)), "unknown"),
+      when(atom("matches_query", v("sortGrp", "nodeId"), lit("group"), lit("sort")), "unknown"),
       when(atom("web_in_extractable_record", v("btn", "nodeId")), "unknown"),
       when(atom("web_pagination_control", v("btn", "nodeId")), "unknown"),
       when(atom("offers_action", v("btn", "nodeId"), lit("click"))),

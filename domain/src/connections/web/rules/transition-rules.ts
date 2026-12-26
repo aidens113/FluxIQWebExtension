@@ -21,6 +21,13 @@ const NOT_INPUT_FIELD = (node: FactTerm) => [
   when(atom("web_search_field", node), "unknown"),
   when(atom("web_text_field", node), "unknown")
 ];
+const NOT_WRITE_OVERLAY_CTRL = (node: FactTerm) => [
+  when(atom("phrase_concept", node, lit("delete_permanent"), lit("negative")), "unknown"),
+  when(atom("phrase_concept", node, lit("confirm_order"), lit("positive")), "unknown"),
+  when(atom("phrase_concept", node, lit("proceed_checkout"), lit("positive")), "unknown"),
+  when(atom("phrase_concept", node, lit("publish_content"), lit("neutral")), "unknown"),
+  when(atom("phrase_concept", node, lit("add_to_cart"), lit("positive")), "unknown")
+];
 
 /**
  * Generalized, site-agnostic L2 web TransitionRules covering SPA loading patience,
@@ -61,13 +68,11 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("web_in_modal_depth1", v("ctrl", "nodeId"))),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_overlay"), lit("neutral"))),
+      ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId"))
     ],
-    "click",
-    v("ctrl", "nodeId"),
-    "reversible",
-    { supportCount: 30, specificity: 10 }
+    "click", v("ctrl", "nodeId"), "read_only", { supportCount: 30, specificity: 10 }
   ),
   transitionRule(
     "web.trans.dismiss-nested-modal-d2",
@@ -75,13 +80,23 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("web_in_modal_depth2", v("ctrl", "nodeId"))),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_overlay"), lit("neutral"))),
+      ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId"))
     ],
-    "click",
-    v("ctrl", "nodeId"),
-    "reversible",
-    { supportCount: 30, specificity: 10 }
+    "click", v("ctrl", "nodeId"), "read_only", { supportCount: 30, specificity: 10 }
+  ),
+  transitionRule(
+    "web.trans.dismiss-nested-modal-ancestor",
+    "Dismiss active modal dialog before background cookie banners or overlays at any nesting depth",
+    [
+      when(atom("web_in_modal_node", v("ctrl", "nodeId"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_overlay"), lit("neutral"))),
+      ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId"))
+    ],
+    "click", v("ctrl", "nodeId"), "read_only", { supportCount: 29, specificity: 9 }
   ),
   transitionRule(
     "web.trans.dismiss-cookie-reject",
@@ -120,14 +135,11 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("view_overlay_active", v("overlayKind", "string"))),
       when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_control"), lit("neutral"))),
-      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId"))
     ],
-    "click",
-    v("ctrl", "nodeId"),
-    "reversible",
-    { supportCount: 16, specificity: 7 }
+    "click", v("ctrl", "nodeId"), "read_only", { supportCount: 16, specificity: 7 }
   ),
   transitionRule(
     "web.trans.dismiss-modal-close-icon",
@@ -140,6 +152,19 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
       NOT_UNAVAILABLE(v("ctrl", "nodeId"))
     ],
     "click", v("ctrl", "nodeId"), "reversible", { supportCount: 14, specificity: 6 }
+  ),
+  transitionRule(
+    "web.trans.dismiss-overlay-continue",
+    "Dismiss active blocking overlay via Continue / Stay button strictly inside the overlay when no reject or close control is offered",
+    [
+      when(atom("view_overlay_active", v("overlayKind", "string"))),
+      when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("overlay_continue"), lit("neutral"))),
+      ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId"))
+    ],
+    "click", v("ctrl", "nodeId"), "read_only", { supportCount: 13, specificity: 6 }
   ),
   transitionRule(
     "web.trans.dismiss-overlay-escape",
