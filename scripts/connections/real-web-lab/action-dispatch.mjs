@@ -10,7 +10,7 @@ import { findNodeLabel } from "./metrics.mjs";
 
 const VIEW_CHANGING_ACTIONS = new Set(["click", "type", "keypress", "next_page", "select"]);
 
-export async function dispatchActionViaExtension(extSession, tabId, page, req, seq) {
+export async function dispatchActionViaExtension(extSession, tabId, page, req, seq, lastView) {
   if (req.action === "navigate") {
     const url = typeof req.params?.url === "string" ? req.params.url : undefined;
     if (!url) return { ok: false, error: "navigate requires params.url" };
@@ -140,8 +140,8 @@ export async function dispatchActionViaExtension(extSession, tabId, page, req, s
       }
     } else if (!view && ok) {
       // Pure read-only inspection (`read`) does not mutate the page; reuse lastView when available.
-      if (req.action === "read" && tracker.lastView) {
-        view = tracker.lastView;
+      if (req.action === "read" && lastView) {
+        view = lastView;
       } else {
         const ping = await waitForContentScriptPing(extSession, tabId, 4_000);
         if (ping.ok) {
@@ -192,7 +192,7 @@ export function buildActiveSessionController({ task, extSession, page, tabId, tr
       const seq = tracker.actionSeq;
       const t0 = performance.now();
       const targetLabel = findNodeLabel(tracker.lastView, req.targetRef);
-      const res = await dispatchActionViaExtension(extSession, tabId, page, req, seq);
+      const res = await dispatchActionViaExtension(extSession, tabId, page, req, seq, tracker.lastView);
       const durationMs = Number((performance.now() - t0).toFixed(2));
       console.error(
         `    [${task.id}] step#${seq} action=${req.action} ref=${req.targetRef ?? "(none)"} label=${JSON.stringify(targetLabel ?? "")} params=${JSON.stringify(req.params ?? {})} -> ok=${res.ok} ${durationMs}ms${res.error ? ` err=${res.error.slice(0, 120)}` : ""}${Array.isArray(res.data?.rows) ? ` rows=${res.data.rows.length}` : ""}`
