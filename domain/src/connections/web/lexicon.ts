@@ -207,7 +207,11 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "go to slide", "next slide", "previous slide",
       "slide 1", "slide 2", "slide 3", "slide 4", "slide 5",
       "next video", "previous video", "next photo", "previous photo",
-      "next image", "previous image", "carousel"
+      "next image", "previous image", "carousel",
+      "next promotion", "previous promotion", "next banner", "previous banner",
+      "next deal", "previous deal", "next offer", "previous offer",
+      "next announcement", "previous announcement", "next card", "previous card",
+      "next story", "previous story", "next review", "previous review"
     ],
     "neutral",
     "phrase",

@@ -69,25 +69,26 @@ test("Web L2 filtered_results rules compile, pass verifier with 0 errors, and ha
   assert.equal(verification.issues.filter((i) => i.severity === "error").length, 0);
 
   const factRules = WEB_L2_RULES.filter((r) => r.kind === "fact");
-  for (const ruleId of [
-    "web.fact.view-state-filtered-select-value",
-    "web.fact.view-state-filtered-combobox-value",
-    "web.fact.view-state-filtered-checkbox-checked",
-    "web.fact.view-state-filtered-radio-checked",
-    "web.fact.view-state-filtered-option-selected",
-    "web.fact.view-state-filtered-menuitem-selected",
-    "web.fact.view-state-filtered-tab-selected",
-    "web.fact.view-state-filtered-link-current",
-    "web.fact.view-state-filtered-button-pressed",
-    "web.fact.view-state-filtered-h1",
-    "web.fact.view-state-filtered-url-filter",
-    "web.fact.view-state-filtered-url-category",
-    "web.fact.view-state-filtered-url-tag",
-    "web.fact.empty-search-results"
-  ]) {
+  for (const [ruleId, expectedStratum] of [
+    ["web.fact.view-state-filtered-select-value", 0],
+    ["web.fact.view-state-filtered-combobox-value", 0],
+    ["web.fact.view-state-filtered-checkbox-checked", 3],
+    ["web.fact.view-state-filtered-radio-checked", 3],
+    ["web.fact.view-state-filtered-option-selected", 3],
+    ["web.fact.view-state-filtered-menuitem-selected", 3],
+    ["web.fact.view-state-filtered-tab-selected", 0],
+    ["web.fact.view-state-filtered-link-current", 0],
+    ["web.fact.view-state-filtered-button-pressed", 3],
+    ["web.fact.view-state-filtered-button-selected", 3],
+    ["web.fact.view-state-filtered-h1", 0],
+    ["web.fact.view-state-filtered-url-filter", 0],
+    ["web.fact.view-state-filtered-url-category", 0],
+    ["web.fact.view-state-filtered-url-tag", 0],
+    ["web.fact.empty-search-results", 0]
+  ] as const) {
     const rule = factRules.find((r) => r.id === ruleId);
     assert.ok(rule !== undefined, `Missing FactRule '${ruleId}'`);
-    assert.equal(rule.stratum, 0, `${ruleId} must stay at stratum 0`);
+    assert.equal(rule.stratum, expectedStratum, `${ruleId} must be at stratum ${String(expectedStratum)}`);
   }
 
   const transitionRules = WEB_L2_RULES.filter((r) => r.kind === "transition");

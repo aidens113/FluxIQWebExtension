@@ -1,5 +1,74 @@
 import type { ConditionClause, FactRule } from "@fluxiq/contracts/connections";
 import { atom, factRule, lit, v, when } from "./rule-builders";
+import { WEB_L2_SORTED_RESULTS_FACT_RULES } from "./view-state-sort-rules";
+
+export { WEB_L2_SORTED_RESULTS_FACT_RULES } from "./view-state-sort-rules";
+
+const PENDING_APPLY_GUARD = when(atom("web_in_pending_apply_overlay", v("c", "nodeId")), "unknown");
+
+function buildPendingApplyOverlayFactRules(): readonly FactRule[] {
+  const btn = v("btn", "nodeId");
+  const ov = v("ov", "nodeId");
+  const commonBtnGuards: readonly ConditionClause[] = [
+    when(atom("web_raw_overlay_root", ov)),
+    when(atom("ancestor_of", btn, ov)),
+    when(atom("node_attr", btn, lit("kind"), lit("button"))),
+    when(atom("node_attr", btn, lit("closed"), lit(true)), "unknown"),
+    when(atom("node_attr", btn, lit("selected"), lit(true)), "unknown"),
+    when(atom("node_attr", btn, lit("current"), lit(true)), "unknown"),
+    when(atom("node_attr", btn, lit("pressed"), lit(true)), "unknown"),
+    when(atom("node_attr", btn, lit("coveredBy"), v("cov", "nodeId")), "unknown"),
+    when(atom("node_attr", btn, lit("covered"), lit(true)), "unknown"),
+    when(atom("node_attr", btn, lit("disabled"), lit(true)), "unknown"),
+    when(atom("node_attr", btn, lit("readonly"), lit(true)), "unknown"),
+    when(atom("node_attr", btn, lit("unavailable"), lit(true)), "unknown"),
+    when(atom("web_in_extractable_record", btn), "unknown"),
+    when(atom("phrase_concept", btn, lit("dismiss_control"), lit("neutral")), "unknown"),
+    when(atom("phrase_concept", btn, lit("clear_filters"), lit("neutral")), "unknown"),
+    when(atom("phrase_concept", btn, lit("cookie_reject"), lit("negative")), "unknown"),
+    when(atom("phrase_concept", btn, lit("cookie_accept"), lit("positive")), "unknown"),
+    when(atom("phrase_concept", btn, lit("confirm_order"), lit("positive")), "unknown"),
+    when(atom("phrase_concept", btn, lit("delete_permanent"), lit("negative")), "unknown"),
+    when(atom("phrase_concept", btn, lit("publish_content"), lit("neutral")), "unknown"),
+    when(atom("offers_action", btn, lit("click")))
+  ];
+  const commitMatchers = [
+    [
+      "apply-filter",
+      [
+        when(atom("phrase_concept", btn, lit("apply_filter"), lit("positive"))),
+        when(atom("node_attr", btn, lit("text"), lit("Filter")), "unknown"),
+        when(atom("node_attr", btn, lit("text"), lit("Filters")), "unknown")
+      ]
+    ] as const,
+    ["view-results", [when(atom("matches_query", btn, lit("view results")))]] as const,
+    ["done", [when(atom("matches_query", btn, lit("done")))]] as const,
+    ["update", [when(atom("matches_query", btn, lit("update")))]] as const
+  ];
+
+  return [
+    ...commitMatchers.map(([slug, matchClauses]) =>
+      factRule(
+        `web.fact.overlay-has-apply-button-${slug}`,
+        `Mark raw overlay root hosting a visible uncovered ${slug} commit button (stratum 1)`,
+        1,
+        [...commonBtnGuards, ...matchClauses],
+        atom("web_overlay_has_apply_button", ov)
+      )
+    ),
+    factRule(
+      "web.fact.in-pending-apply-overlay",
+      "Mark control inside a goal-control overlay with a visible uncovered Apply/Show Results/View Results/Done/Update button (stratum 2)",
+      2,
+      [
+        when(atom("web_goal_control_overlay", ov)),
+        when(atom("web_overlay_has_apply_button", ov)),
+        when(atom("ancestor_of", v("c", "nodeId"), ov))
+      ],
+      atom("web_in_pending_apply_overlay", v("c", "nodeId"))
+    )
+  ];
+}
 
 function navViewStatePair(
   suffix: string,
@@ -63,269 +132,6 @@ function buildNavActiveViewStateRules(): readonly FactRule[] {
       "url",
       "Detect active nav section from page URL context matching navCategory",
       [when(atom("context_matches", lit("url"), v("cat", "string")))]
-    )
-  );
-  return rules;
-}
-
-function buildSortedResultsViewStateRules(): readonly FactRule[] {
-  const rules: FactRule[] = [];
-  for (const kind of ["select", "combobox"] as const) {
-    rules.push(
-      factRule(
-        `web.fact.view-state-sorted-${kind}-value`,
-        `Detect sorted_results when ${kind} value matches sortOption`,
-        0,
-        [
-          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-          when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit(kind))),
-          when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")))
-        ],
-        atom("view_state", lit("sorted_results"))
-      )
-    );
-  }
-  rules.push(
-    factRule(
-      "web.fact.view-state-sorted-combobox-text",
-      "Detect sorted_results when a non-open combobox outside repeating records displays sortOption in its text/name",
-      0,
-      [
-        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("node_attr", v("cb", "nodeId"), lit("kind"), lit("combobox"))),
-        when(atom("matches_query", v("cb", "nodeId"), v("opt", "string"))),
-        when(atom("node_attr", v("cb", "nodeId"), lit("open"), lit(true)), "unknown"),
-        when(atom("record_owner", v("cb", "nodeId"), v("grp", "nodeId")), "unknown")
-      ],
-      atom("view_state", lit("sorted_results"))
-    )
-  );
-  for (const kind of ["option", "menuitem", "tab", "link", "button", "clickable"] as const) {
-    for (const stateAttr of ["selected", "current", "pressed"] as const) {
-      rules.push(
-        factRule(
-          `web.fact.view-state-sorted-${kind}-${stateAttr}`,
-          `Detect sorted_results when ${stateAttr} ${kind} matches sortOption`,
-          0,
-          [
-            when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-            when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
-            when(atom("node_attr", v("c", "nodeId"), lit(stateAttr), lit(true))),
-            when(atom("matches_query", v("c", "nodeId"), v("opt", "string")))
-          ],
-          atom("view_state", lit("sorted_results"))
-        )
-      );
-    }
-  }
-  for (const kind of ["button", "clickable", "link"] as const) {
-    rules.push(
-      factRule(
-        `web.fact.view-state-sorted-${kind}-closed`,
-        `Detect sorted_results when a closed dropdown trigger ${kind} outside repeating records displays sortOption`,
-        0,
-        [
-          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-          when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit(kind))),
-          when(atom("node_attr", v("b", "nodeId"), lit("closed"), lit(true))),
-          when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
-          when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
-        ],
-        atom("view_state", lit("sorted_results"))
-      ),
-      factRule(
-        `web.fact.view-state-sorted-${kind}-sort-control`,
-        `Detect sorted_results when a non-open sort_control ${kind} outside repeating records displays sortOption`,
-        0,
-        [
-          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-          when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit(kind))),
-          when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("neutral"))),
-          when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
-          when(atom("node_attr", v("b", "nodeId"), lit("open"), lit(true)), "unknown"),
-          when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
-          when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
-        ],
-        atom("view_state", lit("sorted_results"))
-      ),
-      factRule(
-        `web.fact.view-state-sorted-${kind}-in-sort-control`,
-        `Detect sorted_results when a non-open ${kind} whose text matches sortOption sits inside a non-open sort_control parent outside repeating records`,
-        0,
-        [
-          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-          when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
-          when(atom("child_of", v("c", "nodeId"), v("p", "nodeId"))),
-          when(atom("phrase_concept", v("p", "nodeId"), lit("sort_control"), lit("neutral"))),
-          when(atom("phrase_concept", v("p", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
-          when(atom("node_attr", v("p", "nodeId"), lit("open"), lit(true)), "unknown"),
-          when(atom("node_attr", v("c", "nodeId"), lit("open"), lit(true)), "unknown"),
-          when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("listbox")), "unknown"),
-          when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("menu")), "unknown"),
-          when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("dialog")), "unknown"),
-          when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("radiogroup")), "unknown"),
-          when(atom("matches_query", v("c", "nodeId"), lit("text"), v("opt", "string"))),
-          when(atom("record_owner", v("c", "nodeId"), v("grp", "nodeId")), "unknown")
-        ],
-        atom("view_state", lit("sorted_results"))
-      )
-    );
-  }
-  rules.push(
-    factRule(
-      "web.fact.sort-control-mismatch-select-options",
-      "Detect sort control mismatch when a select whose options match sortOption still shows a different value",
-      0,
-      [
-        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
-        when(atom("matches_query", v("sel", "nodeId"), lit("options"), v("opt", "string"))),
-        when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")), "unknown")
-      ],
-      atom("web_sort_control_mismatch", lit(true))
-    ),
-    factRule(
-      "web.fact.sort-control-mismatch-combobox",
-      "Detect sort control mismatch when a sort combobox still shows a different value than sortOption",
-      0,
-      [
-        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("node_attr", v("cb", "nodeId"), lit("kind"), lit("combobox"))),
-        when(atom("phrase_concept", v("cb", "nodeId"), lit("sort_control"), lit("neutral"))),
-        when(atom("phrase_concept", v("cb", "nodeId"), lit("sort_control"), lit("negative")), "unknown"),
-        when(atom("matches_query", v("cb", "nodeId"), lit("value"), v("opt", "string")), "unknown")
-      ],
-      atom("web_sort_control_mismatch", lit(true))
-    ),
-    factRule(
-      "web.fact.view-state-sorted-url-sort-param",
-      "Detect sorted_results when sortOption matches URL context carrying sort= (stays stratum 0 for L1 view_state consumers)",
-      0,
-      [
-        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("context_matches", lit("url"), lit("sort="))),
-        when(atom("context_matches", lit("url"), v("opt", "string")))
-      ],
-      atom("view_state", lit("sorted_results"))
-    ),
-    factRule(
-      "web.fact.view-state-sorted-url-order-param",
-      "Detect sorted_results when sortOption matches URL context carrying order= (stays stratum 0 for L1 view_state consumers)",
-      0,
-      [
-        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-        when(atom("context_matches", lit("url"), lit("order="))),
-        when(atom("context_matches", lit("url"), v("opt", "string")))
-      ],
-      atom("view_state", lit("sorted_results"))
-    ),
-    ...([
-      ["sort-key", "sort.key="],
-      ["sort-direction", "sort.direction="],
-      ["sort-order", "sort.order="],
-      ["sort-by", "sort.by="]
-    ] as const).map(([slug, param]) =>
-      factRule(
-        `web.fact.view-state-sorted-url-${slug}-param`,
-        `Detect sorted_results when sortOption matches URL context carrying ${param} (stays stratum 0 for L1 view_state consumers)`,
-        0,
-        [
-          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-          when(atom("context_matches", lit("url"), lit(param))),
-          when(atom("context_matches", lit("url"), v("opt", "string")))
-        ],
-        atom("view_state", lit("sorted_results"))
-      )
-    ),
-    ...(["asc", "desc"] as const).flatMap((dir) => [
-      factRule(
-        `web.fact.view-state-sorted-url-sort-direction-${dir}`,
-        `Detect sorted_results when sortDirection=${dir} matches URL context carrying sort.direction=${dir} (stratum 0)`,
-        0,
-        [
-          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-          when(atom("input_binding", lit("sortDirection"), lit(dir))),
-          when(atom("context_matches", lit("url"), lit(`sort.direction=${dir}`)))
-        ],
-        atom("view_state", lit("sorted_results"))
-      ),
-      factRule(
-        `web.fact.view-state-sorted-url-s-price-${dir}-dir`,
-        `Detect sorted_results when sortDirection=${dir} matches URL context carrying s=price-${dir} (stratum 0)`,
-        0,
-        [
-          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
-          when(atom("input_binding", lit("sortDirection"), lit(dir))),
-          when(atom("context_matches", lit("url"), lit(`s=price-${dir}`)))
-        ],
-        atom("view_state", lit("sorted_results"))
-      )
-    ]),
-    ...([
-      {
-        slug: "price-asc",
-        dir: "asc",
-        options: [
-          ["Price: Low to High", "price-low-to-high"],
-          ["Price low to high", "price-low-to-high-plain"],
-          ["Lowest price", "lowest-price"]
-        ]
-      },
-      {
-        slug: "price-desc",
-        dir: "desc",
-        options: [
-          ["Price: High to Low", "price-high-to-low"],
-          ["Price high to low", "price-high-to-low-plain"],
-          ["Highest price", "highest-price"]
-        ]
-      }
-    ] as const).flatMap(({ slug, dir, options }) =>
-      options.flatMap(([opt, optSlug]) => [
-        factRule(
-          `web.fact.view-state-sorted-url-dotted-${slug}-${optSlug}`,
-          `Detect sorted_results for '${opt}' when URL carries sort.key=price and sort.direction=${dir} (stratum 0)`,
-          0,
-          [
-            when(atom("input_binding", lit("sortOption"), lit(opt))),
-            when(atom("context_matches", lit("url"), lit("sort.key=price"))),
-            when(atom("context_matches", lit("url"), lit(`sort.direction=${dir}`)))
-          ],
-          atom("view_state", lit("sorted_results"))
-        ),
-        factRule(
-          `web.fact.view-state-sorted-url-s-${slug}-${optSlug}`,
-          `Detect sorted_results for '${opt}' when URL carries s=price-${dir} (stratum 0)`,
-          0,
-          [
-            when(atom("input_binding", lit("sortOption"), lit(opt))),
-            when(atom("context_matches", lit("url"), lit(`s=price-${dir}`)))
-          ],
-          atom("view_state", lit("sorted_results"))
-        )
-      ])
-    ),
-    ...([
-      { codes: ["d", "date"], options: [["Date", "date"], ["date", "date-lc"], ["Newest", "newest"], ["Most recent", "most-recent"], ["Latest", "latest"]] },
-      { codes: ["p"], options: [["Price", "price"], ["price", "price-lc"], ["Price: Low to High", "price-low-to-high"], ["Price low to high", "price-low-to-high-lc"], ["Lowest price", "lowest-price"]] },
-      { codes: ["price"], options: [["Price", "price"], ["price", "price-lc"]] },
-      { codes: ["r", "rel"], options: [["Relevance", "relevance"], ["relevance", "relevance-lc"], ["Best match", "best-match"], ["Best Match", "best-match-tc"]] },
-      { codes: ["n", "new"], options: [["New", "new"], ["new", "new-lc"], ["Newest", "newest"], ["newest", "newest-lc"], ["Latest", "latest"], ["latest", "latest-lc"], ["Recent", "recent"], ["recent", "recent-lc"]] }
-    ] as const).flatMap(({ codes, options }) =>
-      codes.flatMap((code) =>
-        options.map(([opt, optSlug]) =>
-          factRule(
-            `web.fact.view-state-sorted-url-s-${code}-${optSlug}`,
-            `Detect sorted_results for '${opt}' when URL context carries short sort param s=${code} (stratum 0)`,
-            0,
-            [
-              when(atom("input_binding", lit("sortOption"), lit(opt))),
-              when(atom("context_matches", lit("url"), lit(`s=${code}`)))
-            ],
-            atom("view_state", lit("sorted_results"))
-          )
-        )
-      )
     )
   );
   return rules;
@@ -408,13 +214,14 @@ function buildFilteredResultsViewStateRules(): readonly FactRule[] {
     rules.push(
       factRule(
         `web.fact.view-state-filtered-${kind}-checked`,
-        `Detect filtered_results when checked ${kind} matches filterOption`,
-        0,
+        `Detect filtered_results when checked ${kind} matches filterOption outside pending-apply overlays (stratum 3)`,
+        3,
         [
           when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
           when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
           when(atom("node_attr", v("c", "nodeId"), lit("checked"), lit(true))),
-          when(atom("matches_query", v("c", "nodeId"), v("opt", "string")))
+          when(atom("matches_query", v("c", "nodeId"), v("opt", "string"))),
+          PENDING_APPLY_GUARD
         ],
         atom("view_state", lit("filtered_results"))
       )
@@ -422,16 +229,22 @@ function buildFilteredResultsViewStateRules(): readonly FactRule[] {
   }
   for (const kind of ["option", "menuitem", "tab", "link", "button"] as const) {
     for (const stateAttr of ["selected", "current", "pressed"] as const) {
+      const deferPendingApply =
+        (stateAttr === "selected" && (kind === "option" || kind === "menuitem" || kind === "button")) ||
+        (stateAttr === "pressed" && kind === "button");
       rules.push(
         factRule(
           `web.fact.view-state-filtered-${kind}-${stateAttr}`,
-          `Detect filtered_results when ${stateAttr} ${kind} matches filterOption`,
-          0,
+          deferPendingApply
+            ? `Detect filtered_results when ${stateAttr} ${kind} matches filterOption outside pending-apply overlays (stratum 3)`
+            : `Detect filtered_results when ${stateAttr} ${kind} matches filterOption`,
+          deferPendingApply ? 3 : 0,
           [
             when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
             when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
             when(atom("node_attr", v("c", "nodeId"), lit(stateAttr), lit(true))),
-            when(atom("matches_query", v("c", "nodeId"), v("opt", "string")))
+            when(atom("matches_query", v("c", "nodeId"), v("opt", "string"))),
+            ...(deferPendingApply ? [PENDING_APPLY_GUARD] : [])
           ],
           atom("view_state", lit("filtered_results"))
         )
@@ -656,8 +469,9 @@ export const WEB_L2_VIEW_STATE_FACT_RULES: readonly FactRule[] = [
     ],
     atom("web_empty_search_results", lit(true))
   ),
+  ...buildPendingApplyOverlayFactRules(),
   ...buildNavActiveViewStateRules(),
-  ...buildSortedResultsViewStateRules(),
+  ...WEB_L2_SORTED_RESULTS_FACT_RULES,
   ...buildFilteredResultsViewStateRules(),
   ...buildTargetQueryActiveRules()
 ];

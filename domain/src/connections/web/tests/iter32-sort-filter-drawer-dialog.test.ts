@@ -262,22 +262,31 @@ test("iter32 LEGO-shaped Sort drawer (button and radio variants) clicks sort opt
 test("iter32 Filters, agent_opened, and Search drawers are protected from modal dismissal", async () => {
   const { core, kb } = await loadKb();
 
-  // Case A: Filters drawer with checkbox matching filterOption
+  // Case A: Filters drawer with checkbox matching filterOption + Apply filters button
   {
     let checked = false;
+    let drawerOpen = true;
+    let applied = false;
     const events: string[] = [];
-    const currentView = () => view([
-      node("filter-drawer", { kind: "dialog", layer: "dialog", modal: true, dialogName: "Filters", zone: "overlay" }, [], [
-        node("filter-close", { kind: "button", text: "Close", dialogName: "Filters", wayOut: true, zone: "overlay" }, ["click"]),
-        node(
-          "cb-in-stock",
-          { kind: "checkbox", text: "In Stock", ...(checked ? { checked: true } : { unchecked: true }), zone: "overlay" },
-          ["click", "check"]
-        ),
-        node("btn-apply", { kind: "button", text: "Apply filters", zone: "overlay" }, ["click"])
-      ]),
-      node("catalog", { kind: "list", listRole: "dominant" }, ["read_list"])
-    ]);
+    const currentView = () => view(
+      [
+        ...(drawerOpen
+          ? [
+              node("filter-drawer", { kind: "dialog", layer: "dialog", modal: true, dialogName: "Filters", zone: "overlay" }, [], [
+                node("filter-close", { kind: "button", text: "Close", dialogName: "Filters", wayOut: true, zone: "overlay" }, ["click"]),
+                node(
+                  "cb-in-stock",
+                  { kind: "checkbox", text: "In Stock", ...(checked ? { checked: true } : { unchecked: true }), zone: "overlay" },
+                  ["click", "check"]
+                ),
+                node("btn-apply", { kind: "button", text: "Apply filters", zone: "overlay" }, ["click"])
+              ])
+            ]
+          : []),
+        node("catalog", { kind: "list", listRole: "dominant" }, ["read_list"])
+      ],
+      applied ? { url: "/catalog?filter=in-stock" } : undefined
+    );
 
     const out = await core.runSymbolicFluxNode({
       environment: webEnvironment,
@@ -288,13 +297,17 @@ test("iter32 Filters, agent_opened, and Search drawers are protected from modal 
       dispatch: async (req) => {
         events.push(`${req.action}:${req.targetRef ?? ""}`);
         if (req.targetRef === "cb-in-stock") checked = true;
+        if (req.targetRef === "btn-apply") {
+          drawerOpen = false;
+          applied = true;
+        }
         return { ok: true, view: currentView() };
       },
       verifyOffline
     });
 
     assert.equal(out.status, "achieved");
-    assert.deepEqual(events, ["check:cb-in-stock"]);
+    assert.deepEqual(events, ["check:cb-in-stock", "click:btn-apply"]);
   }
 
   // Case B: Filters drawer with button facet matching filterOption

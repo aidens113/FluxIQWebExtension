@@ -22,10 +22,13 @@ const READ_GUARDS = (node: ReturnType<typeof v>) => [
 const SORT_TRIGGER_NOT_EXCLUDED = (ctrl: ReturnType<typeof v>) => [
   when(atom("node_attr", ctrl, lit("kind"), lit("field[search]")), "unknown"),
   when(atom("node_attr", ctrl, lit("kind"), lit("field")), "unknown"),
+  when(atom("node_attr", ctrl, lit("kind"), lit("toggle")), "unknown"),
   when(atom("node_attr", ctrl, lit("zone"), lit("header")), "unknown"),
   when(atom("node_attr", ctrl, lit("zone"), lit("footer")), "unknown"),
   when(atom("phrase_concept", ctrl, lit("sort_control"), lit("negative")), "unknown"),
   when(atom("phrase_concept", ctrl, lit("search_trigger"), lit("neutral")), "unknown"),
+  when(atom("phrase_concept", ctrl, lit("filter_control"), lit("neutral")), "unknown"),
+  when(atom("matches_query", ctrl, lit("filter")), "unknown"),
   when(atom("matches_query", ctrl, lit("page")), "unknown"),
   when(atom("matches_query", ctrl, lit("show")), "unknown")
 ];

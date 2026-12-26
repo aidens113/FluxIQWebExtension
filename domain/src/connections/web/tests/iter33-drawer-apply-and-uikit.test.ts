@@ -110,7 +110,7 @@ test("iter33 rules pass observability gate, unique IDs, strict K3, strata checks
     ["web.uikit.fact.modal-descendant-d1", 3],
     ["web.uikit.fact.modal-descendant-d2", 4],
     ["web.uikit.fact.modal-close-icon-button", 5],
-    ["web.fact.view-state-filtered-checkbox-checked", 0],
+    ["web.fact.view-state-filtered-checkbox-checked", 3],
     ["web.fact.view-state-sorted-button-in-sort-control", 0],
     ["web.fact.view-state-sorted-clickable-in-sort-control", 0],
     ["web.fact.view-state-sorted-link-in-sort-control", 0]

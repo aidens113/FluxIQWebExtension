@@ -21,6 +21,7 @@ export {
 export { WEB_L2_SORT_FILTER_RULES } from "./sort-filter-rules";
 export { WEB_L2_TRANSITION_RULES } from "./transition-rules";
 export { WEB_L2_UIKIT_PRIOR_RULES } from "./uikit-priors-rules";
+export { WEB_L2_SORTED_RESULTS_FACT_RULES } from "./view-state-sort-rules";
 
 /**
  * Generalized, site-agnostic L2 web rules strictly restricted to exposed (`showToModel: true`)
