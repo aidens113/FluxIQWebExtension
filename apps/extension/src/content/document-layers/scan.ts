@@ -15,6 +15,7 @@ export type LayerScanResult = {
 type ClipBox = { left: number; top: number; right: number; bottom: number };
 type ClipEntry = { readonly box: ClipBox | null; readonly fixed: boolean };
 type ViewportInfo = { width: number; height: number; scrollX: number; scrollY: number };
+type CoveringCandidate = { readonly el: Element; readonly rect: DOMRect };
 
 type LayerCaptureMemo = {
   readonly viewports: WeakMap<Document, ViewportInfo | null>;
@@ -67,33 +68,39 @@ export function scanDocumentLayers(
 
   const view = resolveViewport(doc, memo);
   if (view && typeof doc.elementFromPoint === "function") {
-    const clips = new Map<Element, ClipEntry>();
-    for (const candidate of renderedElements) {
-      if (!isControlEl(candidate)) continue;
-      if (isOffscreenOrClipped(candidate, doc)) continue;
-      const rect = cachedRect(candidate, memo);
-      if (!rect || !(rect.width > 0) || !(rect.height > 0)) continue;
-      if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= view.width || rect.top >= view.height) continue;
-      if (hasZeroOpacity(candidate)) continue;
-      const point = clippedHitPoint(candidate, rect, clips, view, memo);
-      if (!point) continue;
-      const hit = deepElementFromPoint(point.x, point.y);
-      if (!hit || hit === candidate || isExtensionUiNode(hit)) continue;
-      if (composedContains(candidate, hit) || composedContains(hit, candidate)) continue;
-      const blocker = overlayRoot(hit, candidate, doc);
-      if (escapedByScrolling(candidate, blocker, doc, view, memo)) continue;
-      blockerByVictim.set(candidate, blocker);
-      const bucket = victimsMap.get(blocker) ?? [];
-      bucket.push(candidate);
-      victimsMap.set(blocker, bucket);
-    }
+    const pinnedCache = new Map<Element, boolean>();
+    const coveringCandidates = collectCoveringCandidates(renderedElements, view, doc, memo, pinnedCache);
+    if (coveringCandidates.length > 0) {
+      const clips = new Map<Element, ClipEntry>();
+      for (const candidate of renderedElements) {
+        if (!isControlEl(candidate)) continue;
+        if (isOffscreenOrClipped(candidate, doc)) continue;
+        const rect = cachedRect(candidate, memo);
+        if (!rect || !(rect.width > 0) || !(rect.height > 0)) continue;
+        if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= view.width || rect.top >= view.height) continue;
+        if (!hasOverlappingCover(candidate, rect, coveringCandidates)) continue;
+        if (hasZeroOpacity(candidate)) continue;
+        const point = clippedHitPoint(candidate, rect, clips, view, memo);
+        if (!point) continue;
+        if (!hasPointInCover(candidate, point, coveringCandidates)) continue;
+        const hit = deepElementFromPoint(point.x, point.y);
+        if (!hit || hit === candidate || isExtensionUiNode(hit)) continue;
+        if (composedContains(candidate, hit) || composedContains(hit, candidate)) continue;
+        const blocker = overlayRoot(hit, candidate, doc);
+        if (escapedByScrolling(candidate, blocker, doc, view, memo, pinnedCache)) continue;
+        blockerByVictim.set(candidate, blocker);
+        const bucket = victimsMap.get(blocker) ?? [];
+        bucket.push(candidate);
+        victimsMap.set(blocker, bucket);
+      }
 
-    // Filter out non-blocking chrome bars and incidental overlaps from ordinary page content.
-    for (const [blocker, victims] of [...victimsMap.entries()]) {
-      if (isBlockingLayer(blocker, victims, view, doc, memo)) continue;
-      victimsMap.delete(blocker);
-      for (const victim of victims) {
-        if (blockerByVictim.get(victim) === blocker) blockerByVictim.delete(victim);
+      // Filter out non-blocking chrome bars and incidental overlaps from ordinary page content.
+      for (const [blocker, victims] of [...victimsMap.entries()]) {
+        if (isBlockingLayer(blocker, victims, view, doc, memo, pinnedCache)) continue;
+        victimsMap.delete(blocker);
+        for (const victim of victims) {
+          if (blockerByVictim.get(victim) === blocker) blockerByVictim.delete(victim);
+        }
       }
     }
   }
@@ -224,14 +231,123 @@ function clippingAncestors(
   return boxes;
 }
 
+function collectCoveringCandidates(
+  renderedElements: readonly Element[],
+  view: ViewportInfo,
+  doc: Document,
+  memo: LayerCaptureMemo | undefined,
+  pinnedCache: Map<Element, boolean>
+): CoveringCandidate[] {
+  const candidates: CoveringCandidate[] = [];
+  const viewportArea = view.width * view.height;
+  for (const element of renderedElements) {
+    const tag = element.tagName.toLowerCase();
+    if (tag === "html" || tag === "body") continue;
+    const isDialog = isOpenDialogElement(element);
+    if (!isDialog && hasZeroOpacity(element)) continue;
+    const rect = cachedRect(element, memo);
+    if (!rect || !(rect.width > 0) || !(rect.height > 0)) continue;
+    if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= view.width || rect.top >= view.height) continue;
+    if (isDialog) {
+      candidates.push({ el: element, rect });
+      continue;
+    }
+    const role = element.getAttribute("role")?.trim().toLowerCase().split(/\s+/u)[0];
+    const isChromeLandmark = CHROME_LANDMARK_TAGS.has(tag) || (role !== undefined && CHROME_LANDMARK_ROLES.has(role));
+    if (isChromeLandmark) continue;
+    const coversCenter = rect.left <= view.width / 2
+      && rect.right >= view.width / 2
+      && rect.top <= view.height / 2
+      && rect.bottom >= view.height / 2;
+    const pinned = isPinned(element, doc, pinnedCache);
+    if (pinned) {
+      // Thin fixed top bars are never blocking in `isBlockingLayer` (unless they contain a dialog, caught via `isDialog`).
+      if (isThinTopBar(rect, view, coversCenter)) continue;
+      candidates.push({ el: element, rect });
+      continue;
+    }
+    if (coversCenter && !NON_OVERLAY_CONTENT_TAGS.has(tag)) {
+      const isLarge = viewportArea > 0 && rect.width * rect.height >= viewportArea * 0.25;
+      if (isLarge || hasRaisedZIndex(element)) {
+        candidates.push({ el: element, rect });
+        continue;
+      }
+    }
+    if (isBackdropCandidate(element, tag, rect)) {
+      candidates.push({ el: element, rect });
+    }
+  }
+  return candidates;
+}
+
+function hasOverlappingCover(candidate: Element, rect: DOMRect, covers: readonly CoveringCandidate[]): boolean {
+  for (let i = 0; i < covers.length; i += 1) {
+    const cover = covers[i]!;
+    if (!(rect.left < cover.rect.right && rect.right > cover.rect.left && rect.top < cover.rect.bottom && rect.bottom > cover.rect.top)) {
+      continue;
+    }
+    if (composedContains(cover.el, candidate) || composedContains(candidate, cover.el)) continue;
+    return true;
+  }
+  return false;
+}
+
+function hasPointInCover(candidate: Element, point: { x: number; y: number }, covers: readonly CoveringCandidate[]): boolean {
+  for (let i = 0; i < covers.length; i += 1) {
+    const cover = covers[i]!;
+    if (!(point.x >= cover.rect.left && point.x <= cover.rect.right && point.y >= cover.rect.top && point.y <= cover.rect.bottom)) {
+      continue;
+    }
+    if (composedContains(cover.el, candidate) || composedContains(candidate, cover.el)) continue;
+    return true;
+  }
+  return false;
+}
+
+function isThinTopBar(rect: ClipBox, view: ViewportInfo, coversCenter: boolean): boolean {
+  if (coversCenter) return false;
+  const height = rect.bottom - rect.top;
+  const edgeBand = view.height * 0.25;
+  return height > 0 && height <= edgeBand && rect.top <= 4 && rect.bottom <= edgeBand + 4;
+}
+
+function isBackdropCandidate(element: Element, tag: string, rect: DOMRect): boolean {
+  if (!BACKDROP_CONTAINER_TAGS.has(tag) || rect.width < 80 || rect.height < 80) return false;
+  const hasControls = typeof element.querySelector === "function"
+    ? element.querySelector(INTERACTIVE_CHILD_SELECTOR) !== null
+    : (element.children?.length ?? 0) > 0;
+  if (hasControls) return false;
+  return !hasNonWhitespaceText(element);
+}
+
+function hasNonWhitespaceText(element: Element): boolean {
+  const nodes = element.childNodes;
+  if (!nodes || nodes.length === 0) return (element.textContent ?? "").trim().length > 0;
+  const stack: Node[] = [];
+  for (let i = 0; i < nodes.length; i += 1) stack.push(nodes[i]!);
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (node.nodeType === 3) {
+      if ((node.nodeValue ?? "").trim().length > 0) return true;
+      continue;
+    }
+    const children = node.childNodes;
+    if (children && children.length > 0) {
+      for (let i = 0; i < children.length; i += 1) stack.push(children[i]!);
+    }
+  }
+  return false;
+}
+
 function escapedByScrolling(
   candidate: Element,
   blocker: Element,
   doc: Document,
   view: ViewportInfo,
-  memo: LayerCaptureMemo | undefined
+  memo: LayerCaptureMemo | undefined,
+  pinnedCache: Map<Element, boolean>
 ): boolean {
-  if (!isPinned(blocker, doc) || isPinned(candidate, doc)) return false;
+  if (!isPinned(blocker, doc, pinnedCache) || isPinned(candidate, doc, pinnedCache)) return false;
   const scroller = doc.scrollingElement ?? doc.documentElement;
   const scrollHeight = scroller?.scrollHeight ?? view.height;
   const rect = cachedRect(candidate, memo) ?? candidate.getBoundingClientRect();
@@ -244,13 +360,20 @@ function escapedByScrolling(
   return !(x >= cover.left && x <= cover.right && y >= cover.top && y <= cover.bottom);
 }
 
-function isPinned(element: Element, doc: Document): boolean {
+function isPinned(element: Element, doc: Document, cache?: Map<Element, boolean>): boolean {
   if (typeof getComputedStyle !== "function") return false;
-  for (let current: Element | null = element; current && current !== doc.body && current !== doc.documentElement; current = composedParent(current)) {
-    const pos = getComputedStyle(current).position;
-    if (pos === "fixed" || pos === "sticky") return true;
-  }
-  return false;
+  if (!element || element === doc.body || element === doc.documentElement) return false;
+  const cached = cache?.get(element);
+  if (cached !== undefined) return cached;
+  const pos = getComputedStyle(element).position;
+  const result = pos === "fixed" || pos === "sticky"
+    ? true
+    : (() => {
+        const parent = composedParent(element);
+        return parent ? isPinned(parent, doc, cache) : false;
+      })();
+  cache?.set(element, result);
+  return result;
 }
 
 function overlayRoot(hit: Element, candidate: Element, doc: Document): Element {
@@ -269,7 +392,8 @@ function isBlockingLayer(
   victims: readonly Element[],
   view: ViewportInfo,
   doc: Document,
-  memo: LayerCaptureMemo | undefined
+  memo: LayerCaptureMemo | undefined,
+  pinnedCache: Map<Element, boolean>
 ): boolean {
   if (isOpenDialogElement(blocker)) return true;
   if (typeof blocker.querySelector === "function" && blocker.querySelector("dialog[open],[role='dialog'],[role='alertdialog'],[aria-modal='true']") !== null) {
@@ -287,7 +411,7 @@ function isBlockingLayer(
   const blockerArea = rect !== undefined ? Math.max(0, rect.width) * Math.max(0, rect.height) : 0;
   const viewportArea = view.width * view.height;
   const isLarge = viewportArea > 0 && blockerArea >= viewportArea * 0.25;
-  const pinned = isPinned(blocker, doc);
+  const pinned = isPinned(blocker, doc, pinnedCache);
 
   if (pinned && !isChromeLandmark) {
     // Exclude thin top/bottom navigation or announcement bars that do not cover the center of the page.
@@ -300,12 +424,8 @@ function isBlockingLayer(
   }
 
   // Empty backdrop/scrim containers (`div.scrim`) covering controls are genuine overlays even without dialog ARIA.
-  if (BACKDROP_CONTAINER_TAGS.has(tag) && !isChromeLandmark && rect !== undefined && rect.width >= 80 && rect.height >= 80) {
-    const hasText = (blocker.textContent ?? "").trim().length > 0;
-    const hasControls = typeof blocker.querySelector === "function"
-      ? blocker.querySelector(INTERACTIVE_CHILD_SELECTOR) !== null
-      : (blocker.children?.length ?? 0) > 0;
-    if (!hasText && !hasControls) return true;
+  if (rect !== undefined && isBackdropCandidate(blocker, tag, rect) && !isChromeLandmark) {
+    return true;
   }
 
   return false;

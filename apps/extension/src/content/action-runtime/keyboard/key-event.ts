@@ -30,7 +30,9 @@ const NAMED_KEYS: Record<string, { code: string; keyCode: number }> = {
   End: { code: "End", keyCode: 35 },
   PageUp: { code: "PageUp", keyCode: 33 },
   PageDown: { code: "PageDown", keyCode: 34 },
-  " ": { code: "Space", keyCode: 32 }
+  " ": { code: "Space", keyCode: 32 },
+  "/": { code: "Slash", keyCode: 191 },
+  "?": { code: "Slash", keyCode: 191 }
 };
 
 /**

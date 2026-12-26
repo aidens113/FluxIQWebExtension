@@ -1262,6 +1262,20 @@
         "reason": "owned by environment phase 2 (t1134); apparent class wire: bytes of page resources a trace capture keeps per resource and in total (debug trace upload)"
       }
     },
+    "apps/extension/src/page-world/page-work/document-changes.ts": {
+      "OSCILLATION_WINDOW_MS": {
+        "class": "timing",
+        "reason": "Window (2 s) over which repeated attribute toggles on the same element are classified as ambient animation/carousel oscillation rather than discrete UI state changes; never cuts captured data or ends a run."
+      },
+      "SOFT_ATTR_MAX_FLIPS": {
+        "class": "threshold",
+        "reason": "Per-element flip threshold (3 within OSCILLATION_WINDOW_MS) for damping ambient class and style-visibility animation ticks so readiness settle does not stall; discrete open/close toggles remain observed."
+      },
+      "STATE_ATTR_MAX_FLIPS": {
+        "class": "threshold",
+        "reason": "Per-element flip threshold (4 within OSCILLATION_WINDOW_MS) for damping oscillating semantic state attributes (aria-hidden, aria-busy, etc.) so continuous tickers cannot stall readiness settle."
+      }
+    },
     "apps/extension/src/page-world/page-work/requests.ts": {
       "WAITING_FETCHES_MAX": {
         "class": "safety",

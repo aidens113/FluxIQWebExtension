@@ -54,6 +54,23 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     { supportCount: 19, specificity: 8 }
   ),
   transitionRule(
+    "web.trans.open-search-shortcut-slash",
+    "Open search via '/' keyboard shortcut when searchQuery is bound and no search field, trigger, or focused field is active",
+    [
+      when(atom("input_binding", lit("searchQuery"), v("query", "string"))),
+      when(atom("web_search_field", v("f", "nodeId")), "unknown"),
+      when(atom("view_state", lit("search_results")), "unknown"),
+      when(atom("web_any_field_focused", lit(true)), "unknown"),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_AUTH_BLOCKED,
+      NOT_LOADING
+    ],
+    "keypress",
+    undefined,
+    "read_only",
+    { params: { key: lit("/") }, supportCount: 8, specificity: 5 }
+  ),
+  transitionRule(
     "web.trans.type-search-query",
     "Enter searchQuery into search input field and submit (state-guarded)",
     [
@@ -86,6 +103,22 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     v("btn", "nodeId"),
     "read_only",
     { supportCount: 21, specificity: 10 }
+  ),
+  transitionRule(
+    "web.trans.submit-search-enter-fallback",
+    "Fallback: press Enter on the search field after searchQuery is entered when no search submit button is present",
+    [
+      when(atom("web_search_query_entered", lit(true))),
+      when(atom("view_state", lit("search_results")), "unknown"),
+      when(atom("web_search_field", v("field", "nodeId"))),
+      NOT_UNAVAILABLE(v("field", "nodeId")),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_LOADING
+    ],
+    "keypress",
+    v("field", "nodeId"),
+    "read_only",
+    { params: { key: lit("Enter") }, supportCount: 15, specificity: 8 }
   ),
   transitionRule(
     "web.trans.click-search-submit",

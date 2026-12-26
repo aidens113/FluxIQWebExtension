@@ -201,13 +201,13 @@ function controlActions(element: Element): string[] {
     const readOnlyAttr = element.hasAttribute("readonly");
     const readOnlyAria = element.getAttribute("aria-readonly")?.trim().toLowerCase() === "true";
     const readOnlyProp = (element as Element & { readOnly?: unknown }).readOnly === true;
-    return readOnlyAttr || readOnlyAria || readOnlyProp ? ["click", "select"] : ["click", "type", "clear", "select"];
+    return readOnlyAttr || readOnlyAria || readOnlyProp ? ["click", "select"] : ["click", "type", "clear", "select", "keypress"];
   }
   if (isField(element)) {
     const readOnlyAttr = element.hasAttribute("readonly");
     const readOnlyAria = element.getAttribute("aria-readonly")?.trim().toLowerCase() === "true";
     const readOnlyProp = (element as Element & { readOnly?: unknown }).readOnly === true;
-    return readOnlyAttr || readOnlyAria || readOnlyProp ? ["click"] : ["click", "type", "clear"];
+    return readOnlyAttr || readOnlyAria || readOnlyProp ? ["click"] : ["click", "type", "clear", "keypress"];
   }
   if (CHECK_KINDS.has(controlKind(element))) return ["click", "check"];
   if (tag === "a" && element.hasAttribute("download")) return ["click", "download"];

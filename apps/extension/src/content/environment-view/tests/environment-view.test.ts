@@ -131,7 +131,7 @@ test("captureEnvironmentView carries labels, select options, tables, links, F2 r
     assert.equal(emailNode.attributes.focused, true);
     assert.equal(emailNode.attributes.group, "Passenger details");
     assert.equal(emailNode.attributes.placeholder, "you@ferry.test");
-    assert.deepEqual(emailNode.actions, ["click", "type", "clear"]);
+    assert.deepEqual(emailNode.actions, ["click", "type", "clear", "keypress"]);
     assert.equal(allNodes.some((n) => n.attributes.tag === "label"), false);
 
     // Single child span carried onto link

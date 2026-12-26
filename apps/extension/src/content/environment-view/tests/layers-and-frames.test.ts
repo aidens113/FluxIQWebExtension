@@ -323,3 +323,76 @@ test("thin fixed top navbars, stray content links, and off-screen/sr-only skip l
     assert.equal(all.find((n) => n.attributes.elementId === "top-link")?.attributes.covered, undefined);
   });
 });
+
+test("scanDocumentLayers skips elementFromPoint when no covering candidates exist or controls sit outside partial overlays", () => {
+  // Case A: Ordinary page with no dialogs, pinned non-chrome layers, raised z-index overlays, or empty backdrops -> 0 hit-tests
+  const plainDoc = createTestDocument("https://catalog.test/", "Catalog");
+  const nav = plainDoc.el("header", { role: "banner" }, [plainDoc.el("a", { href: "/" }, ["Home"])]);
+  nav.stubStyle = { display: "block", visibility: "visible", position: "fixed" };
+  nav.stubRect = rect(0, 0, 1280, 56);
+  const b1 = plainDoc.el("button", { id: "btn-1" }, ["Filter"]);
+  b1.stubRect = rect(40, 120, 100, 32);
+  const b2 = plainDoc.el("button", { id: "btn-2" }, ["Sort"]);
+  b2.stubRect = rect(160, 120, 100, 32);
+  plainDoc.body.appendChild(nav);
+  plainDoc.body.appendChild(b1);
+  plainDoc.body.appendChild(b2);
+
+  let plainCalls = 0;
+  plainDoc.elementFromPointFn = () => {
+    plainCalls += 1;
+    return b1;
+  };
+  withTestDom(plainDoc, () => {
+    const view = captureEnvironmentView();
+    assertValidView(view);
+    assert.equal(plainCalls, 0, "expected 0 elementFromPoint calls on plain page");
+    assert.equal(view.context?.covering, undefined);
+  });
+
+  // Case B: Small fixed bottom-right widget only overlaps btn-covered, skipping btn-clear
+  const partialDoc = createTestDocument("https://catalog.test/items", "Items");
+  const clearBtn = partialDoc.el("button", { id: "btn-clear" }, ["Add"]);
+  clearBtn.stubRect = rect(40, 120, 100, 32);
+  const coveredBtn = partialDoc.el("button", { id: "btn-covered" }, ["Help"]);
+  coveredBtn.stubRect = rect(1100, 620, 100, 36);
+  const widget = partialDoc.el("div", { id: "chat-widget" }, [partialDoc.el("button", {}, ["Chat"])]);
+  widget.stubStyle = { display: "block", visibility: "visible", position: "fixed" };
+  widget.stubRect = rect(1050, 580, 200, 180);
+  partialDoc.body.appendChild(clearBtn);
+  partialDoc.body.appendChild(coveredBtn);
+  partialDoc.body.appendChild(widget);
+
+  let partialCalls = 0;
+  partialDoc.elementFromPointFn = (x, y) => {
+    partialCalls += 1;
+    if (x >= 1050 && y >= 580) return widget;
+    return clearBtn;
+  };
+  withTestDom(partialDoc, () => {
+    const view = captureEnvironmentView();
+    assertValidView(view);
+    assert.equal(partialCalls, 1, "only controls overlapping the partial fixed overlay should hit-test");
+    const all = findAll(view.nodes, () => true);
+    assert.equal(all.find((n) => n.attributes.elementId === "btn-clear")?.attributes.covered, undefined);
+    assert.equal(all.find((n) => n.attributes.elementId === "btn-covered")?.attributes.covered, true);
+  });
+
+  // Case C: Large non-positioned center overlay (z-index: auto, area >= 25%) is still caught
+  const largeDoc = createTestDocument("https://catalog.test/modal", "Modal");
+  const behindBtn = largeDoc.el("button", { id: "behind" }, ["Buy"]);
+  behindBtn.stubRect = rect(500, 360, 120, 40);
+  const largeOverlay = largeDoc.el("div", { id: "large-overlay" }, [largeDoc.el("p", {}, ["Notice"])]);
+  largeOverlay.stubStyle = { display: "block", visibility: "visible", position: "absolute" };
+  largeOverlay.stubRect = rect(200, 100, 880, 600);
+  largeDoc.body.appendChild(behindBtn);
+  largeDoc.body.appendChild(largeOverlay);
+  largeDoc.elementFromPointFn = () => largeOverlay;
+
+  withTestDom(largeDoc, () => {
+    const view = captureEnvironmentView();
+    assertValidView(view);
+    const all = findAll(view.nodes, () => true);
+    assert.equal(all.find((n) => n.attributes.elementId === "behind")?.attributes.covered, true);
+  });
+});

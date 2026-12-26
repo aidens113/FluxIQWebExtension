@@ -28,7 +28,7 @@ export function installPageWorkWatch(): boolean {
   const tracker = createPageWorkTracker(() => {
     dispatch.call(window, new EventClass(PAGE_WORK_DRAINED_EVENT));
   });
-  const watching = watchDocumentChanges(() => { tracker.changed(); });
+  const watching = watchDocumentChanges((kind) => { tracker.changed(kind); });
   const timers = installPageWorkTimers(window as unknown as Record<string, unknown>, tracker);
   const requests = installPageWorkRequests(window as unknown as Record<string, unknown>, tracker);
   const complete = watching && timers && requests;

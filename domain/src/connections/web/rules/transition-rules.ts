@@ -130,6 +130,19 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     { supportCount: 16, specificity: 7 }
   ),
   transitionRule(
+    "web.trans.dismiss-overlay-escape",
+    "Dismiss active non-cookie modal, dialog, or overlay with Escape when no higher-ranked dismiss button matched",
+    [
+      when(atom("view_overlay_active", v("overlayKind", "string"))),
+      when(atom("web_in_overlay_node", v("ovNode", "nodeId"))),
+      when(atom("web_cookie_banner_active", lit(true)), "unknown")
+    ],
+    "keypress",
+    undefined,
+    "reversible",
+    { params: { key: lit("Escape") }, supportCount: 12, specificity: 5 }
+  ),
+  transitionRule(
     "web.trans.dismiss-cookie-overlay-accept",
     "Dismiss active cookie banner overlay via short Ok/Accept button strictly inside the banner when no reject or close control is offered",
     [

@@ -22,9 +22,9 @@ export async function launchRealExtensionContext(repoRoot = REPO_ROOT, { headles
   const context = await chromium.launchPersistentContext(profilePath, {
     headless,
     ...(executablePath ? { executablePath } : {}),
-    viewport: { width: 1280, height: 800 },
+    ...(headless ? { viewport: { width: 1280, height: 800 } } : { viewport: null }),
     args: [
-      ...(headless ? ["--headless=new"] : []),
+      ...(headless ? ["--headless=new"] : ["--start-maximized"]),
       `--disable-extensions-except=${extPath}`,
       `--load-extension=${extPath}`,
       "--no-first-run",
@@ -38,8 +38,9 @@ export async function launchRealExtensionContext(repoRoot = REPO_ROOT, { headles
   try {
     const [existingWorker] = context.serviceWorkers();
     const worker = existingWorker ?? (await context.waitForEvent("serviceworker", { timeout: 15_000 }));
-    extensionPage = await context.newPage();
-    await extensionPage.goto(`chrome-extension://${new URL(worker.url()).host}/sidepanel/index.html`, {
+    const extId = new URL(worker.url()).host;
+    extensionPage = context.pages()[0] ?? (await context.newPage());
+    await extensionPage.goto(`chrome-extension://${extId}/popup/index.html`, {
       waitUntil: "domcontentloaded",
       timeout: 30_000
     });
@@ -48,6 +49,29 @@ export async function launchRealExtensionContext(repoRoot = REPO_ROOT, { headles
       version: chrome.runtime.getManifest().version,
       id: chrome.runtime.id
     }));
+    if (!headless) {
+      // Dock the real FluxIQ Chrome Extension Side Panel on the right side of the maximized browser window.
+      try {
+        await extensionPage.evaluate(async () => {
+          const win = await chrome.windows.getCurrent();
+          const btn = document.createElement("button");
+          btn.id = "fluxiq-lab-open-sidepanel";
+          btn.style.cssText = "position:fixed;top:0;left:0;z-index:2147483647;width:160px;height:32px;opacity:0.01";
+          btn.onclick = () => {
+            if (typeof win.id === "number") {
+              void chrome.sidePanel.open({ windowId: win.id }).catch(
+                /* best-effort: side panel docking is visual-only */ () => undefined
+              );
+            }
+          };
+          document.body.append(btn);
+        });
+        await extensionPage.locator("#fluxiq-lab-open-sidepanel").click({ force: true });
+        await extensionPage.waitForTimeout(400);
+      } catch {
+        /* best-effort: side panel docking is visual-only and never blocks lab runs */
+      }
+    }
   } catch (error) {
     await context.close().catch(/* best-effort: close browser context after failed startup */ () => undefined);
     await rm(profilePath, { recursive: true, force: true }).catch(

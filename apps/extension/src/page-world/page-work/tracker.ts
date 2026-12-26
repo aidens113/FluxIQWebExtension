@@ -35,6 +35,7 @@
 // Recurring work (`./timers.ts`) is still never counted at all.
 
 import { PAGE_WORK_HORIZON_MS } from "../../shared/scheduled-work-event";
+import type { DocumentChangeKind } from "./document-changes";
 
 /** What a counted piece of work is: a frame is not counted while the document is hidden, because a hidden document draws no frames. */
 export type PageWorkKind = "timer" | "deferred-timer" | "frame" | "request";
@@ -46,16 +47,16 @@ export type PageWorkTracker = {
   end(id: number | undefined): void;
   /** `run`, as a recurring callback: nothing it begins is counted. */
   recurring<T>(run: () => T): T;
-  /** The document changed now (`./document-changes.ts`). */
-  changed(): void;
+  /** The document changed now (`./document-changes.ts`); defaults to `"structural"`. */
+  changed(kind?: DocumentChangeKind): void;
   /** Whether work that holds the page is outstanding (header); frames are left out while `hidden`, deferred timers unless `includeDeferred`. */
   busy(hidden: boolean, includeDeferred?: boolean): boolean;
   /** Whether the document changed within the last `withinMs`. */
   changedWithin(withinMs: number): boolean;
 };
 
-/** What lets unbounded work go: since when the document has been unchanged around it, and whether it went a horizon so. */
-type Hold = { quietFrom: number; released: boolean };
+/** What lets unbounded work go: since when the document has been unchanged around it, when it last changed structurally, and whether it went a horizon so. */
+type Hold = { quietFrom: number; structuralAt: number; released: boolean };
 
 type Piece = {
   kind: PageWorkKind;
@@ -79,7 +80,7 @@ export function createPageWorkTracker(drained: () => void, now: () => number = m
   /** Every hold not yet let go, a chain's between its pieces included: each sees every change. */
   const live = new Set<Hold>();
   const hold = (at: number): Hold => {
-    const created: Hold = { quietFrom: at, released: false };
+    const created: Hold = { quietFrom: at, structuralAt: at, released: false };
     live.add(created);
     return created;
   };
@@ -153,12 +154,23 @@ export function createPageWorkTracker(drained: () => void, now: () => number = m
         recurringDepth -= 1;
       }
     },
-    changed() {
-      changedAt = now();
-      // Each hold not yet let go starts its horizon again, unless it had already gone one unchanged.
+    changed(kind = "structural") {
+      const at = now();
+      changedAt = at;
+      // Structural changes reset every live hold's horizon. Attribute-only changes
+      // can extend a hold for at most one horizon past the last structural change,
+      // so continuous ambient state/class ticks never stall readiness forever.
       for (const each of live) {
-        if (released(each, changedAt)) live.delete(each);
-        else each.quietFrom = changedAt;
+        if (released(each, at)) {
+          live.delete(each);
+          continue;
+        }
+        if (kind === "structural") {
+          each.structuralAt = at;
+          each.quietFrom = at;
+        } else if (at - each.structuralAt < PAGE_WORK_HORIZON_MS) {
+          each.quietFrom = Math.min(at, each.structuralAt + PAGE_WORK_HORIZON_MS);
+        }
       }
     },
     busy,

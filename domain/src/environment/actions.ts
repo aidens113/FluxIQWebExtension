@@ -36,7 +36,16 @@ export const webEnvironmentActions = {
   },
   keypress: {
     description: "Press a key, on a control or on whatever has the focus.",
-    params: z.object({ key: z.string(), target: environmentNodeId().optional() }),
+    params: z.object({
+      key: z.string(),
+      target: environmentNodeId().optional(),
+      modifiers: z.object({
+        alt: z.boolean().optional(),
+        ctrl: z.boolean().optional(),
+        meta: z.boolean().optional(),
+        shift: z.boolean().optional()
+      }).optional()
+    }),
     consequences: "declared"
   },
   scroll: {

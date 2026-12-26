@@ -4,6 +4,8 @@ import type { BrowserActionCommand } from "../types";
 
 const TRANSITION_REPLY_MARGIN_MS = 1_500;
 const ANIMATION_FRAME_WAIT_MS = 100;
+const NON_CONTENT_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT"]);
+const NON_CONTENT_TEXT_PARENTS = new Set(["SCRIPT", "STYLE", "NOSCRIPT"]);
 
 export type ActionTransitionWatch = {
   /** Awaits any in-place SPA redraw started by the action; returns `false` when leaving or still transitioning. */
@@ -27,7 +29,7 @@ export function watchActionTransition(view: Window | undefined = typeof window =
 
   const observer = typeof document !== "undefined" && typeof MutationObserver === "function" && document.body
     ? new MutationObserver((records) => {
-      if (records.some((record) => record.type === "childList" || record.type === "characterData")) {
+      if (records.some(isMeaningfulTransitionMutation)) {
         sawDomMutation = true;
       }
     })
@@ -146,4 +148,34 @@ function isPageWorkBusy(view: Window): boolean {
 function currentHref(view: Window | undefined): string | undefined {
   const href = view?.location?.href;
   return typeof href === "string" ? href : undefined;
+}
+
+function isMeaningfulTransitionMutation(record: MutationRecord): boolean {
+  if (record.type === "childList") {
+    const added = record.addedNodes;
+    const removed = record.removedNodes;
+    if (added === undefined && removed === undefined) return true;
+    return hasContentNode(added) || hasContentNode(removed);
+  }
+  if (record.type === "characterData") {
+    const parent = record.target?.parentNode;
+    if (!parent) return true;
+    const name = String((parent as Element).tagName ?? parent.nodeName ?? "").toUpperCase();
+    return !NON_CONTENT_TEXT_PARENTS.has(name);
+  }
+  return false;
+}
+
+function hasContentNode(nodes: ArrayLike<Node> | undefined): boolean {
+  if (!nodes) return false;
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i];
+    if (!node || node.nodeType === 8) continue;
+    if (node.nodeType === 1) {
+      const name = String((node as Element).tagName ?? node.nodeName ?? "").toUpperCase();
+      if (NON_CONTENT_TAGS.has(name)) continue;
+    }
+    return true;
+  }
+  return false;
 }

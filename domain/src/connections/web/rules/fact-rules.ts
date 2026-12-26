@@ -50,6 +50,28 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit("field[search]")))],
     atom("web_search_field", v("f", "nodeId"))
   ),
+  ...([
+    ["plain", "plain text", "field"],
+    ["email", "email", "field:email"],
+    ["tel", "telephone", "field:tel"],
+    ["number", "numeric", "field:number"],
+    ["url", "URL", "field:url"],
+    ["date", "date", "field:date"],
+    ["password", "password", "field:password"],
+    ["search", "search", "field[search]"],
+    ["combobox", "combobox", "combobox"]
+  ] as const).map(([suffix, label, kind]) =>
+    factRule(
+      `web.fact.any-field-focused-${suffix}`,
+      `Detect focused ${label} input so keyboard shortcuts never type into an active field`,
+      0,
+      [
+        when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit(kind))),
+        when(atom("node_attr", v("f", "nodeId"), lit("focused"), lit(true)))
+      ],
+      atom("web_any_field_focused", lit(true))
+    )
+  ),
   factRule(
     "web.fact.field-empty-value",
     "Detect field whose exposed value is empty string",

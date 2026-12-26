@@ -12,6 +12,8 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { installPageWorkWatch } from "..";
+import { classifyMutationBatch, watchDocumentChanges, type DocumentChangeKind } from "../document-changes";
+import { createPageWorkTracker } from "../tracker";
 import { PAGE_QUIET_WINDOW_MS, PAGE_WORK_BUSY_EVENT, PAGE_WORK_DRAINED_EVENT, PAGE_WORK_HORIZON_MS, PAGE_WORK_PENDING_EVENT, PAGE_WORK_WATCHED_EVENT } from "../../../shared/scheduled-work-event";
 
 type Entry = { initiatorType: string; name: string };
@@ -376,4 +378,99 @@ test("a chain that draws between its pieces keeps holding: a change while none o
   p.host.fetch("feed.json?batch=2");
   p.advance(100);
   assert.equal(p.busy(), true, "the next batch of a feed that drew the last one may be drawing too");
+});
+
+test("watchDocumentChanges uses attributeFilter + attributeOldValue to drop ambient attrs, SVG, metadata nodes, and oscillating flips", (t) => {
+  standIn(t);
+  let observeInit: MutationObserverInit | undefined;
+  let deliver: ((records: MutationRecord[]) => void) | undefined;
+  class RecordingObserver {
+    constructor(cb: (records: MutationRecord[]) => void) { deliver = cb; }
+    observe(_target: Node, options?: MutationObserverInit): void { observeInit = options; }
+  }
+  const seen: DocumentChangeKind[] = [];
+  let nowAt = 100;
+  Object.assign(globalThis, {
+    document: {},
+    MutationObserver: RecordingObserver
+  });
+
+  const ok = watchDocumentChanges((kind) => { seen.push(kind); }, () => nowAt);
+  assert.equal(ok, true);
+  assert.equal(observeInit?.attributeOldValue, true);
+  const filter = new Set(observeInit?.attributeFilter ?? []);
+  for (const required of ["hidden", "open", "disabled", "aria-hidden", "aria-expanded", "aria-busy", "aria-selected", "aria-current", "class", "style"]) {
+    assert.ok(filter.has(required), `attributeFilter missing '${required}'`);
+  }
+  for (const ambient of ["d", "viewBox", "transform", "opacity", "src", "data-ad-slot", "data-tracking-id"]) {
+    assert.equal(filter.has(ambient), false, `attributeFilter must exclude '${ambient}'`);
+  }
+
+  const fakeEl = (attrs: Record<string, string>) => ({
+    tagName: "DIV",
+    nodeName: "DIV",
+    getAttribute: (name: string) => attrs[name] ?? null
+  });
+  const el = fakeEl({ style: "transform: translateX(20px); opacity: 0.5", "aria-expanded": "true", class: "slide-2" });
+  const modal = fakeEl({ style: "display: block; opacity: 1" });
+
+  // Pure transform/opacity style tick, no-op aria rewrite, metadata childList, comment, and style characterData are ignored
+  deliver?.([
+    { type: "attributes", attributeName: "style", oldValue: "transform: translateX(10px); opacity: 0.2", target: el } as unknown as MutationRecord,
+    { type: "attributes", attributeName: "aria-expanded", oldValue: "true", target: el } as unknown as MutationRecord,
+    { type: "childList", addedNodes: [{ nodeType: 1, tagName: "SCRIPT", nodeName: "SCRIPT" }], removedNodes: [] } as unknown as MutationRecord,
+    { type: "childList", addedNodes: [{ nodeType: 1, tagName: "META", nodeName: "META" }], removedNodes: [] } as unknown as MutationRecord,
+    { type: "childList", addedNodes: [{ nodeType: 8, nodeName: "#comment" }], removedNodes: [] } as unknown as MutationRecord,
+    { type: "characterData", target: { parentNode: { tagName: "STYLE", nodeName: "STYLE" } } } as unknown as MutationRecord
+  ]);
+  assert.deepEqual(seen, []);
+
+  // Style visibility change (display: none -> block) emits "attribute"
+  deliver?.([
+    { type: "attributes", attributeName: "style", oldValue: "display: none; opacity: 0", target: modal } as unknown as MutationRecord
+  ]);
+  assert.deepEqual(seen, ["attribute"]);
+
+  // Real content childList emits "structural" even when paired with an attribute record
+  deliver?.([
+    { type: "attributes", attributeName: "aria-busy", oldValue: "true", target: fakeEl({ "aria-busy": "false" }) } as unknown as MutationRecord,
+    { type: "childList", addedNodes: [{ nodeType: 1, tagName: "ARTICLE", nodeName: "ARTICLE" }], removedNodes: [] } as unknown as MutationRecord
+  ]);
+  assert.deepEqual(seen, ["attribute", "structural"]);
+
+  // Oscillating class toggles on the same element are damped at >= 3 flips within 2s
+  const flips = new WeakMap<object, Map<string, { count: number; since: number }>>();
+  const ticker = fakeEl({ class: "tick-1" });
+  const classRec = (oldValue: string) => [{ type: "attributes", attributeName: "class", oldValue, target: ticker } as unknown as MutationRecord];
+  assert.equal(classifyMutationBatch(classRec("tick-0"), flips, 1_000), "attribute");
+  assert.equal(classifyMutationBatch(classRec("tick-2"), flips, 1_200), "attribute");
+  assert.equal(classifyMutationBatch(classRec("tick-3"), flips, 1_400), undefined);
+  // After the oscillation window elapses, a fresh discrete toggle is accepted again
+  assert.equal(classifyMutationBatch(classRec("tick-4"), flips, 3_500), "attribute");
+  void nowAt;
+});
+
+test("attribute-only changes cap active hold extension instead of stalling forever, while structural changes keep holding", () => {
+  let at = 0;
+  const tracker = createPageWorkTracker(() => undefined, () => at);
+  tracker.begin("request", "https://api.test/stream");
+  assert.equal(tracker.busy(false), true);
+
+  // Repeated attribute-only ticks every 400ms cannot extend the hold indefinitely
+  for (let step = 1; step <= 4; step += 1) {
+    at = step * 400;
+    tracker.changed("attribute");
+    assert.equal(tracker.busy(false), true, `within bounded attribute grace at ${at}ms`);
+  }
+  at = 1_800;
+  assert.equal(tracker.busy(false), false, "hold must release once attribute-only extension is exhausted");
+
+  // A separate request accompanied by real structural DOM writes keeps holding past a single horizon
+  tracker.begin("request", "https://api.test/feed");
+  at = 2_600;
+  tracker.changed("structural");
+  at = 3_500;
+  assert.equal(tracker.busy(false), true, "structural change resets the hold horizon");
+  at = 3_600;
+  assert.equal(tracker.busy(false), false, "releases cleanly once structural writes stop for a horizon");
 });

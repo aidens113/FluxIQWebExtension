@@ -105,19 +105,20 @@ export async function dispatchActionViaExtension(extSession, tabId, page, req, s
     let postActionViewCaptureError;
 
     if (ok && VIEW_CHANGING_ACTIONS.has(req.action)) {
-      if (!navigated) {
-        await page.waitForTimeout(150);
-      }
       const readyState = await page.evaluate(() => document.readyState).catch(() => "loading");
       const currentUrl = page.url();
       const urlChanged = currentUrl !== urlBefore;
       const viewUrlMismatch = Boolean(view?.context?.url && view.context.url !== currentUrl);
-      const alwaysRefresh =
-        req.action === "click" ||
+      const needsRefresh =
+        navigated ||
+        urlChanged ||
+        !view ||
+        viewUrlMismatch ||
+        readyState !== "complete" ||
         req.action === "next_page" ||
-        (req.action === "type" && parameters.submit === true);
+        (req.action === "type" && parameters.submit === true && !view);
 
-      if (navigated || urlChanged || !view || viewUrlMismatch || readyState !== "complete" || alwaysRefresh) {
+      if (needsRefresh) {
         // Never return a stale pre-navigation reply.view once a refresh is required.
         view = undefined;
         await waitForRealPageSettle(page);
@@ -138,17 +139,21 @@ export async function dispatchActionViaExtension(extSession, tabId, page, req, s
         }
       }
     } else if (!view && ok) {
-      await page.waitForTimeout(150);
-      const ping = await waitForContentScriptPing(extSession, tabId, 4_000);
-      if (ping.ok) {
-        try {
-          view = await captureViewFromExtension(extSession, tabId);
-        } catch (err) {
-          postActionViewCaptureError = err instanceof Error ? err.message : String(err);
-          console.warn(`[real-web-lab] Post-action view capture failed for ${req.action}: ${postActionViewCaptureError}`);
-        }
+      // Pure read-only inspection (`read`) does not mutate the page; reuse lastView when available.
+      if (req.action === "read" && tracker.lastView) {
+        view = tracker.lastView;
       } else {
-        postActionViewCaptureError = `Content script ping failed after ${req.action}: ${ping.error}`;
+        const ping = await waitForContentScriptPing(extSession, tabId, 4_000);
+        if (ping.ok) {
+          try {
+            view = await captureViewFromExtension(extSession, tabId);
+          } catch (err) {
+            postActionViewCaptureError = err instanceof Error ? err.message : String(err);
+            console.warn(`[real-web-lab] Post-action view capture failed for ${req.action}: ${postActionViewCaptureError}`);
+          }
+        } else {
+          postActionViewCaptureError = `Content script ping failed after ${req.action}: ${ping.error}`;
+        }
       }
     }
 
