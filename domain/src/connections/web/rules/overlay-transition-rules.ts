@@ -15,6 +15,7 @@ const NOT_WRITE_OVERLAY_CTRL = (node: FactTerm) => [
   when(atom("phrase_concept", node, lit("publish_content"), lit("neutral")), "unknown"),
   when(atom("phrase_concept", node, lit("add_to_cart"), lit("positive")), "unknown")
 ];
+const NOT_GOAL_CONTROL_NODE = (node: FactTerm) => when(atom("web_goal_control_node", node), "unknown");
 
 /**
  * Generalized, site-agnostic L2 web TransitionRules for dismissing overlays,
@@ -26,6 +27,7 @@ export const WEB_L2_OVERLAY_TRANSITION_RULES: readonly TransitionRule[] = [
     "Dismiss active modal dialog before background cookie banners or overlays (direct child)",
     [
       when(atom("web_in_modal_depth1", v("ctrl", "nodeId"))),
+      NOT_GOAL_CONTROL_NODE(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_overlay"), lit("neutral"))),
       ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
@@ -38,6 +40,7 @@ export const WEB_L2_OVERLAY_TRANSITION_RULES: readonly TransitionRule[] = [
     "Dismiss active modal dialog before background cookie banners or overlays (nested child)",
     [
       when(atom("web_in_modal_depth2", v("ctrl", "nodeId"))),
+      NOT_GOAL_CONTROL_NODE(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_overlay"), lit("neutral"))),
       ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
@@ -50,6 +53,7 @@ export const WEB_L2_OVERLAY_TRANSITION_RULES: readonly TransitionRule[] = [
     "Dismiss active modal dialog before background cookie banners or overlays at any nesting depth",
     [
       when(atom("web_in_modal_node", v("ctrl", "nodeId"))),
+      NOT_GOAL_CONTROL_NODE(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_overlay"), lit("neutral"))),
       ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
@@ -93,6 +97,7 @@ export const WEB_L2_OVERLAY_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("view_overlay_active", v("overlayKind", "string"))),
       when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
+      NOT_GOAL_CONTROL_NODE(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_control"), lit("neutral"))),
       ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
@@ -106,6 +111,7 @@ export const WEB_L2_OVERLAY_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("view_overlay_active", v("overlayKind", "string"))),
       when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
+      NOT_GOAL_CONTROL_NODE(v("ctrl", "nodeId")),
       when(atom("web_close_icon_control", v("ctrl", "nodeId"))),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
       NOT_UNAVAILABLE(v("ctrl", "nodeId"))
@@ -118,6 +124,7 @@ export const WEB_L2_OVERLAY_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("view_overlay_active", v("overlayKind", "string"))),
       when(atom("web_in_overlay_node", v("ctrl", "nodeId"))),
+      NOT_GOAL_CONTROL_NODE(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("overlay_continue"), lit("neutral"))),
       ...NOT_WRITE_OVERLAY_CTRL(v("ctrl", "nodeId")),
       when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
@@ -131,6 +138,7 @@ export const WEB_L2_OVERLAY_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("view_overlay_active", v("overlayKind", "string"))),
       when(atom("web_in_overlay_node", v("ovNode", "nodeId"))),
+      NOT_GOAL_CONTROL_NODE(v("ovNode", "nodeId")),
       when(atom("web_cookie_banner_active", lit(true)), "unknown")
     ],
     "keypress",

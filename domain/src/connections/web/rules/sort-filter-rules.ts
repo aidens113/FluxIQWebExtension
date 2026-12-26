@@ -22,6 +22,7 @@ const SORT_PICK_GUARDS = (node: ReturnType<typeof v>) => [
   when(atom("node_attr", node, lit("open"), lit(true)), "unknown"),
   when(atom("web_in_extractable_record", node), "unknown"),
   when(atom("web_pagination_control", node), "unknown"),
+  when(atom("phrase_concept", node, lit("dismiss_control"), lit("neutral")), "unknown"),
   when(atom("phrase_concept", node, lit("confirm_order"), lit("positive")), "unknown"),
   when(atom("phrase_concept", node, lit("delete_permanent"), lit("negative")), "unknown"),
   when(atom("phrase_concept", node, lit("publish_content"), lit("neutral")), "unknown"),
@@ -133,6 +134,45 @@ export const WEB_L2_SORT_FILTER_RULES: readonly TransitionRule[] = [
       ],
       "click", v("ctrl", "nodeId"), "read_only", { supportCount: 19, specificity: 9 }
     )
+  ),
+  transitionRule(
+    "web.trans.choose-radio-sort-option",
+    "Check matching radio option inside an opened sort drawer/dialog for sortOption",
+    [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit("radio"))),
+      when(atom("matches_query", v("ctrl", "nodeId"), v("opt", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("checked"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("web_in_extractable_record", v("ctrl", "nodeId")), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_control"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("check"))),
+      ...READ_GUARDS(v("ctrl", "nodeId"))
+    ],
+    "check", v("ctrl", "nodeId"), "read_only", { params: { checked: lit(true) }, supportCount: 21, specificity: 9 }
+  ),
+  transitionRule(
+    "web.trans.choose-radio-sort-option-click",
+    "Click matching radio option inside an opened sort drawer/dialog when check action is not offered",
+    [
+      when(atom("view_state", lit("sorted_results")), "unknown"),
+      when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit("radio"))),
+      when(atom("matches_query", v("ctrl", "nodeId"), v("opt", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("checked"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("web_in_extractable_record", v("ctrl", "nodeId")), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("dismiss_control"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("check")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      ...READ_GUARDS(v("ctrl", "nodeId"))
+    ],
+    "click", v("ctrl", "nodeId"), "read_only", { supportCount: 20, specificity: 9 }
   ),
   transitionRule(
     "web.trans.select-sort-option-matched-options",
