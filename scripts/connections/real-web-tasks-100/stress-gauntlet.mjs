@@ -3,7 +3,7 @@
 //             Search + Sort + Top-3/4 Cross-Page for_each Spec Drill-Down (5),
 //             Multi-Hop Category/Filter + Compound Negation/OR + 2-3 Page Pagination (5),
 //             Dense Multi-Table / Comparison / Deal Aggregator Stress (4).
-// All 11 confirmed hard bot-walled domains from iter16 were blacklisted in antibot-blacklist.mjs
+// All 13 confirmed hard bot-walled domains from iter16/iter22 were blacklisted in antibot-blacklist.mjs
 // and replaced 1-for-1 with real, messy, popup/cookie/filter/sort-heavy public e-commerce & catalog sites.
 // All tasks are strictly read-only, natural plain English, and carry NO pre-authored GoalSpec.
 
@@ -104,12 +104,12 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "b6-macys-dutch-oven-2p-compound",
+    id: "b6-filson-jackets-2p-compound",
     niche: "stress-ecommerce-compound-2p",
-    name: "Macy's Dutch Ovens (sort + 2 pages + price/rating filter)",
-    startUrl: "https://www.macys.com/",
+    name: "Filson Jackets (sort + 2 pages + price/rating filter)",
+    startUrl: "https://www.filson.com/",
     instruction:
-      "On Macy's, search for 'dutch oven', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $40 and $350 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
+      "On Filson, search for 'jacket', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only items priced between $100 and $500 with rating >= 4.0, deduplicate in order, and return a table with columns title, brand, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -120,8 +120,8 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "brand", "price", "rating", "url"]),
     expect: Object.freeze([
-      "Searches Macy's for 'dutch oven', sorts Price Low to High, and collects pages 1 and 2.",
-      "Filters to $40-$350 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
+      "Searches Filson for 'jacket', sorts Price Low to High, and collects pages 1 and 2.",
+      "Filters to $100-$500 and rating >= 4.0, deduplicated in order, with columns title, brand, price, rating, and url.",
       "Read-only: no account access, cart actions, or lasting acts."
     ]),
     readOnly: true
@@ -154,12 +154,12 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
   // Archetype 2: Search + Sort + Top-3/4 Cross-Page for_each Spec Drill-Down (5 sites)
   // =========================================================================
   Object.freeze({
-    id: "b6-thomann-monitors-drilldown",
+    id: "b6-altomusic-monitors-drilldown",
     niche: "stress-crosspage-foreach-drilldown",
-    name: "Thomann Studio Monitors (sort + top 4 spec drill-down)",
-    startUrl: "https://www.thomannmusic.com/",
+    name: "Alto Music Studio Monitors (sort + top 4 spec drill-down)",
+    startUrl: "https://www.altomusic.com/",
     instruction:
-      "On Thomann Music, search for 'studio monitor', sort the results by Price: Low to High, pick the first 4 matching products in order, open each product page to read its title, brand, price, key specifications, and availability, and return a table with columns title, brand, price, specs, and url.",
+      "On Alto Music, search for 'studio monitor', sort the results by Price: Low to High, pick the first 4 matching products in order, open each product page to read its title, brand, price, key specifications, and availability, and return a table with columns title, brand, price, specs, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -170,7 +170,7 @@ export const REAL_WEB_TASKS_BATCH_6 = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "brand", "price", "specs", "url"]),
     expect: Object.freeze([
-      "Searches Thomann Music for 'studio monitor', sorts Price Low to High, and drills into the top 4 product pages.",
+      "Searches Alto Music for 'studio monitor', sorts Price Low to High, and drills into the top 4 product pages.",
       "Synthesizes detail-page specs into columns title, brand, price, specs, and url.",
       "Read-only: no account access, cart actions, or lasting acts."
     ]),

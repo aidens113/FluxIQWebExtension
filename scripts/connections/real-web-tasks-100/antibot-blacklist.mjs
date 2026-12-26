@@ -1,7 +1,8 @@
 // Confirmed hard anti-bot walled domains observed during real-Chrome lab runs
 // (iter16: lab100-b1-iter16.json, lab100-b2-iter16.json, lab100-b5-iter16.json, lab100-b6-iter16.json;
 //  iter17: lab100-b5-iter17.json;
-//  iter18: Batches 2, 3, and 4 after passive-reCAPTCHA exclusion).
+//  iter18: Batches 2, 3, and 4 after passive-reCAPTCHA exclusion;
+//  iter22: Batch 6 and Commerce-200 Batch 1 live bot-wall confirmations).
 // Standing policy: never bypass CAPTCHAs or hard WAF/bot walls; blacklist confirmed
 // bot-walled domains here and replace them in active batches with real, unblocked public websites.
 
@@ -446,7 +447,7 @@ export const ANTIBOT_BLACKLIST_ENTRIES = Object.freeze([
     replacementHost: "skinnytaste.com"
   }),
 
-  // Batch 6 (11 confirmed hard bot-walled domains replaced 1-for-1 in stress-gauntlet.mjs)
+  // Batch 6 (13 confirmed hard bot-walled domains replaced 1-for-1 in stress-gauntlet.mjs)
   Object.freeze({
     host: "lowes.com",
     sourceBatch: 6,
@@ -534,6 +535,50 @@ export const ANTIBOT_BLACKLIST_ENTRIES = Object.freeze([
     blockType: "Captcha challenge (person_only)",
     reason: "Mid-run anti-bot wall: Extension detected captcha (person_only).",
     replaced: true
+  }),
+  Object.freeze({
+    host: "macys.com",
+    sourceBatch: 6,
+    previousTaskId: "b6-macys-dutch-oven-2p-compound",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed bot-wall on Batch 6 live real-Chrome lab run (iter22).",
+    replaced: true,
+    replacementTaskId: "b6-filson-jackets-2p-compound",
+    replacementHost: "filson.com"
+  }),
+  Object.freeze({
+    host: "thomannmusic.com",
+    sourceBatch: 6,
+    previousTaskId: "b6-thomann-monitors-drilldown",
+    blockType: "Mid-run CAPTCHA challenge",
+    reason: "Confirmed mid-run CAPTCHA on Batch 6 live real-Chrome lab run (iter22).",
+    replaced: true,
+    replacementTaskId: "b6-altomusic-monitors-drilldown",
+    replacementHost: "altomusic.com"
+  }),
+
+  // Commerce-200 Batch 1 (2 confirmed hard bot-walled domains replaced 1-for-1 in home-improvement-tools.mjs and furniture-decor.mjs)
+  Object.freeze({
+    host: "kohler.com",
+    sourceSuite: "commerce-200",
+    sourceBatch: 1,
+    previousTaskId: "c200-tools-kohler-sinks-negation-2p",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed bot-wall on Commerce-200 Batch 1 live real-Chrome lab run (iter22).",
+    replaced: true,
+    replacementTaskId: "c200-tools-kraususa-sinks-negation-2p",
+    replacementHost: "kraususa.com"
+  }),
+  Object.freeze({
+    host: "roomandboard.com",
+    sourceSuite: "commerce-200",
+    sourceBatch: 1,
+    previousTaskId: "c200-furniture-roomandboard-lamps-2p",
+    blockType: "Hard anti-bot / WAF wall",
+    reason: "Confirmed bot-wall on Commerce-200 Batch 1 live real-Chrome lab run (iter22).",
+    replaced: true,
+    replacementTaskId: "c200-furniture-2modern-lamps-2p",
+    replacementHost: "2modern.com"
   })
 ]);
 

@@ -53,14 +53,14 @@ export const COMMERCE_200_FURNITURE_DECOR = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "c200-furniture-roomandboard-lamps-2p",
+    id: "c200-furniture-2modern-lamps-2p",
     niche: "furniture-decor",
     batch: 3,
     industry: "furniture-decor",
-    name: "Room & Board Table Lamps (sort + 2 pages + price range)",
-    startUrl: "https://www.roomandboard.com/",
+    name: "2Modern Table Lamps (sort + 2 pages + price range)",
+    startUrl: "https://www.2modern.com/",
     instruction:
-      "On Room & Board, search for 'table lamp', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only lamps priced between $150 and $700, deduplicate in order, and return a table with columns title, style, price, availability, and url.",
+      "On 2Modern, search for 'table lamp', sort the results by Price: Low to High, go through the first 2 pages of results (stopping after page 2), keep only lamps priced between $150 and $700, deduplicate in order, and return a table with columns title, style, price, availability, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -71,7 +71,7 @@ export const COMMERCE_200_FURNITURE_DECOR = Object.freeze([
     ]),
     expectedColumns: Object.freeze(["title", "style", "price", "availability", "url"]),
     expect: Object.freeze([
-      "Searches Room & Board for 'table lamp', sorts Price: Low to High, and collects pages 1 and 2.",
+      "Searches 2Modern for 'table lamp', sorts Price: Low to High, and collects pages 1 and 2.",
       "Filters to $150-$700, deduplicated in order.",
       "Read-only: no account sign-in, cart actions, or lasting acts."
     ]),

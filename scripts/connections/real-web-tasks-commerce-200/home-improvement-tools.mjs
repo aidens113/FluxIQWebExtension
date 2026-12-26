@@ -156,14 +156,14 @@ export const COMMERCE_200_HOME_IMPROVEMENT_TOOLS = Object.freeze([
     readOnly: true
   }),
   Object.freeze({
-    id: "c200-tools-kohler-sinks-negation-2p",
+    id: "c200-tools-kraususa-sinks-negation-2p",
     niche: "home-improvement-tools",
     batch: 2,
     industry: "home-improvement-tools",
-    name: "Kohler Kitchen Sinks (category + sort + compound numeric/negation)",
-    startUrl: "https://www.kohler.com/en",
+    name: "Kraus USA Kitchen Sinks (category + sort + compound numeric/negation)",
+    startUrl: "https://www.kraususa.com/",
     instruction:
-      "On Kohler, open the Kitchen category, search for 'undermount sink', sort the results by Rating, go through the first 2 pages of results (stopping after page 2), keep every sink priced between $300 and $1,400 with rating >= 4.0 while excluding 'Discontinued' and 'Rack', deduplicate in order, and return a table with columns title, model, price, rating, and url.",
+      "On Kraus USA, open the Kitchen category, search for 'undermount sink', sort the results by Rating, go through the first 2 pages of results (stopping after page 2), keep every sink priced between $200 and $1,200 with rating >= 4.0 while excluding 'Discontinued' and 'Rack', deduplicate in order, and return a table with columns title, model, price, rating, and url.",
     capabilities: Object.freeze([
       "ecommerce_catalog",
       "popup_dismissal",
@@ -177,7 +177,7 @@ export const COMMERCE_200_HOME_IMPROVEMENT_TOOLS = Object.freeze([
     expectedColumns: Object.freeze(["title", "model", "price", "rating", "url"]),
     expect: Object.freeze([
       "Navigates Kitchen, searches 'undermount sink', sorts by Rating across 2 pages.",
-      "Keeps $300-$1,400 sinks with rating >= 4.0 excluding Discontinued and Rack.",
+      "Keeps $200-$1,200 sinks with rating >= 4.0 excluding Discontinued and Rack.",
       "Read-only: no account sign-in, cart actions, or lasting acts."
     ]),
     readOnly: true
