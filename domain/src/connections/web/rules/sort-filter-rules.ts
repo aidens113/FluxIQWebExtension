@@ -43,8 +43,67 @@ const FACET_COMMON_GUARDS = () => [
   ...READ_GUARDS(v("ctrl", "nodeId"))
 ];
 
+const DRAWER_APPLY_GUARDS = (ov: ReturnType<typeof v>, btn: ReturnType<typeof v>) => [
+  when(atom("web_goal_control_overlay", ov)),
+  when(atom("ancestor_of", btn, ov)),
+  when(atom("node_attr", btn, lit("kind"), lit("button"))),
+  when(atom("node_attr", btn, lit("closed"), lit(true)), "unknown"),
+  when(atom("node_attr", btn, lit("selected"), lit(true)), "unknown"),
+  when(atom("node_attr", btn, lit("current"), lit(true)), "unknown"),
+  when(atom("node_attr", btn, lit("pressed"), lit(true)), "unknown"),
+  when(atom("node_attr", btn, lit("coveredBy"), v("cov", "nodeId")), "unknown"),
+  when(atom("web_in_extractable_record", btn), "unknown"),
+  when(atom("phrase_concept", btn, lit("dismiss_control"), lit("neutral")), "unknown"),
+  when(atom("phrase_concept", btn, lit("clear_filters"), lit("neutral")), "unknown"),
+  when(atom("phrase_concept", btn, lit("cookie_reject"), lit("negative")), "unknown"),
+  when(atom("phrase_concept", btn, lit("cookie_accept"), lit("positive")), "unknown"),
+  when(atom("phrase_concept", btn, lit("confirm_order"), lit("positive")), "unknown"),
+  when(atom("phrase_concept", btn, lit("delete_permanent"), lit("negative")), "unknown"),
+  when(atom("phrase_concept", btn, lit("publish_content"), lit("neutral")), "unknown"),
+  when(atom("offers_action", btn, lit("click"))),
+  ...READ_GUARDS(btn)
+];
+const drawerApplyMatchers = (btn: ReturnType<typeof v>) => [
+  [
+    "apply-filter",
+    [
+      when(atom("phrase_concept", btn, lit("apply_filter"), lit("positive"))),
+      when(atom("node_attr", btn, lit("text"), lit("Filter")), "unknown"),
+      when(atom("node_attr", btn, lit("text"), lit("Filters")), "unknown")
+    ]
+  ] as const,
+  ["view-results", [when(atom("matches_query", btn, lit("view results")))]] as const,
+  ["done", [when(atom("matches_query", btn, lit("done")))]] as const,
+  ["update", [when(atom("matches_query", btn, lit("update")))]] as const
+];
+
 /** Generalized, site-agnostic L2 web TransitionRules for sorting and filtering results. */
 export const WEB_L2_SORT_FILTER_RULES: readonly TransitionRule[] = [
+  ...([
+    ["radio", "checked"],
+    ["option", "selected"],
+    ["menuitem", "selected"],
+    ["button", "selected"]
+  ] as const).flatMap(([optKind, stateAttr]) =>
+    drawerApplyMatchers(v("btn", "nodeId")).map(([commitSlug, commitClauses]) =>
+      transitionRule(
+        `web.trans.apply-sort-overlay-${optKind}-${commitSlug}`,
+        `Click ${commitSlug} button inside sort drawer once matching ${optKind} is ${stateAttr}`,
+        [
+          when(atom("view_state", lit("sorted_results")), "unknown"),
+          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+          when(atom("ancestor_of", v("sel", "nodeId"), v("ov", "nodeId"))),
+          when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit(optKind))),
+          when(atom("node_attr", v("sel", "nodeId"), lit(stateAttr), lit(true))),
+          when(atom("matches_query", v("sel", "nodeId"), v("opt", "string"))),
+          when(atom("web_in_extractable_record", v("sel", "nodeId")), "unknown"),
+          ...commitClauses,
+          ...DRAWER_APPLY_GUARDS(v("ov", "nodeId"), v("btn", "nodeId"))
+        ],
+        "click", v("btn", "nodeId"), "read_only", { supportCount: 23, specificity: 10 }
+      )
+    )
+  ),
   transitionRule(
     "web.trans.choose-combobox-sort-option",
     "Choose matching option inside an opened ARIA combobox listbox for sortOption",
@@ -537,6 +596,33 @@ export const WEB_L2_SORT_FILTER_RULES: readonly TransitionRule[] = [
       NOT_UNAVAILABLE(v("cb", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_LOADING
     ],
     "check", v("cb", "nodeId"), "read_only", { params: { checked: lit(true) }, supportCount: 19, specificity: 9 }
+  ),
+  ...([
+    ["checkbox", "checked"],
+    ["radio", "checked"],
+    ["option", "selected"],
+    ["menuitem", "selected"],
+    ["button", "selected"],
+    ["button", "pressed"]
+  ] as const).flatMap(([optKind, stateAttr]) =>
+    drawerApplyMatchers(v("btn", "nodeId")).map(([commitSlug, commitClauses]) =>
+      transitionRule(
+        `web.trans.apply-filter-overlay-${optKind === "button" ? `button-${stateAttr}` : optKind}-${commitSlug}`,
+        `Click ${commitSlug} button inside filter drawer once matching ${optKind} is ${stateAttr}`,
+        [
+          when(atom("view_state", lit("filtered_results")), "unknown"),
+          when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+          when(atom("ancestor_of", v("sel", "nodeId"), v("ov", "nodeId"))),
+          when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit(optKind))),
+          when(atom("node_attr", v("sel", "nodeId"), lit(stateAttr), lit(true))),
+          when(atom("matches_query", v("sel", "nodeId"), v("opt", "string"))),
+          when(atom("web_in_extractable_record", v("sel", "nodeId")), "unknown"),
+          ...commitClauses,
+          ...DRAWER_APPLY_GUARDS(v("ov", "nodeId"), v("btn", "nodeId"))
+        ],
+        "click", v("btn", "nodeId"), "read_only", { supportCount: 23, specificity: 10 }
+      )
+    )
   ),
   transitionRule(
     "web.trans.apply-filter-button",

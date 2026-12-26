@@ -162,6 +162,8 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
           when(atom("node_attr", v("c", "nodeId"), lit("open"), lit(true)), "unknown"),
           when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("listbox")), "unknown"),
           when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("menu")), "unknown"),
+          when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("dialog")), "unknown"),
+          when(atom("node_attr", v("p", "nodeId"), lit("kind"), lit("radiogroup")), "unknown"),
           when(atom("matches_query", v("c", "nodeId"), lit("text"), v("opt", "string"))),
           when(atom("record_owner", v("c", "nodeId"), v("grp", "nodeId")), "unknown")
         ],

@@ -122,12 +122,13 @@ export const WEB_L2_UIKIT_PRIOR_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.uikit.fact.modal-dialog-root",
-    "Mark blocking non-agent-opened modal dialog container",
-    0,
+    "Mark blocking non-agent-opened, non-goal-control modal dialog container",
+    2,
     [
       when(atom("node_attr", v("dlg", "nodeId"), lit("modal"), lit(true))),
       when(atom("node_attr", v("dlg", "nodeId"), lit("layer"), lit("dialog"))),
-      when(atom("node_attr", v("dlg", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+      when(atom("node_attr", v("dlg", "nodeId"), lit("origin"), lit("agent_opened")), "unknown"),
+      when(atom("web_goal_control_overlay", v("dlg", "nodeId")), "unknown")
     ],
     atom("web_uikit_modal_root", v("dlg", "nodeId"))
   ),
@@ -208,7 +209,7 @@ export const WEB_L2_UIKIT_PRIOR_FACT_RULES: readonly FactRule[] = [
   factRule(
     "web.uikit.fact.modal-descendant-d1",
     "Mark direct child inside a blocking modal dialog",
-    1,
+    3,
     [
       when(atom("web_uikit_modal_root", v("dlg", "nodeId"))),
       when(atom("child_of", v("n", "nodeId"), v("dlg", "nodeId")))
@@ -231,11 +232,11 @@ export const WEB_L2_UIKIT_PRIOR_FACT_RULES: readonly FactRule[] = [
     atom("web_uikit_pager_next_control", v("ctrl", "nodeId"))
   ),
 
-  // ---- Stratum 2-3: bounded modal containment & close-icon button ----
+  // ---- Stratum 4-5: bounded modal containment & close-icon button ----
   factRule(
     "web.uikit.fact.modal-descendant-d2",
     "Mark depth-2 descendant inside a blocking modal dialog",
-    2,
+    4,
     [
       when(atom("web_uikit_modal_root", v("dlg", "nodeId"))),
       when(atom("child_of", v("mid", "nodeId"), v("dlg", "nodeId"))),
@@ -246,7 +247,7 @@ export const WEB_L2_UIKIT_PRIOR_FACT_RULES: readonly FactRule[] = [
   factRule(
     "web.uikit.fact.modal-close-icon-button",
     "Classify close-icon button nested inside a blocking modal dialog",
-    3,
+    5,
     [
       when(atom("web_uikit_modal_descendant", v("dlg", "nodeId"), v("btn", "nodeId"))),
       when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("button"))),
