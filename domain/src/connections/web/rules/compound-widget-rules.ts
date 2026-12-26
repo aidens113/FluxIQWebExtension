@@ -432,7 +432,9 @@ export const WEB_L2_COMPOUND_WIDGET_TRANSITION_RULES: readonly TransitionRule[] 
     "Type searchQuery into ARIA combobox without blind Enter so suggestion listbox can open",
     [
       when(atom("view_state", lit("search_results")), "unknown"),
+      when(atom("web_search_query_entered", lit(true)), "unknown"),
       when(atom("node_attr", v("cb", "nodeId"), lit("kind"), lit("combobox"))),
+      when(atom("web_location_search_field", v("cb", "nodeId")), "unknown"),
       when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
       when(atom("matches_query", v("cb", "nodeId"), lit("value"), v("q", "string")), "unknown"),
       when(atom("phrase_concept", v("cb", "nodeId"), lit("sort_control"), lit("neutral")), "unknown"),
