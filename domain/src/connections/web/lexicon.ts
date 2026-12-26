@@ -213,6 +213,26 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "neutral"
   ),
   webLex(
+    "web.lex.empty-search-results",
+    "empty_search_results",
+    [
+      "no results", "produced no results", "no matching results", "no results found",
+      "0 results", "zero results", "nothing found", "no matches found",
+      "no items found", "no records found", "did not match any"
+    ],
+    "neutral"
+  ),
+  webLex(
+    "web.lex.widen-search-scope",
+    "widen_search_scope",
+    [
+      "all archives", "search in all archives", "all fields", "search all fields",
+      "all categories", "search all categories", "all sections", "all departments",
+      "search everywhere", "all topics", "all collections", "entire catalog", "search all"
+    ],
+    "neutral"
+  ),
+  webLex(
     "web.lex.filtered-results",
     "filtered_results",
     [

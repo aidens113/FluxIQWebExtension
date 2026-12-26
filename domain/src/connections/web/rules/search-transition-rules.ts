@@ -104,6 +104,26 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     { supportCount: 12, specificity: 6 }
   ),
   transitionRule(
+    "web.trans.widen-search-scope",
+    "Click scope-widening control when search results are empty to recover broader matches across stages",
+    [
+      when(atom("web_empty_search_results", lit(true))),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("widen_search_scope"), lit("neutral"))),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_AUTH_BLOCKED,
+      NOT_LOADING
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "read_only",
+    { supportCount: 24, specificity: 11 }
+  ),
+  transitionRule(
     "web.trans.choose-combobox-sort-option",
     "Choose matching option inside an opened ARIA combobox listbox for sortOption",
     [
@@ -341,15 +361,117 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     { params: { option: v("opt", "string") }, supportCount: 20, specificity: 9 }
   ),
   transitionRule(
+    "web.trans.select-filter-option-matched-options",
+    "Choose filterOption in a select dropdown whose options match filterOption (beats unrelated selects)",
+    [
+      when(atom("view_state", lit("filtered_results")), "unknown"),
+      when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
+      when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+      when(atom("matches_query", v("sel", "nodeId"), lit("options"), v("opt", "string"))),
+      when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")), "unknown"),
+      when(atom("offers_action", v("sel", "nodeId"), lit("select"))),
+      NOT_UNAVAILABLE(v("sel", "nodeId")),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_AUTH_BLOCKED,
+      NOT_LOADING
+    ],
+    "select",
+    v("sel", "nodeId"),
+    "read_only",
+    { params: { option: v("opt", "string") }, supportCount: 22, specificity: 10 }
+  ),
+  transitionRule(
+    "web.trans.check-filter-option-binding",
+    "Enable matching filter checkbox for filterOption binding",
+    [
+      when(atom("view_state", lit("filtered_results")), "unknown"),
+      when(atom("node_attr", v("cb", "nodeId"), lit("kind"), lit("checkbox"))),
+      when(atom("node_attr", v("cb", "nodeId"), lit("unchecked"), lit(true))),
+      when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+      when(atom("matches_query", v("cb", "nodeId"), v("opt", "string"))),
+      when(atom("offers_action", v("cb", "nodeId"), lit("check"))),
+      NOT_UNAVAILABLE(v("cb", "nodeId")),
+      NOT_BLOCKED_BY_OVERLAY,
+      NOT_AUTH_BLOCKED,
+      NOT_LOADING
+    ],
+    "check",
+    v("cb", "nodeId"),
+    "read_only",
+    { params: { checked: lit(true) }, supportCount: 20, specificity: 9 }
+  ),
+  ...(["link", "button", "tab", "radio", "option", "menuitem"] as const).map((kind) =>
+    transitionRule(
+      `web.trans.click-filter-facet-exact-${kind}`,
+      `Click ${kind} facet whose exact text matches filterOption outside extractable records`,
+      [
+        when(atom("view_state", lit("filtered_results")), "unknown"),
+        when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit(kind))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("text"), v("opt", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("checked"), lit(true)), "unknown"),
+        when(atom("web_in_extractable_record", v("ctrl", "nodeId")), "unknown"),
+        when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+        when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+        NOT_UNAVAILABLE(v("ctrl", "nodeId")),
+        NOT_BLOCKED_BY_OVERLAY,
+        NOT_AUTH_BLOCKED,
+        NOT_LOADING
+      ],
+      "click",
+      v("ctrl", "nodeId"),
+      "read_only",
+      { supportCount: 19, specificity: 9 }
+    )
+  ),
+  ...(["link", "button", "tab", "radio", "option", "menuitem"] as const).map((kind) =>
+    transitionRule(
+      `web.trans.click-filter-facet-${kind}`,
+      `Click ${kind} facet matching filterOption outside extractable records`,
+      [
+        when(atom("view_state", lit("filtered_results")), "unknown"),
+        when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit(kind))),
+        when(atom("matches_query", v("ctrl", "nodeId"), v("opt", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("checked"), lit(true)), "unknown"),
+        when(atom("web_in_extractable_record", v("ctrl", "nodeId")), "unknown"),
+        when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+        when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+        NOT_UNAVAILABLE(v("ctrl", "nodeId")),
+        NOT_BLOCKED_BY_OVERLAY,
+        NOT_AUTH_BLOCKED,
+        NOT_LOADING
+      ],
+      "click",
+      v("ctrl", "nodeId"),
+      "read_only",
+      { supportCount: 17, specificity: 8 }
+    )
+  ),
+  transitionRule(
     "web.trans.select-sort-or-filter",
     "Choose sort/filter option in a select dropdown (state-guarded)",
     [
+      when(atom("view_state", lit("filtered_results")), "unknown"),
       when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit("select"))),
       when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
       when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")), "unknown"),
       when(atom("offers_action", v("sel", "nodeId"), lit("select"))),
       NOT_UNAVAILABLE(v("sel", "nodeId")),
       NOT_BLOCKED_BY_OVERLAY,
+      NOT_AUTH_BLOCKED,
       NOT_LOADING
     ],
     "select",

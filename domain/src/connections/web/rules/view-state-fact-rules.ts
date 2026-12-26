@@ -210,9 +210,91 @@ function buildTargetQueryActiveRules(): readonly FactRule[] {
   return rules;
 }
 
+function buildFilteredResultsViewStateRules(): readonly FactRule[] {
+  const rules: FactRule[] = [];
+  for (const kind of ["select", "combobox"] as const) {
+    rules.push(
+      factRule(
+        `web.fact.view-state-filtered-${kind}-value`,
+        `Detect filtered_results when ${kind} value matches filterOption`,
+        0,
+        [
+          when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+          when(atom("node_attr", v("sel", "nodeId"), lit("kind"), lit(kind))),
+          when(atom("matches_query", v("sel", "nodeId"), lit("value"), v("opt", "string")))
+        ],
+        atom("view_state", lit("filtered_results"))
+      )
+    );
+  }
+  for (const kind of ["checkbox", "radio"] as const) {
+    rules.push(
+      factRule(
+        `web.fact.view-state-filtered-${kind}-checked`,
+        `Detect filtered_results when checked ${kind} matches filterOption`,
+        0,
+        [
+          when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+          when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
+          when(atom("node_attr", v("c", "nodeId"), lit("checked"), lit(true))),
+          when(atom("matches_query", v("c", "nodeId"), v("opt", "string")))
+        ],
+        atom("view_state", lit("filtered_results"))
+      )
+    );
+  }
+  for (const kind of ["option", "menuitem", "tab", "link", "button"] as const) {
+    for (const stateAttr of ["selected", "current", "pressed"] as const) {
+      rules.push(
+        factRule(
+          `web.fact.view-state-filtered-${kind}-${stateAttr}`,
+          `Detect filtered_results when ${stateAttr} ${kind} matches filterOption`,
+          0,
+          [
+            when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+            when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
+            when(atom("node_attr", v("c", "nodeId"), lit(stateAttr), lit(true))),
+            when(atom("matches_query", v("c", "nodeId"), v("opt", "string")))
+          ],
+          atom("view_state", lit("filtered_results"))
+        )
+      );
+    }
+  }
+  rules.push(
+    factRule(
+      "web.fact.view-state-filtered-h1",
+      "Detect filtered_results when primary heading matches filterOption",
+      0,
+      [
+        when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+        when(atom("node_attr", v("h", "nodeId"), lit("kind"), lit("h1"))),
+        when(atom("matches_query", v("h", "nodeId"), v("opt", "string")))
+      ],
+      atom("view_state", lit("filtered_results"))
+    )
+  );
+  for (const cue of ["filter", "category", "tag", "topic", "type", "state", "facet", "lang", "language", "status"] as const) {
+    rules.push(
+      factRule(
+        `web.fact.view-state-filtered-url-${cue}`,
+        `Detect filtered_results when URL context carries ${cue} and matches filterOption`,
+        0,
+        [
+          when(atom("input_binding", lit("filterOption"), v("opt", "string"))),
+          when(atom("context_matches", lit("url"), lit(cue))),
+          when(atom("context_matches", lit("url"), v("opt", "string")))
+        ],
+        atom("view_state", lit("filtered_results"))
+      )
+    );
+  }
+  return rules;
+}
+
 /**
  * Stratum-0 view-state completion FactRules detecting `search_results`, active nav sections,
- * and `sorted_results` across real-world URL/title/heading/state patterns without site specifics.
+ * `sorted_results`, and `filtered_results` across real-world URL/title/heading/state patterns without site specifics.
  */
 export const WEB_L2_VIEW_STATE_FACT_RULES: readonly FactRule[] = [
   factRule(
@@ -269,7 +351,18 @@ export const WEB_L2_VIEW_STATE_FACT_RULES: readonly FactRule[] = [
     ],
     atom("view_state", lit("search_results"))
   ),
+  factRule(
+    "web.fact.empty-search-results",
+    "Detect empty search results from non-clickable zero-results text",
+    0,
+    [
+      when(atom("phrase_concept", v("n", "nodeId"), lit("empty_search_results"), lit("neutral"))),
+      when(atom("offers_action", v("n", "nodeId"), lit("click")), "unknown")
+    ],
+    atom("web_empty_search_results", lit(true))
+  ),
   ...buildNavActiveViewStateRules(),
   ...buildSortedResultsViewStateRules(),
+  ...buildFilteredResultsViewStateRules(),
   ...buildTargetQueryActiveRules()
 ];
