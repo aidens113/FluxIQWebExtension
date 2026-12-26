@@ -556,6 +556,52 @@
         "reason": "owned by environment phase 2 (t1134); apparent class timing: reattach window: how long the code waits for it (10_000); what ends the wait is the caller's, this value is only its length"
       }
     },
+    "apps/extension/src/content/compound-widgets/detect.ts": {
+      "MAX_SCANNED_ELEMENTS": {
+        "class": "threshold",
+        "reason": "Caps candidate elements inspected per compound-widget scan so DOM sensing stays sub-2ms on huge pages."
+      },
+      "MAX_OPTION_SCAN": {
+        "class": "threshold",
+        "reason": "Caps listbox/datalist option counting inside compound-widget autocomplete metadata."
+      },
+      "MAX_ANCESTOR_DEPTH": {
+        "class": "threshold",
+        "reason": "Bounds ancestor walk depth when pairing tight compound-widget containers."
+      },
+      "MAX_CONTAINER_DESCENDANTS": {
+        "class": "threshold",
+        "reason": "Prevents pairing unrelated controls across broad layout containers."
+      },
+      "MAX_CELL_SCAN": {
+        "class": "threshold",
+        "reason": "Caps weekday/day cell inspection inside candidate calendar grid widgets."
+      },
+      "MAX_LABEL_LENGTH": {
+        "class": "model-view",
+        "reason": "Caps compact label text length on compound-widget descriptors."
+      },
+      "MAX_DATE_CURRENT_LENGTH": {
+        "class": "model-view",
+        "reason": "Rejects oversized non-date text when reading a date-picker current value."
+      },
+      "DEFAULT_SLIDER_MIN": {
+        "class": "rule",
+        "reason": "HTML standard <input type='range'> default minimum value (0)."
+      },
+      "DEFAULT_SLIDER_MAX": {
+        "class": "rule",
+        "reason": "HTML standard <input type='range'> default maximum value (100)."
+      },
+      "MIN_CALENDAR_WEEKDAYS": {
+        "class": "threshold",
+        "reason": "Minimum weekday headers required to classify a grid as a calendar date picker."
+      },
+      "MIN_CALENDAR_DAY_CELLS": {
+        "class": "threshold",
+        "reason": "Minimum numeric day cells required to classify a grid as a calendar date picker."
+      }
+    },
     "apps/extension/src/content/element-finder.ts": {
       "MAX_CLASS_SET_MATCHES": {
         "class": "owned",
