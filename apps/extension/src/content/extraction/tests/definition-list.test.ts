@@ -164,3 +164,119 @@ test("shadow-query resolves nested >> shadow-piercing selectors in extractList a
     stood.restore();
   }
 });
+
+test("definitionListProposal and extractList emit fragment anchor term_url from dt[id], child a[name]/[id], and preceding anchor", async () => {
+  const dtOwnId = el("dt", { id: "entry-alpha" }, "Alpha");
+  const ddOwnId = el("dd", {}, "First entry description.");
+  const dtChildName = el("dt", {}, [el("a", { name: "entry beta/2" }, ""), el("code", {}, "Beta")]);
+  const ddChildName = el("dd", {}, "Second entry description.");
+  const dtChildId = el("dt", {}, [el("span", { id: "entry-gamma" }, "Gamma")]);
+  const ddChildId = el("dd", { id: "prev-dd-should-not-bleed" }, "Third entry description.");
+  const dtNoAnchor = el("dt", {}, "Delta");
+  const ddNoAnchor = el("dd", {}, "Fourth entry without anchor.");
+  const prevAnchorName = el("a", { name: "entry-epsilon" }, "");
+  const dtPrevAnchor = el("dt", {}, "Epsilon");
+  const ddPrevAnchor = el("dd", {}, "Fifth entry with preceding named anchor.");
+  const prevAnchorId = el("span", { id: "entry-zeta" }, "");
+  const dtPrevId = el("dt", {}, "Zeta");
+  const ddPrevId = el("dd", {}, "Sixth entry with preceding id anchor.");
+
+  const dl = el("dl", { id: "glossary-ref" }, [
+    dtOwnId,
+    ddOwnId,
+    dtChildName,
+    ddChildName,
+    dtChildId,
+    ddChildId,
+    dtNoAnchor,
+    ddNoAnchor,
+    prevAnchorName,
+    dtPrevAnchor,
+    ddPrevAnchor,
+    prevAnchorId,
+    dtPrevId,
+    ddPrevId
+  ]);
+
+  const fakeDoc = { location: { href: "https://docs.example/reference/glossary?v=2#existing-hash" } };
+  for (const term of [dtOwnId, dtChildName, dtChildId, dtNoAnchor, dtPrevAnchor, dtPrevId]) {
+    Object.defineProperty(term, "ownerDocument", { value: fakeDoc, configurable: true });
+  }
+
+  const stood = page(el("body", {}, [el("main", {}, [dl])]));
+  try {
+    const direct = directListProposal(dl as unknown as Element);
+    assert.ok(direct);
+    assert.equal(direct.itemCount, 6);
+    const termUrlField = direct.fields.find((f) => f.key === "term_url");
+    assert.ok(termUrlField, "Expected term_url field to be proposed for anchored <dt> terms");
+    assert.equal(termUrlField.spec.kind, "link");
+    assert.equal(termUrlField.spec.selector, ":scope");
+
+    const fields = Object.fromEntries(direct.fields.map((field) => [field.key, field.spec]));
+    const outcome = await extractList({ item: direct.item, fields });
+    assert.equal(outcome.records.length, 6);
+    assert.deepEqual(outcome.records, [
+      { term: "Alpha", term_url: "https://docs.example/reference/glossary?v=2#entry-alpha", description: "First entry description." },
+      { term: "Beta", term_url: "https://docs.example/reference/glossary?v=2#entry%20beta%2F2", description: "Second entry description." },
+      { term: "Gamma", term_url: "https://docs.example/reference/glossary?v=2#entry-gamma", description: "Third entry description." },
+      { term: "Delta", term_url: null, description: "Fourth entry without anchor." },
+      { term: "Epsilon", term_url: "https://docs.example/reference/glossary?v=2#entry-epsilon", description: "Fifth entry with preceding named anchor." },
+      { term: "Zeta", term_url: "https://docs.example/reference/glossary?v=2#entry-zeta", description: "Sixth entry with preceding id anchor." }
+    ]);
+  } finally {
+    stood.restore();
+  }
+});
+
+test("mixed <dl> preserves <a href> links alongside fragment anchor fallbacks and skips non-http(s) base URLs", async () => {
+  // Sub-case 1: Mixed <a href> and fragment anchor fallbacks using baseURI
+  const dlMixed = el("dl", { id: "mixed-ref" }, [
+    el("dt", { id: "ignored-when-href-exists" }, [el("a", { href: "https://docs.example/api/open" }, "open()")]),
+    el("dd", {}, "Opens the stream."),
+    el("dt", { id: "method-close" }, "close()"),
+    el("dd", {}, "Closes the stream."),
+    el("a", { name: "method-flush" }, ""),
+    el("dt", {}, "flush()"),
+    el("dd", {}, "Flushes buffered bytes."),
+    el("dt", {}, "status"),
+    el("dd", {}, "Current status text.")
+  ]);
+  const stoodMixed = page(el("body", {}, [el("main", {}, [dlMixed])]));
+  try {
+    const direct = directListProposal(dlMixed as unknown as Element);
+    assert.ok(direct);
+    const fields = Object.fromEntries(direct.fields.map((field) => [field.key, field.spec]));
+    const outcome = await extractList({ item: direct.item, fields });
+    assert.deepEqual(outcome.records, [
+      { term: "open()", term_url: "https://docs.example/api/open", description: "Opens the stream." },
+      { term: "close()", term_url: "http://page.test/results#method-close", description: "Closes the stream." },
+      { term: "flush()", term_url: "http://page.test/results#method-flush", description: "Flushes buffered bytes." },
+      { term: "status", term_url: null, description: "Current status text." }
+    ]);
+  } finally {
+    stoodMixed.restore();
+  }
+
+  // Sub-case 2: Non-http/https document URL must NOT emit fragment anchor term_url
+  const dt1 = el("dt", { id: "a1" }, "One");
+  const dt2 = el("dt", { id: "a2" }, "Two");
+  const dt3 = el("dt", { id: "a3" }, "Three");
+  for (const dt of [dt1, dt2, dt3]) {
+    Object.defineProperty(dt, "ownerDocument", { value: { location: { href: "about:blank" } }, configurable: true });
+    Object.defineProperty(dt, "baseURI", { value: "file:///local/doc.html", configurable: true });
+  }
+  const dlLocal = el("dl", { id: "local-ref" }, [
+    dt1, el("dd", {}, "First"),
+    dt2, el("dd", {}, "Second"),
+    dt3, el("dd", {}, "Third")
+  ]);
+  const stoodLocal = page(el("body", {}, [el("main", {}, [dlLocal])]));
+  try {
+    const direct = directListProposal(dlLocal as unknown as Element);
+    assert.ok(direct);
+    assert.equal(direct.fields.some((f) => f.key === "term_url"), false);
+  } finally {
+    stoodLocal.restore();
+  }
+});

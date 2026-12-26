@@ -76,6 +76,7 @@ import { hasPairedValue, tightestStatedValue, pairedRedundantChild } from "../va
 import { trackingFreeLinkIdentity } from "../link-identity";
 import { assertTextDisclosed } from "../text-disclosure";
 import { definitionAssociations } from "../definition-field";
+import { definitionTermAnchor, definitionTermFragmentUrl } from "./term-anchor";
 import { normalizeExtractField } from "./spec";
 import { fieldElement } from "../field-element";
 import { cachedTableGrid } from "../table-grid";
@@ -114,7 +115,7 @@ function readElement(item: Element, name: string, reader: ElementFieldReader, co
       return reader.mark === "flag" ? flagValue(element, reader.attribute) : element.getAttribute(reader.attribute) ?? undefined;
     case "link":
       if (source?.attributeBlocked(element, "href")) throw new Error("source.policy_unenforceable");
-      return linkTarget(element, reader.identity);
+      return readLinkValue(element, name, reader.identity, source);
     case "value":
       if (source?.stateBlocked(element)) throw new Error("source.policy_unenforceable");
       return reader.shown === undefined ? controlValue(element) : shownValue(element, reader.shown);
@@ -420,6 +421,39 @@ function drawnChildren(element: Element): readonly Node[] {
     if (assigned.length > 0) return assigned;
   }
   return [...element.childNodes];
+}
+
+/**
+ * Reads a `link` field value: resolves `href` directly, and for `<dt>` definition terms
+ * without an `href` on `:scope`, resolves an inner `<a href>` or fragment anchor URL
+ * (`id`/`name` on `<dt>`, a child anchor, or an immediately preceding anchor sibling).
+ */
+function readLinkValue(
+  element: Element,
+  name: string,
+  identity: "tracking-free" | undefined,
+  source?: WebHierarchySourceWatch
+): string | undefined {
+  const direct = linkTarget(element, identity);
+  if (direct !== undefined || element.tagName.toUpperCase() !== "DT") return direct;
+
+  const innerLink = element.querySelector("a[href]");
+  if (innerLink !== null) {
+    if (source?.excluded(innerLink) || isWithinSensitiveControl(innerLink)) throw sensitiveFieldRefusal(name);
+    if (source?.attributeBlocked(innerLink, "href")) throw new Error("source.policy_unenforceable");
+    const innerUrl = linkTarget(innerLink, identity);
+    if (innerUrl !== undefined) return innerUrl;
+  }
+
+  const anchor = definitionTermAnchor(element);
+  if (anchor === undefined) return undefined;
+  if (anchor.element !== element && (source?.excluded(anchor.element) || isWithinSensitiveControl(anchor.element))) {
+    throw sensitiveFieldRefusal(name);
+  }
+  if (source?.attributeBlocked(anchor.element, anchor.attribute)) throw new Error("source.policy_unenforceable");
+  const anchorUrl = definitionTermFragmentUrl(element, anchor.fragmentId);
+  if (anchorUrl === undefined) return undefined;
+  return identity === "tracking-free" ? trackingFreeLinkIdentity(new URL(anchorUrl)) : anchorUrl;
 }
 
 /** The `href` as an absolute http(s) URL, or `undefined` when there is none or it is not one. */

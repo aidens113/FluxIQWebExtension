@@ -15,6 +15,7 @@ import {
 import { selectorFor } from "../../selector";
 import { isWithinSensitiveControl } from "../../sensitive-text";
 import { detectPagination } from "../detect-pagination";
+import { definitionTermAnchor, definitionTermFragmentUrl } from "../field";
 import { generalizedItemSelector } from "../item-selector";
 
 /** One logical definition-list entry: a `<dt>` term and its following `<dd>` sibling(s) before the next `<dt>`. */
@@ -89,8 +90,8 @@ export function detectDefinitionList(
 
 /**
  * Builds an extraction proposal for a repeating `<dl>` container where each `<dt>`
- * item yields its term text, optional primary `<dt>` link URL, and following `<dd>`
- * summary text via `:scope + dd` sibling selectors.
+ * item yields its term text, optional primary `<dt>` link or fragment anchor URL,
+ * and following `<dd>` summary text via `:scope + dd` sibling selectors.
  */
 export function definitionListProposal(
   container: Element,
@@ -116,15 +117,27 @@ export function definitionListProposal(
   }, 1));
 
   const termLinks = dl.terms.map((term) => term.querySelector("a[href]"));
-  const linkCount = termLinks.filter((link) => link !== null).length;
-  if (linkCount > 0) {
-    const linkSensitive = termLinks.some((link) => link !== null && isWithinSensitiveControl(link));
+  const termAnchors = dl.terms.map((term, index) => {
+    if (termLinks[index] !== null) return undefined;
+    const anchor = definitionTermAnchor(term);
+    if (anchor === undefined) return undefined;
+    return definitionTermFragmentUrl(term, anchor.fragmentId) !== undefined ? anchor : undefined;
+  });
+  const hasFragmentAnchors = termAnchors.some((anchor) => anchor !== undefined);
+  const urlCount = dl.terms.filter((_, index) => termLinks[index] !== null || termAnchors[index] !== undefined).length;
+  if (urlCount > 0) {
+    const linkSensitive = dl.terms.some((_, index) => {
+      const link = termLinks[index];
+      const anchor = termAnchors[index];
+      return (link !== null && link !== undefined && isWithinSensitiveControl(link))
+        || (anchor !== undefined && isWithinSensitiveControl(anchor.element));
+    });
     fields.push(makeField("Term url", taken, {
       kind: "link",
-      selector: "a[href]",
+      selector: hasFragmentAnchors ? ":scope" : "a[href]",
       required: false,
       ...(linkSensitive ? { handling: "exclude" as const } : {})
-    }, fieldCoverage(linkCount, total)));
+    }, fieldCoverage(urlCount, total)));
   }
 
   for (let index = 0; index < dl.maxDescriptions; index += 1) {

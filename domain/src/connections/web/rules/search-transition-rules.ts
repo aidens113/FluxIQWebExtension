@@ -217,6 +217,34 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "read_only",
     { supportCount: 20, specificity: 9 }
   ),
+  ...(["link", "clickable"] as const).map((kind) =>
+    transitionRule(
+      `web.trans.choose-${kind}-sort-option`,
+      `Choose matching ${kind} option inside an opened custom sort popover/listbox for sortOption`,
+      [
+        when(atom("view_state", lit("sorted_results")), "unknown"),
+        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit(kind))),
+        when(atom("matches_query", v("ctrl", "nodeId"), v("opt", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("closed"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("open"), lit(true)), "unknown"),
+        when(atom("web_in_extractable_record", v("ctrl", "nodeId")), "unknown"),
+        when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+        when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+        NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+      ],
+      "click",
+      v("ctrl", "nodeId"),
+      "read_only",
+      { supportCount: 19, specificity: 9 }
+    )
+  ),
   transitionRule(
     "web.trans.select-sort-option-matched-options",
     "Choose sort order option in a sort select dropdown whose options contain sortOption (beats unrelated Display dropdowns)",

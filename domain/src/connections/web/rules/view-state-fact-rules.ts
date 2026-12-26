@@ -85,7 +85,7 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
       )
     );
   }
-  for (const kind of ["option", "menuitem", "tab", "link", "button"] as const) {
+  for (const kind of ["option", "menuitem", "tab", "link", "button", "clickable"] as const) {
     for (const stateAttr of ["selected", "current", "pressed"] as const) {
       rules.push(
         factRule(
