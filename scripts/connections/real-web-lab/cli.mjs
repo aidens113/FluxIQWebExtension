@@ -116,7 +116,7 @@ export function parseArgs(argv) {
       args.chromeProfile = path.resolve(token.slice("--chrome-profile=".length).trim());
     } else if (token === "--help" || token === "-h") {
       console.log(
-        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100|commerce200|listings100|all] [--batch 1..20] [--tier major|mid|small] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--chrome-mode playwright|stock-chat] [--chrome-exe path] [--chrome-profile dir] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
+        "Usage: node scripts/connections/real-web-lab.mjs [--suite 12|100|commerce200|listings100|listings200|all] [--batch 1..20] [--tier major|mid|small] [--offset N] [--limit N] [--only id1,id2] [--headed] [--headed-count 3] [--chrome-mode playwright|stock-chat] [--chrome-exe path] [--chrome-profile dir] [--json out.json] [--timeout-ms 45000] [--flow-store path] [--fresh-flows]"
       );
       process.exit(0);
     }

@@ -16,6 +16,17 @@ const READ_GUARDS = (node: ReturnType<typeof v>) => [
   NOT_UNAVAILABLE(node), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
 ];
 
+const NOT_CHROME_ZONE = (node: ReturnType<typeof v>) => [
+  when(atom("node_attr", node, lit("zone"), lit("header")), "unknown"),
+  when(atom("node_attr", node, lit("zone"), lit("footer")), "unknown")
+];
+
+const NOT_CHROME_LIST_ROLE = (node: ReturnType<typeof v>) => [
+  when(atom("node_attr", node, lit("listRole"), lit("carousel")), "unknown"),
+  when(atom("node_attr", node, lit("listRole"), lit("nav_list")), "unknown"),
+  when(atom("node_attr", node, lit("listRole"), lit("facet_list")), "unknown")
+];
+
 const UNCOVERED_INPUT_GUARDS = (node: ReturnType<typeof v>) => [
   NOT_UNAVAILABLE(node),
   when(atom("node_attr", node, lit("coveredBy"), v("ovBy", "nodeId")), "unknown"),
@@ -82,6 +93,17 @@ export const WEB_L2_SEARCH_FIELD_FACT_RULES: readonly FactRule[] = [
       when(atom("matches_query", v("f", "nodeId"), lit("value"), v("q", "string")))
     ],
     atom("web_search_query_entered", lit(true))
+  ),
+  factRule(
+    "web.fact.non-chrome-extractable-list",
+    "Classify extractable list outside header/footer chrome zones and non-content list roles",
+    0,
+    [
+      when(atom("offers_action", v("l", "nodeId"), lit("read_list"))),
+      ...NOT_CHROME_ZONE(v("l", "nodeId")),
+      ...NOT_CHROME_LIST_ROLE(v("l", "nodeId"))
+    ],
+    atom("web_non_chrome_extractable_list", v("l", "nodeId"))
   )
 ];
 
@@ -325,25 +347,25 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
   transitionRule(
     "web.trans.read-list-extract-dominant",
-    "Prefer reading structured rows from the dominant list over carousels, nav lists, or secondary lists",
+    "Prefer reading structured rows from the dominant non-chrome list over carousels, nav lists, or secondary lists",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
       when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("dominant"))),
+      ...NOT_CHROME_ZONE(v("list", "nodeId")),
       when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       NOT_UNAVAILABLE(v("list", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
     ],
-    "read_list", v("list", "nodeId"), "read_only", { supportCount: 22, specificity: 7 }
+    "read_list", v("list", "nodeId"), "read_only", { supportCount: 22, specificity: 8 }
   ),
   transitionRule(
     "web.trans.read-list-extract-non-chrome",
-    "Prefer non-carousel, non-nav, non-facet lists over chrome lists when no dominant list is marked",
+    "Prefer non-carousel, non-nav, non-facet, non-chrome lists over chrome lists when no dominant list is marked",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
-      when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("carousel")), "unknown"),
-      when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("nav_list")), "unknown"),
-      when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("facet_list")), "unknown"),
+      ...NOT_CHROME_ZONE(v("list", "nodeId")),
+      ...NOT_CHROME_LIST_ROLE(v("list", "nodeId")),
       when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       NOT_UNAVAILABLE(v("list", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
     ],
@@ -351,22 +373,40 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
   transitionRule(
     "web.trans.read-list-extract",
-    "Read structured rows from a visible list or table without colliding with pagination controls",
+    "Fallback: read structured rows from a visible list or table only when no non-chrome list exists",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
+      when(atom("web_non_chrome_extractable_list", v("other", "nodeId")), "unknown"),
       when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       NOT_UNAVAILABLE(v("list", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
     ],
     "read_list", v("list", "nodeId"), "read_only", { supportCount: 18, specificity: 6 }
   ),
   transitionRule(
-    "web.trans.next-page-action-after-read",
-    "Advance paginated list immediately after batch_read using webEnvironment next_page action",
+    "web.trans.next-page-action-after-read-dominant",
+    "Advance dominant non-chrome paginated list immediately after batch_read using webEnvironment next_page action",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("batch_read", v("list", "nodeId"), v("stateSig", "string"))),
       when(atom("web_extractable_list", v("list", "nodeId"))),
+      when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("dominant"))),
+      ...NOT_CHROME_ZONE(v("list", "nodeId")),
+      when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
+      when(atom("offers_action", v("list", "nodeId"), lit("next_page"))),
+      ...READ_GUARDS(v("list", "nodeId"))
+    ],
+    "next_page", v("list", "nodeId"), "read_only", { supportCount: 24, specificity: 10 }
+  ),
+  transitionRule(
+    "web.trans.next-page-action-after-read",
+    "Advance non-chrome paginated list immediately after batch_read using webEnvironment next_page action",
+    [
+      when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("batch_read", v("list", "nodeId"), v("stateSig", "string"))),
+      when(atom("web_extractable_list", v("list", "nodeId"))),
+      ...NOT_CHROME_ZONE(v("list", "nodeId")),
+      ...NOT_CHROME_LIST_ROLE(v("list", "nodeId")),
       when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       when(atom("offers_action", v("list", "nodeId"), lit("next_page"))),
       ...READ_GUARDS(v("list", "nodeId"))
@@ -380,6 +420,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("batch_read", v("prevList"), v("stateSig", "string"))),
       when(atom("web_pagination_control", v("ctrl", "nodeId"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("zone"), lit("header")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("carousel_slide_control"), lit("neutral")), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit("field[search]")), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit("field")), "unknown"),
@@ -388,11 +429,27 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     "click", v("ctrl", "nodeId"), "read_only", { supportCount: 19, specificity: 8 }
   ),
   transitionRule(
-    "web.trans.next-page-action",
-    "Advance paginated list using webEnvironment next_page action",
+    "web.trans.next-page-action-dominant",
+    "Advance dominant non-chrome paginated list using webEnvironment next_page action",
     [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("web_extractable_list", v("list", "nodeId"))),
+      when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("dominant"))),
+      ...NOT_CHROME_ZONE(v("list", "nodeId")),
+      when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
+      when(atom("offers_action", v("list", "nodeId"), lit("next_page"))),
+      ...READ_GUARDS(v("list", "nodeId"))
+    ],
+    "next_page", v("list", "nodeId"), "read_only", { supportCount: 14, specificity: 6 }
+  ),
+  transitionRule(
+    "web.trans.next-page-action",
+    "Advance non-chrome paginated list using webEnvironment next_page action",
+    [
+      when(atom("active_goal_kind", lit("extract_data"))),
+      when(atom("web_extractable_list", v("list", "nodeId"))),
+      ...NOT_CHROME_ZONE(v("list", "nodeId")),
+      ...NOT_CHROME_LIST_ROLE(v("list", "nodeId")),
       when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       when(atom("offers_action", v("list", "nodeId"), lit("next_page"))),
       ...READ_GUARDS(v("list", "nodeId"))

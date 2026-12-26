@@ -5,18 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { REAL_WEB_TASKS } from "../real-web-tasks.mjs";
-import { REAL_WEB_TASKS_100, REAL_WEB_TASKS_100_BATCHES } from "../real-web-tasks-100/index.mjs";
-import {
-  COMMERCE_200_BATCHES,
-  COMMERCE_200_BY_INDUSTRY,
-  COMMERCE_200_TASKS
-} from "../real-web-tasks-commerce-200/index.mjs";
-import {
-  LISTINGS_100_BATCHES,
-  LISTINGS_100_BY_TIER,
-  LISTINGS_100_TASKS
-} from "../real-web-tasks-listings-100/index.mjs";
+import { selectRealWebTasks } from "../task-suite-registry.mjs";
 import { launchStockChrome } from "./chrome-launcher.mjs";
 import { parseArgs, REPO_ROOT } from "./cli.mjs";
 import { createLabGatewayServer } from "./lab-gateway-server.mjs";
@@ -24,32 +13,7 @@ import { createLabGatewayServer } from "./lab-gateway-server.mjs";
 const CAPTCHA_RE = /\b(?:verify you are human|confirm you are human|just a moment\.{0,3}|attention required!?\s*\|\s*cloudflare|cloudflare ray id|i['’]m not a robot|anubis|proof[- ]of[- ]work)\b/iu;
 
 function selectTasks(args) {
-  let tasks;
-  if (args.suite === "100") {
-    tasks = args.batch !== undefined ? (REAL_WEB_TASKS_100_BATCHES[args.batch] ?? []) : REAL_WEB_TASKS_100;
-  } else if (args.suite === "commerce200") {
-    if (args.industry !== undefined) tasks = COMMERCE_200_BY_INDUSTRY[args.industry] ?? [];
-    else if (args.batch !== undefined) tasks = COMMERCE_200_BATCHES[args.batch] ?? [];
-    else tasks = COMMERCE_200_TASKS;
-  } else if (args.suite === "listings100") {
-    if (args.batch !== undefined) tasks = LISTINGS_100_BATCHES[args.batch] ?? [];
-    else if (args.tier !== undefined) tasks = LISTINGS_100_BY_TIER[args.tier] ?? [];
-    else tasks = LISTINGS_100_TASKS;
-    if (args.batch !== undefined && args.tier !== undefined) {
-      tasks = tasks.filter((t) => t.tier === args.tier);
-    }
-  } else if (args.suite === "all") {
-    tasks = [...REAL_WEB_TASKS_100, ...COMMERCE_200_TASKS, ...LISTINGS_100_TASKS];
-  } else {
-    tasks = REAL_WEB_TASKS;
-  }
-  if (args.offset > 0 || args.limit !== undefined) {
-    tasks = tasks.slice(args.offset, args.limit !== undefined ? args.offset + args.limit : undefined);
-  }
-  if (args.only) {
-    tasks = tasks.filter((t) => args.only.has(t.id));
-  }
-  return tasks;
+  return selectRealWebTasks(args);
 }
 
 function isAntiBotDiagnostics(diag) {

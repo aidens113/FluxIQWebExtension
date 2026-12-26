@@ -82,6 +82,11 @@ export const WEB_L2_METHOD_RULES: readonly MethodRule[] = [
     [
       when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
       when(atom("offers_action", v("list", "nodeId"), lit("next_page"))),
+      when(atom("node_attr", v("list", "nodeId"), lit("zone"), lit("header")), "unknown"),
+      when(atom("node_attr", v("list", "nodeId"), lit("zone"), lit("footer")), "unknown"),
+      when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("carousel")), "unknown"),
+      when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("nav_list")), "unknown"),
+      when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("facet_list")), "unknown"),
       when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       NOT_UNAVAILABLE(v("list", "nodeId")),
       NOT_BLOCKED_BY_OVERLAY,
