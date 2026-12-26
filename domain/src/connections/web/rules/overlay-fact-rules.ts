@@ -15,72 +15,95 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   // ---- Stratum 0 ----
   factRule(
     "web.fact.in-modal-root",
-    "Mark modal dialog root container for nested overlay dismissal ordering",
+    "Mark modal dialog root container for nested overlay dismissal ordering (excluding agent-opened layers)",
     0,
-    [when(atom("node_attr", v("dlg", "nodeId"), lit("modal"), lit(true)))],
+    [
+      when(atom("node_attr", v("dlg", "nodeId"), lit("modal"), lit(true))),
+      when(atom("node_attr", v("dlg", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("web_in_modal_root", v("dlg", "nodeId"))
   ),
   factRule(
     "web.fact.overlay-root-modal",
-    "Mark modal root node as an active overlay container",
+    "Mark modal root node as an active overlay container (excluding agent-opened layers)",
     0,
-    [when(atom("node_attr", v("ov", "nodeId"), lit("modal"), lit(true)))],
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("modal"), lit(true))),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
   factRule(
     "web.fact.overlay-root-dialog-kind",
-    "Mark dialog node as an active overlay container",
+    "Mark dialog node as an active overlay container (excluding agent-opened layers)",
     0,
-    [when(atom("node_attr", v("ov", "nodeId"), lit("kind"), lit("dialog")))],
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("kind"), lit("dialog"))),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
   factRule(
     "web.fact.overlay-root-dialog-layer",
-    "Mark dialog-layer node as an active overlay container",
+    "Mark dialog-layer node as an active overlay container (excluding agent-opened layers)",
     0,
-    [when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("dialog")))],
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("dialog"))),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
   factRule(
     "web.fact.overlay-root-layer",
-    "Mark covering layer node as an active overlay container",
+    "Mark covering layer node as an active overlay container (excluding agent-opened layers)",
     0,
-    [when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("layer")))],
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("layer"))),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
   factRule(
     "web.fact.overlay-root-consent",
-    "Mark consent banner layer node as an active overlay container",
+    "Mark consent banner layer node as an active overlay container (excluding agent-opened layers)",
     0,
-    [when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("consent")))],
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("layer"), lit("consent"))),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
   factRule(
     "web.fact.overlay-root-covers",
-    "Mark node declaring covers attribute as an active overlay container",
+    "Mark node declaring covers attribute as an active overlay container (excluding agent-opened layers)",
     0,
-    [when(atom("node_attr", v("ov", "nodeId"), lit("covers"), v("cov", "string")))],
+    [
+      when(atom("node_attr", v("ov", "nodeId"), lit("covers"), v("cov", "string"))),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
   factRule(
     "web.fact.overlay-root-cookie-region",
-    "Mark non-record region labeled as a cookie/privacy banner as an active overlay container",
+    "Mark non-record region labeled as a cookie/privacy banner as an active overlay container (excluding agent-opened layers)",
     0,
     [
       when(atom("node_attr", v("ov", "nodeId"), lit("kind"), lit("region"))),
       when(atom("phrase_concept", v("ov", "nodeId"), lit("cookie_banner"), lit("neutral"))),
-      when(atom("record_owner", v("ov", "nodeId"), v("grp", "nodeId")), "unknown")
+      when(atom("record_owner", v("ov", "nodeId"), v("grp", "nodeId")), "unknown"),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
     ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
   factRule(
     "web.fact.overlay-root-cookie-alert",
-    "Mark non-record alert carrying cookie/privacy banner copy as an active overlay container",
+    "Mark non-record alert carrying cookie/privacy banner copy as an active overlay container (excluding agent-opened layers)",
     0,
     [
       when(atom("node_attr", v("ov", "nodeId"), lit("kind"), lit("alert"))),
       when(atom("phrase_concept", v("ov", "nodeId"), lit("cookie_banner"), lit("neutral"))),
-      when(atom("record_owner", v("ov", "nodeId"), v("grp", "nodeId")), "unknown")
+      when(atom("record_owner", v("ov", "nodeId"), v("grp", "nodeId")), "unknown"),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
     ],
     atom("web_in_overlay_root", v("ov", "nodeId"))
   ),
@@ -154,23 +177,32 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.overlay-active-modal",
-    "Mark modal overlay active",
+    "Mark modal overlay active (excluding agent-opened layers)",
     1,
-    [when(atom("node_attr", v("n", "nodeId"), lit("modal"), lit(true)))],
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("modal"), lit(true))),
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("view_overlay_active", lit("modal"))
   ),
   factRule(
     "web.fact.overlay-active-dialog-layer",
-    "Mark dialog layer overlay active",
+    "Mark dialog layer overlay active (excluding agent-opened layers)",
     1,
-    [when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("dialog")))],
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("dialog"))),
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("view_overlay_active", lit("dialog"))
   ),
   factRule(
     "web.fact.overlay-active-cookie-layer",
-    "Mark cookie banner overlay active from explicit consent layer",
+    "Mark cookie banner overlay active from explicit consent layer (excluding agent-opened layers)",
     1,
-    [when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent")))],
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("view_overlay_active", lit("cookie_banner"))
   ),
   factRule(
@@ -430,14 +462,15 @@ export const WEB_L2_OVERLAY_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.cookie-banner-root",
-    "Select innermost non-dialog cookie banner container holding both banner copy and consent button",
+    "Select innermost non-dialog cookie banner container holding both banner copy and consent button (excluding agent-opened layers)",
     10,
     [
       when(atom("web_cookie_banner_core", v("ov", "nodeId"))),
       when(atom("web_has_child_cookie_banner", v("ov", "nodeId")), "unknown"),
       when(atom("web_has_child_cookie_banner_d2", v("ov", "nodeId")), "unknown"),
       when(atom("web_has_child_cookie_banner_d3", v("ov", "nodeId")), "unknown"),
-      when(atom("web_in_overlay_root", v("ov", "nodeId")), "unknown")
+      when(atom("web_in_overlay_root", v("ov", "nodeId")), "unknown"),
+      when(atom("node_attr", v("ov", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
     ],
     atom("web_cookie_banner_root", v("ov", "nodeId"))
   ),

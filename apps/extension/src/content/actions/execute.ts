@@ -88,7 +88,9 @@ import type { EnvironmentView } from "@fluxiq/contracts/environment-nodes";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
 import type { ContentActionDependencies } from "./types";
 import { TargetResolutionError } from "../action-runtime";
-import { clearableLayerOverPage, pressWaysOut, runOpenedLayers, type ClearingTarget } from "../action-runtime/interference";
+import { clearableLayerOverPage, layerKind, pressWaysOut, runOpenedLayers, type ClearingTarget } from "../action-runtime/interference";
+import { markAgentOpenedLayer } from "../environment-view";
+import { composedContains, composedParent, shadowHostsOf } from "../shadow-dom";
 import { faultMayHideBehindLayer, recordRecovery, runWithRecovery } from "../action-runtime/recovery";
 import { requiredChoiceUnmet } from "../action-runtime/required-choices";
 import { snapshotCaptureOptionsFor } from "../../shared/snapshot-capture-options";
@@ -179,6 +181,7 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
   const cleared: WebAutomationClearedLayer[] = [];
   let ran: Awaited<ReturnType<typeof runWithRecovery>>;
   let transitionState: { settled: boolean; leaving: boolean } = { settled: true, leaving: false };
+  let lastOpenedPress: { pressed: Element; before: ReturnType<typeof runOpenedLayers.snapshot>; beforeDialogs: Set<Element>; beforeUrl: string | undefined } | undefined;
   try {
     ran = await runWithRecovery(
       action,
@@ -190,9 +193,15 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
         if (unmet) return deps.failure(action, unmet, startedAt);
         if (!pressesControl(action)) return reportPageChange(await routeContentAction(action, watched, startedAt), startedOn);
         const before = runOpenedLayers.snapshot();
+        const beforeDialogs = snapshotOpenAgentLayers();
+        const beforeUrl = typeof location !== "undefined" ? location.href : undefined;
         let pressed: Element | undefined;
         const outcome = reportPageChange(await routeContentAction(action, resolvedNoted(watched, (element) => { pressed = element; }), startedAt), startedOn);
-        if (outcome.status === "succeeded") runOpenedLayers.note(pressed, before);
+        if (outcome.status === "succeeded") {
+          runOpenedLayers.note(pressed, before);
+          recordNewlyOpenedAgentLayers(pressed, beforeDialogs);
+          if (pressed) lastOpenedPress = { pressed, before, beforeDialogs, beforeUrl };
+        }
         return outcome;
       },
       undefined,
@@ -222,6 +231,11 @@ export async function executeContentAction(action: BrowserActionCommand, deps: C
     );
     if (transition !== undefined && ran.result.status === "succeeded") {
       transitionState = await transition.settle(action, startedAt);
+      const currentUrl = typeof location !== "undefined" ? location.href : undefined;
+      if (lastOpenedPress && !transitionState.leaving && currentUrl === lastOpenedPress.beforeUrl && lastOpenedPress.pressed.isConnected !== false) {
+        runOpenedLayers.note(lastOpenedPress.pressed, lastOpenedPress.before);
+        recordNewlyOpenedAgentLayers(lastOpenedPress.pressed, lastOpenedPress.beforeDialogs);
+      }
     }
   } finally {
     navigation.stop();
@@ -341,10 +355,97 @@ function focusedElement(): Element | undefined {
 }
 
 const LAYER_OPENING_VERBS = new Set(["click", "hover", "keypress", "check", "select", "type", "dialog", "next_page"]);
+const AGENT_LAYER_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-modal="true"]';
+const NON_AGENT_LAYER_KINDS = new Set(["consent", "rate_limit", "robot_check"]);
 
 /** Any act capable of opening a dialog, menu, drawer, or picker tracks its opened layers (`interference/run-opened.ts`). */
 function pressesControl(action: BrowserActionCommand): boolean {
   return LAYER_OPENING_VERBS.has(contentVerbName(action.actionType));
+}
+
+function snapshotOpenAgentLayers(control?: Element): Set<Element> {
+  const result = new Set<Element>();
+  const roots: Array<Pick<Document, "querySelectorAll">> = [];
+  if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") roots.push(document);
+  const rootNode = control && typeof control.getRootNode === "function" ? control.getRootNode() as Partial<Pick<Document, "querySelectorAll">> : undefined;
+  if (rootNode && typeof rootNode.querySelectorAll === "function" && !roots.includes(rootNode as Pick<Document, "querySelectorAll">)) {
+    roots.push(rootNode as Pick<Document, "querySelectorAll">);
+  }
+  for (const root of roots) {
+    try {
+      for (const el of root.querySelectorAll(AGENT_LAYER_SELECTOR)) {
+        if (el.isConnected === false || el.hasAttribute?.("hidden")) continue;
+        if (typeof getComputedStyle === "function") {
+          const style = getComputedStyle(el);
+          if (style.display === "none" || style.visibility === "hidden") continue;
+        }
+        if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) continue;
+        result.add(el);
+      }
+    } catch {
+      /* best-effort: unreadable root node cannot contribute agent layer snapshots */
+    }
+  }
+  return result;
+}
+
+function recordNewlyOpenedAgentLayers(control: Element | undefined, before: ReadonlySet<Element>): void {
+  if (!control) return;
+  try {
+    const fresh: Element[] = [];
+    for (const layer of snapshotOpenAgentLayers(control)) {
+      if (before.has(layer)) continue;
+      let kind: string | undefined;
+      try { kind = layerKind(layer); } catch { /* best-effort: skip layerKind when DOM globals are unavailable */ }
+      if (kind && NON_AGENT_LAYER_KINDS.has(kind)) continue;
+      fresh.push(layer);
+    }
+    if (fresh.length === 0) return;
+    const tied = fresh.filter((layer) => layerTiedToControl(layer, control));
+    for (const layer of tied) markAgentOpenedLayer(layer);
+    const expanded = nearestExpandedAgentLayer(fresh.filter((layer) => !tied.includes(layer)), control);
+    if (expanded) markAgentOpenedLayer(expanded);
+  } catch {
+    /* best-effort: never break action dispatch for layer provenance tracking */
+  }
+}
+
+function layerTiedToControl(layer: Element, control: Element): boolean {
+  if (composedContains(layer, control)) return true;
+  const host = shadowHostsOf(control)[0];
+  if (host !== undefined && composedContains(host, layer)) return true;
+  const ids = `${control.getAttribute?.("aria-controls") ?? ""} ${control.getAttribute?.("aria-owns") ?? ""}`.split(/\s+/u).filter(Boolean);
+  return ids.some((id) => {
+    const root = typeof control.getRootNode === "function" ? control.getRootNode() as Partial<Pick<Document, "getElementById">> : undefined;
+    const named = (typeof root?.getElementById === "function" ? root.getElementById(id) : null)
+      ?? (typeof document !== "undefined" && typeof document.getElementById === "function" ? document.getElementById(id) : null);
+    return named !== null && (composedContains(layer, named) || composedContains(named, layer));
+  });
+}
+
+function nearestExpandedAgentLayer(candidates: readonly Element[], control: Element): Element | undefined {
+  if (control.getAttribute?.("aria-expanded") !== "true" || candidates.length === 0) return undefined;
+  const containers: Element[] = [];
+  for (let current = composedParent(control); current; current = composedParent(current)) {
+    const name = current.localName;
+    if (name === "body" || name === "html") break;
+    containers.push(current);
+  }
+  let best: Element | undefined;
+  let bestDepth = Number.POSITIVE_INFINITY;
+  let tied = false;
+  for (const candidate of candidates) {
+    const depth = containers.findIndex((container) => composedContains(container, candidate));
+    if (depth < 0) continue;
+    if (depth < bestDepth) {
+      best = candidate;
+      bestDepth = depth;
+      tied = false;
+    } else if (depth === bestDepth) {
+      tied = true;
+    }
+  }
+  return tied ? undefined : best;
 }
 
 /**

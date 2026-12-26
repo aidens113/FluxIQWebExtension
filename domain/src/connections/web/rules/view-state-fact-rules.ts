@@ -463,14 +463,34 @@ function buildSearchResultsViewStateRules(): readonly FactRule[] {
 export const WEB_L2_VIEW_STATE_FACT_RULES: readonly FactRule[] = [
   factRule(
     "web.fact.view-state-search-results-url-search",
-    "Detect search_results when URL context indicates search and matches searchQuery",
+    "Detect search_results when a /search/ URL carries query parameters matching searchQuery (excludes empty /search/ landing pages)",
     0,
     [
       when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
       when(atom("context_matches", lit("url"), lit("search"))),
+      when(atom("context_matches", lit("url"), lit("?"))),
+      when(atom("context_matches", lit("url"), lit("="))),
       when(atom("context_matches", lit("url"), v("q", "string")))
     ],
     atom("view_state", lit("search_results"))
+  ),
+  ...([
+    ["search-field", "field[search]"],
+    ["text-field", "field"]
+  ] as const).map(([suffix, fieldKind]) =>
+    factRule(
+      `web.fact.view-state-search-results-url-search-${suffix}`,
+      `Detect search_results on path-based /search/ URLs when ${fieldKind} actively holds searchQuery`,
+      0,
+      [
+        when(atom("input_binding", lit("searchQuery"), v("q", "string"))),
+        when(atom("context_matches", lit("url"), lit("search"))),
+        when(atom("context_matches", lit("url"), v("q", "string"))),
+        when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit(fieldKind))),
+        when(atom("matches_query", v("f", "nodeId"), lit("value"), v("q", "string")))
+      ],
+      atom("view_state", lit("search_results"))
+    )
   ),
   factRule(
     "web.fact.view-state-search-results-url-query-param",

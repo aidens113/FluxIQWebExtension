@@ -8,7 +8,8 @@ import { collectBoundedRenderedElements, isTableHeaderRow } from "./bounded-walk
 import { buildViewContext, collectTextLines } from "./context";
 import { hasExplicitHoverHandler, hoverRevealTargets } from "./hover-targets";
 import { identityAttributes, withIdentityCaptureCache } from "./identity-readers";
-import { createFrontLayerPredicate, isModalDialog, isOpenDialogElement, layerAttributeFor, layerFlagsFor, scanDocumentLayers, summarizeCovering, summarizeDialogs } from "./layers";
+import { createFrontLayerPredicate, isModalDialog, isOpenDialogElement, layerAttributeFor, layerFlagsFor, layerOriginFor, scanDocumentLayers, summarizeCovering, summarizeDialogs } from "./layers";
+import { applyLayoutPriors } from "./layout-priors";
 import { analyzeLists, isRecordNode } from "./lists";
 import { mintElementRef, pruneFrameRegistry } from "./refs";
 import { elementActions, isControl, writtenRole } from "./roles";
@@ -38,11 +39,16 @@ const SHOWN_ATTRIBUTE_NAMES = new Set([
   "kind", "text", "name", "title", "description", "placeholder", "value", "options",
   "checked", "unchecked", "open", "closed", "selected", "pressed", "current", "marked",
   "disabled", "required", "readonly", "invalid", "focused",
-  "column", "datetime", "link", "group", "layer", "modal", "covered", "coveredBy", "covers", "unavailable", "frame"
+  "column", "datetime", "link", "group", "layer", "modal", "covered", "coveredBy", "covers", "unavailable", "frame",
+  "zone", "listRole", "aboveList", "regionRole", "controlShape", "origin"
 ]);
 
 const RECORD_TAG_KINDS = new Set(["li", "tr", "article"]);
-const SEMANTIC_CONTAINER_TAGS = new Set(["table", "thead", "tbody", "nav", "main", "form", "ul", "ol"]);
+const SEMANTIC_CONTAINER_TAGS = new Set([
+  "table", "thead", "tbody", "nav", "main", "form", "ul", "ol",
+  "header", "footer", "aside", "search"
+]);
+const LANDMARK_ONLY_ROLES = new Set(["banner", "contentinfo", "complementary", "search", "toolbar"]);
 const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "option", "article"]);
 
 /** Captures the live `Document` as a conforming `webEnvironment` `EnvironmentView` and populates the live ref registry. */
@@ -54,8 +60,9 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
   return withDocumentGlobal(doc, () => {
     return withEnvironmentViewStyleMemo(doc, () => withSelectorMemo(() => {
       pruneFrameRegistry(frameId);
+      const rects = new WeakMap<Element, DOMRect>();
 
-      const walk = collectBoundedRenderedElements(doc, includeHidden, MAX_CAPTURED_LIST_ITEM_CHILDREN);
+      const walk = collectBoundedRenderedElements(doc, includeHidden, MAX_CAPTURED_LIST_ITEM_CHILDREN, rects);
       const hiddenSet = walk.hidden ?? new Set<Element>();
       const allListedSet = new Set(walk.elements);
       const renderedOnly = includeHidden
@@ -90,8 +97,9 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
         const carriers = computeWordCarriers(renderedOnly, childGetterRendered, doc, isControlCached);
         const hoverTargets = hoverRevealTargets(doc, renderedOnly);
 
-        const rawLayers = scanDocumentLayers(renderedOnly, isControlCached, doc);
+        const rawLayers = scanDocumentLayers(renderedOnly, isControlCached, doc, rects);
         const frontLayer = createFrontLayerPredicate();
+        const elementsByNode = new WeakMap<EnvironmentNode, Element>();
         const blockerByVictim = new Map<Element, Element>();
         const victimsByBlocker = new Map<Element, Element[]>();
         for (const [victim, blocker] of rawLayers.blockerByVictim) {
@@ -234,8 +242,13 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
             shown.coveredBy = mintElementRef(coveringBlocker, frameId);
           }
           if (isBlocker) shown.covers = victims.length;
+          const origin = !isHidden ? layerOriginFor(element) : undefined;
+          if (origin) shown.origin = origin;
 
           const hasLine = hasShownContent(shown, actions, secret);
+          if (hasLine && emittedChildren.length === 0 && actions.length === 0 && !secret?.length && isEmptyLandmarkOnly(shown)) {
+            return emittedChildren;
+          }
           const isRecord = !hasLine && isRecordNode(element, emittedChildren.length, listInfo.records, isHidden);
           const isSemanticContainer = !hasLine && !isRecord && !isHidden && SEMANTIC_CONTAINER_TAGS.has(tag) && emittedChildren.length > 0;
           if (!hasLine && !isRecord && !isSemanticContainer) return emittedChildren;
@@ -243,7 +256,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
             return emittedChildren;
           }
           // Exclude visually-hidden / off-screen / sr-only controls (e.g. skip links) from visible nodes.
-          if (!isHidden && isOffscreenOrClipped(element, doc)) {
+          if (!isHidden && isOffscreenOrClipped(element, doc, rects)) {
             return emittedChildren;
           }
           if (isRecord && !shown.kind) shown.kind = RECORD_TAG_KINDS.has(tag) ? tag : "item";
@@ -275,12 +288,14 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           if (actions.length > 0) node.actions = actions;
           if (isHidden) node.hidden = true;
           if (emittedChildren.length > 0) node.children = emittedChildren;
+          elementsByNode.set(node, element);
           return [node];
         };
 
         const topRoots = walk.elements.filter((el) => !parentOf.has(el) && !listInfo.groupedCompanions.has(el));
         const nodes = topRoots.flatMap((root) => buildNode(root));
         disambiguateListNodes(nodes);
+        applyLayoutPriors({ nodes, elementsByNode, doc, rects });
         const framesUnavailable = countUnavailableFrames(nodes);
         const context = buildViewContext(doc, {
           loadingSummary: loading.summary,
@@ -337,6 +352,8 @@ export function describeElementAsEnvironmentNode(
         if (!shown.kind && dialogLayer) shown.kind = "dialog";
       }
       if (dialogLayer && isModalDialog(element)) shown.modal = true;
+      const origin = !hidden ? layerOriginFor(element) : undefined;
+      if (origin) shown.origin = origin;
 
       const matched = identityAttributes(element, {
         href: address.href,
@@ -402,6 +419,15 @@ function hasShownContent(
     if (SHOWN_ATTRIBUTE_NAMES.has(name)) return true;
   }
   return false;
+}
+
+function isEmptyLandmarkOnly(shown: EnvironmentNodeAttributeMap): boolean {
+  if (typeof shown.kind !== "string" || !LANDMARK_ONLY_ROLES.has(shown.kind)) return false;
+  for (const [name, value] of Object.entries(shown)) {
+    if (name === "kind" || name === "frame" || value === undefined) continue;
+    if (SHOWN_ATTRIBUTE_NAMES.has(name)) return false;
+  }
+  return true;
 }
 
 function isSingleElementHidden(element: Element): boolean {

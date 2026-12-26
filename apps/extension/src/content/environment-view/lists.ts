@@ -1,4 +1,6 @@
-import { analyzeListPaginationWithDepth, companionRowAt, createPaginationScanCache, detectDefinitionList, detectTableRowStride, isInsideShadowRoot } from "../extraction";
+import { analyzeListPaginationWithDepth, companionRowAt, createPaginationScanCache, detectDefinitionList, detectTableRowStride } from "../extraction";
+import { ACTIVITY_OVERLAY_HOST_ATTRIBUTE, PICKER_HOST_ATTRIBUTE } from "../picker-host";
+import { composedContains } from "../shadow-dom";
 import { hasMixedRowShapes } from "./bounded-walk";
 import {
   BODY_CONTENT_TAGS,
@@ -123,7 +125,8 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     hasContentLink: (el) => subtreeRecordStats(el, cache).hasContentLink
   };
   const listSubtrees = new Set<Element>();
-  const visit = (parent: Element, inNav: boolean, inShadow: boolean): boolean => {
+  const visit = (parent: Element, inNav: boolean, inFluxiq: boolean): boolean => {
+    if (inFluxiq || isFluxiqHost(parent)) return false;
     const tag = parent.tagName.toLowerCase();
     const role = writtenRole(parent);
     const blocked = inNav || NAV_TAGS.has(tag) || (role !== undefined && NAV_ROLES.has(role));
@@ -133,7 +136,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     if (tag === "table") collectTableColumns(parent, childrenOf, tableColumns);
 
     let foundHere = false;
-    if (!blocked && !isControlHost && !inShadow && (tag === "tbody" || tag === "table") && hasMixedRowShapes(children, (row) => shapeSignature(row, cache, 0))) {
+    if (!blocked && !isControlHost && (tag === "tbody" || tag === "table") && hasMixedRowShapes(children, (row) => shapeSignature(row, cache, 0))) {
       const stride = detectTableRowStride(parent, undefined, (row) => shapeSignature(row, cache, 0));
       if (stride) {
         lists.add(parent);
@@ -153,7 +156,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
         foundHere = true;
       }
     }
-    if (!blocked && !isControlHost && !inShadow && !foundHere && tag === "dl") {
+    if (!blocked && !isControlHost && !foundHere && tag === "dl") {
       const dl = detectDefinitionList(parent);
       if (dl) {
         lists.add(parent);
@@ -168,18 +171,16 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
         foundHere = true;
       }
     }
-    if (!blocked && !isControlHost && !inShadow && !foundHere && children.length >= 3) {
+    if (!blocked && !isControlHost && !foundHere && children.length >= 3) {
       foundHere = detectSiblingRuns(parent, children, cache, lists, records, listRuns);
     }
 
-    const ownShadow = parent.shadowRoot;
     let childHasList = false;
     for (const child of children) {
-      const childInShadow = inShadow || (ownShadow != null && child.parentNode === ownShadow);
-      if (visit(child, blocked, childInShadow)) childHasList = true;
+      if (visit(child, blocked, false)) childHasList = true;
     }
 
-    if (!blocked && !isControlHost && !inShadow && !foundHere && !childHasList && children.length >= 1) {
+    if (!blocked && !isControlHost && !foundHere && !childHasList && children.length >= 1) {
       foundHere = detectSmallList(parent, children, smallListDeps, paginationCache, smallPagerCache, listSubtrees, lists, records, listRuns);
     }
 
@@ -188,7 +189,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     return subtreeHasList;
   };
 
-  visit(root, false, isInsideShadowRoot(root));
+  visit(root, false, isInsideFluxiqHost(root));
   suppressWrapperLists(lists, records, listRuns, cache);
   suppressNestedCardLists(lists, records, listRuns);
   assignPaginationOwners(listRuns, paginationCache, paginatedLists, nextPageControls);
@@ -433,6 +434,28 @@ function hasDetectedRecordAncestor(element: Element, records: ReadonlySet<Elemen
   return false;
 }
 
+const DOCUMENT_FRAGMENT_NODE = 11;
+
+function isFluxiqHost(element: Node): boolean {
+  const candidate = element as Element;
+  return typeof candidate.hasAttribute === "function"
+    && (candidate.hasAttribute(PICKER_HOST_ATTRIBUTE) || candidate.hasAttribute(ACTIVITY_OVERLAY_HOST_ATTRIBUTE));
+}
+
+function isInsideFluxiqHost(node: Node): boolean {
+  for (let current: Node | null = node; current;) {
+    if (isFluxiqHost(current)) return true;
+    if (current.parentNode) {
+      current = current.parentNode;
+    } else if (typeof current === "object" && "host" in current && current.nodeType === DOCUMENT_FRAGMENT_NODE) {
+      current = (current as ShadowRoot).host;
+    } else {
+      break;
+    }
+  }
+  return false;
+}
+
 function suppressWrapperLists(
   lists: Set<Element>,
   records: Set<Element>,
@@ -447,7 +470,7 @@ function suppressWrapperLists(
       if (suppressed.has(outer)) continue;
       const outerTag = outer.tagName.toLowerCase();
       if (outerTag === "table" || outerTag === "tbody" || outerTag === "dl") continue;
-      const descendants = [...listRuns.entries()].filter(([inner]) => inner !== outer && !suppressed.has(inner) && outer.contains(inner));
+      const descendants = [...listRuns.entries()].filter(([inner]) => inner !== outer && !suppressed.has(inner) && composedContains(outer, inner));
       const isDocOuter = DOCUMENT_CONTAINER_TAGS.has(outerTag);
       const isEditorialOuter = isDocOuter && !isExplicitListContainer(outer)
         && (outerMembers.some((m) => EDITORIAL_PROSE_ITEM_TAGS.has(m.tagName.toLowerCase()))
@@ -465,7 +488,7 @@ function suppressWrapperLists(
       let wrappedMembers = 0;
       let largestInnerSize = 0;
       for (const member of outerMembers) {
-        const innerInsideMember = descendants.filter(([inner]) => member.contains(inner));
+        const innerInsideMember = descendants.filter(([inner]) => composedContains(member, inner));
         if (innerInsideMember.length > 0) {
           wrappedMembers += 1;
           for (const [, innerMembers] of innerInsideMember) {
@@ -511,7 +534,7 @@ function suppressNestedCardLists(
     for (const [outer, outerMembers] of listRuns) {
       if (outer === inner || suppressed.has(outer)) continue;
       if (innerMembers.length > outerMembers.length) continue;
-      if (outerMembers.some((member) => member !== inner && member.contains(inner))) {
+      if (outerMembers.some((member) => member !== inner && composedContains(member, inner))) {
         suppressed.add(inner);
         break;
       }

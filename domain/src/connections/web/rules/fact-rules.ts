@@ -50,6 +50,26 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
     [when(atom("node_attr", v("f", "nodeId"), lit("kind"), lit("field[search]")))],
     atom("web_search_field", v("f", "nodeId"))
   ),
+  factRule(
+    "web.fact.header-icon-search-candidate",
+    "Classify icon-only clickable control in header as a low-priority search toggle candidate",
+    0,
+    [
+      when(atom("node_attr", v("btn", "nodeId"), lit("zone"), lit("header"))),
+      when(atom("node_attr", v("btn", "nodeId"), lit("controlShape"), lit("icon_only"))),
+      when(atom("node_attr", v("btn", "nodeId"), lit("open"), lit(true)), "unknown"),
+      when(atom("node_attr", v("btn", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("search_submit"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("dismiss_control"), lit("neutral")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("cookie_reject"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("add_to_cart"), lit("positive")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("proceed_checkout"), lit("positive")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("btn", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("btn", "nodeId"), lit("click")))
+    ],
+    atom("web_header_icon_control", v("btn", "nodeId"))
+  ),
   ...([
     ["plain", "plain text", "field"],
     ["email", "email", "field:email"],
@@ -81,16 +101,22 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.view-state-cookie-banner",
-    "Detect cookie/consent banner text",
+    "Detect cookie/consent banner text (excluding agent-opened layers)",
     0,
-    [when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral")))],
+    [
+      when(atom("phrase_concept", v("n", "nodeId"), lit("cookie_banner"), lit("neutral"))),
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("view_state", lit("cookie_banner"))
   ),
   factRule(
     "web.fact.view-state-cookie-layer",
-    "Detect consent layer attribute",
+    "Detect consent layer attribute (excluding agent-opened layers)",
     0,
-    [when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent")))],
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("layer"), lit("consent"))),
+      when(atom("node_attr", v("n", "nodeId"), lit("origin"), lit("agent_opened")), "unknown")
+    ],
     atom("view_state", lit("cookie_banner"))
   ),
   factRule(
@@ -481,6 +507,20 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
       when(atom("web_in_extractable_record", v("c", "nodeId")), "unknown")
     ],
     atom("web_sort_control", v("c", "nodeId"))
+  ),
+  ...(["select", "combobox"] as const).map((kind) =>
+    factRule(
+      `web.fact.sort-control-above-dominant-${kind}`,
+      `Classify unlabeled ${kind} directly above the dominant list as a candidate sort control`,
+      1,
+      [
+        when(atom("node_attr", v("c", "nodeId"), lit("kind"), lit(kind))),
+        when(atom("node_attr", v("c", "nodeId"), lit("aboveList"), v("list", "nodeId"))),
+        when(atom("node_attr", v("list", "nodeId"), lit("listRole"), lit("dominant"))),
+        when(atom("phrase_concept", v("c", "nodeId"), lit("sort_control"), lit("negative")), "unknown")
+      ],
+      atom("web_sort_control", v("c", "nodeId"))
+    )
   ),
   factRule(
     "web.fact.visible-sort-option-match-option",

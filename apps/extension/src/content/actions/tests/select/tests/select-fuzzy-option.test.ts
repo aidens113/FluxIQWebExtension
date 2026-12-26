@@ -243,3 +243,40 @@ test("selectAriaOption uses the same semantic/stem fallback and direction safety
   assert.equal(wrongDirReported[0]?.failureCode, WEB_AUTOMATION_FAILURE_CODES.OPTION_NOT_OFFERED);
   assert.equal(wrongDirCombo.getSelectedValue(), "feat");
 });
+
+test("machine-formatted option.value tokens (underscore, hyphen, camelCase) match uniquely when labels fail", async (t) => {
+  const selectAction = await installPlatform(t);
+
+  const magento = fakeSelect([
+    ["magento2_prod_products_relevance", "Default"],
+    ["magento2_prod_products_price_default_asc", "€ ↑"],
+    ["magento2_prod_products_price_default_desc", "€ ↓"]
+  ]);
+  assert.equal((await selectAction(byLabel("Price: Low to High"), dependencies(magento, []), 0)).status, "succeeded");
+  assert.equal(magento.value, "magento2_prod_products_price_default_asc");
+
+  const tie = fakeSelect([
+    ["magento2_prod_products_relevance", "Default"],
+    ["magento2_prod_products_price_default_asc", "€ ↑"],
+    ["magento2_prod_products_price_default_desc", "€ ↓"]
+  ]);
+  const tieReported: Reported[] = [];
+  assert.equal((await selectAction(byLabel("Price"), dependencies(tie, tieReported), 0)).status, "failed");
+  assert.equal(tieReported[0]?.failureCode, WEB_AUTOMATION_FAILURE_CODES.OPTION_NOT_OFFERED);
+
+  const camel = fakeSelect([
+    ["sortByFeatured", "Featured"],
+    ["sortByPriceAsc", "Low"],
+    ["sortByPriceDesc", "High"]
+  ]);
+  assert.equal((await selectAction(byLabel("Price descending"), dependencies(camel, []), 0)).status, "succeeded");
+  assert.equal(camel.value, "sortByPriceDesc");
+
+  const combo = fakeAriaCombobox([
+    ["magento2_prod_products_relevance", "Default"],
+    ["magento2_prod_products_price_default_asc", "€ ↑"],
+    ["magento2_prod_products_price_default_desc", "€ ↓"]
+  ]);
+  assert.equal((await selectAction(byLabel("Price: Low to High"), dependencies(combo.combobox, []), 0)).status, "succeeded");
+  assert.equal(combo.getSelectedValue(), "magento2_prod_products_price_default_asc");
+});

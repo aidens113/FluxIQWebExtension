@@ -59,8 +59,11 @@
 // the same events reach the same final value, only spread out. At 0, or with
 // no level, typing is the synchronous path it always was.
 
-import { WEB_AUTOMATION_FAILURE_CODES } from "@fluxiq-web-extension/domain/client";
+import { WEB_AUTOMATION_FAILURE_CODES, webAutomationBaseTimeoutMs } from "@fluxiq-web-extension/domain/client";
 import { commandHumanness, recordHumanness, fitWithinCommand, typingGaps } from "../action-runtime/humanness";
+import { markRequestStarts } from "../action-runtime/ignored-press";
+import { REQUEST_ANSWERED_EVENT } from "../../shared/request-start-event";
+import { PAGE_WORK_BUSY_EVENT, PAGE_WORK_WATCHED_EVENT } from "../../shared/scheduled-work-event";
 import { isWithinSensitiveControl } from "../sensitive-text";
 import type { BrowserActionCommand, BrowserActionResult } from "../types";
 import { parameterBoolean, parameterString } from "./action-parameters";
@@ -106,6 +109,7 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
     }, { ...evidence(), refusedBeforeDispatch: true }, WEB_AUTOMATION_FAILURE_CODES.TARGET_NOT_ACTIONABLE);
   }
 
+  const beforeTypingExpanded = isSearchControlExpanded(element);
   const human = commandHumanness(action);
   await enterText(element, text, human, action, startedAt, deps);
   // Observe queued page handlers / controlled framework updates before proving the edit or sending its form.
@@ -132,29 +136,21 @@ async function typeActionResult(action: BrowserActionCommand, deps: ContentActio
     if (!sendReport.actionable) {
       return deps.rejected(action, startedAt, sendReport.code, "an edited field reachable for Enter", sendReport.detail, { ...targetEvidence(), blockedAt: sendReport.point, target, actEffect: "ambiguous" });
     }
-    const beforeHref = typeof location !== "undefined" ? location.href : undefined;
-    let sawEnterReaction = false;
-    const enterObserver = typeof document !== "undefined" && typeof MutationObserver === "function" && document.body
-      ? new MutationObserver((records) => {
-        if (records.some((record) => record.type === "childList" || record.type === "characterData")) {
-          sawEnterReaction = true;
-        }
-      })
-      : undefined;
-    enterObserver?.observe?.(document.body, { childList: true, subtree: true, characterData: true });
+    const reaction = beginFormlessEnterWatch(target, beforeTypingExpanded);
     let sent: ReturnType<ContentActionDependencies["keyboard"]["pressKey"]>;
+    let submitted: boolean;
     try {
       sent = deps.keyboard.pressKey(target, "Enter");
       if (sent.noFormSubmission === true) {
-        await waitForInputSettle();
+        submitted = await reaction.waitForReaction(formlessEnterWindowMs(action));
+      } else {
+        submitted = sent.held;
       }
     } finally {
-      enterObserver?.disconnect?.();
+      reaction.stop();
     }
-    const urlMoved = beforeHref !== undefined && typeof location !== "undefined" && location.href !== beforeHref;
-    const submitted = sent.noFormSubmission === true ? (urlMoved || sawEnterReaction) : sent.held;
     const detail = sent.noFormSubmission === true && !submitted
-      ? `${sent.detail}, and neither the URL nor the page content changed after Enter`
+      ? `${sent.detail}, and neither the URL, network activity, autocomplete popover, nor page content changed after Enter`
       : sent.detail;
     return deps.success(action, startedAt, submitted ? "Text entered, then Enter pressed in the field." : "Text entered, but Enter did not send the field's form.", {
       status: submitted ? "passed" : "failed",
@@ -254,6 +250,142 @@ function unsentForm(element: Element): string | undefined {
 function controlName(control: Element): string {
   const named = control.getAttribute("aria-label") || control.textContent || (control instanceof HTMLInputElement ? control.value : "");
   return named.replace(/\s+/gu, " ").trim().slice(0, MAX_CONTROL_NAME);
+}
+
+/** Default async settle window for formless SPA instant-search Enter presses. */
+const FORMLESS_ENTER_SETTLE_MS = 800;
+const FORMLESS_ENTER_POLL_MS = 40;
+const POPOVER_SELECTOR = '[role="listbox"], [role="dialog"], [role="alertdialog"]';
+
+function formlessEnterWindowMs(action: BrowserActionCommand): number {
+  const timeoutMs = webAutomationBaseTimeoutMs(action);
+  if (timeoutMs === undefined) return FORMLESS_ENTER_SETTLE_MS;
+  return Math.max(0, Math.min(Math.floor(timeoutMs), FORMLESS_ENTER_SETTLE_MS));
+}
+
+function isSearchControlExpanded(element: Element): boolean {
+  return element.getAttribute?.("aria-expanded") === "true";
+}
+
+function visiblePopovers(): Set<Element> {
+  const found = new Set<Element>();
+  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return found;
+  try {
+    for (const el of document.querySelectorAll(POPOVER_SELECTOR)) {
+      if (el.isConnected === false || el.hasAttribute?.("hidden") || el.getAttribute?.("aria-hidden") === "true") continue;
+      if (typeof getComputedStyle === "function") {
+        const style = getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden") continue;
+      }
+      found.add(el);
+    }
+  } catch {
+    /* best-effort: unavailable popover query treats no popover as visible */
+  }
+  return found;
+}
+
+function beginFormlessEnterWatch(target: Element, beforeTypingExpanded: boolean) {
+  const view = typeof window !== "undefined" ? window : undefined;
+  const beforeHref = typeof location !== "undefined" ? location.href : undefined;
+  const beforePopovers = visiblePopovers();
+  const pageWorkWatched = typeof view?.dispatchEvent === "function" && typeof Event === "function"
+    ? !view.dispatchEvent(new Event(PAGE_WORK_WATCHED_EVENT, { cancelable: true }))
+    : false;
+  const pageWorkWasBusy = pageWorkWatched && isPageWorkBusy(view!);
+  const requestMark = markRequestStarts(target);
+
+  let reacted = false;
+  let notify: (() => void) | undefined;
+  const trigger = (): void => {
+    if (reacted) return;
+    reacted = true;
+    notify?.();
+  };
+
+  const observer = typeof document !== "undefined" && typeof MutationObserver === "function" && document.body
+    ? new MutationObserver((records) => {
+      if (records.some((record) => record.type === "childList" || record.type === "characterData" || record.type === "attributes")) {
+        trigger();
+      }
+    })
+    : undefined;
+  observer?.observe?.(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["aria-expanded", "open", "hidden", "aria-hidden"]
+  });
+
+  const nav = (view as (Window & { navigation?: EventTarget }) | undefined)?.navigation;
+  const onSignal = (): void => { trigger(); };
+  view?.addEventListener?.("hashchange", onSignal);
+  view?.addEventListener?.("popstate", onSignal);
+  view?.addEventListener?.(REQUEST_ANSWERED_EVENT, onSignal);
+  nav?.addEventListener?.("navigate", onSignal);
+
+  const checkNow = (): boolean => {
+    if (reacted) return true;
+    if (beforeHref !== undefined && typeof location !== "undefined" && location.href !== beforeHref) return true;
+    if (requestMark?.begunSince()) return true;
+    if (pageWorkWatched && !pageWorkWasBusy && view && isPageWorkBusy(view)) return true;
+    if (!beforeTypingExpanded && isSearchControlExpanded(target)) return true;
+    for (const pop of visiblePopovers()) {
+      if (!beforePopovers.has(pop)) return true;
+    }
+    return false;
+  };
+
+  const waitForReaction = async (windowMs: number): Promise<boolean> => {
+    if (checkNow()) return true;
+    if (windowMs <= 0) return false;
+    return await new Promise<boolean>((resolve) => {
+      let done = false;
+      const deadline = Date.now() + windowMs;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (value: boolean): void => {
+        if (done) return;
+        done = true;
+        if (timer !== undefined) clearTimeout(timer);
+        notify = undefined;
+        resolve(value);
+      };
+      notify = () => finish(true);
+      const poll = (): void => {
+        if (done) return;
+        if (checkNow()) {
+          finish(true);
+          return;
+        }
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+          finish(false);
+          return;
+        }
+        timer = setTimeout(poll, Math.min(FORMLESS_ENTER_POLL_MS, remaining));
+      };
+      timer = setTimeout(poll, Math.min(FORMLESS_ENTER_POLL_MS, windowMs));
+    });
+  };
+
+  const stop = (): void => {
+    observer?.disconnect?.();
+    view?.removeEventListener?.("hashchange", onSignal);
+    view?.removeEventListener?.("popstate", onSignal);
+    view?.removeEventListener?.(REQUEST_ANSWERED_EVENT, onSignal);
+    nav?.removeEventListener?.("navigate", onSignal);
+  };
+
+  return { waitForReaction, stop };
+}
+
+function isPageWorkBusy(view: Window): boolean {
+  try {
+    return !view.dispatchEvent(new Event(PAGE_WORK_BUSY_EVENT, { cancelable: true }));
+  } catch {
+    return false;
+  }
 }
 
 /** Waits for queued microtasks/animation frames so controlled framework inputs settle before read-back. */

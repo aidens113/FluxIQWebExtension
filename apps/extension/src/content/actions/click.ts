@@ -179,6 +179,9 @@
 
 import { WEB_AUTOMATION_CHECK_WAIT_MS, WEB_AUTOMATION_FAILURE_CODES, webAutomationBaseTimeoutMs, webToggleSignatureOf, webToggleSignatureShown, type WebToggleReading } from "@fluxiq-web-extension/domain/client";
 import { dispatchClickGesture, extraPressesMade, noteExtraPress, pressAgain } from "../action-runtime";
+import { layerKind, overlaysAt } from "../action-runtime/interference";
+import { deepElementFromPoint } from "../selector";
+import { composedContains, composedParent } from "../shadow-dom";
 import type {
   ActionabilityReport,
   ActionResultEvidence,
@@ -207,60 +210,13 @@ type AimAgain = (target: Element, now: Extract<ActionabilityReport, { actionable
 /** A link the click follows: the anchor itself, and the address it names. */
 type NavigatingLink = { anchor: Element; href: string };
 
-/**
- * How long a page that cancelled a link's navigation is given to answer the
- * click in place: the window the recorder allows a click to explain the
- * navigation after it, and the domain allows a replayed click to land. A
- * command's own `timeoutMs` can shorten it but never lengthen it, because the
- * domain passes a node's timeout through and a dead link would otherwise stall
- * for all of it. Only a click the page answered with nothing waits it out.
- */
+// The rate-limit, robot-check, and ignored-press window caps; shortened by `timeoutMs`, never lengthened.
 const IN_PLACE_WINDOW_MS = 5_000;
-
-/**
- * How long after a press that is not a link the page is watched for a notice
- * that it refused the press for going too fast (`action-runtime/rate-limit-notice.ts`).
- * Paid in full only by a press whose answer is neither such a notice, nor the
- * pressed control leaving the document, nor the document leaving; a notice the
- * press's own handler opens is seen at once. Shortened, never lengthened, by
- * the command's own timeout.
- */
 const RATE_LIMIT_WINDOW_MS = 500;
-
-/**
- * How long a robot check a press puts up is followed while it says it is
- * checking by itself, before it is handed to the person
- * (`action-runtime/robot-check/robot-check-watch.ts`). Paid only by a press
- * that actually put such a check up.
- */
 const ROBOT_CHECK_WAIT_MS = WEB_AUTOMATION_CHECK_WAIT_MS;
-
-/** Kept back from the command's own timeout, so a result still reaches Core in time. */
 const ROBOT_CHECK_REPLY_MARGIN_MS = 1_000;
-
-/**
- * How long after a press that is not a link the page is watched for any sign
- * it answered the press at all (`action-runtime/ignored-press/`). Paid in full
- * only by a press the page did nothing whatever about -- any request, change
- * in the control's section, navigation or focus move ends it at once -- and
- * that press is then made once more. Shortened, never lengthened, by the
- * command's own timeout.
- */
 const IGNORED_PRESS_WINDOW_MS = 800;
-
-/**
- * Maximum extra hydration wait before spending the second press on a script-driven
- * button clicked while the document is still executing deferred scripts (`readyState !== "complete"`).
- */
 const DOCUMENT_LOAD_HYDRATION_MS = 3_000;
-
-/**
- * How long a first press answered only by a change in its section is given to
- * settle back to exactly how the page was before it (`settled-look.ts`). Paid
- * in full only by a press whose section is still moving, or changed and stayed
- * changed without another sign; a section that comes back is read as soon as
- * it is quiet. Shortened, never lengthened, by the command's own timeout.
- */
 const NO_EFFECT_SETTLE_MS = 1_500;
 
 /** What a press made twice says, in the result's `actual`. A closed phrase: nothing the page wrote is in it. */
@@ -338,7 +294,9 @@ export async function clickAction(action: BrowserActionCommand, deps: ContentAct
     return mark(alreadyInState(action, deps, startedAt, evidence()));
   }
 
-  const gate = measure();
+  const rawGate = measure();
+  const gate = rawGate.actionable ? rawGate : (reAimCoveredTarget(element, rawGate) ?? rawGate);
+  if (gate !== rawGate) measured = gate;
   if (!gate.actionable) {
     return mark(deps.rejected(action, startedAt, gate.code, "a target that can be clicked", gate.detail, { ...evidence(), blockedAt: gate.point, target: element, refusedBeforeDispatch: true }));
   }
@@ -766,6 +724,37 @@ function robotCheckWaitMs(action: BrowserActionCommand, startedAt: number): numb
 }
 
 /** The target already showed the requested state: success without a press, saying so in `skipped`. */
+/** On a non-modal partial overlap, probes 4 inner sub-quadrant points (25%/75%) before failing covered. */
+function reAimCoveredTarget(element: Element, gate: ActionabilityReport): Extract<ActionabilityReport, { actionable: true }> | undefined {
+  if (gate.actionable || gate.code !== "covered" || element.isConnected === false || typeof element.getBoundingClientRect !== "function") return undefined;
+  const doc = element.ownerDocument;
+  const view = doc?.defaultView;
+  if (!doc || !view || typeof doc.elementFromPoint !== "function") return undefined;
+  const r = element.getBoundingClientRect();
+  const [l, t, ri, b] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, view.innerWidth), Math.min(r.bottom, view.innerHeight)];
+  if (ri <= l || b <= t) return undefined;
+  const centre = gate.point ?? { x: (l + ri) / 2, y: (t + b) / 2 };
+  const hit = deepElementFromPoint(centre.x, centre.y, doc);
+  if (!hit || composedContains(element, hit) || isModalOrOverlayCover(hit, element, centre)) return undefined;
+  for (const [fx, fy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]] as const) {
+    const point = { x: l + (ri - l) * fx, y: t + (b - t) * fy };
+    const subHit = deepElementFromPoint(point.x, point.y, doc);
+    if (subHit && composedContains(element, subHit)) {
+      return { actionable: true, point, detail: `the point ${Math.round(point.x)},${Math.round(point.y)} landed on ${subHit === element ? "the target" : "a descendant inside the target"} (re-aimed past partial overlap at ${Math.round(centre.x)},${Math.round(centre.y)})` };
+    }
+  }
+  return undefined;
+}
+function isModalOrOverlayCover(hit: Element, target: Element, point: ClickPoint): boolean {
+  try { if (overlaysAt(point, target).length > 0) return true; } catch { /* best-effort: fall back to modal ancestor checks when overlay lookup throws */ }
+  for (let node: Element | null = hit; node && node.tagName.toLowerCase() !== "body" && node.tagName.toLowerCase() !== "html"; node = composedParent(node)) {
+    const role = node.getAttribute?.("role")?.trim().toLowerCase();
+    let kind: string | undefined;
+    try { kind = layerKind(node); } catch { /* best-effort: skip layerKind when DOM globals are unavailable */ }
+    if ((node.tagName.toLowerCase() === "dialog" && node.hasAttribute?.("open")) || role === "dialog" || role === "alertdialog" || node.getAttribute?.("aria-modal") === "true" || kind === "consent" || kind === "rate_limit" || kind === "robot_check") return true;
+  }
+  return false;
+}
 function alreadyInState(action: BrowserActionCommand, deps: ContentActionDependencies, startedAt: number, evidence: ActionResultEvidence): BrowserActionResult {
   const shown = "the control already shows the requested state";
   const result = deps.success(action, startedAt, "Control already in the requested state; nothing pressed.", { status: "passed", expected: shown, actual: shown }, evidence);

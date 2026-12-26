@@ -226,15 +226,27 @@ function findOption(element: HTMLSelectElement, request: WebAutomationOptionSele
   if (request.by === "value") {
     return options.find((option) => option.value === request.value)
       ?? onlyOptionReading(options, request.value)
-      ?? uniqueSemanticOption(options, request.value, optionLabel);
+      ?? uniqueSemanticOption(options, request.value, optionLabel)
+      ?? uniqueSemanticOption(options, request.value, (option) => tokenizeMachineValue(option.value));
   }
   if (request.by === "label") {
     const wanted = normalizeLabel(request.label);
     return options.find((option) => normalizeLabel(optionLabel(option)) === wanted)
       ?? onlyOptionReading(options, request.label)
-      ?? uniqueSemanticOption(options, request.label, optionLabel);
+      ?? uniqueSemanticOption(options, request.label, optionLabel)
+      ?? uniqueSemanticOption(options, request.label, (option) => tokenizeMachineValue(option.value));
   }
   return Number.isInteger(request.index) ? options[request.index] : undefined;
+}
+
+/** Splits machine-formatted option values on `_`, `-`, `.`, `/`, `:`, and camelCase boundaries for semantic fallback matching. */
+function tokenizeMachineValue(raw: string): string {
+  return raw
+    .replace(/([a-z0-9])([A-Z])/gu, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1 $2")
+    .replace(/[_\-./:]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
 }
 
 /** The one option whose visible words are `words`, spacing and letter case aside; nothing when none or several are. */
@@ -514,7 +526,8 @@ function findAriaOption(options: readonly Element[], request: WebAutomationOptio
     const wanted = normalizeLabel(request.label);
     return options.find((opt) => ariaOptionLabel(opt) === wanted)
       ?? onlyAriaOptionReading(options, request.label)
-      ?? uniqueSemanticOption(options, request.label, ariaOptionLabel);
+      ?? uniqueSemanticOption(options, request.label, ariaOptionLabel)
+      ?? uniqueSemanticOption(options, request.label, (opt) => tokenizeMachineValue(opt.getAttribute("data-value") ?? opt.getAttribute("value") ?? ""));
   }
   const byValue = options.find((opt) => {
     const val = opt.getAttribute("data-value") ?? opt.getAttribute("value");
@@ -522,7 +535,8 @@ function findAriaOption(options: readonly Element[], request: WebAutomationOptio
   });
   return byValue
     ?? onlyAriaOptionReading(options, request.value)
-    ?? uniqueSemanticOption(options, request.value, ariaOptionLabel);
+    ?? uniqueSemanticOption(options, request.value, ariaOptionLabel)
+    ?? uniqueSemanticOption(options, request.value, (opt) => tokenizeMachineValue(opt.getAttribute("data-value") ?? opt.getAttribute("value") ?? ""));
 }
 
 function onlyAriaOptionReading(options: readonly Element[], words: string): Element | undefined {

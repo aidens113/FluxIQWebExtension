@@ -19,7 +19,8 @@ const TEXT_KINDS = new Set([
 const PRESERVED_SEMANTIC_ROLES = new Set([
   "status", "alert", "progressbar", "combobox", "listbox", "tablist",
   "navigation", "main", "table", "row", "columnheader", "rowheader",
-  "region", "dialog", "alertdialog"
+  "region", "dialog", "alertdialog",
+  "banner", "contentinfo", "complementary", "search", "toolbar"
 ]);
 const RECORD_TAGS = new Set(["li", "tr", "article"]);
 const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "article"]);

@@ -57,5 +57,11 @@ export const WEB_SHOWN_ATTRIBUTES: EnvironmentNodeAttributes = {
   coveredBy: { showToModel: true, modelFormat: "node" },
   covers: { ...NAMED, state: true },
   unavailable: FLAG,
-  frame: { weight: 20, compare: "exact", showToModel: true }
+  frame: { weight: 20, compare: "exact", showToModel: true },
+  zone: { ...NAMED, state: true },
+  listRole: { ...NAMED, state: true },
+  aboveList: { showToModel: true, modelFormat: "node", state: true },
+  regionRole: { ...NAMED, state: true },
+  controlShape: { ...NAMED, state: true },
+  origin: { ...NAMED, state: true }
 };

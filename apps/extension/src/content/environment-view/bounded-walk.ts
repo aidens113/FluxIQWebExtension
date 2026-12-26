@@ -35,13 +35,14 @@ const PAGINATION_CUE_PATTERN = /\b(?:next|prev(?:ious)?|more|load\s+more|show\s+
 export function collectBoundedRenderedElements(
   root: Document,
   includeHidden: boolean,
-  itemSpan: number
+  itemSpan: number,
+  rects?: WeakMap<Element, DOMRect>
 ): { elements: Element[]; hidden?: ReadonlySet<Element> } {
   const elements: Element[] = [];
   const hidden = new Set<Element>();
   const start = root.documentElement;
   if (!start) return includeHidden ? { elements, hidden } : { elements };
-  const hasLayout = hasDocumentLayout(root);
+  const hasLayout = hasDocumentLayout(root, rects);
   const viewportWidth = hasLayout ? viewportWidthOf(root) : 0;
 
   const pending: Element[] = [start];
@@ -74,7 +75,7 @@ export function collectBoundedRenderedElements(
       } else {
         role = writtenRole(element);
         roleRead = true;
-        standing = standingOfElement(element, tag, role, style, root, hasLayout, isFixed, viewportWidth);
+        standing = standingOfElement(element, tag, role, style, root, hasLayout, isFixed, viewportWidth, rects);
       }
     }
 
@@ -157,12 +158,20 @@ function hasZeroOpacity(style: CSSStyleDeclaration | undefined): boolean {
   return trimmed !== "" && Number(trimmed) === 0;
 }
 
-function hasDocumentLayout(root: Document): boolean {
+function readCachedRect(element: Element, rects: WeakMap<Element, DOMRect> | undefined): DOMRect | undefined {
+  if (typeof element.getBoundingClientRect !== "function") return undefined;
+  const cached = rects?.get(element);
+  if (cached !== undefined) return cached;
+  const rect = element.getBoundingClientRect();
+  rects?.set(element, rect);
+  return rect;
+}
+
+function hasDocumentLayout(root: Document, rects: WeakMap<Element, DOMRect> | undefined): boolean {
   for (const el of [root.documentElement, root.body]) {
-    if (el && typeof el.getBoundingClientRect === "function") {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) return true;
-    }
+    if (!el) continue;
+    const rect = readCachedRect(el, rects);
+    if (rect && rect.width > 0 && rect.height > 0) return true;
   }
   return false;
 }
@@ -177,15 +186,25 @@ function viewportWidthOf(root: Document): number {
   return clientWidth > 0 ? clientWidth : 0;
 }
 
-function isFixedOffViewport(element: Element, viewportWidth: number): boolean {
-  if (viewportWidth <= 0 || typeof element.getBoundingClientRect !== "function") return false;
-  const rect = element.getBoundingClientRect();
+function isFixedOffViewport(
+  element: Element,
+  viewportWidth: number,
+  rects: WeakMap<Element, DOMRect> | undefined
+): boolean {
+  if (viewportWidth <= 0) return false;
+  const rect = readCachedRect(element, rects);
+  if (!rect) return false;
   return rect.right <= 0 || rect.left >= viewportWidth || rect.bottom <= 0;
 }
 
-function isBoxZeroSized(element: Element, tag: string, role: string | undefined): boolean {
-  if (typeof element.getBoundingClientRect !== "function") return false;
-  const rect = element.getBoundingClientRect();
+function isBoxZeroSized(
+  element: Element,
+  tag: string,
+  role: string | undefined,
+  rects: WeakMap<Element, DOMRect> | undefined
+): boolean {
+  const rect = readCachedRect(element, rects);
+  if (!rect) return false;
   if (rect.width === 0 && rect.height === 0) return true;
   if (ZERO_SIZE_CONTROL_TAGS.has(tag) || (role !== undefined && ZERO_SIZE_CONTROL_ROLES.has(role))) {
     return rect.width <= 0 || rect.height <= 0;
@@ -201,14 +220,15 @@ function standingOfElement(
   root: Document,
   hasLayout: boolean,
   isFixed: boolean,
-  viewportWidth: number
+  viewportWidth: number,
+  rects: WeakMap<Element, DOMRect> | undefined
 ): "listed" | "page" | "unseen" {
   if (isPageElement(element, root)) return "page";
   if (style && (style.visibility === "hidden" || style.visibility === "collapse")) return "unseen";
   if (style?.display === "contents" || BOXLESS_RENDERED_TAGS.has(tag)) return "listed";
   if (typeof element.checkVisibility === "function" && !element.checkVisibility(VISIBILITY_OPTIONS)) return "unseen";
-  if (hasLayout && isBoxZeroSized(element, tag, role)) return "unseen";
-  if (hasLayout && isFixed && isFixedOffViewport(element, viewportWidth)) return "unseen";
+  if (hasLayout && isBoxZeroSized(element, tag, role, rects)) return "unseen";
+  if (hasLayout && isFixed && isFixedOffViewport(element, viewportWidth, rects)) return "unseen";
   return "listed";
 }
 

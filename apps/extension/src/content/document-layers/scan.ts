@@ -19,29 +19,37 @@ type CoveringCandidate = { readonly el: Element; readonly rect: DOMRect };
 
 type LayerCaptureMemo = {
   readonly viewports: WeakMap<Document, ViewportInfo | null>;
-  readonly rects: WeakMap<Element, DOMRect>;
+  rects: WeakMap<Element, DOMRect>;
   readonly offscreen: WeakMap<Element, boolean>;
 };
 
 const layerCaptureMemos = new WeakMap<SelectorMemo, LayerCaptureMemo>();
 
-function activeLayerMemo(): LayerCaptureMemo | undefined {
+function activeLayerMemo(sharedRects?: WeakMap<Element, DOMRect>): LayerCaptureMemo | undefined {
   const selMemo = activeSelectorMemo();
   if (!selMemo) return undefined;
   let memo = layerCaptureMemos.get(selMemo);
   if (!memo) {
-    memo = { viewports: new WeakMap(), rects: new WeakMap(), offscreen: new WeakMap() };
+    memo = { viewports: new WeakMap(), rects: sharedRects ?? new WeakMap(), offscreen: new WeakMap() };
     layerCaptureMemos.set(selMemo, memo);
+  } else if (sharedRects && memo.rects !== sharedRects) {
+    memo.rects = sharedRects;
   }
   return memo;
 }
 
-function cachedRect(element: Element, memo: LayerCaptureMemo | undefined): DOMRect | undefined {
+function cachedRect(
+  element: Element,
+  memo: LayerCaptureMemo | undefined,
+  sharedRects?: WeakMap<Element, DOMRect>
+): DOMRect | undefined {
   if (typeof element.getBoundingClientRect !== "function") return undefined;
-  const cached = memo?.rects.get(element);
+  const store = sharedRects ?? memo?.rects;
+  const cached = store?.get(element);
   if (cached !== undefined) return cached;
   const rect = element.getBoundingClientRect();
-  memo?.rects.set(element, rect);
+  store?.set(element, rect);
+  if (memo && store !== memo.rects) memo.rects.set(element, rect);
   return rect;
 }
 
@@ -55,7 +63,8 @@ const INTERACTIVE_CHILD_SELECTOR = 'a[href],button,input,select,textarea,h1,h2,h
 export function scanDocumentLayers(
   renderedElements: readonly Element[],
   isControlEl: (el: Element) => boolean,
-  doc: Document
+  doc: Document,
+  rects?: WeakMap<Element, DOMRect>
 ): LayerScanResult {
   const dialogs: Element[] = [];
   for (const element of renderedElements) {
@@ -64,30 +73,30 @@ export function scanDocumentLayers(
 
   const blockerByVictim = new Map<Element, Element>();
   const victimsMap = new Map<Element, Element[]>();
-  const memo = activeLayerMemo();
+  const memo = activeLayerMemo(rects);
 
   const view = resolveViewport(doc, memo);
   if (view && typeof doc.elementFromPoint === "function") {
     const pinnedCache = new Map<Element, boolean>();
-    const coveringCandidates = collectCoveringCandidates(renderedElements, view, doc, memo, pinnedCache);
+    const coveringCandidates = collectCoveringCandidates(renderedElements, view, doc, memo, pinnedCache, rects);
     if (coveringCandidates.length > 0) {
       const clips = new Map<Element, ClipEntry>();
       for (const candidate of renderedElements) {
         if (!isControlEl(candidate)) continue;
-        if (isOffscreenOrClipped(candidate, doc)) continue;
-        const rect = cachedRect(candidate, memo);
+        if (isOffscreenOrClipped(candidate, doc, rects)) continue;
+        const rect = cachedRect(candidate, memo, rects);
         if (!rect || !(rect.width > 0) || !(rect.height > 0)) continue;
         if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= view.width || rect.top >= view.height) continue;
         if (!hasOverlappingCover(candidate, rect, coveringCandidates)) continue;
         if (hasZeroOpacity(candidate)) continue;
-        const point = clippedHitPoint(candidate, rect, clips, view, memo);
+        const point = clippedHitPoint(candidate, rect, clips, view, memo, rects);
         if (!point) continue;
         if (!hasPointInCover(candidate, point, coveringCandidates)) continue;
         const hit = deepElementFromPoint(point.x, point.y);
         if (!hit || hit === candidate || isExtensionUiNode(hit)) continue;
         if (composedContains(candidate, hit) || composedContains(hit, candidate)) continue;
         const blocker = overlayRoot(hit, candidate, doc);
-        if (escapedByScrolling(candidate, blocker, doc, view, memo, pinnedCache)) continue;
+        if (escapedByScrolling(candidate, blocker, doc, view, memo, pinnedCache, rects)) continue;
         blockerByVictim.set(candidate, blocker);
         const bucket = victimsMap.get(blocker) ?? [];
         bucket.push(candidate);
@@ -96,7 +105,7 @@ export function scanDocumentLayers(
 
       // Filter out non-blocking chrome bars and incidental overlaps from ordinary page content.
       for (const [blocker, victims] of [...victimsMap.entries()]) {
-        if (isBlockingLayer(blocker, victims, view, doc, memo, pinnedCache)) continue;
+        if (isBlockingLayer(blocker, victims, view, doc, memo, pinnedCache, rects)) continue;
         victimsMap.delete(blocker);
         for (const victim of victims) {
           if (blockerByVictim.get(victim) === blocker) blockerByVictim.delete(victim);
@@ -113,17 +122,26 @@ export function scanDocumentLayers(
  * or positioned permanently outside the scrollable viewport origin (such as off-screen
  * skip links). Zero-sized stub rects in unit harnesses are left untouched.
  */
-export function isOffscreenOrClipped(element: Element, doc: Document): boolean {
-  const memo = activeLayerMemo();
+export function isOffscreenOrClipped(
+  element: Element,
+  doc: Document,
+  rects?: WeakMap<Element, DOMRect>
+): boolean {
+  const memo = activeLayerMemo(rects);
   const cached = memo?.offscreen.get(element);
   if (cached !== undefined) return cached;
-  const result = computeOffscreenOrClipped(element, doc, memo);
+  const result = computeOffscreenOrClipped(element, doc, memo, rects);
   memo?.offscreen.set(element, result);
   return result;
 }
 
-function computeOffscreenOrClipped(element: Element, doc: Document, memo: LayerCaptureMemo | undefined): boolean {
-  const rect = cachedRect(element, memo);
+function computeOffscreenOrClipped(
+  element: Element,
+  doc: Document,
+  memo: LayerCaptureMemo | undefined,
+  rects?: WeakMap<Element, DOMRect>
+): boolean {
+  const rect = cachedRect(element, memo, rects);
   if (!rect) return false;
   const hasStyle = typeof getComputedStyle === "function";
   const style = hasStyle ? getComputedStyle(element) : undefined;
@@ -185,14 +203,15 @@ function clippedHitPoint(
   rect: DOMRect,
   clips: Map<Element, ClipEntry>,
   view: ViewportInfo,
-  memo: LayerCaptureMemo | undefined
+  memo: LayerCaptureMemo | undefined,
+  rects?: WeakMap<Element, DOMRect>
 ): { x: number; y: number } | undefined {
   let left = Math.max(0, rect.left);
   let top = Math.max(0, rect.top);
   let right = Math.min(view.width, rect.right);
   let bottom = Math.min(view.height, rect.bottom);
   if (right - left <= 0 || bottom - top <= 0) return undefined;
-  for (const box of clippingAncestors(element, clips, memo)) {
+  for (const box of clippingAncestors(element, clips, memo, rects)) {
     left = Math.max(left, box.left);
     top = Math.max(top, box.top);
     right = Math.min(right, box.right);
@@ -205,7 +224,8 @@ function clippedHitPoint(
 function clippingAncestors(
   element: Element,
   clips: Map<Element, ClipEntry>,
-  memo: LayerCaptureMemo | undefined
+  memo: LayerCaptureMemo | undefined,
+  rects?: WeakMap<Element, DOMRect>
 ): ClipBox[] {
   if (typeof getComputedStyle !== "function") return [];
   const boxes: ClipBox[] = [];
@@ -219,7 +239,7 @@ function clippingAncestors(
         value === "hidden" || value === "scroll" || value === "auto" || value === "clip";
       let box: ClipBox | null = null;
       if (clipsAxis(style.overflowX) || clipsAxis(style.overflowY)) {
-        const rect = cachedRect(current, memo) ?? current.getBoundingClientRect();
+        const rect = cachedRect(current, memo, rects) ?? current.getBoundingClientRect();
         box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
       }
       entry = { box, fixed: style.position === "fixed" };
@@ -236,7 +256,8 @@ function collectCoveringCandidates(
   view: ViewportInfo,
   doc: Document,
   memo: LayerCaptureMemo | undefined,
-  pinnedCache: Map<Element, boolean>
+  pinnedCache: Map<Element, boolean>,
+  rects?: WeakMap<Element, DOMRect>
 ): CoveringCandidate[] {
   const candidates: CoveringCandidate[] = [];
   const viewportArea = view.width * view.height;
@@ -245,7 +266,7 @@ function collectCoveringCandidates(
     if (tag === "html" || tag === "body") continue;
     const isDialog = isOpenDialogElement(element);
     if (!isDialog && hasZeroOpacity(element)) continue;
-    const rect = cachedRect(element, memo);
+    const rect = cachedRect(element, memo, rects);
     if (!rect || !(rect.width > 0) || !(rect.height > 0)) continue;
     if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= view.width || rect.top >= view.height) continue;
     if (isDialog) {
@@ -345,18 +366,19 @@ function escapedByScrolling(
   doc: Document,
   view: ViewportInfo,
   memo: LayerCaptureMemo | undefined,
-  pinnedCache: Map<Element, boolean>
+  pinnedCache: Map<Element, boolean>,
+  rects?: WeakMap<Element, DOMRect>
 ): boolean {
   if (!isPinned(blocker, doc, pinnedCache) || isPinned(candidate, doc, pinnedCache)) return false;
   const scroller = doc.scrollingElement ?? doc.documentElement;
   const scrollHeight = scroller?.scrollHeight ?? view.height;
-  const rect = cachedRect(candidate, memo) ?? candidate.getBoundingClientRect();
+  const rect = cachedRect(candidate, memo, rects) ?? candidate.getBoundingClientRect();
   const x = rect.left + rect.width / 2;
   const centerY = rect.top + view.scrollY + rect.height / 2;
   const maxScroll = Math.max(0, scrollHeight - view.height);
   const scrollTo = Math.min(Math.max(centerY - view.height / 2, 0), maxScroll);
   const y = centerY - scrollTo;
-  const cover = cachedRect(blocker, memo) ?? blocker.getBoundingClientRect();
+  const cover = cachedRect(blocker, memo, rects) ?? blocker.getBoundingClientRect();
   return !(x >= cover.left && x <= cover.right && y >= cover.top && y <= cover.bottom);
 }
 
@@ -393,7 +415,8 @@ function isBlockingLayer(
   view: ViewportInfo,
   doc: Document,
   memo: LayerCaptureMemo | undefined,
-  pinnedCache: Map<Element, boolean>
+  pinnedCache: Map<Element, boolean>,
+  rects?: WeakMap<Element, DOMRect>
 ): boolean {
   if (isOpenDialogElement(blocker)) return true;
   if (typeof blocker.querySelector === "function" && blocker.querySelector("dialog[open],[role='dialog'],[role='alertdialog'],[aria-modal='true']") !== null) {
@@ -402,7 +425,7 @@ function isBlockingLayer(
   const tag = blocker.tagName.toLowerCase();
   const role = blocker.getAttribute("role")?.trim().toLowerCase().split(/\s+/u)[0];
   const isChromeLandmark = CHROME_LANDMARK_TAGS.has(tag) || (role !== undefined && CHROME_LANDMARK_ROLES.has(role));
-  const rect = cachedRect(blocker, memo);
+  const rect = cachedRect(blocker, memo, rects);
   const coversCenter = rect !== undefined
     && rect.left <= view.width / 2
     && rect.right >= view.width / 2

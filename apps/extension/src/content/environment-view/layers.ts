@@ -1,4 +1,4 @@
-import { layerKind, wayOutIntent } from "../action-runtime/interference";
+import { layerKind, runOpenedLayers, wayOutIntent } from "../action-runtime/interference";
 import { isModalDialog, isOpenDialogElement, scanDocumentLayers, type LayerScanResult } from "../document-layers";
 import { frontLayerTest, type LayerKind } from "../evidence";
 import { composedParent, shadowHostsOf } from "../shadow-dom";
@@ -20,6 +20,37 @@ type FrontLayerMemo = {
 };
 
 const frontLayerMemos = new WeakMap<FrontLayerPredicate, FrontLayerMemo>();
+const agentOpenedLayers = new WeakSet<Element>();
+
+/** Records a dialog, drawer, menu, or overlay layer opened by the agent during this run. */
+export function markAgentOpenedLayer(element: Element): void {
+  agentOpenedLayers.add(element);
+}
+
+/** Whether `element` is a layer opened by the agent during this run and still painted. */
+export function isAgentOpenedLayer(element: Element): boolean {
+  if (runOpenedLayers.has(element)) return true;
+  if (!agentOpenedLayers.has(element)) return false;
+  if (element.isConnected !== false && isAgentLayerPainted(element)) return true;
+  agentOpenedLayers.delete(element);
+  return false;
+}
+
+/** Returns `"agent_opened"` when `element` was opened by the agent during this run. */
+export function layerOriginFor(element: Element): "agent_opened" | undefined {
+  return isAgentOpenedLayer(element) ? "agent_opened" : undefined;
+}
+
+function isAgentLayerPainted(element: Element): boolean {
+  if (element.hasAttribute?.("hidden")) return false;
+  if (element.tagName?.toLowerCase() === "dialog" && !element.hasAttribute?.("open")) return false;
+  if (typeof getComputedStyle === "function") {
+    const style = getComputedStyle(element);
+    if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+  }
+  if (typeof element.getClientRects === "function") return element.getClientRects().length > 0;
+  return true;
+}
 
 /** Allocates a per-capture `frontLayerTest()` predicate when `getComputedStyle` is available. */
 export function createFrontLayerPredicate(): FrontLayerPredicate | undefined {
@@ -83,12 +114,14 @@ export function summarizeCovering(victimsByBlocker: ReadonlyMap<Element, readonl
   let total = 0;
   const labels: string[] = [];
   for (const [blocker, victims] of victimsByBlocker) {
+    if (isAgentOpenedLayer(blocker)) continue;
     total += victims.length;
     const kind = layerAttributeFor(blocker, true) ?? "layer";
     const name = accessibleNameFor(blocker);
     labels.push(name ? `${kind} ${JSON.stringify(name)} (${victims.length})` : `${kind} (${victims.length})`);
   }
-  return `${victimsByBlocker.size} layer${victimsByBlocker.size > 1 ? "s" : ""} covering ${total} control${total > 1 ? "s" : ""}: ${labels.join(", ")}`;
+  if (labels.length === 0) return undefined;
+  return `${labels.length} layer${labels.length > 1 ? "s" : ""} covering ${total} control${total > 1 ? "s" : ""}: ${labels.join(", ")}`;
 }
 
 function findEnclosingInterruptingLayer(

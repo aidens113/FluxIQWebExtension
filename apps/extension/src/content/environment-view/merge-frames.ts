@@ -18,6 +18,7 @@ export function mergeFrameEnvironmentViews(
 ): EnvironmentView {
   let mergedNodes = cloneNodes(topView.nodes);
   let settled = topView.settled;
+  let hasDominantList = hasDominantListNode(mergedNodes);
   const extraDialogs: string[] = [];
   const extraCovering: string[] = [];
 
@@ -28,7 +29,8 @@ export function mergeFrameEnvironmentViews(
     const refMapping = new Map<string, string>();
     const existingRefs = collectRefs(mergedNodes);
     const scopedNodes = scopeChildNodes(entry.view.nodes, childFrameId, existingRefs, refMapping);
-    rewriteChildCoveredBy(scopedNodes, refMapping);
+    rewriteChildNodeRefs(scopedNodes, refMapping);
+    hasDominantList = demoteExtraDominantLists(scopedNodes, hasDominantList);
 
     if (entry.frameRef) {
       const inserted = insertUnderFrameRef(mergedNodes, entry.frameRef, scopedNodes);
@@ -99,17 +101,39 @@ function scopeChildNodes(
   });
 }
 
-function rewriteChildCoveredBy(nodes: EnvironmentNode[], refMapping: ReadonlyMap<string, string>): void {
+function rewriteChildNodeRefs(nodes: EnvironmentNode[], refMapping: ReadonlyMap<string, string>): void {
   for (const node of nodes) {
-    const raw = node.attributes.coveredBy;
-    if (typeof raw === "string") {
-      const mapped = refMapping.get(raw);
-      if (mapped) node.attributes.coveredBy = mapped;
-    } else if (Array.isArray(raw)) {
-      node.attributes.coveredBy = raw.map((ref) => refMapping.get(ref) ?? ref);
+    for (const attr of ["coveredBy", "aboveList"] as const) {
+      const raw = node.attributes[attr];
+      if (typeof raw === "string") {
+        const mapped = refMapping.get(raw);
+        if (mapped) node.attributes[attr] = mapped;
+      } else if (Array.isArray(raw)) {
+        node.attributes[attr] = raw.map((ref) => refMapping.get(ref) ?? ref);
+      }
     }
-    if (node.children) rewriteChildCoveredBy(node.children, refMapping);
+    if (node.children) rewriteChildNodeRefs(node.children, refMapping);
   }
+}
+
+function hasDominantListNode(nodes: readonly EnvironmentNode[]): boolean {
+  for (const node of nodes) {
+    if (node.hidden !== true && node.attributes.listRole === "dominant") return true;
+    if (node.children && hasDominantListNode(node.children)) return true;
+  }
+  return false;
+}
+
+function demoteExtraDominantLists(nodes: EnvironmentNode[], hasDominant: boolean): boolean {
+  let seenDominant = hasDominant;
+  for (const node of nodes) {
+    if (node.hidden !== true && node.attributes.listRole === "dominant") {
+      if (seenDominant) node.attributes.listRole = "secondary";
+      else seenDominant = true;
+    }
+    if (node.children) seenDominant = demoteExtraDominantLists(node.children, seenDominant);
+  }
+  return seenDominant;
 }
 
 function insertUnderFrameRef(

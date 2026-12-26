@@ -4,10 +4,15 @@ import { checkEnvironmentView, environmentViewSchema, type Environment, type Env
 import {
   buildEnvironmentViewFromSnapshot,
   captureEnvironmentView,
+  isAgentOpenedLayer,
+  layerOriginFor,
+  markAgentOpenedLayer,
   mergeFrameEnvironmentViews,
   parseEnvironmentRef
 } from "..";
-import type { DomSnapshot } from "../../types";
+import { summarizeCovering } from "../layers";
+import { executeContentAction, type ContentActionDependencies } from "../../actions";
+import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation, DomSnapshot } from "../../types";
 import { createTestDocument, withTestDom, type TestElement } from "./dom-harness";
 
 const TEST_WEB_ENV = {
@@ -395,4 +400,97 @@ test("scanDocumentLayers skips elementFromPoint when no covering candidates exis
     const all = findAll(view.nodes, () => true);
     assert.equal(all.find((n) => n.attributes.elementId === "behind")?.attributes.covered, true);
   });
+});
+
+test("markAgentOpenedLayer exposes origin=agent_opened, skips covering summary, and prunes hidden/closed layers", () => {
+  let rects = [{ left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 }];
+  let hidden = false;
+  let open = true;
+  const dialog = {
+    tagName: "DIALOG",
+    isConnected: true,
+    hasAttribute: (name: string) => (name === "hidden" ? hidden : name === "open" ? open : false),
+    getAttribute: (name: string) => (name === "role" ? "dialog" : name === "aria-label" ? "Search" : null),
+    getClientRects: () => rects
+  } as unknown as Element;
+
+  assert.equal(isAgentOpenedLayer(dialog), false);
+  assert.equal(layerOriginFor(dialog), undefined);
+  markAgentOpenedLayer(dialog);
+  assert.equal(isAgentOpenedLayer(dialog), true);
+  assert.equal(layerOriginFor(dialog), "agent_opened");
+  assert.equal(summarizeCovering(new Map([[dialog, [dialog]]])), undefined);
+
+  open = false;
+  assert.equal(isAgentOpenedLayer(dialog), false);
+  assert.equal(layerOriginFor(dialog), undefined);
+  open = true;
+  markAgentOpenedLayer(dialog);
+  hidden = true;
+  assert.equal(isAgentOpenedLayer(dialog), false);
+  hidden = false;
+  markAgentOpenedLayer(dialog);
+  rects = [];
+  assert.equal(isAgentOpenedLayer(dialog), false);
+});
+
+test("executeContentAction marks a structurally tied newly opened dialog as agent_opened and ignores unrelated dialogs", async (t) => {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevDoc = scope.document;
+  const prevMouse = scope.MouseEvent;
+  t.after(() => {
+    scope.document = prevDoc;
+    scope.MouseEvent = prevMouse;
+  });
+  scope.MouseEvent = class {
+    type: string;
+    constructor(type: string) {
+      this.type = type;
+    }
+  };
+  const docObj: Record<string, unknown> = {
+    location: { href: "https://shop.test/" },
+    defaultView: { MouseEvent: scope.MouseEvent },
+    activeElement: null
+  };
+  const makeEl = (tag: string, attrs: Record<string, string> = {}) => {
+    const el: Record<string, unknown> = {
+      tagName: tag.toUpperCase(), localName: tag.toLowerCase(), isConnected: true,
+      ownerDocument: docObj,
+      parentElement: null, parentNode: null, childNodes: [], children: [], attributes: [],
+      getAttribute: (name: string) => attrs[name] ?? null,
+      hasAttribute: (name: string) => Object.prototype.hasOwnProperty.call(attrs, name),
+      getClientRects: () => [{ left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300 }],
+      getRootNode: () => docObj, contains: (other: unknown) => other === el,
+      querySelectorAll: () => [], closest: () => null, focus: () => undefined, dispatchEvent: () => true
+    };
+    return el as unknown as Element;
+  };
+  const trigger = makeEl("button", { "aria-controls": "search-drawer", "aria-expanded": "false" });
+  let drawerOpen = false;
+  const searchDrawer = makeEl("div", { id: "search-drawer", role: "dialog" });
+  const unrelatedPromo = makeEl("div", { id: "promo", role: "dialog" });
+  docObj.body = makeEl("body");
+  docObj.getElementById = (id: string) => (id === "search-drawer" && drawerOpen ? searchDrawer : null);
+  docObj.querySelectorAll = (sel: string) => (sel.includes("dialog") && drawerOpen ? [searchDrawer, unrelatedPromo] : []);
+  scope.document = docObj;
+  const deps = {
+    resolveTarget: () => ({ element: trigger, resolution: {} }),
+    checkActionability: () => ({ actionable: true, point: { x: 10, y: 10 }, detail: "hit" }),
+    describeElement: () => ({}), captureSnapshot: () => ({}),
+    watchInPlaceEffect: () => undefined, watchRateLimitNotice: () => undefined, watchRobotCheck: () => undefined,
+    watchIgnoredPress: () => undefined, watchPressAnswered: () => undefined, watchPressReadiness: () => undefined,
+    failure: (action: BrowserActionCommand, error: unknown, startedAt = 0) => ({
+      commandId: action.commandId, actionType: action.actionType, status: "failed", message: String(error), validation: { status: "none", reason: "err" }, startedAt, finishedAt: startedAt
+    }),
+    success: (action: BrowserActionCommand, startedAt: number, message: string, validation: BrowserActionValidation): BrowserActionResult => {
+      drawerOpen = true;
+      return { commandId: action.commandId, actionType: action.actionType, status: "succeeded", message, validation, startedAt, finishedAt: startedAt };
+    }
+  } as unknown as ContentActionDependencies;
+
+  const result = await executeContentAction({ commandId: "open-search", actionType: "web.dom.click", selector: "button", timeoutMs: 400 }, deps);
+  assert.equal(result.status, "succeeded");
+  assert.equal(layerOriginFor(searchDrawer), "agent_opened");
+  assert.equal(layerOriginFor(unrelatedPromo), undefined, "unrelated promo dialog must never be marked agent_opened");
 });

@@ -218,6 +218,13 @@ function hasOwnDataText(element: Element): boolean {
   return ALPHANUMERIC.test(ownWords);
 }
 
+/** Vue/Svelte scoped attributes carry generated hashes with no record-field semantics. */
+const SCOPED_FRAMEWORK_ATTRIBUTE = /^(?:data-v-(?:app|[a-f0-9]+)|data-svelte-[a-z0-9]+)$/iu;
+
+function isScopedFrameworkAttribute(name: string | undefined): boolean {
+  return name !== undefined && SCOPED_FRAMEWORK_ATTRIBUTE.test(name);
+}
+
 /** The form controls whose live value a record can read. */
 const VALUE_TAGS = new Set(["input", "textarea", "select"]);
 
@@ -367,7 +374,8 @@ function fieldSources(item: Element, run: readonly Element[], marks: WordMarks):
       walkedShapes.add(shape);
     }
     let position = 0;
-    const offered: FieldSource[] = [...ownLinkSources(candidate), ...itemAttributeSources(candidate, run), ...ownStateMarkSources(candidate), ...elementSources(candidate, peers, marks)];
+    const attrs = itemAttributeSources(candidate, run).filter((source) => !isScopedFrameworkAttribute(source.attribute));
+    const offered: FieldSource[] = [...ownLinkSources(candidate), ...attrs, ...ownStateMarkSources(candidate), ...elementSources(candidate, peers, marks)];
     for (const source of offered) {
       position += 1;
       const identity = JSON.stringify([source.kind, source.selector ?? "", source.attribute ?? "", source.header ?? "", source.lines === true,
@@ -507,7 +515,9 @@ function elementSources(item: Element, peers: readonly Element[], marks: WordMar
     }
     // What an element that is a column states only in an attribute (`stated-name/`).
     if ((sources.length > offered || tag === "time") && tag !== "img" && !VALUE_TAGS.has(tag)) {
-      for (const attribute of statedAttributes(element, selector, peers)) sources.push({ kind: "attribute", label: `${label} ${attribute}`, selector, attribute, sensitive });
+      for (const attribute of statedAttributes(element, selector, peers)) {
+        if (!isScopedFrameworkAttribute(attribute)) sources.push({ kind: "attribute", label: `${label} ${attribute}`, selector, attribute, sensitive });
+      }
     }
     // A control's pressed, checked, selected or disabled state, read only while it is on (`item-mark/`).
     sources.push(...stateMarkSources(element, named, sensitive));

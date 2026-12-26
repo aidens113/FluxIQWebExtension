@@ -189,6 +189,31 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
 
   // ---- TransitionRules: Search, Multi-Facet Filter, Sort & Pagination ----
+  transitionRule(
+    "web.trans.click-nav-category-header-exact",
+    "Prefer header control whose exact text matches navCategory binding over footer or body duplicates",
+    [
+      when(atom("input_binding", lit("navCategory"), v("cat", "string"))),
+      when(atom("view_state", v("cat", "string")), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("zone"), lit("header"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("text"), v("cat", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
+      ...NOT_INPUT_FIELD(v("ctrl", "nodeId")),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "read_only",
+    { supportCount: 25, specificity: 11 }
+  ),
   ...(["link", "tab", "button", "menuitem", "option", "clickable", "toggle", "treeitem"] as const).map((kind) =>
     transitionRule(
       `web.trans.click-nav-category-exact-${kind}`,
@@ -217,6 +242,31 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     )
   ),
   transitionRule(
+    "web.trans.click-nav-category-header-concept",
+    "Prefer header navigation category control matching navCategory over footer or body duplicates",
+    [
+      when(atom("web_nav_category_control", v("ctrl", "nodeId"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("zone"), lit("header"))),
+      when(atom("input_binding", lit("navCategory"), v("cat", "string"))),
+      when(atom("view_state", v("cat", "string")), "unknown"),
+      when(atom("matches_query", v("ctrl", "nodeId"), v("cat", "string"))),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+      when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+      when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+      when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+      when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+      NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+    ],
+    "click",
+    v("ctrl", "nodeId"),
+    "read_only",
+    { supportCount: 23, specificity: 10 }
+  ),
+  transitionRule(
     "web.trans.click-nav-category",
     "Click navigation category link, tab, or button matching navCategory input binding",
     [
@@ -239,6 +289,34 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     v("ctrl", "nodeId"),
     "read_only",
     { supportCount: 23, specificity: 9 }
+  ),
+  ...(["link", "tab", "button"] as const).map((kind) =>
+    transitionRule(
+      `web.trans.click-nav-category-header-${kind}`,
+      `Prefer header ${kind} matching navCategory binding over footer or body duplicates`,
+      [
+        when(atom("input_binding", lit("navCategory"), v("cat", "string"))),
+        when(atom("view_state", v("cat", "string")), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("zone"), lit("header"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit(kind))),
+        when(atom("matches_query", v("ctrl", "nodeId"), v("cat", "string"))),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
+        when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
+        when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+        NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
+        ...NOT_INPUT_FIELD(v("ctrl", "nodeId")),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
+        when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
+        when(atom("offers_action", v("ctrl", "nodeId"), lit("click"))),
+        NOT_UNAVAILABLE(v("ctrl", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+      ],
+      "click",
+      v("ctrl", "nodeId"),
+      "read_only",
+      { supportCount: 22, specificity: 9 }
+    )
   ),
   ...(["link", "tab", "button", "menuitem", "option", "clickable", "toggle", "treeitem"] as const).map((kind) =>
     transitionRule(

@@ -475,3 +475,63 @@ test("a covered second look refuses immediately as covered without clearing laye
   assert.equal(presses, 1);
   assert.deepEqual(cleared, []);
 });
+
+test("clickAction re-aims to an unobstructed inner sub-quadrant (25%/75%) on non-modal partial sibling overlap, but refuses modal covers", async (t) => {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevDoc = scope.document;
+  const prevMouse = scope.MouseEvent;
+  t.after(() => {
+    scope.document = prevDoc;
+    scope.MouseEvent = prevMouse;
+  });
+  scope.MouseEvent = class {
+    type: string;
+    clientX: number;
+    clientY: number;
+    constructor(type: string, init: { clientX?: number; clientY?: number } = {}) {
+      this.type = type;
+      this.clientX = init.clientX ?? 0;
+      this.clientY = init.clientY ?? 0;
+    }
+  };
+  const clickedPoints: Array<{ x: number; y: number }> = [];
+  const body = { tagName: "BODY", parentElement: null, parentNode: null };
+  let coverer: Record<string, unknown>;
+  const doc = {
+    body, location: { href: "https://shop.test/" },
+    defaultView: { innerWidth: 1280, innerHeight: 800, MouseEvent: scope.MouseEvent },
+    elementFromPoint: (x: number, y: number) => (x <= 210 && y <= 160 ? coverer : target)
+  };
+  const target = {
+    tagName: "BUTTON", isConnected: true, ownerDocument: doc, parentElement: body, parentNode: body,
+    contains: (other: unknown) => other === target, closest: () => null, getAttribute: () => null, hasAttribute: () => false, focus: () => undefined,
+    getBoundingClientRect: () => ({ left: 100, top: 100, right: 300, bottom: 200, width: 200, height: 100 }),
+    dispatchEvent: (evt: { type: string; clientX: number; clientY: number }) => {
+      if (evt.type === "click") clickedPoints.push({ x: evt.clientX, y: evt.clientY });
+      return true;
+    }
+  };
+  coverer = {
+    tagName: "SPAN", isConnected: true, ownerDocument: doc, parentElement: body, parentNode: body,
+    getAttribute: () => null, hasAttribute: () => false, contains: (other: unknown) => other === coverer
+  };
+  scope.document = doc;
+  const makeDeps = () => dependencies(
+    target as unknown as Element, fakeWatch(undefined, []).make, fakeNoticeWatch(undefined, []), fakeCheckWatch(undefined, []), fakeIgnoredWatch(["change"], []),
+    true, "covered", () => ({ actionable: false, code: "covered", point: { x: 200, y: 150 }, detail: "covered by span" })
+  );
+  const ok = await clickAction({ commandId: "clk-quad", actionType: "web.dom.click", selector: "button" }, makeDeps(), 0);
+  assert.equal(ok.status, "succeeded");
+  assert.deepEqual(clickedPoints, [{ x: 250, y: 125 }]);
+  assert.deepEqual(ok.actionability, { actionable: true });
+
+  clickedPoints.length = 0;
+  coverer = {
+    tagName: "DIV", isConnected: true, ownerDocument: doc, parentElement: body, parentNode: body,
+    getAttribute: (name: string) => (name === "role" ? "dialog" : name === "aria-modal" ? "true" : null),
+    hasAttribute: () => false, contains: (other: unknown) => other === coverer
+  };
+  const refused = await clickAction({ commandId: "clk-modal", actionType: "web.dom.click", selector: "button" }, makeDeps(), 0);
+  assert.equal(refused.status, "failed");
+  assert.deepEqual(clickedPoints, []);
+});

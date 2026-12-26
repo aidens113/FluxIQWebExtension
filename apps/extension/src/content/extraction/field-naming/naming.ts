@@ -1,6 +1,6 @@
 import { testIdFor } from "../../describe-element";
 import { styleMemo } from "../../style-memo";
-import { cleanClassFieldStep } from "../clean-class-label";
+import { cleanClassFieldStep, isUtilityCssClass } from "../clean-class-label";
 import { compactPathLabel } from "../field-label";
 
 /** How an element is named inside its item: the selector a field reads it by, and the label the field is shown under. Both are page structure. */
@@ -141,7 +141,10 @@ function named(selector: string): FieldName {
 }
 
 function classFieldStep(element: Element, tag: string, maxStepClasses: number): FieldName | undefined {
-  const plain = [...element.classList].filter((name) => PLAIN_CLASS.test(name)).sort().slice(0, maxStepClasses);
+  const plain = [...element.classList]
+    .filter((name) => PLAIN_CLASS.test(name))
+    .sort((a, b) => Number(isUtilityCssClass(a)) - Number(isUtilityCssClass(b)) || (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, maxStepClasses);
   if (plain.length === 0) return undefined;
   return cleanClassFieldStep(element, tag, plain.map((name) => `.${name}`).join(""), plain);
 }

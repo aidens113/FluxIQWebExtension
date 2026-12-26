@@ -19,7 +19,8 @@ const FORM_FIELD_TAGS = new Set(["input", "select", "textarea"]);
 const PRESERVED_SEMANTIC_ROLES = new Set([
   "status", "alert", "progressbar", "combobox", "listbox", "tablist",
   "navigation", "main", "table", "row", "columnheader", "rowheader",
-  "region", "dialog", "alertdialog"
+  "region", "dialog", "alertdialog",
+  "banner", "contentinfo", "complementary", "search", "toolbar"
 ]);
 
 /** Computes word carriers so label-for, select options, and single-child controls do not repeat text. */

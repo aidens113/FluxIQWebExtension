@@ -11,6 +11,7 @@
 
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { PAGE_WORK_BUSY_EVENT, PAGE_WORK_WATCHED_EVENT } from "../../../shared/scheduled-work-event";
 import type { BrowserActionCommand, BrowserActionResult, BrowserActionValidation } from "../../types";
 import type { ContentActionDependencies } from "../types";
 
@@ -174,4 +175,88 @@ test("lazy-hydrated field replacement recovers connected control and submits Ent
   assert.equal(goneRes.message, "The field did not keep the text.");
   assert.equal(lastValidation?.status, "failed");
   assert.equal(pressedGone, false);
+});
+
+test("formless instant-search Enter waits up to ~800ms for URL, mutation, page-work, or popover reaction before failing", async (t) => {
+  const typeAction = await installPlatform(t);
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const prevKeys = ["document", "location", "MutationObserver"] as const;
+  const saved = Object.fromEntries(prevKeys.map((k) => [k, scope[k]]));
+  t.after(() => {
+    for (const k of prevKeys) {
+      if (saved[k] === undefined) delete scope[k];
+      else scope[k] = saved[k];
+    }
+  });
+
+  const makeField = (expandedRef?: { value: boolean }) => Object.assign(Object.create(FakeInputElement.prototype as object) as object, {
+    tagName: "INPUT",
+    type: "search",
+    isConnected: true,
+    value: "",
+    form: null,
+    getAttribute: (name: string) => (name === "aria-expanded" && expandedRef?.value ? "true" : null),
+    dispatchEvent: () => true
+  }) as unknown as Element;
+
+  const runFormless = async (el: Element, onEnter: () => void) => {
+    let validation: BrowserActionValidation | undefined;
+    const deps = {
+      resolveTarget: () => ({ element: el, resolution: {} }),
+      checkActionability: () => ({ actionable: true, point: { x: 4, y: 4 }, detail: "hit" }),
+      describeElement: () => ({}),
+      captureSnapshot: () => ({}),
+      keyboard: {
+        typeText: (target: { value: string }, text: string) => { target.value = text; },
+        pressKey: () => {
+          onEnter();
+          return { dispatched: true, defaultAction: "none", expected: "Enter submits the form", detail: "belongs to no form, so Enter submits nothing", held: false, noFormSubmission: true };
+        }
+      },
+      success: (action: BrowserActionCommand, startedAt: number, message: string, v: BrowserActionValidation): BrowserActionResult => {
+        validation = v;
+        return { commandId: action.commandId, actionType: action.actionType, status: v.status === "passed" ? "succeeded" : "failed", message, validation: v, startedAt, finishedAt: startedAt };
+      }
+    } as unknown as ContentActionDependencies;
+    const res = await typeAction({ commandId: "c-formless", actionType: "web.dom.type", text: "coffee", submit: true }, deps, 0);
+    return { res, validation };
+  };
+
+  // Delayed URL change
+  const loc = { href: "https://shop.test/" };
+  scope.location = loc;
+  scope.document = { body: {}, querySelectorAll: () => [] };
+  delete scope.MutationObserver;
+  assert.equal((await runFormless(makeField(), () => { setTimeout(() => { loc.href = "https://shop.test/?q=coffee"; }, 120); })).res.status, "succeeded");
+
+  // Delayed DOM mutation
+  loc.href = "https://shop.test/";
+  let fireMutation: (() => void) | undefined;
+  scope.MutationObserver = class {
+    constructor(cb: (records: Array<{ type: string }>) => void) { fireMutation = () => cb([{ type: "childList" }]); }
+    observe() {}
+    disconnect() {}
+  };
+  assert.equal((await runFormless(makeField(), () => { setTimeout(() => fireMutation?.(), 120); })).res.status, "succeeded");
+
+  // Delayed page-work busy transition
+  delete scope.MutationObserver;
+  let busy = false;
+  scope.window = {
+    innerWidth: 1280, innerHeight: 800, addEventListener: () => undefined, removeEventListener: () => undefined,
+    dispatchEvent: (event: Event) => (event.type === PAGE_WORK_WATCHED_EVENT ? false : event.type === PAGE_WORK_BUSY_EVENT ? !busy : true)
+  };
+  assert.equal((await runFormless(makeField(), () => { setTimeout(() => { busy = true; }, 100); })).res.status, "succeeded");
+
+  // Newly expanded autocomplete popover
+  scope.window = { innerWidth: 1280, innerHeight: 800, addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true };
+  const expanded = { value: false };
+  assert.equal((await runFormless(makeField(expanded), () => { setTimeout(() => { expanded.value = true; }, 100); })).res.status, "succeeded");
+
+  // Nothing changes within settle window -> fails
+  const started = Date.now();
+  const noop = await runFormless(makeField(), () => undefined);
+  assert.equal(noop.res.status, "failed");
+  assert.ok(Date.now() - started >= 700, `expected full ~800ms settle wait, got ${Date.now() - started}ms`);
+  assert.match(noop.validation?.actual ?? "", /neither the URL, network activity, autocomplete popover, nor page content changed after Enter/u);
 });
