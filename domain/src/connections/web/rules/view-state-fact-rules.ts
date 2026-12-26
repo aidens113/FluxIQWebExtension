@@ -218,6 +218,114 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
         when(atom("context_matches", lit("url"), v("opt", "string")))
       ],
       atom("view_state", lit("sorted_results"))
+    ),
+    ...([
+      ["sort-key", "sort.key="],
+      ["sort-direction", "sort.direction="],
+      ["sort-order", "sort.order="],
+      ["sort-by", "sort.by="]
+    ] as const).map(([slug, param]) =>
+      factRule(
+        `web.fact.view-state-sorted-url-${slug}-param`,
+        `Detect sorted_results when sortOption matches URL context carrying ${param} (stays stratum 0 for L1 view_state consumers)`,
+        0,
+        [
+          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+          when(atom("context_matches", lit("url"), lit(param))),
+          when(atom("context_matches", lit("url"), v("opt", "string")))
+        ],
+        atom("view_state", lit("sorted_results"))
+      )
+    ),
+    ...(["asc", "desc"] as const).flatMap((dir) => [
+      factRule(
+        `web.fact.view-state-sorted-url-sort-direction-${dir}`,
+        `Detect sorted_results when sortDirection=${dir} matches URL context carrying sort.direction=${dir} (stratum 0)`,
+        0,
+        [
+          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+          when(atom("input_binding", lit("sortDirection"), lit(dir))),
+          when(atom("context_matches", lit("url"), lit(`sort.direction=${dir}`)))
+        ],
+        atom("view_state", lit("sorted_results"))
+      ),
+      factRule(
+        `web.fact.view-state-sorted-url-s-price-${dir}-dir`,
+        `Detect sorted_results when sortDirection=${dir} matches URL context carrying s=price-${dir} (stratum 0)`,
+        0,
+        [
+          when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+          when(atom("input_binding", lit("sortDirection"), lit(dir))),
+          when(atom("context_matches", lit("url"), lit(`s=price-${dir}`)))
+        ],
+        atom("view_state", lit("sorted_results"))
+      )
+    ]),
+    ...([
+      {
+        slug: "price-asc",
+        dir: "asc",
+        options: [
+          ["Price: Low to High", "price-low-to-high"],
+          ["Price low to high", "price-low-to-high-plain"],
+          ["Lowest price", "lowest-price"]
+        ]
+      },
+      {
+        slug: "price-desc",
+        dir: "desc",
+        options: [
+          ["Price: High to Low", "price-high-to-low"],
+          ["Price high to low", "price-high-to-low-plain"],
+          ["Highest price", "highest-price"]
+        ]
+      }
+    ] as const).flatMap(({ slug, dir, options }) =>
+      options.flatMap(([opt, optSlug]) => [
+        factRule(
+          `web.fact.view-state-sorted-url-dotted-${slug}-${optSlug}`,
+          `Detect sorted_results for '${opt}' when URL carries sort.key=price and sort.direction=${dir} (stratum 0)`,
+          0,
+          [
+            when(atom("input_binding", lit("sortOption"), lit(opt))),
+            when(atom("context_matches", lit("url"), lit("sort.key=price"))),
+            when(atom("context_matches", lit("url"), lit(`sort.direction=${dir}`)))
+          ],
+          atom("view_state", lit("sorted_results"))
+        ),
+        factRule(
+          `web.fact.view-state-sorted-url-s-${slug}-${optSlug}`,
+          `Detect sorted_results for '${opt}' when URL carries s=price-${dir} (stratum 0)`,
+          0,
+          [
+            when(atom("input_binding", lit("sortOption"), lit(opt))),
+            when(atom("context_matches", lit("url"), lit(`s=price-${dir}`)))
+          ],
+          atom("view_state", lit("sorted_results"))
+        )
+      ])
+    ),
+    ...([
+      { codes: ["d", "date"], options: [["Date", "date"], ["date", "date-lc"], ["Newest", "newest"], ["Most recent", "most-recent"], ["Latest", "latest"]] },
+      { codes: ["p"], options: [["Price", "price"], ["price", "price-lc"], ["Price: Low to High", "price-low-to-high"], ["Price low to high", "price-low-to-high-lc"], ["Lowest price", "lowest-price"]] },
+      { codes: ["price"], options: [["Price", "price"], ["price", "price-lc"]] },
+      { codes: ["r", "rel"], options: [["Relevance", "relevance"], ["relevance", "relevance-lc"], ["Best match", "best-match"], ["Best Match", "best-match-tc"]] },
+      { codes: ["n", "new"], options: [["New", "new"], ["new", "new-lc"], ["Newest", "newest"], ["newest", "newest-lc"], ["Latest", "latest"], ["latest", "latest-lc"], ["Recent", "recent"], ["recent", "recent-lc"]] }
+    ] as const).flatMap(({ codes, options }) =>
+      codes.flatMap((code) =>
+        options.map(([opt, optSlug]) =>
+          factRule(
+            `web.fact.view-state-sorted-url-s-${code}-${optSlug}`,
+            `Detect sorted_results for '${opt}' when URL context carries short sort param s=${code} (stratum 0)`,
+            0,
+            [
+              when(atom("input_binding", lit("sortOption"), lit(opt))),
+              when(atom("context_matches", lit("url"), lit(`s=${code}`)))
+            ],
+            atom("view_state", lit("sorted_results"))
+          )
+        )
+      )
     )
   );
   return rules;

@@ -104,6 +104,18 @@ export const WEB_L2_SEARCH_FIELD_FACT_RULES: readonly FactRule[] = [
       ...NOT_CHROME_LIST_ROLE(v("l", "nodeId"))
     ],
     atom("web_non_chrome_extractable_list", v("l", "nodeId"))
+  ),
+  factRule(
+    "web.fact.dominant-extractable-list-present",
+    "Detect presence of a dominant extractable list outside header/footer chrome zones and non-content list roles",
+    0,
+    [
+      when(atom("offers_action", v("l", "nodeId"), lit("read_list"))),
+      when(atom("node_attr", v("l", "nodeId"), lit("listRole"), lit("dominant"))),
+      ...NOT_CHROME_ZONE(v("l", "nodeId")),
+      ...NOT_CHROME_LIST_ROLE(v("l", "nodeId"))
+    ],
+    atom("web_dominant_extractable_list_present", lit(true))
   )
 ];
 
@@ -364,6 +376,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
+      when(atom("web_dominant_extractable_list_present", lit(true)), "unknown"),
       ...NOT_CHROME_ZONE(v("list", "nodeId")),
       ...NOT_CHROME_LIST_ROLE(v("list", "nodeId")),
       when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
@@ -377,6 +390,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
     [
       when(atom("active_goal_kind", lit("extract_data"))),
       when(atom("offers_action", v("list", "nodeId"), lit("read_list"))),
+      when(atom("web_dominant_extractable_list_present", lit(true)), "unknown"),
       when(atom("web_non_chrome_extractable_list", v("other", "nodeId")), "unknown"),
       when(atom("web_pagination_control", v("list", "nodeId")), "unknown"),
       NOT_UNAVAILABLE(v("list", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING

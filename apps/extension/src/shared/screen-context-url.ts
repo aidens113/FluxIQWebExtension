@@ -30,7 +30,14 @@ export function screenContextUrl(rawUrl: string | undefined): string | undefined
   return sanitized.href;
 }
 
+const NON_SECRET_SORT_PARAMS = new Set([
+  "sort.key", "sort_key", "sortkey",
+  "order.key", "order_key", "orderkey",
+  "filter.key", "facet.key"
+]);
+
 function isSecretParamName(name: string): boolean {
+  if (NON_SECRET_SORT_PARAMS.has(name.trim().toLowerCase())) return false;
   const words = name.replace(/([a-z0-9])([A-Z])/gu, "$1 $2").toLowerCase().split(/[^a-z0-9]+/u);
   return words.some((word) => SECRET_PARAM_WORDS.has(word));
 }
