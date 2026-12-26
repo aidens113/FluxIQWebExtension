@@ -292,6 +292,12 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
     "neutral"
   ),
   webLex(
+    "web.lex.flat-sort-tab-label",
+    "flat_sort_tab_label",
+    ["popular", "top rated", "featured", "best selling", "newest"],
+    "neutral"
+  ),
+  webLex(
     "web.lex.variant-selector",
     "variant_selector",
     ["size", "color", "colour", "variant", "edition", "capacity", "finish", "style"],
@@ -336,9 +342,24 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "+ 1 more", "+ 2 more", "+ 3 more", "+ 4 more", "+ 5 more",
       "+ 6 more", "+ 7 more", "+ 8 more", "+ 9 more",
       "1 more", "2 more", "3 more", "4 more", "5 more",
-      "6 more", "7 more", "8 more", "9 more"
+      "6 more", "7 more", "8 more", "9 more",
+      "next video", "previous video", "next slide", "previous slide",
+      "go to slide", "next photo", "next image", "next item"
     ],
     "negative",
+    "phrase",
+    ["next_batch", "next_page_control"]
+  ),
+  webLex(
+    "web.lex.carousel-slide-control",
+    "carousel_slide_control",
+    [
+      "go to slide", "next slide", "previous slide",
+      "slide 1", "slide 2", "slide 3", "slide 4", "slide 5",
+      "next video", "previous video", "next photo", "previous photo",
+      "next image", "previous image", "carousel"
+    ],
+    "neutral",
     "phrase",
     ["next_batch", "next_page_control"]
   ),

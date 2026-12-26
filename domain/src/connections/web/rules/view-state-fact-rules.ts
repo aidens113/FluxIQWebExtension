@@ -85,6 +85,21 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
       )
     );
   }
+  rules.push(
+    factRule(
+      "web.fact.view-state-sorted-combobox-text",
+      "Detect sorted_results when a non-open combobox outside repeating records displays sortOption in its text/name",
+      0,
+      [
+        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+        when(atom("node_attr", v("cb", "nodeId"), lit("kind"), lit("combobox"))),
+        when(atom("matches_query", v("cb", "nodeId"), v("opt", "string"))),
+        when(atom("node_attr", v("cb", "nodeId"), lit("open"), lit(true)), "unknown"),
+        when(atom("record_owner", v("cb", "nodeId"), v("grp", "nodeId")), "unknown")
+      ],
+      atom("view_state", lit("sorted_results"))
+    )
+  );
   for (const kind of ["option", "menuitem", "tab", "link", "button", "clickable"] as const) {
     for (const stateAttr of ["selected", "current", "pressed"] as const) {
       rules.push(

@@ -1,4 +1,4 @@
-import type { TransitionRule } from "@fluxiq/contracts/connections";
+import type { FactTerm, TransitionRule } from "@fluxiq/contracts/connections";
 import {
   atom,
   lit,
@@ -13,6 +13,14 @@ import {
 } from "./rule-builders";
 
 const NOT_READ_ONLY_GOAL = when(atom("web_read_only_goal", lit(true)), "unknown");
+const NOT_CAROUSEL_SLIDE = (node: FactTerm) =>
+  when(atom("phrase_concept", node, lit("carousel_slide_control"), lit("neutral")), "unknown");
+const NOT_INPUT_FIELD = (node: FactTerm) => [
+  when(atom("node_attr", node, lit("kind"), lit("field[search]")), "unknown"),
+  when(atom("node_attr", node, lit("kind"), lit("field")), "unknown"),
+  when(atom("web_search_field", node), "unknown"),
+  when(atom("web_text_field", node), "unknown")
+];
 
 /**
  * Generalized, site-agnostic L2 web TransitionRules covering SPA loading patience,
@@ -182,6 +190,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
         when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
         when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+        NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
         when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
         when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
         when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
@@ -206,6 +215,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
       when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
@@ -231,6 +241,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
         when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
         when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+        NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
         when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
         when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
         when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
@@ -339,6 +350,8 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
       when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
+      ...NOT_INPUT_FIELD(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
@@ -362,6 +375,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
       when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
@@ -384,6 +398,8 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
       when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
       when(atom("web_pagination_control", v("ctrl", "nodeId")), "unknown"),
+      NOT_CAROUSEL_SLIDE(v("ctrl", "nodeId")),
+      ...NOT_INPUT_FIELD(v("ctrl", "nodeId")),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("confirm_order"), lit("positive")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("delete_permanent"), lit("negative")), "unknown"),
       when(atom("phrase_concept", v("ctrl", "nodeId"), lit("publish_content"), lit("neutral")), "unknown"),
