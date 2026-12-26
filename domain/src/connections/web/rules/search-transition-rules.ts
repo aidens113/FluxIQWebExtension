@@ -133,9 +133,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("phrase_concept", v("btn", "nodeId"), lit("search_submit"), lit("negative")), "unknown"),
       when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("button"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
-      NOT_UNAVAILABLE(v("btn", "nodeId")),
-      NOT_BLOCKED_BY_OVERLAY,
-      NOT_LOADING
+      ...UNCOVERED_INPUT_GUARDS(v("btn", "nodeId"))
     ],
     "click",
     v("btn", "nodeId"),
@@ -154,9 +152,7 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("phrase_concept", v("btn", "nodeId"), lit("search_submit"), lit("negative")), "unknown"),
       when(atom("node_attr", v("btn", "nodeId"), lit("kind"), lit("link"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
-      NOT_UNAVAILABLE(v("btn", "nodeId")),
-      NOT_BLOCKED_BY_OVERLAY,
-      NOT_LOADING
+      ...UNCOVERED_INPUT_GUARDS(v("btn", "nodeId"))
     ],
     "click",
     v("btn", "nodeId"),
@@ -173,7 +169,8 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("web_destination_query_field", v("df", "nodeId")), "unknown"),
       when(atom("web_header_icon_control", v("btn", "nodeId"))),
       when(atom("offers_action", v("btn", "nodeId"), lit("click"))),
-      NOT_UNAVAILABLE(v("btn", "nodeId")), NOT_BLOCKED_BY_OVERLAY, NOT_AUTH_BLOCKED, NOT_LOADING
+      ...UNCOVERED_INPUT_GUARDS(v("btn", "nodeId")),
+      NOT_AUTH_BLOCKED
     ],
     "click",
     v("btn", "nodeId"),
