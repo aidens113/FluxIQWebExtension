@@ -417,7 +417,13 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "all",
       "archive",
       "recent",
-      "latest"
+      "latest",
+      "categories",
+      "explore",
+      "topics",
+      "packages",
+      "news",
+      "community"
     ],
     "neutral"
   ),
@@ -492,7 +498,13 @@ export const WEB_L2_LEXICON: readonly ConceptLexiconEntry[] = [
       "more info",
       "more information",
       "for more information",
-      "more details"
+      "more details",
+      "what's next",
+      "whats next",
+      "next steps",
+      "next section",
+      "next chapter",
+      "next topic"
     ],
     "neutral",
     "phrase",

@@ -30,7 +30,7 @@ function navViewStatePair(
 
 function buildNavActiveViewStateRules(): readonly FactRule[] {
   const rules: FactRule[] = [];
-  for (const kind of ["link", "tab", "button"] as const) {
+  for (const kind of ["link", "tab", "button", "menuitem", "option", "treeitem"] as const) {
     for (const stateAttr of ["current", "selected", "pressed"] as const) {
       rules.push(
         ...navViewStatePair(
@@ -104,6 +104,33 @@ function buildSortedResultsViewStateRules(): readonly FactRule[] {
     }
   }
   rules.push(
+    factRule(
+      "web.fact.view-state-sorted-button-closed",
+      "Detect sorted_results when a closed dropdown trigger button outside repeating records displays sortOption",
+      0,
+      [
+        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+        when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit("button"))),
+        when(atom("node_attr", v("b", "nodeId"), lit("closed"), lit(true))),
+        when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
+        when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
+      ],
+      atom("view_state", lit("sorted_results"))
+    ),
+    factRule(
+      "web.fact.view-state-sorted-button-sort-control",
+      "Detect sorted_results when a non-open sort_control trigger button outside repeating records displays sortOption",
+      0,
+      [
+        when(atom("input_binding", lit("sortOption"), v("opt", "string"))),
+        when(atom("node_attr", v("b", "nodeId"), lit("kind"), lit("button"))),
+        when(atom("phrase_concept", v("b", "nodeId"), lit("sort_control"), lit("neutral"))),
+        when(atom("node_attr", v("b", "nodeId"), lit("open"), lit(true)), "unknown"),
+        when(atom("matches_query", v("b", "nodeId"), v("opt", "string"))),
+        when(atom("record_owner", v("b", "nodeId"), v("grp", "nodeId")), "unknown")
+      ],
+      atom("view_state", lit("sorted_results"))
+    ),
     factRule(
       "web.fact.sort-control-mismatch-select-options",
       "Detect sort control mismatch when a select whose options match sortOption still shows a different value",

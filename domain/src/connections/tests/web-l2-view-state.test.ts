@@ -695,19 +695,20 @@ test("Record/prose cookie, loading, and auth cues never false-block read_list, r
     assert.deepEqual(events, ["read_list:books"]);
   }
 
-  // 3b. Real password field / auth dialog STILL blocks read_list even alongside an extractable list
-  for (const gateNode of [
-    node("pw", { kind: "field:password", name: "Password", value: "" }, ["type"]),
-    node("dlg", { kind: "dialog", text: "Sign in" })
-  ]) {
+  // 3b. Real auth dialog blocks read_list alongside a list; standalone password login blocks actions
+  {
     const events: string[] = [];
-    const gated = view([
-      gateNode,
-      node("books", { kind: "list", text: "Catalog" }, ["read_list"], [node("c1", { kind: "li", text: "A" }), node("c2", { kind: "li", text: "B" })])
-    ]);
-    const out = await runExtract(() => gated, { id: `goal.real-auth-${gateNode.ref}`, kind: "extract_data", fields: ["title"] }, (a, r) => events.push(`${a}:${r}`));
+    const dialogGated = view([node("dlg", { kind: "dialog", text: "Sign in" }), node("books", { kind: "list", text: "Catalog" }, ["read_list"], [node("c1", { kind: "li", text: "A" }), node("c2", { kind: "li", text: "B" })])]);
+    const out = await runExtract(() => dialogGated, { id: "goal.real-auth-dlg", kind: "extract_data", fields: ["title"] }, (a, r) => events.push(`${a}:${r}`));
     assert.notEqual(out.status, "achieved");
-    assert.equal(events.some((e) => e.startsWith("read_list:")), false, `read_list must be blocked by ${gateNode.ref}, got ${JSON.stringify(events)}`);
+    assert.equal(events.some((e) => e.startsWith("read_list:")), false, `read_list must be blocked by dlg, got ${JSON.stringify(events)}`);
+  }
+  {
+    const events: string[] = [];
+    const pwOnlyGate = view([node("pw", { kind: "field:password", name: "Password", value: "" }, ["type"]), node("nav-item", { kind: "link", text: "Members" }, ["click"])]);
+    const out = await runExtract(() => pwOnlyGate, { id: "goal.real-auth-pw", kind: "achieve_facts", facts: [{ atom: { predicate: "view_state", args: [{ kind: "literal", value: "members" }] } }], inputBindings: { navCategory: "Members", targetSection: "members" } }, (a, r) => events.push(`${a}:${r}`));
+    assert.notEqual(out.status, "achieved");
+    assert.equal(events.includes("click:nav-item"), false, `nav click must be blocked by standalone login password field, got ${JSON.stringify(events)}`);
   }
 
   // 4. click-search-submit never re-clicks header Search button once view_state("search_results") is true

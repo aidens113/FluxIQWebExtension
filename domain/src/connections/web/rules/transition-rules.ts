@@ -132,7 +132,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
   ),
 
   // ---- TransitionRules: Search, Multi-Facet Filter, Sort & Pagination ----
-  ...(["link", "tab", "button"] as const).map((kind) =>
+  ...(["link", "tab", "button", "menuitem", "option", "clickable", "toggle", "treeitem"] as const).map((kind) =>
     transitionRule(
       `web.trans.click-nav-category-exact-${kind}`,
       `Click ${kind} whose exact text matches navCategory binding (prefers short nav controls over long titles)`,
@@ -141,6 +141,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
         when(atom("view_state", v("cat", "string")), "unknown"),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit(kind))),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("text"), v("cat", "string"))),
+        ...(kind === "menuitem" ? [when(atom("web_menuitem_has_child_link", v("ctrl", "nodeId")), "unknown")] : []),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),
@@ -180,7 +181,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
     "read_only",
     { supportCount: 23, specificity: 9 }
   ),
-  ...(["link", "tab", "button"] as const).map((kind) =>
+  ...(["link", "tab", "button", "menuitem", "option", "clickable", "toggle", "treeitem"] as const).map((kind) =>
     transitionRule(
       `web.trans.click-nav-category-${kind}`,
       `Click any visible ${kind} matching navCategory binding (works outside nav landmarks and for unlisted categories)`,
@@ -189,6 +190,7 @@ export const WEB_L2_TRANSITION_RULES: readonly TransitionRule[] = [
         when(atom("view_state", v("cat", "string")), "unknown"),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("kind"), lit(kind))),
         when(atom("matches_query", v("ctrl", "nodeId"), v("cat", "string"))),
+        ...(kind === "menuitem" ? [when(atom("web_menuitem_has_child_link", v("ctrl", "nodeId")), "unknown")] : []),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("current"), lit(true)), "unknown"),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("selected"), lit(true)), "unknown"),
         when(atom("node_attr", v("ctrl", "nodeId"), lit("pressed"), lit(true)), "unknown"),

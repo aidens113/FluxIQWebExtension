@@ -1,21 +1,27 @@
 import type { EnvironmentNode, EnvironmentNodeAttributeMap, EnvironmentView } from "@fluxiq/contracts/environment-nodes";
 import { isOffscreenOrClipped } from "../document-layers";
 import { loadingEvidence } from "../evidence";
-import { renderedElements } from "../rendered-elements";
 import { withSelectorMemo } from "../selector";
 import { composedParent } from "../shadow-dom";
 import { addressAttributes } from "./address";
+import { collectBoundedRenderedElements, isTableHeaderRow } from "./bounded-walk";
 import { buildViewContext, collectTextLines } from "./context";
 import { hasExplicitHoverHandler, hoverRevealTargets } from "./hover-targets";
 import { identityAttributes, withIdentityCaptureCache } from "./identity-readers";
 import { createFrontLayerPredicate, isModalDialog, isOpenDialogElement, layerAttributeFor, layerFlagsFor, scanDocumentLayers, summarizeCovering, summarizeDialogs } from "./layers";
 import { analyzeLists, isRecordNode } from "./lists";
 import { mintElementRef, pruneFrameRegistry } from "./refs";
-import { elementActions, isControl } from "./roles";
+import { elementActions, isControl, writtenRole } from "./roles";
 import { secretAttributeNames } from "./secrets";
 import { computeWordCarriers, isMissingForLabel, shownAttributesFor } from "./shown";
 import { deepestActiveElement, isUnavailableFrame, readPageHref, sanitizeNodeSecrets } from "./state";
 import { withEnvironmentViewStyleMemo } from "./style-memo";
+
+/** Maximum item/row subtrees captured into `EnvironmentView.nodes` inside any single extractable (`read_list`) container. */
+export const MAX_CAPTURED_LIST_ITEM_CHILDREN = 40;
+
+/** Maximum read-only non-interactive leaf/text nodes emitted in a single captured `EnvironmentView`. */
+export const MAX_CAPTURED_READONLY_NODES = 1800;
 
 export type CaptureEnvironmentViewOptions = {
   readonly frameId?: number | undefined;
@@ -37,6 +43,7 @@ const SHOWN_ATTRIBUTE_NAMES = new Set([
 
 const RECORD_TAG_KINDS = new Set(["li", "tr", "article"]);
 const SEMANTIC_CONTAINER_TAGS = new Set(["table", "thead", "tbody", "nav", "main", "form", "ul", "ol"]);
+const EXPLICIT_RECORD_ROLES = new Set(["listitem", "row", "option", "article"]);
 
 /** Captures the live `Document` as a conforming `webEnvironment` `EnvironmentView` and populates the live ref registry. */
 export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = {}): EnvironmentView {
@@ -48,7 +55,7 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
     return withEnvironmentViewStyleMemo(doc, () => withSelectorMemo(() => {
       pruneFrameRegistry(frameId);
 
-      const walk = renderedElements(doc, { includeHidden });
+      const walk = collectBoundedRenderedElements(doc, includeHidden, MAX_CAPTURED_LIST_ITEM_CHILDREN);
       const hiddenSet = walk.hidden ?? new Set<Element>();
       const allListedSet = new Set(walk.elements);
       const renderedOnly = includeHidden
@@ -95,18 +102,54 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           victimsByBlocker.set(blocker, list);
         }
 
+        const nextPageAncestors = new Set<Element>();
+        for (const pager of listInfo.nextPageControls) {
+          for (let anc = parentOf.get(pager); anc; anc = parentOf.get(anc)) {
+            nextPageAncestors.add(anc);
+          }
+        }
+
         const pageUrl = readPageHref(doc);
         const activeEl = deepestActiveElement(doc);
         const loading = safeLoadingSummary(doc);
         const settled = options.settled ?? !loading.busy;
+        let readonlyNodesEmitted = 0;
 
-        const buildNode = (element: Element): EnvironmentNode[] => {
+        const buildNode = (element: Element, inheritedListTracker?: { emitted: number }): EnvironmentNode[] => {
           const isHidden = hiddenSet.has(element);
           const tag = element.tagName.toLowerCase();
+          const isList = !isHidden && listInfo.lists.has(element);
+          const nextPageControl = !isHidden && listInfo.nextPageControls.has(element);
+          const listTracker = isList
+            ? { emitted: 0 }
+            : (inheritedListTracker && isRowGroupWrapper(element, tag) ? inheritedListTracker : undefined);
+
           const childElements = tag === "select" ? [] : childGetterAll(element);
-          const emittedChildren = childElements
-            .filter((child) => !listInfo.groupedCompanions.has(child))
-            .flatMap((child) => buildNode(child));
+          const emittedChildren: EnvironmentNode[] = [];
+          for (const child of childElements) {
+            if (listInfo.groupedCompanions.has(child)) continue;
+            if (listTracker) {
+              const childIsPager = listInfo.nextPageControls.has(child) || nextPageAncestors.has(child);
+              if (!childIsPager) {
+                if (listInfo.records.has(child)) {
+                  if (listTracker.emitted >= MAX_CAPTURED_LIST_ITEM_CHILDREN) continue;
+                  listTracker.emitted += 1;
+                } else if (
+                  listTracker.emitted >= MAX_CAPTURED_LIST_ITEM_CHILDREN
+                  && isTrailingListItemCandidate(child)
+                ) {
+                  continue;
+                }
+              }
+              const childTag = child.tagName.toLowerCase();
+              const forwardTracker = isRowGroupWrapper(child, childTag) && !listInfo.lists.has(child)
+                ? listTracker
+                : undefined;
+              emittedChildren.push(...buildNode(child, forwardTracker));
+            } else {
+              emittedChildren.push(...buildNode(child));
+            }
+          }
           const companions = !isHidden ? listInfo.rowGroups.get(element) : undefined;
           if (companions) {
             for (const companion of companions) emittedChildren.push(...buildNode(companion));
@@ -120,9 +163,27 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           const hiddenControl = isHidden && isControl(element, { allowOwnCursor: false });
           const effectiveControl = control || hiddenControl;
           const pressesField = !isHidden && isMissingForLabel(element, carriers.listedIds);
-          const isList = !isHidden && listInfo.lists.has(element);
           const hasNextPage = isList && listInfo.paginatedLists.has(element);
-          const nextPageControl = !isHidden && listInfo.nextPageControls.has(element);
+          const dialogLayer = !isHidden && isOpenDialogElement(element);
+          const victims = !isHidden ? victimsByBlocker.get(element) : undefined;
+          const isBlocker = victims !== undefined && victims.length > 0;
+          const unavailable = isUnavailableFrame(element, doc);
+          const isProtected =
+            effectiveControl
+            || pressesField
+            || isList
+            || nextPageControl
+            || isTopLevelHeading(element, tag)
+            || dialogLayer
+            || isBlocker
+            || unavailable;
+
+          if (!isProtected && readonlyNodesEmitted >= MAX_CAPTURED_READONLY_NODES) {
+            if (emittedChildren.length === 0 || isHidden || !SEMANTIC_CONTAINER_TAGS.has(tag)) {
+              return emittedChildren;
+            }
+          }
+
           const actions = elementActions(element, {
             control: effectiveControl,
             list: isList,
@@ -140,7 +201,6 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
             carriedLabelWords !== undefined ? [carriedLabelWords] : undefined
           );
           const sensitive = secret !== undefined;
-          const unavailable = isUnavailableFrame(element, doc);
 
           const shown = shownAttributesFor(element, parentOf.get(element), {
             carriers,
@@ -159,9 +219,6 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           const address = !isHidden && !sensitive ? addressAttributes(element, pageUrl) : {};
           if (address.link !== undefined) shown.link = address.link;
 
-          const dialogLayer = !isHidden && isOpenDialogElement(element);
-          const victims = !isHidden ? victimsByBlocker.get(element) : undefined;
-          const isBlocker = victims !== undefined && victims.length > 0;
           const blockerLayerKind = !isHidden ? layerAttributeFor(element, isBlocker) : undefined;
           if (blockerLayerKind) {
             shown.layer = blockerLayerKind;
@@ -182,6 +239,9 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
           const isRecord = !hasLine && isRecordNode(element, emittedChildren.length, listInfo.records, isHidden);
           const isSemanticContainer = !hasLine && !isRecord && !isHidden && SEMANTIC_CONTAINER_TAGS.has(tag) && emittedChildren.length > 0;
           if (!hasLine && !isRecord && !isSemanticContainer) return emittedChildren;
+          if (!isProtected && hasLine && readonlyNodesEmitted >= MAX_CAPTURED_READONLY_NODES) {
+            return emittedChildren;
+          }
           // Exclude visually-hidden / off-screen / sr-only controls (e.g. skip links) from visible nodes.
           if (!isHidden && isOffscreenOrClipped(element, doc)) {
             return emittedChildren;
@@ -205,6 +265,10 @@ export function captureEnvironmentView(options: CaptureEnvironmentViewOptions = 
             ...(layerFlags?.offer === true ? { offer: true } : {})
           };
           sanitizeNodeSecrets(attributes, secret);
+
+          if (!isProtected && hasLine) {
+            readonlyNodesEmitted += 1;
+          }
 
           const node: EnvironmentNode = { ref: mintElementRef(element, frameId), attributes };
           if (secret && secret.length > 0) node.secret = secret;
@@ -417,4 +481,23 @@ function restoreGlobal(
 ): void {
   if (descriptor) Object.defineProperty(globals, key, descriptor);
   else Reflect.deleteProperty(globals, key);
+}
+
+function isRowGroupWrapper(element: Element, tag: string): boolean {
+  return tag === "tbody" || writtenRole(element) === "rowgroup";
+}
+
+function isTrailingListItemCandidate(element: Element): boolean {
+  const tag = element.tagName.toLowerCase();
+  if (tag === "tr") return !isTableHeaderRow(element);
+  if (tag === "li" || tag === "dt" || tag === "dd" || tag === "article") return true;
+  const role = writtenRole(element);
+  return role !== undefined && EXPLICIT_RECORD_ROLES.has(role);
+}
+
+function isTopLevelHeading(element: Element, tag: string): boolean {
+  if (tag === "h1" || tag === "h2") return true;
+  if (writtenRole(element) !== "heading") return false;
+  const level = element.getAttribute("aria-level")?.trim();
+  return level === undefined || level === "" || level === "1" || level === "2";
 }

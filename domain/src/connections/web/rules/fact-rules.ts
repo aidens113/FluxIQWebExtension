@@ -360,9 +360,12 @@ export const WEB_L2_FACT_RULES: readonly FactRule[] = [
   ),
   factRule(
     "web.fact.auth-gate-password-field",
-    "Detect active authentication gate from visible password input field",
+    "Detect active authentication gate from visible password input field only when no extractable list is visible",
     1,
-    [when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("field:password")))],
+    [
+      when(atom("node_attr", v("n", "nodeId"), lit("kind"), lit("field:password"))),
+      when(atom("web_extractable_list", v("l", "nodeId")), "unknown")
+    ],
     atom("web_auth_gate_active", lit(true))
   ),
   factRule(

@@ -1,4 +1,5 @@
 import { analyzeListPaginationWithDepth, buildTableGrid, companionRowAt, createPaginationScanCache, detectDefinitionList, detectTableRowStride, isInsideShadowRoot } from "../extraction";
+import { hasMixedRowShapes } from "./bounded-walk";
 import { writtenRole } from "./roles";
 import { detectSmallList, type SmallListDeps, type SmallPagerScanCache } from "./small-list";
 
@@ -119,7 +120,7 @@ export function analyzeLists(root: Element | null, childrenOf: (el: Element) => 
     if (tag === "table") collectTableColumns(parent, childrenOf, tableColumns);
 
     let foundHere = false;
-    if (!blocked && !isControlHost && !inShadow && (tag === "tbody" || tag === "table")) {
+    if (!blocked && !isControlHost && !inShadow && (tag === "tbody" || tag === "table") && hasMixedRowShapes(children, (row) => shapeSignature(row, cache, 0))) {
       const stride = detectTableRowStride(parent, undefined, (row) => shapeSignature(row, cache, 0));
       if (stride) {
         lists.add(parent);

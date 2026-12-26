@@ -1,4 +1,10 @@
-export { captureEnvironmentView, describeElementAsEnvironmentNode } from "./capture";
+export {
+  captureEnvironmentView,
+  describeElementAsEnvironmentNode,
+  MAX_CAPTURED_LIST_ITEM_CHILDREN,
+  MAX_CAPTURED_READONLY_NODES
+} from "./capture";
+export { collectBoundedRenderedElements } from "./bounded-walk";
 export type { CaptureEnvironmentViewOptions, DescribeElementAsEnvironmentNodeOptions } from "./capture";
 export { mergeFrameEnvironmentViews } from "./merge-frames";
 export type { ChildFrameEnvironmentView } from "./merge-frames";

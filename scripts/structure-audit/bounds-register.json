@@ -560,6 +560,16 @@
         "reason": "owned by environment phase 2 (t1134); apparent class safety: MAX_DRAWING_SCAN in element-finder.ts:45 (`const MAX_DRAWING_SCAN = 2_000;`): a guard on a DOM or tree walk or candidate scan, protecting the page from unbounded work"
       }
     },
+    "apps/extension/src/content/environment-view/capture.ts": {
+      "MAX_CAPTURED_LIST_ITEM_CHILDREN": {
+        "class": "model-view",
+        "reason": "Caps interior read-only row subtrees materialized in EnvironmentView.nodes per extractable list/table so giant tables (e.g. 15,000 rows) do not OOM the symbolic reasoner; read_list still extracts all live DOM rows directly."
+      },
+      "MAX_CAPTURED_READONLY_NODES": {
+        "class": "model-view",
+        "reason": "Caps non-interactive read-only leaf text nodes materialized in EnvironmentView.nodes while preserving all interactive controls, headings, extractable list containers, dialogs, and pagination controls."
+      }
+    },
     "apps/extension/src/content/event-elements.ts": {
       "MAX_OBSERVED_EVENT_ELEMENTS": {
         "class": "owned",
