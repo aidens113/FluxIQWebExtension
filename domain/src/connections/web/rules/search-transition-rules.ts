@@ -126,7 +126,9 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("matches_query", v("field", "nodeId"), lit("value"), v("query", "string")), "unknown"),
       when(atom("offers_action", v("field", "nodeId"), lit("type"))),
       NOT_UNAVAILABLE(v("field", "nodeId")),
-      NOT_BLOCKED_BY_OVERLAY,
+      when(atom("node_attr", v("field", "nodeId"), lit("coveredBy"), v("ovBy", "nodeId")), "unknown"),
+      when(atom("view_overlay_active", lit("modal")), "unknown"),
+      when(atom("view_overlay_active", lit("cookie_banner")), "unknown"),
       NOT_LOADING
     ],
     "type",
@@ -159,7 +161,9 @@ export const WEB_L2_SEARCH_TRANSITION_RULES: readonly TransitionRule[] = [
       when(atom("view_state", lit("search_results")), "unknown"),
       when(atom("web_search_field", v("field", "nodeId"))),
       NOT_UNAVAILABLE(v("field", "nodeId")),
-      NOT_BLOCKED_BY_OVERLAY,
+      when(atom("node_attr", v("field", "nodeId"), lit("coveredBy"), v("ovBy", "nodeId")), "unknown"),
+      when(atom("view_overlay_active", lit("modal")), "unknown"),
+      when(atom("view_overlay_active", lit("cookie_banner")), "unknown"),
       NOT_LOADING
     ],
     "keypress",
